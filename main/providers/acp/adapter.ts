@@ -4,8 +4,8 @@ import { acpMcpServers } from "./runMcpServers";
 import { instructionWithTurnNotes, joinGuidance, optionalRunContext, runMcpServers } from "@main/nora-tools/endpoint";
 import { homedir } from "node:os";
 import { methods } from "@agentclientprotocol/sdk";
-import type { NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SessionNotification, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
-import type { AcpLiveConnection, AcpOptions, AcpPendingPermission, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
+import type { McpServer, NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
+import type { AcpContinuationOutcome, AcpLiveConnection, AcpOptions, AcpPendingPermission, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { ExecutionFailure, RequestResponse, RuntimeRequest, TimelineItem, ToolActivity, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ProviderCapabilities } from "@shared/types/provider/capabilities.types";
@@ -13,9 +13,10 @@ import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types
 import type { ProviderAccountAction, ProviderAccountResult } from "@shared/types/provider/account.types";
 import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
 import { nativeCapabilities } from "@main/execution/providerCapabilities";
+import { awaitAcpBackgroundContinuation } from "./backgroundContinuation";
 import { openAcpConnection, withAcpTimeout } from "./connection";
 import { acpFailure, isAcpAgentResponse, isAcpAuthRequired } from "./errors";
-import { acpApprovalDetails, acpApprovalOptions, acpPlanSteps, acpStreamText, acpTurnOutcome, applyAcpToolUpdate } from "./normalize";
+import { acpApprovalDetails, acpApprovalOptions, acpPlanSteps, acpStreamText, acpTurnOutcome, applyAcpToolUpdate, isAcpDaemonTool } from "./normalize";
 import { acpControlChanges, acpControlPlan } from "./sessionControls";
 
 const DEFAULT_REQUEST_LIFETIME_MS = 30 * 60_000;
@@ -32,6 +33,7 @@ export class AcpAdapter implements ExecutionProvider {
   private resumable: boolean | null = null;
   private readonly bySession = new Map<string, AcpTurn>();
   private readonly byAttempt = new Map<string, AcpTurn>();
+  private readonly loadCaptures = new Map<string, SessionUpdate[]>();
   private readonly permissions = new Map<string, AcpPendingPermission>();
   private readonly catalogs = new Map<string, { at: number; result: Promise<ProviderCatalogResult> }>();
   private permissionSequence = 0;
@@ -65,6 +67,7 @@ export class AcpAdapter implements ExecutionProvider {
   private onExit(connection: Promise<AcpLiveConnection>): void {
     if (this.live === connection) this.live = null;
     this.catalogs.clear();
+    this.loadCaptures.clear();
     for (const [id, pending] of this.permissions) { this.permissions.delete(id); pending.resolve({ outcome: "cancelled" }); }
   }
 
@@ -132,7 +135,8 @@ export class AcpAdapter implements ExecutionProvider {
 
   async start(execution: ProviderExecution, emit: EmitProviderUpdate, canStart?: () => boolean): Promise<void> {
     const { run } = execution;
-    const turn: AcpTurn = { execution, emit, sessionId: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false };
+    const turn: AcpTurn = { execution, emit, sessionId: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false,
+      daemonToolIds: new Set(), liveToolIds: new Set(), liveHistory: [], cancelContinuation: null };
     this.byAttempt.set(run.attemptId, turn);
     try {
       await this.run(turn, canStart);
@@ -162,6 +166,7 @@ export class AcpAdapter implements ExecutionProvider {
     let live: AcpLiveConnection;
     let sessionId: string;
     let setup: AcpSessionSetup;
+    let mcpServers: McpServer[] = [];
     let promptGuidance = false;
     // Nothing has been prompted during setup, so every failure here is a definite, retryable failure.
     try {
@@ -171,7 +176,7 @@ export class AcpAdapter implements ExecutionProvider {
         fail("workflow-mcp-unsupported", { code: "unsupported", message: `${label} cannot run workflow stages because it does not support HTTP MCP reporting. Choose a provider with MCP support.`, retryable: false });
         return;
       }
-      const mcpServers = acpMcpServers(runMcpServers(runContext), capabilities);
+      mcpServers = acpMcpServers(runMcpServers(runContext), capabilities);
       const existing = snapshot.conversation.nativeConversationId;
       if (existing) {
         sessionId = existing;
@@ -224,7 +229,19 @@ export class AcpAdapter implements ExecutionProvider {
       const response = await Promise.race([live.agent.request(methods.agent.session.prompt, { sessionId, prompt: [{ type: "text", text }] }),
         live.closed.then(() => { throw new Error(`${label} exited during the turn`); })]);
       this.closeStreams(turn);
-      const outcome = acpTurnOutcome(response.stopReason, label);
+      let outcome = acpTurnOutcome(response.stopReason, label);
+      const unsettledToolIds = outcome.status === "completed" && !turn.cancelled && live.init.agentCapabilities?.loadSession
+        ? this.unsettledBackgroundTools(turn) : [];
+      if (unsettledToolIds.length > 0) {
+        const continued = await this.continueBackgroundTurn(turn, live, sessionId, cwd, mcpServers, unsettledToolIds);
+        if (continued === "disconnected") {
+          this.settleTools(turn, "unconfirmed");
+          emit({ ...base, eventId: "connection-lost", kind: "disconnected",
+            failure: { code: "disconnected", message: `${label} disconnected; the turn's outcome is unconfirmed`, retryable: false } });
+          return;
+        }
+        if (continued === "interrupted") outcome = { status: "interrupted", failure: null };
+      }
       this.settleTools(turn, outcome.status === "interrupted" ? "interrupted" : outcome.status === "failed" ? "failed" : "unconfirmed");
       emit({ ...base, eventId: "finished", kind: "finished", status: outcome.status, failure: outcome.failure, usage: null });
     } catch (error) {
@@ -241,7 +258,69 @@ export class AcpAdapter implements ExecutionProvider {
     }
   }
 
+  private unsettledBackgroundTools(turn: AcpTurn): string[] {
+    const { run } = turn.execution;
+    const unsettled: string[] = [];
+    for (const toolCallId of turn.liveToolIds) {
+      if (turn.daemonToolIds.has(toolCallId)) continue;
+      const item = turn.items.get(JSON.stringify([run.id, "tool", toolCallId]));
+      if (item?.kind === "tool" && item.state === "running") unsettled.push(toolCallId);
+    }
+    return unsettled;
+  }
+
+  private async continueBackgroundTurn(turn: AcpTurn, live: AcpLiveConnection, sessionId: string, cwd: string,
+    mcpServers: readonly McpServer[], unsettledToolIds: readonly string[]): Promise<AcpContinuationOutcome> {
+    const unsettledSet = new Set(unsettledToolIds);
+    let lastAnchorHistoryIndex = -1;
+    for (let index = 0; index < turn.liveHistory.length; index++) {
+      const entry = turn.liveHistory[index];
+      if (entry.kind === "tool" && unsettledSet.has(entry.toolCallId)) lastAnchorHistoryIndex = index;
+    }
+    const preEndTurnTail = lastAnchorHistoryIndex >= 0 ? turn.liveHistory.slice(lastAnchorHistoryIndex + 1) : [];
+    const baseStreamIndex = turn.streams;
+    const { run } = turn.execution;
+    const label = this.options.label;
+
+    return awaitAcpBackgroundContinuation({
+      unsettledToolIds,
+      preEndTurnToolIds: turn.liveToolIds,
+      preEndTurnTail,
+      loadSession: async () => {
+        const updates: SessionUpdate[] = [];
+        this.loadCaptures.set(sessionId, updates);
+        try {
+          await this.timeout(live.agent.request(methods.agent.session.load, { sessionId, cwd, mcpServers: [...mcpServers] }),
+            `${label} did not load the session`);
+        } finally {
+          if (this.loadCaptures.get(sessionId) === updates) this.loadCaptures.delete(sessionId);
+        }
+        return updates;
+      },
+      applyTool: (update) => this.tool(turn, update, false),
+      applyText: (index, kind, text, complete) => {
+        const id = JSON.stringify([run.id, kind, baseStreamIndex + index]);
+        const createdAt = turn.items.get(id)?.createdAt ?? this.options.now();
+        const common = { id, runId: run.id, createdAt, text, complete };
+        this.item(turn, kind === "message" ? { ...common, kind: "message", role: "assistant" } : { ...common, kind: "reasoning" });
+      },
+      applyPlan: (entries) => {
+        const id = JSON.stringify([run.id, "plan"]);
+        this.item(turn, { id, runId: run.id, createdAt: turn.items.get(id)?.createdAt ?? this.options.now(), kind: "plan", steps: acpPlanSteps(entries) });
+      },
+      isCancelled: () => turn.cancelled,
+      registerCancel: (cancel) => {
+        turn.cancelContinuation = cancel;
+        return () => { if (turn.cancelContinuation === cancel) turn.cancelContinuation = null; };
+      },
+      closed: live.closed,
+      timing: this.options.continuation
+    });
+  }
+
   private onUpdate({ sessionId, update }: SessionNotification): void {
+    const capture = this.loadCaptures.get(sessionId);
+    if (capture) { capture.push(update); return; }
     const turn = this.bySession.get(sessionId);
     if (!turn) return;
     switch (update.sessionUpdate) {
@@ -279,6 +358,7 @@ export class AcpAdapter implements ExecutionProvider {
     const state = turn[kind];
     if (!state) return;
     turn[kind] = null;
+    turn.liveHistory.push({ kind, text: state.text });
     this.emitStream(turn, kind, state, true);
   }
 
@@ -287,7 +367,14 @@ export class AcpAdapter implements ExecutionProvider {
     this.completeStream(turn, "message");
   }
 
-  private tool(turn: AcpTurn, update: ToolCall | ToolCallUpdate): void {
+  private tool(turn: AcpTurn, update: ToolCall | ToolCallUpdate, trackLive = true): void {
+    if (trackLive) {
+      if (isAcpDaemonTool(update)) turn.daemonToolIds.add(update.toolCallId);
+      if (!turn.liveToolIds.has(update.toolCallId)) {
+        turn.liveToolIds.add(update.toolCallId);
+        turn.liveHistory.push({ kind: "tool", toolCallId: update.toolCallId });
+      }
+    }
     const { run } = turn.execution;
     const id = JSON.stringify([run.id, "tool", update.toolCallId]);
     const previous = turn.items.get(id);
@@ -299,6 +386,8 @@ export class AcpAdapter implements ExecutionProvider {
   /** Event ids are content hashes: a repeated identical item is deduplicated, and a changed one never reuses an id. */
   private item(turn: AcpTurn, item: TimelineItem): void {
     const { snapshot, run } = turn.execution;
+    const previous = turn.items.get(item.id);
+    if (previous && JSON.stringify(previous) === JSON.stringify(item)) return;
     turn.items.set(item.id, item);
     const eventId = `item:${createHash("sha256").update(JSON.stringify(item)).digest("hex").slice(0, 32)}`;
     turn.emit({ kind: "item", eventId, conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId, item });
@@ -362,6 +451,7 @@ export class AcpAdapter implements ExecutionProvider {
     const turn = this.byAttempt.get(execution.run.attemptId);
     if (!turn) throw new Error(`${this.options.label} owner is not reachable`);
     turn.cancelled = true;
+    turn.cancelContinuation?.();
     for (const [id, pending] of this.permissions) {
       if (pending.attemptId === execution.run.attemptId) { this.permissions.delete(id); pending.resolve({ outcome: "cancelled" }); }
     }

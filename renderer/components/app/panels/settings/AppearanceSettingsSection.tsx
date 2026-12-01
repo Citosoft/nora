@@ -160,13 +160,13 @@ export function AppearanceSettingsSection() {
       ) : null}
       <SettingRow
         title="File Editor Theme"
-        description="Choose the Monaco theme family used by the file editor. The editor stays in sync with the app's current light or dark mode."
+        description="Match the app's color theme and accent, or use high contrast. Both follow the app's light or dark mode."
         control={
           <Select
             value={appSettings.fileEditorThemeId}
             onChange={(event) => updateFileEditorThemeId(event.target.value as FileEditorThemeId)}
           >
-            <option value="default">Default</option>
+            <option value="default">Match app theme</option>
             <option value="high-contrast">High Contrast</option>
           </Select>
         }

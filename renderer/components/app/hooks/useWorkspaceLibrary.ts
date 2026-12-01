@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { buildLibraryEntries } from "@/components/app/logic/library/libraryEntries";
 import type { LibraryLoadState } from "@/components/app/types/library.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /**
  * Loads every output across a workspace's threads while the Library is visible, and again whenever the window
@@ -26,7 +27,7 @@ export function useWorkspaceLibrary(shellProjectId: string, active: boolean): { 
     let current = true;
     setLoading(true);
     client.outputs(projectId).then((threads) => { if (current) setState({ status: "ready", entries: buildLibraryEntries(threads) }); },
-      (error: unknown) => { if (current) setState({ status: "unavailable", message: error instanceof Error ? error.message : "The Library could not be loaded." }); })
+      (error: unknown) => { if (current) setState({ status: "unavailable", message: readIpcErrorMessage(error, "The Library could not be loaded.") }); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [active, client, projectId, revision]);

@@ -1,4 +1,4 @@
-import type { AiChatTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
+import type { FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
 import type { ChangeEntry } from "@shared/appTypes";
 
 /**
@@ -11,7 +11,6 @@ export type WorkspaceSessionCenterSlot =
   | { id: string; kind: "diff-file"; payload: { change: ChangeEntry } }
   | { id: "center:file-editor"; kind: "file-editor"; payload: null }
   | { id: "center:forge"; kind: "forge"; payload: null }
-  | { id: string; kind: "ai-chat"; payload: { tab: AiChatTabState } }
   | { id: "center:agent-terminal"; kind: "agent-terminal"; payload: null };
 
 export type BuildWorkspaceSessionCenterSlotsInput = {
@@ -21,7 +20,6 @@ export type BuildWorkspaceSessionCenterSlotsInput = {
   selectedDiffChange: ChangeEntry | null;
   fileEditorTabCount: number;
   forgeViewerTabCount: number;
-  projectScopedAiChatTabs: AiChatTabState[];
 };
 
 export type ResolveActiveWorkspaceSessionCenterSlotIdInput = {
@@ -31,5 +29,4 @@ export type ResolveActiveWorkspaceSessionCenterSlotIdInput = {
   selectedDiffChange: ChangeEntry | null;
   activeFileEditorTab: FileEditorTab | null;
   forgeViewerTab: ForgeViewerTabState | null;
-  aiChatTab: AiChatTabState | null;
 };

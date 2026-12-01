@@ -49,7 +49,6 @@ export function useBrowserTabs({
     setUiState((current) => ({
       ...current,
       focusedBrowserTabId: tabId,
-      focusedAiChatTabId: null,
       focusedForgeViewerTabId: null
     }));
   }, [setUiState]);

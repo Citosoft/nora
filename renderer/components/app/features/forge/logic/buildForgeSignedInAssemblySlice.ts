@@ -22,6 +22,7 @@ export const buildForgeSignedInAssemblySlice = ({
     loadForgeWorkItemDetail: f.loadForgeWorkItemDetail,
     performForgeWorkItemAction: f.performForgeWorkItemAction,
     refreshForgeOverview: f.refreshForgeOverview,
+    connectForgeAccount: f.connectForgeAccount,
     resolveGitlabForgeRepoOverride,
     handleStartForgeIssueThread,
     handleSpawnForgeReviewAgent,

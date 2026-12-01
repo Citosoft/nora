@@ -1,18 +1,30 @@
-import { ArrowRight, FolderOpen, FolderPlus, Server } from "lucide-react";
+import { ArrowRight, FolderOpen, FolderPlus, GitBranch, Server } from "lucide-react";
 import { useEffect, useState } from "react";
+import { CloneGitHubRepoDialog } from "@/components/app/dialogs/CloneGitHubRepoDialog";
 import { NewProjectDialog } from "@/components/app/dialogs/NewProjectDialog";
 import { ProjectDialogFrame } from "@/components/app/shared/ProjectDialogFrame";
 import type { AddWorkspaceDialogProps } from "@/components/app/types/chromeDialog.types";
 import { Button } from "@/components/ui/button";
 
 export function AddWorkspaceDialog(props: AddWorkspaceDialogProps) {
-  const [creating, setCreating] = useState(false);
+  const [mode, setMode] = useState<"menu" | "new-project" | "clone-github">("menu");
   useEffect(() => {
-    if (!props.open) setCreating(false);
+    if (!props.open) setMode("menu");
   }, [props.open]);
 
-  if (creating) {
-    return <NewProjectDialog {...props} onBack={() => setCreating(false)} />;
+  if (mode === "new-project") {
+    return <NewProjectDialog {...props} onBack={() => setMode("menu")} />;
+  }
+
+  if (mode === "clone-github") {
+    return (
+      <CloneGitHubRepoDialog
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        onBack={() => setMode("menu")}
+        onWorkspaceCloned={props.onWorkspaceCloned}
+      />
+    );
   }
 
   return (
@@ -34,6 +46,13 @@ export function AddWorkspaceDialog(props: AddWorkspaceDialogProps) {
                 onClick: props.onChooseLocal,
               },
               {
+                label: "Clone from GitHub",
+                description:
+                  "Clone a remote GitHub repository by URL or from your account.",
+                icon: GitBranch,
+                onClick: () => setMode("clone-github"),
+              },
+              {
                 label: "Remote over SSH",
                 description:
                   "Work on a server directly or mount a remote folder.",
@@ -44,7 +63,7 @@ export function AddWorkspaceDialog(props: AddWorkspaceDialogProps) {
                 label: "New project",
                 description: "Choose a framework and let an agent set it up.",
                 icon: FolderPlus,
-                onClick: () => setCreating(true),
+                onClick: () => setMode("new-project"),
               },
             ] as const
           ).map(({ label, description, icon: Icon, onClick }) => (

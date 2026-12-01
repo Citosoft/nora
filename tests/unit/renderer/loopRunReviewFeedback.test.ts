@@ -43,7 +43,8 @@ test("listLoopRunReviewFeedbackWorkItems returns open pull and merge requests", 
     workflowRuns: [],
     gitlabUserMergeRequests: [openMergeRequest],
     gitlabUserMergeRequestsErrorMessage: null,
-    errorMessage: null
+    errorMessage: null,
+    reconnectProvider: null
   };
 
   const items = listLoopRunReviewFeedbackWorkItems(overview);

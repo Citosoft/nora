@@ -18,10 +18,14 @@ export function createIntegrationBridge(): IntegrationBridge {
       invokeIpc("app:get-forge-work-item-detail", projectId, kind, number, options),
     getForgeWorkflowRunDetail: (projectId, runId, options) =>
       invokeIpc("app:get-forge-workflow-run-detail", projectId, runId, options),
+    getForgeWorkflowJobLog: (projectId, jobId, options) =>
+      invokeIpc("app:get-forge-workflow-job-log", projectId, jobId, options),
     addForgeWorkItemComment: (projectId, kind, number, payload, options) =>
       invokeIpc("app:add-forge-work-item-comment", projectId, kind, number, payload, options),
     createForgePullRequest: (projectId, payload, options) =>
       invokeIpc("app:create-forge-pull-request", projectId, payload, options),
+    createForgeIssue: (projectId, payload, options) =>
+      invokeIpc("app:create-forge-issue", projectId, payload, options),
     performForgeWorkItemAction: (projectId, kind, number, action, options) =>
       invokeIpc("app:perform-forge-work-item-action", projectId, kind, number, action, options),
     listVercelProjects: (token) => invokeIpc("app:list-vercel-projects", token),

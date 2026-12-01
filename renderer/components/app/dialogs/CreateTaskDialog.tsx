@@ -6,6 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function CreateTaskDialog({ projectName, initialContext, onClose, onSave }: CreateTaskDialogProps) {
   const [values, setValues] = useState<TaskFormValues>({ title: "", goal: "", context: initialContext, definitionOfDone: "" });
@@ -34,7 +35,7 @@ export function CreateTaskDialog({ projectName, initialContext, onClose, onSave 
               try {
                 await onSave(values);
               } catch (cause: unknown) {
-                setError(cause instanceof Error ? cause.message : "Unable to create the task. Please try again.");
+                setError(readIpcErrorMessage(cause, "Unable to create the task. Please try again."));
               } finally {
                 savingRef.current = false;
                 setIsSaving(false);

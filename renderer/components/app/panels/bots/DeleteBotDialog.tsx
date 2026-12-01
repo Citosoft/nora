@@ -4,6 +4,7 @@ import { sharedBotFileName, SHARED_BOT_DIRECTORY } from "@shared/bots/botFile";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { Button } from "@/components/ui/button";
 import type { DeleteBotDialogProps } from "@/components/app/types/botNavigation.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Confirms deleting a bot from the Bots sidebar; stays open with the error when the delete is refused. */
 export function DeleteBotDialog({ bot, onClose }: DeleteBotDialogProps) {
@@ -14,7 +15,7 @@ export function DeleteBotDialog({ bot, onClose }: DeleteBotDialogProps) {
   const remove = async (): Promise<void> => {
     setBusy(true); setError(null);
     try { await request({ kind: "delete-bot", botId: bot.id, scope: bot.scope }); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The bot could not be deleted. Try again."); setBusy(false); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The bot could not be deleted. Try again.")); setBusy(false); }
   };
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <Dialog.Portal>

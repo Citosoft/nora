@@ -20,6 +20,7 @@ function createBuildDeps(
       }
     },
     captureError: () => {},
+    connectForgeAccount: async () => {},
     fileEditorActivePath: null,
     fileHandlers: {
       openFileEditor: () => {},
@@ -188,4 +189,20 @@ test("buildChangesPanelSectionProps opens GitLab pipeline runs in the forge view
       title: "Pipeline #12"
     }
   ]);
+});
+
+test("buildChangesPanelSectionProps reconnects the forge account that failed", () => {
+  const providers: string[] = [];
+  const props = buildChangesPanelSectionProps(
+    createBuildDeps({
+      connectForgeAccount: async (provider) => {
+        providers.push(provider);
+      }
+    }),
+    { project: { id: "project-1" }, changesRoot: null, changes: [] } as unknown as AppState
+  );
+
+  props.forge.onReconnect("github");
+
+  assert.deepEqual(providers, ["github"]);
 });

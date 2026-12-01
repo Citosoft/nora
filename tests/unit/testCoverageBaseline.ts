@@ -26,7 +26,6 @@ export const rendererHelperTestModules = [
   "tests/unit/renderer/startupDialogVisibility.test.ts",
   "tests/unit/renderer/workspaceSessionTabContextActions.test.ts",
   "tests/unit/renderer/terminalQuickLaunch.test.ts",
-  "tests/unit/renderer/workspaceAiChatToolUtils.test.ts",
   "tests/unit/renderer/browserTabNavigation.test.ts",
   "tests/unit/renderer/aiChatSelection.test.ts",
   "tests/unit/renderer/workspaceSplitViewUtils.test.ts",

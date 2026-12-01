@@ -23,6 +23,7 @@ import { BotAvatarEditor } from "./BotAvatarEditor";
 import { BotScopeFields } from "./BotScopeFields";
 import { BotMemorySection } from "./BotMemorySection";
 import type { BotEditorDialogProps, BotEditorDraft } from "@/components/app/types/botEditor.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Mounted per editing session (keyed by the caller), so every opening starts from the saved bot or a fresh draft. */
 export function BotEditorDialog({ target, workspace, defaultScope, takenIds, template, onClose }: BotEditorDialogProps) {
@@ -57,7 +58,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
       await request({ kind: "save-bot", bot: result.bot, previousScope: existing?.scope ?? null, ...(initialRoutines?.length ? { initialRoutines } : {}) });
       onClose();
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The bot could not be saved. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The bot could not be saved. Try again.")); }
     finally { setBusy(false); }
   };
   const remove = async (): Promise<void> => {
@@ -65,7 +66,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setBusy(true);
     try { await request({ kind: "delete-bot", botId: existing.id, scope: existing.scope }); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The bot could not be deleted. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The bot could not be deleted. Try again.")); }
     finally { setBusy(false); }
   };
   const modelWorkspace = workspace ?? boot.workspaces[0] ?? null;

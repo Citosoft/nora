@@ -6,6 +6,7 @@ import type {
 } from "@/components/app/types/component.types";
 import type { RemoteConnectionOptions } from "@shared/appTypes";
 import { useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const emptyOptions: RemoteConnectionOptions = {
   support: {
@@ -69,9 +70,7 @@ export function useRemoteWorkspaceConnection({
       .catch((loadError: unknown) => {
         if (cancelled) return;
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Unable to inspect SSH configuration.",
+          readIpcErrorMessage(loadError, "Unable to inspect SSH configuration."),
         );
       })
       .finally(() => {
@@ -143,9 +142,7 @@ export function useRemoteWorkspaceConnection({
       setOptions(await noraSystemClient.installRemoteMountSupport());
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to install remote mounting support.",
+        readIpcErrorMessage(cause, "Unable to install remote mounting support."),
       );
     } finally {
       setIsInstallingSupport(false);
@@ -170,9 +167,7 @@ export function useRemoteWorkspaceConnection({
       onOpenChange(false);
     } catch (connectError: unknown) {
       setError(
-        connectError instanceof Error
-          ? connectError.message
-          : "Unable to open the remote project.",
+        readIpcErrorMessage(connectError, "Unable to open the remote project."),
       );
     } finally {
       setIsConnecting(false);

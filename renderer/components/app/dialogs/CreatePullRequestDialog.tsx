@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowRight, FileText, GitBranch, GitPullRequest, MessageSquare, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const BRANCH_PREFIXES = ["feature", "feat", "fix", "bugfix", "chore", "docs", "refactor", "hotfix", "release"];
 
@@ -216,7 +217,7 @@ export function CreatePullRequestDialog({
                 sourceBranch: selectedSourceBranch.trim(),
                 baseBranch: selectedBaseBranch.trim()
               }).catch((error: unknown) => {
-                setErrorMessage(error instanceof Error ? error.message : "Unable to create pull request.");
+                setErrorMessage(readIpcErrorMessage(error, "Unable to create pull request."));
               }).finally(() => {
                 setIsSubmitting(false);
               });

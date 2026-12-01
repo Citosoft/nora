@@ -52,14 +52,9 @@ export type TaskBoardColumnProps = {
 
 export type TaskCenterHeaderProps = Pick<
   TaskBoardPanelProps,
-  "workspaces" | "viewMode" | "onViewModeChange" | "onSelectWorkspace" | "onCreateTask" | "onClose"
+  "workspaces" | "viewMode" | "onViewModeChange" | "onSelectWorkspace" | "onCreateTask" | "showCloseButton" | "onClose"
 > & {
   activeWorkspace: TaskBoardWorkspaceEntry | null;
-  openCount: number;
-  completedCount: number;
-  query: string;
-  status: TaskStatusFilter;
-  onQueryChange: (query: string) => void;
-  onStatusChange: (status: TaskStatusFilter) => void;
   onGenerate: () => void;
+  onImport: () => void;
 };

@@ -43,6 +43,7 @@ import { WorkflowDetailList } from "./WorkflowDetailList";
 import { WorkflowLimitsFields } from "./WorkflowLimitsFields";
 import { WorkflowStepHeader } from "./WorkflowStepHeader";
 import { WorkflowSurface } from "./WorkflowSurface";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const LOOP_RUN_STEPS: LoopRunStep[] = ["goal", "limits", "review"];
 
@@ -247,7 +248,7 @@ export function WorkflowRunSetup({ definition, task, onBack, onStarted }: Workfl
       });
       onStarted(run);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to start workflow.");
+      setErrorMessage(readIpcErrorMessage(error, "Unable to start workflow."));
     } finally {
       setIsStarting(false);
     }

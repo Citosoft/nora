@@ -1,5 +1,7 @@
 import type {
+  ForgeWorkflowJobLog,
   ForgeAddCommentPayload,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -16,9 +18,12 @@ import type {
 import { limitForgeDiffForTransport } from "@shared/forgeDiff";
 import { randomUUID } from "node:crypto";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../../types/forgeRemote.types";
-import { getBoolean, getJsonArray, getJsonObject, getNumber, getString, type JsonObject } from "../../jsonValue";
+import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, type JsonObject } from "../../jsonValue";
 import { normalizeGitlabCommentBody } from "../forgeCommentFormatting";
-import { normalizeInlineCommentTarget, validateCommentBody, validatePullRequestInput } from "./common";
+import { normalizeInlineCommentTarget, validateCommentBody, validateIssueInput, validatePullRequestInput } from "./common";
+import { readForgeResponseError } from "./responseError";
+import { assertWorkflowJobId } from "./workflow-logs/jobLogRequest";
+import { parseGitlabJobLog } from "./workflow-logs/gitlabJobLog";
 
 function buildGitlabHeaders(options: ForgeRequestOptions, includeContentType = false): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -92,9 +97,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
 
   function mapDiscussionComments(discussion: JsonObject): ForgeWorkItemComment[] {
     const threadId = getString(discussion.id) ?? `gitlab-discussion-${randomUUID()}`;
-    const notes = getJsonArray(discussion.notes)
-      .map((note) => getJsonObject(note))
-      .filter((note): note is JsonObject => !!note);
+    const notes = getJsonObjectArray(discussion.notes);
 
     return notes.map((note) => {
       const author = getJsonObject(note.author);
@@ -154,14 +157,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     ]);
 
     if (!mergeRequestsResponse.ok || !issuesResponse.ok || !pipelinesResponse.ok) {
-      const detail = !mergeRequestsResponse.ok
-        ? await mergeRequestsResponse.text()
-        : !issuesResponse.ok
-          ? await issuesResponse.text()
-          : await pipelinesResponse.text();
-      throw new Error(
-        `GitLab request failed: ${detail || mergeRequestsResponse.statusText || issuesResponse.statusText || pipelinesResponse.statusText}`
-      );
+      throw await readForgeResponseError("gitlab", mergeRequestsResponse, issuesResponse, pipelinesResponse);
     }
 
     const [mergeRequestsPayload, issuesPayload, pipelinesPayload] = await Promise.all([
@@ -169,15 +165,9 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       issuesResponse.json(),
       pipelinesResponse.json()
     ]);
-    const mergeRequests = getJsonArray(mergeRequestsPayload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
-    const issues = getJsonArray(issuesPayload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
-    const pipelines = getJsonArray(pipelinesPayload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
+    const mergeRequests = getJsonObjectArray(mergeRequestsPayload);
+    const issues = getJsonObjectArray(issuesPayload);
+    const pipelines = getJsonObjectArray(pipelinesPayload);
 
     return {
       repo,
@@ -186,7 +176,8 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       workflowRuns: pipelines.map(mapPipeline),
       gitlabUserMergeRequests: [],
       gitlabUserMergeRequestsErrorMessage: null,
-      errorMessage: null
+      errorMessage: null,
+      reconnectProvider: null
     };
   }
 
@@ -206,14 +197,11 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       { headers: { "PRIVATE-TOKEN": gitlabToken } }
     );
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitLab request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("gitlab", response);
     }
 
     const payload = await response.json();
-    const mergeRequests = getJsonArray(payload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
+    const mergeRequests = getJsonObjectArray(payload);
     return mergeRequests.map((item) => {
       const projectId = getNumber(item.project_id) ?? 0;
       const iid = getNumber(item.iid) ?? 0;
@@ -252,14 +240,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       (fileChangesResponse && !fileChangesResponse.ok) ||
       (discussionsResponse && !discussionsResponse.ok)
     ) {
-      const detail = !itemResponse.ok ? await itemResponse.text() : await commentsResponse.text();
-      if (fileChangesResponse && !fileChangesResponse.ok) {
-        throw new Error(`GitLab request failed: ${await fileChangesResponse.text() || fileChangesResponse.statusText}`);
-      }
-      if (discussionsResponse && !discussionsResponse.ok) {
-        throw new Error(`GitLab request failed: ${await discussionsResponse.text() || discussionsResponse.statusText}`);
-      }
-      throw new Error(`GitLab request failed: ${detail || itemResponse.statusText || commentsResponse.statusText}`);
+      throw await readForgeResponseError("gitlab", itemResponse, commentsResponse, fileChangesResponse, discussionsResponse);
     }
 
     const [itemPayload, commentsPayload, fileChangesPayload, discussionsPayload] = await Promise.all([
@@ -270,12 +251,8 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     ]);
     const item = getJsonObject(itemPayload) ?? {};
     const comments = getJsonArray(commentsPayload);
-    const discussions = getJsonArray(discussionsPayload)
-      .map((entry) => getJsonObject(entry))
-      .filter((entry): entry is JsonObject => !!entry);
-    const fileChanges = getJsonArray(getJsonObject(fileChangesPayload)?.changes)
-      .map((change) => getJsonObject(change))
-      .filter((change): change is JsonObject => !!change)
+    const discussions = getJsonObjectArray(discussionsPayload);
+    const fileChanges = getJsonObjectArray(getJsonObject(fileChangesPayload)?.changes)
       .map(mapMergeRequestFileChange);
     const labels = getJsonArray(item.labels)
       .map((label) => getString(label))
@@ -312,14 +289,11 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     ]);
 
     if (!pipelineResponse.ok || !jobsResponse.ok) {
-      const detail = !pipelineResponse.ok ? await pipelineResponse.text() : await jobsResponse.text();
-      throw new Error(`GitLab request failed: ${detail || pipelineResponse.statusText || jobsResponse.statusText}`);
+      throw await readForgeResponseError("gitlab", pipelineResponse, jobsResponse);
     }
 
     const pipelinePayload = getJsonObject(await pipelineResponse.json()) ?? {};
-    const jobsPayload = getJsonArray(await jobsResponse.json())
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
+    const jobsPayload = getJsonObjectArray(await jobsResponse.json());
     const jobs = jobsPayload.map((job) => ({
       id: String(getNumber(job.id) ?? randomUUID()),
       name: getString(job.name) ?? getString(job.stage) ?? "Unnamed job",
@@ -344,6 +318,22 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       webUrl: getString(pipelinePayload.web_url) ?? "",
       jobs
     };
+  }
+
+  async function fetchWorkflowJobLogForRepo(
+    repo: ForgeRepoSummary,
+    jobId: string,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkflowJobLog> {
+    assertWorkflowJobId(jobId);
+    const response = await fetch(`${buildGitlabProjectBaseUrl(repo)}/jobs/${jobId}/trace`, { headers: buildGitlabHeaders(options) });
+    if (response.status === 404) {
+      return { state: "unavailable", jobId, message: "GitLab has no log for this job yet." };
+    }
+    if (!response.ok) {
+      throw await readForgeResponseError("gitlab", response);
+    }
+    return { state: "ready", jobId, sections: parseGitlabJobLog(jobId, await response.text()) };
   }
 
   async function performWorkItemActionForRepo(
@@ -375,8 +365,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     }
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitLab request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("gitlab", response);
     }
   }
 
@@ -396,8 +385,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       const target = normalizeInlineCommentTarget(inlineTarget);
       const mrResponse = await fetch(`${baseUrl}/merge_requests/${number}`, { headers });
       if (!mrResponse.ok) {
-        const detail = await mrResponse.text();
-        throw new Error(`GitLab request failed: ${detail || mrResponse.statusText}`);
+        throw await readForgeResponseError("gitlab", mrResponse);
       }
       const mrPayload = getJsonObject(await mrResponse.json()) ?? {};
       const diffRefs = getJsonObject(mrPayload.diff_refs);
@@ -426,8 +414,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
         })
       });
       if (!discussionResponse.ok) {
-        const detail = await discussionResponse.text();
-        throw new Error(`GitLab request failed: ${detail || discussionResponse.statusText}`);
+        throw await readForgeResponseError("gitlab", discussionResponse);
       }
       return;
     }
@@ -439,8 +426,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     });
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitLab request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("gitlab", response);
     }
   }
 
@@ -465,8 +451,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     });
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitLab request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("gitlab", response);
     }
 
     const item = getJsonObject(await response.json()) ?? {};
@@ -477,14 +462,46 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     return fetchWorkItemDetail(repo, "pull_request", number, options);
   }
 
+  async function createIssueForRepo(
+    repo: ForgeRepoSummary,
+    payload: ForgeCreateIssuePayload,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkItemDetail> {
+    const validated = validateIssueInput(payload);
+    const headers = buildGitlabHeaders(options, true);
+    const baseUrl = buildGitlabProjectBaseUrl(repo);
+    const response = await fetch(`${baseUrl}/issues`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: validated.title,
+        description: validated.body,
+        ...(validated.labels.length ? { labels: validated.labels.join(",") } : {})
+      })
+    });
+
+    if (!response.ok) {
+      throw await readForgeResponseError("gitlab", response);
+    }
+
+    const item = getJsonObject(await response.json()) ?? {};
+    const number = getNumber(item.iid);
+    if (!number) {
+      throw new Error("GitLab issue number is unavailable.");
+    }
+    return fetchWorkItemDetail(repo, "issue", number, options);
+  }
+
   return {
     fetchOverviewForRepo,
     fetchUserMergeRequests,
     fetchBranchPullRequestStatusForRepo: async () => null,
     fetchWorkItemDetail,
     fetchWorkflowRunDetailForRepo,
+    fetchWorkflowJobLogForRepo,
     performWorkItemActionForRepo,
     addWorkItemCommentForRepo,
-    createPullRequestForRepo
+    createPullRequestForRepo,
+    createIssueForRepo
   };
 }

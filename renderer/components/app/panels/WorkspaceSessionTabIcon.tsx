@@ -1,8 +1,9 @@
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { BotAvatarStack } from "@/components/app/shared/BotAvatarStack";
+import { isWorkspaceTaskMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
 import type { WorkspaceSessionTabIconProps } from "@/components/app/types/sessionTabOverflow.types";
-import { Expand, FileText, GitPullRequest, Globe, LayoutPanelTop, MessageSquare, TerminalSquare } from "lucide-react";
+import { CircleDot, Expand, FileText, GitPullRequest, Globe, LayoutPanelTop, ListTodo, MessageSquare, TerminalSquare } from "lucide-react";
 
 export function WorkspaceSessionTabIcon({ tab }: WorkspaceSessionTabIconProps) {
   switch (tab.kind) {
@@ -11,7 +12,9 @@ export function WorkspaceSessionTabIcon({ tab }: WorkspaceSessionTabIconProps) {
     case "terminal":
       return <TerminalSquare className="size-4 shrink-0" />;
     case "forge":
-      return <GitPullRequest className="size-4 shrink-0" />;
+      return tab.forgeKind === "issue"
+        ? <CircleDot className="size-4 shrink-0" />
+        : <GitPullRequest className="size-4 shrink-0" />;
     case "thread":
       if (tab.participants?.kind === "direct") return <BotAvatar avatar={tab.participants.bot.avatar} size={16} className="shrink-0" />;
       if (tab.participants?.kind === "group") return <BotAvatarStack members={tab.participants.members} size={16} label="Group chat" />;
@@ -19,7 +22,9 @@ export function WorkspaceSessionTabIcon({ tab }: WorkspaceSessionTabIconProps) {
     case "view":
       return <LayoutPanelTop className="size-4 shrink-0" />;
     case "file":
-      return <FileText className="size-4 shrink-0" />;
+      return isWorkspaceTaskMarkdownPath(tab.path)
+        ? <ListTodo className="size-4 shrink-0" />
+        : <FileText className="size-4 shrink-0" />;
     case "diff":
       return <Expand className="size-4 shrink-0" />;
     case "browser":

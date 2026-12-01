@@ -20,10 +20,9 @@ export type UseAppRootWorkspaceSidebarSourcesArgs = Omit<
     | "openCreateTerminalDialog"
     | "openResetWorkspacesDialog"
     | "openWorkspaceTerminalPresetsDialog"
-    | "setDestroyAgentId"
     | "setInstallCommandDraft"
   >;
-  uiState: Pick<UiState, "aiChatTabs" | "focusedAiChatTabId" | "focusedBrowserTabId" | "focusedForgeViewerTabId" | "installCommandDrafts">;
+  uiState: Pick<UiState, "focusedBrowserTabId" | "focusedForgeViewerTabId" | "installCommandDrafts">;
 };
 
 export type UseAppRootWorkspaceSidebarSourcesResult = AppShellSignedInWorkspaceSidebarRestSources | null;

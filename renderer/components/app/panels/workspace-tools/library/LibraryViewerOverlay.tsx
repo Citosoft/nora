@@ -8,6 +8,7 @@ import { useWorkspaceSessionPanelActions, useWorkspaceSessionPanelData } from "@
 import { FileEditorPanel } from "@/components/app/panels/FileEditorPanel";
 import type { LibraryViewerOverlayProps } from "@/components/app/types/library.types";
 import { Button } from "@/components/ui/button";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Arrow keys step through outputs unless the user is typing or moving a caret. */
 function isEditing(target: EventTarget): boolean {
@@ -29,7 +30,7 @@ export function LibraryViewerOverlay({ entry, state, position, host, onPrevious,
   };
   const openWithSystem = (): void => {
     setSystemError(null);
-    host.openWithSystem(entry.itemId, entry.path).catch((error: unknown) => setSystemError(error instanceof Error ? error.message : `${entry.name} could not be opened.`));
+    host.openWithSystem(entry.itemId, entry.path).catch((error: unknown) => setSystemError(readIpcErrorMessage(error, `${entry.name} could not be opened.`)));
   };
   const opensInApp = resolveWorkspaceFileViewKind(entry.path) === "external";
   const subtitle = [entry.threadTitle, new Date(entry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }), entry.path].join(" · ");

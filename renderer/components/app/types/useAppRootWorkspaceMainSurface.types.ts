@@ -21,14 +21,10 @@ export type UseAppRootWorkspaceMainSurfaceArgs = {
   openWorkspaceNote: (projectId: string, pathName: string) => Promise<void>;
   openFileEditor: (pathName: string, options?: OpenWorkspaceFileEditorOptions) => Promise<void>;
   workspaceFilesRootPath: string | null;
-  uiCommands: {
-    setFocusedAiChatTabId: (tabId: string | null) => void;
-  };
 };
 
 export type UseAppRootWorkspaceMainSurfaceResult = {
   resetWorkspaceMainSurface: (options?: ResetWorkspaceMainSurfaceOptions) => void;
-  focusWorkspaceAiChatTab: (projectId: string, tabId: string) => void;
   handleWorkspaceQuickSearchPick: (
     pick: import("@/components/app/types/titlebarWorkspaceSearch.types").WorkspaceQuickSearchPick
   ) => void;

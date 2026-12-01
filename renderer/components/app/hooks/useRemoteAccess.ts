@@ -3,6 +3,7 @@ import { remoteAccessClient } from "@/components/app/clients/remoteAccessClient"
 import type { RemoteAccessControls } from "@/components/app/types/remoteAccess.types";
 import type { RemoteAccessViewRequest } from "@shared/ipc/types/remoteAccessGateway.types";
 import type { RemoteAccessView, RemoteAuditEntry } from "@shared/types/remote-access/remoteAccess.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useRemoteAccess(): RemoteAccessControls {
   const [view, setView] = useState<RemoteAccessView | null>(null);
@@ -23,7 +24,7 @@ export function useRemoteAccess(): RemoteAccessControls {
         setActivity(entries); setActivityError(null);
       }
     } catch (cause) {
-      if (mounted.current && version === activityRevision.current) setActivityError(cause instanceof Error ? cause.message : "Could not load remote activity.");
+      if (mounted.current && version === activityRevision.current) setActivityError(readIpcErrorMessage(cause, "Could not load remote activity."));
     }
   }, []);
 
@@ -36,7 +37,7 @@ export function useRemoteAccess(): RemoteAccessControls {
       if (mounted.current && revision.current === version) setView(next);
       return true;
     } catch (cause) {
-      if (mounted.current) setError(cause instanceof Error ? cause.message : "Could not update remote access.");
+      if (mounted.current) setError(readIpcErrorMessage(cause, "Could not update remote access."));
       return false;
     } finally {
       busy.current = false;
@@ -54,7 +55,7 @@ export function useRemoteAccess(): RemoteAccessControls {
     void remoteAccessClient.request({ kind: "view" }).then((next) => {
       if (active && revision.current === version) setView(next);
     }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : "Could not load remote access.");
+      if (active) setError(readIpcErrorMessage(cause, "Could not load remote access."));
     });
     void refreshActivity();
     return () => { active = false; mounted.current = false; unsubscribe(); };

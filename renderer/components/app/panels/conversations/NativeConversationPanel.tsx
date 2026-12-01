@@ -82,7 +82,7 @@ export function NativeConversationPanel() {
   const header = view?.header;
   const transcript = useTranscriptFollow(view?.items);
   const onLinkClick = useThreadLinks(header?.conversation.workspace.path ?? workspace.workspace.path);
-  const insights = useThreadInsights({ header, items: view?.items ?? [], workspace, hasOlderHistory: !!view?.nextBefore, forge: ports.threadForge });
+  const insights = useThreadInsights({ header, items: view?.items ?? NO_ITEMS, workspace, hasOlderHistory: !!view?.nextBefore, forge: ports.threadForge, visible: ports.visible });
   const providerLabel = header ? nativeProviderLabel(ports.state.providers, header.conversation.provider) : null;
   const pins = useMessagePins({ conversation: header?.conversation ?? null, items: view?.items ?? NO_ITEMS, execute, scrollRef: transcript.ref,
     hasOlderHistory: !!view?.nextBefore, loadOlder: older, onNavigate: transcript.pauseFollowing });
@@ -244,7 +244,7 @@ export function NativeConversationPanel() {
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1"><NativeProviderPicker key={`${workspace.id}:${workspace.workspace.checkoutId}:${threadProviderKey}:${botModelRevert}`} state={ports.state} workspace={workspace} client={client}
             allowChange={canChangeModel} startEditing={botModelRevert > 0}
-            initial={botModelRevert && botModelSeed ? botModelSeed : document.provider} locked={threadProvider} onBinding={setBinding} onCapabilities={setCapabilities} /></div>
+            initial={botModelRevert && botModelSeed ? botModelSeed : document.provider} inheritedBinding={ports.inheritedBinding} locked={threadProvider} onBinding={setBinding} onCapabilities={setCapabilities} /></div>
           <ThreadContextUsage header={header ?? null} capabilities={capabilities} ready={!busy && !pending && !settled} compact={ports.compact} client={client} />
           <VoiceInputButton voice={voice} className="rounded-md" />
           {stopTurn && !endTurn && !showStop && <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-md"

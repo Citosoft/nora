@@ -25,6 +25,13 @@ export function acpToolCategory(kind: ToolCall["kind"]): NonNullable<ToolDetails
   }
 }
 
+/** True when a tool call explicitly declares itself a long-running daemon not expected to finish within the turn. */
+export function isAcpDaemonTool(update: ToolCall | ToolCallUpdate): boolean {
+  const input = update.rawInput;
+  if (typeof input !== "object" || input === null) return false;
+  return ("IsDaemon" in input && input.IsDaemon === true) || ("isDaemon" in input && input.isDaemon === true);
+}
+
 export function acpToolState(status: ToolCall["status"]): ToolState {
   switch (status) {
     case "completed": return "completed";

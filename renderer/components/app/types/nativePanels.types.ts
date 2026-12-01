@@ -116,6 +116,8 @@ export interface NativeConversationPorts {
   threadBackdrop: ThreadBackdropSettings | null;
   /** Null outside the session center; the setup panel then offers no Settings link. */
   providerSetup: ProviderSetupPorts | null;
+  /** The previous thread's provider binding in this workspace, inherited by new drafts until the user chooses otherwise. */
+  inheritedBinding: ProviderBinding | null;
 }
 export interface NativeProviderPickerProps {
   allowChange?: boolean;
@@ -125,6 +127,8 @@ export interface NativeProviderPickerProps {
   locked: ProviderBinding | null;
   /** A bot seed may omit the permission policy, which then resolves to the runtime's first policy. */
   initial: ProviderBindingSeed | null;
+  /** Previous workspace thread's binding, inherited by drafts when `initial` is null until the user chooses otherwise. */
+  inheritedBinding?: ProviderBinding | null;
   onBinding(binding: ProviderBinding | null, origin: BindingOrigin): void;
   onCapabilities?(capabilities: ProviderCapabilities | null): void;
   /** Opens already changing an existing thread's model to `initial`, e.g. back to its bot's saved model. */

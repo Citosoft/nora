@@ -4,6 +4,9 @@ import type {
   ArchiveExternalHarnessThreadPayload,
   AppSettings,
   AppState,
+  ChooseCloneParentDirectoryResult,
+  CloneGitHubWorkspacePayload,
+  CloneGitHubWorkspaceResult,
   CommitChangesPayload,
   CreateProjectWorkspacePayload,
   CreateProjectWorkspaceResult,
@@ -13,6 +16,8 @@ import type {
   ImportBrowserImagePayload,
   ListAiModelsPayload,
   ListAiModelsResult,
+  ListGitHubRepositoriesPayload,
+  ListGitHubRepositoriesResult,
   NoraDetectableContextBundleSummary,
   SetWorkspaceUpstreamPayload,
   SelectChangesCheckoutPayload,
@@ -41,6 +46,11 @@ interface RegisterWorkspaceIpcDeps {
   validateMoveWorkspaceFilePayload: (payload: { projectId: string; fromPath: string; toPath: string }) => void;
   validateWriteWorkspaceFilePayload: (payload: WriteWorkspaceFilePayload) => void;
   createProjectWorkspace: (payload: CreateProjectWorkspacePayload) => Promise<CreateProjectWorkspaceResult>;
+  getDefaultCloneParentDirectory: () => string;
+  chooseCloneParentDirectory: (defaultPath?: string) => Promise<ChooseCloneParentDirectoryResult>;
+  listGitHubRepositories: (payload: ListGitHubRepositoriesPayload) => Promise<ListGitHubRepositoriesResult>;
+  cloneGitHubWorkspace: (payload: CloneGitHubWorkspacePayload) => Promise<CloneGitHubWorkspaceResult>;
+  cancelCloneGitHubWorkspace: () => Promise<void>;
 }
 
 export function registerWorkspaceIpc({
@@ -51,7 +61,12 @@ export function registerWorkspaceIpc({
   importBrowserImageToWorkspace,
   validateMoveWorkspaceFilePayload,
   validateWriteWorkspaceFilePayload,
-  createProjectWorkspace
+  createProjectWorkspace,
+  getDefaultCloneParentDirectory,
+  chooseCloneParentDirectory,
+  listGitHubRepositories,
+  cloneGitHubWorkspace,
+  cancelCloneGitHubWorkspace
 }: RegisterWorkspaceIpcDeps): void {
   ipcMain.handle("app:get-snapshot", () => compactStateForRenderer(services.snapshot.getSnapshot()));
   ipcMain.handle("app:get-agent-terminal-buffer", (_event, agentId: string) =>
@@ -76,6 +91,17 @@ export function registerWorkspaceIpc({
   ipcMain.handle("app:create-project-workspace", (_event, payload: CreateProjectWorkspacePayload) =>
     createProjectWorkspace(payload)
   );
+  ipcMain.handle("app:get-default-clone-parent-directory", () => getDefaultCloneParentDirectory());
+  ipcMain.handle("app:choose-clone-parent-directory", (_event, defaultPath?: string) =>
+    chooseCloneParentDirectory(defaultPath)
+  );
+  ipcMain.handle("app:list-github-repositories", (_event, payload: ListGitHubRepositoriesPayload) =>
+    listGitHubRepositories(payload)
+  );
+  ipcMain.handle("app:clone-github-workspace", (_event, payload: CloneGitHubWorkspacePayload) =>
+    cloneGitHubWorkspace(payload)
+  );
+  ipcMain.handle("app:cancel-clone-github-workspace", () => cancelCloneGitHubWorkspace());
   ipcMain.handle(
     "app:archive-external-harness-thread",
     (_event, payload: ArchiveExternalHarnessThreadPayload): Promise<void> =>

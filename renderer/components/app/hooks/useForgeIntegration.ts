@@ -1,17 +1,23 @@
 import { noraIntegrationClient } from "@/components/app/clients/noraIntegrationClient";
-import { normalizeForgeCreatePullRequestError } from "@/components/app/logic/appUtils";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { getChangesCheckoutBranch } from "@/components/app/logic/changesCheckoutOptions";
+import { readWorkspaceScopedValue } from "@/components/app/logic/workspaceScopedValue";
 import type { UseForgeIntegrationArgs, UseForgeIntegrationResult } from "@/components/app/types/appHooks.types";
 import type {
   ForgeAddCommentPayload,
   ForgeBranchPullRequestStatus,
   ForgeOverview,
+  ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemDetail,
   ForgeWorkItemKind
 } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createEmptyForgeOverview } from "@shared/forgeOverview";
+
+/** IPC-level failure (main never answered); provider failures arrive inside the overview itself. */
+const FORGE_OVERVIEW_LOAD_ERROR = "Couldn't load repository activity. Try again later.";
 
 export function useForgeIntegration({
   githubToken,
@@ -29,7 +35,9 @@ export function useForgeIntegration({
   setIsCreatePullRequestDialogOpen
 }: UseForgeIntegrationArgs): UseForgeIntegrationResult {
   const snapshot = useCanonicalAppSnapshot();
-  const [forgeOverview, setForgeOverview] = useState<ForgeOverview | null>(null);
+  const activeProjectId = snapshot?.project?.id ?? null;
+  const [forgeOverviewEntry, setForgeOverviewEntry] = useState<{ scopeKey: string; value: ForgeOverview } | null>(null);
+  const forgeOverview = readWorkspaceScopedValue(forgeOverviewEntry, activeProjectId);
   const [forgeBranchPullRequestStatus, setForgeBranchPullRequestStatus] = useState<ForgeBranchPullRequestStatus | null>(null);
   const [isLoadingForgeOverview, setIsLoadingForgeOverview] = useState(false);
   const [forgeWorkItemDetail, setForgeWorkItemDetail] = useState<ForgeWorkItemDetail | null>(null);
@@ -51,10 +59,32 @@ export function useForgeIntegration({
     forgeWorkItemRepoOverrideRef.current = next;
   }, []);
 
+  const requestOptions = useMemo<ForgeRequestOptions>(
+    () => ({ githubToken, gitlabToken, gitlabHost }),
+    [githubToken, gitlabToken, gitlabHost]
+  );
+
+  /** Options for work-item calls, targeting the repo the open item came from (e.g. a GitLab MR from another project). */
+  const readWorkItemRequestOptions = useCallback((repoOverride = forgeWorkItemRepoOverrideRef.current): ForgeRequestOptions => ({
+    ...requestOptions,
+    forgeRepoHostOverride: repoOverride?.host ?? null,
+    forgeRepoFullNameOverride: repoOverride?.fullName ?? null
+  }), [requestOptions]);
+
+  /** Never rejects: an IPC failure becomes an overview carrying a user-facing error. */
+  const loadForgeOverview = useCallback((projectId: string): Promise<ForgeOverview> =>
+    noraIntegrationClient.getForgeOverview(projectId, requestOptions)
+      .catch(() => createEmptyForgeOverview({ errorMessage: FORGE_OVERVIEW_LOAD_ERROR })), [requestOptions]);
+
+  const reloadForgeOverview = useCallback(async (projectId: string): Promise<void> => {
+    const nextOverview = await loadForgeOverview(projectId);
+    setForgeOverviewEntry({ scopeKey: projectId, value: nextOverview });
+  }, [loadForgeOverview]);
+
   useEffect(() => {
     const projectId = snapshot?.project?.id ?? null;
     if (!projectId) {
-      setForgeOverview(null);
+      setForgeOverviewEntry(null);
       setForgeBranchPullRequestStatus(null);
       setIsLoadingForgeOverview(false);
       setForgeWorkItemDetail(null);
@@ -66,32 +96,11 @@ export function useForgeIntegration({
 
     let mounted = true;
     setIsLoadingForgeOverview(true);
-    noraIntegrationClient.getForgeOverview(projectId, {
-      githubToken,
-      gitlabToken,
-      gitlabHost
-    }).then((nextOverview) => {
+    void loadForgeOverview(projectId).then((nextOverview) => {
       if (!mounted) {
         return;
       }
-      setForgeOverview(nextOverview);
-      setIsLoadingForgeOverview(false);
-      setForgeWorkItemDetail(null);
-      setForgeWorkItemRepoOverrideValue(null);
-      setForgeWorkItemDetailErrorMessage(null);
-    }).catch((error: unknown) => {
-      if (!mounted) {
-        return;
-      }
-      setForgeOverview({
-        repo: null,
-        pullRequests: [],
-        issues: [],
-        workflowRuns: [],
-        gitlabUserMergeRequests: [],
-        gitlabUserMergeRequestsErrorMessage: null,
-        errorMessage: error instanceof Error ? error.message : "Unable to load forge data."
-      });
+      setForgeOverviewEntry({ scopeKey: projectId, value: nextOverview });
       setIsLoadingForgeOverview(false);
       setForgeWorkItemDetail(null);
       setForgeWorkItemRepoOverrideValue(null);
@@ -101,55 +110,33 @@ export function useForgeIntegration({
     return () => {
       mounted = false;
     };
-  }, [snapshot?.project?.id, githubToken, gitlabToken, gitlabHost, setForgeWorkItemRepoOverrideValue]);
+  }, [snapshot?.project?.id, loadForgeOverview, setForgeWorkItemRepoOverrideValue]);
 
   useEffect(() => {
     const projectId = snapshot?.project?.id ?? null;
     const branch = activeBranch.trim();
     if (!projectId || !branch || forgeOverview?.repo?.provider !== "github") {
-      console.info("[forge-pr-debug][renderer] skipping branch status fetch", {
-        projectId,
-        branch,
-        provider: forgeOverview?.repo?.provider ?? null
-      });
       setForgeBranchPullRequestStatus(null);
       return;
     }
 
     let mounted = true;
-    console.info("[forge-pr-debug][renderer] requesting branch status", {
-      projectId,
-      branch
-    });
-    noraIntegrationClient.getForgeBranchPullRequestStatus(projectId, branch, {
-      githubToken,
-      gitlabToken,
-      gitlabHost
-    }).then((nextStatus) => {
+    noraIntegrationClient.getForgeBranchPullRequestStatus(projectId, branch, requestOptions).then((nextStatus) => {
       if (!mounted) {
         return;
       }
-      console.info("[forge-pr-debug][renderer] received branch status", {
-        projectId,
-        branch,
-        nextStatus
-      });
       setForgeBranchPullRequestStatus(nextStatus);
     }).catch(() => {
       if (!mounted) {
         return;
       }
-      console.info("[forge-pr-debug][renderer] branch status request failed", {
-        projectId,
-        branch
-      });
       setForgeBranchPullRequestStatus(null);
     });
 
     return () => {
       mounted = false;
     };
-  }, [snapshot?.project?.id, activeBranch, forgeOverview, githubToken, gitlabToken, gitlabHost]);
+  }, [snapshot?.project?.id, activeBranch, forgeOverview, requestOptions]);
 
   const connectForgeAccount = useCallback(async (provider: "github" | "gitlab" | "vercel"): Promise<void> => {
     const providerLabel = provider === "github" ? "GitHub" : provider === "gitlab" ? "GitLab" : "Vercel";
@@ -177,29 +164,12 @@ export function useForgeIntegration({
     if (!snapshot?.project) {
       return;
     }
+    const projectId = snapshot.project.id;
     setForgeWorkItemDetail(null);
     setForgeWorkItemDetailErrorMessage(null);
     setIsLoadingForgeOverview(true);
-    void noraIntegrationClient.getForgeOverview(snapshot.project.id, {
-      githubToken,
-      gitlabToken,
-      gitlabHost
-    }).then((nextOverview) => {
-      setForgeOverview(nextOverview);
-      setIsLoadingForgeOverview(false);
-    }).catch((error: unknown) => {
-      setForgeOverview({
-        repo: null,
-        pullRequests: [],
-        issues: [],
-        workflowRuns: [],
-        gitlabUserMergeRequests: [],
-        gitlabUserMergeRequestsErrorMessage: null,
-        errorMessage: error instanceof Error ? error.message : "Unable to load forge data."
-      });
-      setIsLoadingForgeOverview(false);
-    });
-  }, [snapshot?.project, githubToken, gitlabToken, gitlabHost]);
+    void reloadForgeOverview(projectId).then(() => setIsLoadingForgeOverview(false));
+  }, [snapshot?.project, reloadForgeOverview]);
 
   const loadForgeWorkItemDetail = useCallback(async (
     kind: ForgeWorkItemKind,
@@ -215,20 +185,19 @@ export function useForgeIntegration({
     setIsLoadingForgeWorkItemDetail(true);
     setForgeWorkItemDetailErrorMessage(null);
     try {
-      const nextDetail = await noraIntegrationClient.getForgeWorkItemDetail(snapshot.project.id, kind, number, {
-        githubToken,
-        gitlabToken,
-        gitlabHost,
-        forgeRepoHostOverride: nextRepoOverride?.host ?? null,
-        forgeRepoFullNameOverride: nextRepoOverride?.fullName ?? null
-      });
+      const nextDetail = await noraIntegrationClient.getForgeWorkItemDetail(
+        snapshot.project.id,
+        kind,
+        number,
+        readWorkItemRequestOptions(nextRepoOverride)
+      );
       setForgeWorkItemDetail(nextDetail);
     } catch (error: unknown) {
-      setForgeWorkItemDetailErrorMessage(error instanceof Error ? error.message : "Unable to load item details.");
+      setForgeWorkItemDetailErrorMessage(readIpcErrorMessage(error, "Unable to load item details."));
     } finally {
       setIsLoadingForgeWorkItemDetail(false);
     }
-  }, [snapshot?.project, githubToken, gitlabToken, gitlabHost, setForgeWorkItemRepoOverrideValue]);
+  }, [snapshot?.project, readWorkItemRequestOptions, setForgeWorkItemRepoOverrideValue]);
 
   const performForgeWorkItemAction = useCallback(async (action: ForgeWorkItemAction): Promise<void> => {
     if (!snapshot?.project || !forgeWorkItemDetail) {
@@ -243,28 +212,16 @@ export function useForgeIntegration({
         forgeWorkItemDetail.kind,
         forgeWorkItemDetail.item.number,
         action,
-        {
-          githubToken,
-          gitlabToken,
-          gitlabHost,
-          forgeRepoHostOverride: forgeWorkItemRepoOverrideRef.current?.host ?? null,
-          forgeRepoFullNameOverride: forgeWorkItemRepoOverrideRef.current?.fullName ?? null
-        }
+        readWorkItemRequestOptions()
       );
       setForgeWorkItemDetail(nextDetail);
-
-      const nextOverview = await noraIntegrationClient.getForgeOverview(snapshot.project.id, {
-        githubToken,
-        gitlabToken,
-        gitlabHost
-      });
-      setForgeOverview(nextOverview);
+      await reloadForgeOverview(snapshot.project.id);
     } catch (error: unknown) {
-      setForgeWorkItemDetailErrorMessage(error instanceof Error ? error.message : "Unable to update item.");
+      setForgeWorkItemDetailErrorMessage(readIpcErrorMessage(error, "Unable to update item."));
     } finally {
       setIsPerformingForgeWorkItemAction(false);
     }
-  }, [snapshot?.project, forgeWorkItemDetail, githubToken, gitlabToken, gitlabHost]);
+  }, [snapshot?.project, forgeWorkItemDetail, readWorkItemRequestOptions, reloadForgeOverview]);
 
   const addForgeWorkItemComment = useCallback(async (payload: ForgeAddCommentPayload): Promise<void> => {
     if (!snapshot?.project || !forgeWorkItemDetail) {
@@ -279,28 +236,16 @@ export function useForgeIntegration({
         forgeWorkItemDetail.kind,
         forgeWorkItemDetail.item.number,
         payload,
-        {
-          githubToken,
-          gitlabToken,
-          gitlabHost,
-          forgeRepoHostOverride: forgeWorkItemRepoOverrideRef.current?.host ?? null,
-          forgeRepoFullNameOverride: forgeWorkItemRepoOverrideRef.current?.fullName ?? null
-        }
+        readWorkItemRequestOptions()
       );
       setForgeWorkItemDetail(nextDetail);
-
-      const nextOverview = await noraIntegrationClient.getForgeOverview(snapshot.project.id, {
-        githubToken,
-        gitlabToken,
-        gitlabHost
-      });
-      setForgeOverview(nextOverview);
+      await reloadForgeOverview(snapshot.project.id);
     } catch (error: unknown) {
-      setForgeWorkItemDetailErrorMessage(error instanceof Error ? error.message : "Unable to add comment.");
+      setForgeWorkItemDetailErrorMessage(readIpcErrorMessage(error, "Unable to add comment."));
     } finally {
       setIsPostingForgeWorkItemComment(false);
     }
-  }, [snapshot?.project, forgeWorkItemDetail, githubToken, gitlabToken, gitlabHost]);
+  }, [snapshot?.project, forgeWorkItemDetail, readWorkItemRequestOptions, reloadForgeOverview]);
 
   const handleCreateForgePullRequest = useCallback(async (payload: { title: string; body: string; sourceBranch: string; baseBranch: string }): Promise<void> => {
     if (!snapshot?.project) {
@@ -310,13 +255,9 @@ export function useForgeIntegration({
     const statusId = statusBar.beginStatus("Creating pull request", true);
     let detail = null;
     try {
-      detail = await noraIntegrationClient.createForgePullRequest(snapshot.project.id, payload, {
-        githubToken,
-        gitlabToken,
-        gitlabHost
-      });
+      detail = await noraIntegrationClient.createForgePullRequest(snapshot.project.id, payload, requestOptions);
     } catch (error: unknown) {
-      throw new Error(normalizeForgeCreatePullRequestError(error));
+      throw new Error(readIpcErrorMessage(error, "Unable to create pull request."));
     } finally {
       statusBar.endStatus(statusId);
     }
@@ -330,28 +271,8 @@ export function useForgeIntegration({
     setForgeWorkItemDetail(detail);
     setForgeWorkItemRepoOverrideValue(null);
     setForgeWorkItemDetailErrorMessage(null);
-
-    try {
-      const nextOverview = await noraIntegrationClient.getForgeOverview(snapshot.project.id, {
-        githubToken,
-        gitlabToken,
-        gitlabHost
-      });
-      setForgeOverview(nextOverview);
-    } catch (error: unknown) {
-      setForgeOverview((current) =>
-        current ?? {
-          repo: null,
-          pullRequests: [],
-          issues: [],
-          workflowRuns: [],
-          gitlabUserMergeRequests: [],
-          gitlabUserMergeRequestsErrorMessage: null,
-          errorMessage: error instanceof Error ? error.message : "Unable to refresh forge data."
-        }
-      );
-    }
-  }, [snapshot?.project, statusBar, githubToken, gitlabToken, gitlabHost, setIsCreatePullRequestDialogOpen, setActiveChangesPanelTab, setForgeWorkItemRepoOverrideValue]);
+    await reloadForgeOverview(snapshot.project.id);
+  }, [snapshot?.project, statusBar, requestOptions, reloadForgeOverview, setIsCreatePullRequestDialogOpen, setActiveChangesPanelTab, setForgeWorkItemRepoOverrideValue]);
 
   return {
     forgeOverview,

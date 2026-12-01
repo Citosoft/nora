@@ -6,6 +6,7 @@ import type {
   ReleaseAssetDownloadResult
 } from "@shared/appTypes";
 import { useCallback, useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Drives the "download latest release" picker: list assets, choose one, download with progress. */
 export function useReleaseAssetDownload(): ReleaseAssetDownloadState {
@@ -36,7 +37,7 @@ export function useReleaseAssetDownload(): ReleaseAssetDownloadState {
     }).catch((error: unknown) => {
       setResult({
         kind: "error",
-        message: error instanceof Error ? error.message : "Unable to fetch release assets."
+        message: readIpcErrorMessage(error, "Unable to fetch release assets.")
       });
     }).finally(() => {
       setIsLoading(false);
@@ -61,7 +62,7 @@ export function useReleaseAssetDownload(): ReleaseAssetDownloadState {
     }).then(setDownloadResult).catch((error: unknown) => {
       setDownloadResult({
         kind: "error",
-        message: error instanceof Error ? error.message : "Unable to download release asset."
+        message: readIpcErrorMessage(error, "Unable to download release asset.")
       });
     }).finally(() => {
       setIsDownloading(false);

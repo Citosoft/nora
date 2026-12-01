@@ -3,6 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import type { ChatCloseThreadDialogProps } from "@/components/app/types/chatPanels.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Confirms closing a chat's branch or task tab, which settles its thread; a refusal (for example queued messages) is shown here. */
 export function ChatCloseThreadDialog({ thread, onCancel, onConfirm }: ChatCloseThreadDialogProps) {
@@ -13,7 +14,7 @@ export function ChatCloseThreadDialog({ thread, onCancel, onConfirm }: ChatClose
   const confirm = (): void => {
     if (!thread) return;
     setClosing(true); setError(null);
-    void onConfirm(thread.id).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : `This ${kind} could not be closed.`))
+    void onConfirm(thread.id).catch((cause: unknown) => setError(readIpcErrorMessage(cause, `This ${kind} could not be closed.`)))
       .finally(() => setClosing(false));
   };
   return <Dialog open={!!thread} onOpenChange={(open) => { if (!open && !closing) onCancel(); }}>

@@ -6,6 +6,7 @@ import type { WorkspaceTaskBoard } from "@shared/appTypes";
 import { createDefaultWorkspaceTaskBoard } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useEffect, useRef, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useWorkspaceTaskBoards() {
   const snapshot = useCanonicalAppSnapshot();
@@ -59,7 +60,7 @@ export function useWorkspaceTaskBoards() {
           return {
             projectId,
             board: createDefaultWorkspaceTaskBoard(),
-            errorMessage: error instanceof Error ? error.message : "Unable to load project task board."
+            errorMessage: readIpcErrorMessage(error, "Unable to load project task board.")
           };
         }
       })
@@ -120,7 +121,7 @@ export function useWorkspaceTaskBoards() {
         [projectId]: {
           board: previousState.board,
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to save project task board."
+          errorMessage: readIpcErrorMessage(error, "Unable to save project task board.")
         }
       }));
       throw error;

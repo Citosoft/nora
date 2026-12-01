@@ -1,4 +1,3 @@
-import { buildAiChatModelsSignedInAssemblySlice } from "@/components/app/features/ai-chat/logic/buildAiChatModelsSignedInAssemblySlice";
 import { buildForgeSignedInAssemblySlice } from "@/components/app/features/forge/logic/buildForgeSignedInAssemblySlice";
 import { buildForgeWorkItemMutatorsSlice } from "@/components/app/features/forge/logic/buildForgeWorkItemMutatorsSlice";
 import { buildVercelSignedInAssemblySlice } from "@/components/app/features/vercel/logic/buildVercelSignedInAssemblySlice";
@@ -20,7 +19,6 @@ export const assembleSignedInShellAssemblyFromAppRootWiring = (
   gitBranches: w.gitBranches,
   sessionSurface: buildWorkspaceSessionSurfaceSignedInSlice(w.sessionSurfaceSliceInput),
   centerTabs: buildWorkspaceCenterTabsSignedInSlice(w.centerTabsSliceInput),
-  aiModels: buildAiChatModelsSignedInAssemblySlice(w.aiModelsSliceInput),
   modalExtras: w.modalExtras,
   workspaceSidebarRest: w.workspaceSidebarRest,
   changesFileHandlers: w.changesFileHandlers,

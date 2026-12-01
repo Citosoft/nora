@@ -1,6 +1,7 @@
 import type {
   ForgeAddCommentPayload,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -9,6 +10,7 @@ import type {
   ForgeWorkItemDetail,
   ForgeWorkItemKind,
   ForgeWorkItemSummary,
+  ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail
 } from "@shared/appTypes";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../types/forgeRemote.types";
@@ -64,6 +66,14 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
     return getAdapterForRepo(repo).fetchWorkflowRunDetailForRepo(repo, runId, options);
   }
 
+  async function fetchForgeWorkflowJobLogForRepo(
+    repo: ForgeRepoSummary,
+    jobId: string,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkflowJobLog> {
+    return getAdapterForRepo(repo).fetchWorkflowJobLogForRepo(repo, jobId, options);
+  }
+
   async function performForgeWorkItemActionForRepo(
     repo: ForgeRepoSummary,
     kind: ForgeWorkItemKind,
@@ -93,14 +103,24 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
     return getAdapterForRepo(repo).createPullRequestForRepo(repo, sourceBranch, payload, options);
   }
 
+  async function createForgeIssueForRepo(
+    repo: ForgeRepoSummary,
+    payload: ForgeCreateIssuePayload,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkItemDetail> {
+    return getAdapterForRepo(repo).createIssueForRepo(repo, payload, options);
+  }
+
   return {
     fetchForgeOverviewForRepo,
     fetchGitlabUserMergeRequests,
     fetchForgeBranchPullRequestStatusForRepo,
     fetchForgeWorkItemDetail,
     fetchForgeWorkflowRunDetailForRepo,
+    fetchForgeWorkflowJobLogForRepo,
     performForgeWorkItemActionForRepo,
     addForgeWorkItemCommentForRepo,
-    createForgePullRequestForRepo
+    createForgePullRequestForRepo,
+    createForgeIssueForRepo
   };
 }

@@ -732,7 +732,7 @@
   html,
   body,
   #app {
-    @apply m-0 min-h-screen;
+    @apply m-0 h-full overflow-hidden;
   }
 
   body {
@@ -746,6 +746,13 @@
 
 @layer components {
   .thread-conversation { container-type: inline-size; }
+
+  /* The floating file toolbar sits top-right, below a table's sticky headings, and drops beneath Monaco's find box while it is open. */
+  .file-viewer-toolbar { top: 0.75rem; transition: top 200ms linear; }
+  .file-viewer-toolbar[data-clearance="sticky-header"] { top: 2.75rem; }
+  .file-viewer:has(.find-widget.visible) .file-viewer-toolbar { top: 3rem; }
+  .file-viewer:has(.find-widget.visible.replaceToggled) .file-viewer-toolbar { top: 5rem; }
+  @media (prefers-reduced-motion: reduce) { .file-viewer-toolbar { transition: none; } }
 
   @container (min-width: 800px) {
     /* Lifted above the transcript, a later positioned sibling that would otherwise paint over it and take its clicks. */

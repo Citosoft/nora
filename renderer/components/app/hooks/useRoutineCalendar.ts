@@ -3,8 +3,7 @@ import { botRoutineClient } from "@/components/app/clients/botRoutineClient";
 import type { BotRoutineRequest } from "@shared/ipc/types/botRoutineGateway.types";
 import type { RoutineCalendar } from "@shared/types/bots/routines.types";
 import type { RoutineCalendarSpan, RoutineCalendarState } from "@/components/app/types/routineCalendar.types";
-
-const message = (cause: unknown, fallback: string): string => cause instanceof Error ? cause.message : fallback;
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Every bot's routines and runs in the visible range; it reloads when the range moves and whenever any routine or run changes. */
 export function useRoutineCalendar(span: Pick<RoutineCalendarSpan, "from" | "to">): RoutineCalendarState {
@@ -18,7 +17,7 @@ export function useRoutineCalendar(span: Pick<RoutineCalendarSpan, "from" | "to"
     const load = (): void => {
       void botRoutineClient.calendar({ from, to })
         .then((next) => { if (current) { setCalendar(next); setError(null); } })
-        .catch((cause: unknown) => { if (current) setError(message(cause, "The routine calendar could not be loaded.")); })
+        .catch((cause: unknown) => { if (current) setError(readIpcErrorMessage(cause, "The routine calendar could not be loaded.")); })
         .finally(() => { if (current) setLoading(false); });
     };
     setLoading(true); load();
@@ -29,7 +28,7 @@ export function useRoutineCalendar(span: Pick<RoutineCalendarSpan, "from" | "to"
   const act = useCallback(async (request: BotRoutineRequest): Promise<void> => {
     setBusy(true); setError(null);
     try { await botRoutineClient.request(request); }
-    catch (cause) { setError(message(cause, "The routine could not be updated.")); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The routine could not be updated.")); }
     finally { setBusy(false); }
   }, []);
   return { calendar, loading, error, busy,

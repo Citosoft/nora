@@ -29,7 +29,9 @@ export function createBotOperations(options: NoraToolOperationOptions): NoraBotO
         name: input.name, role: input.role ?? "", instructions: input.instructions ?? "",
         binding: await resolveBotBinding(input, { kind: thread.kind, instanceId: thread.instanceId, model: thread.model, reasoning: thread.reasoning, permissionPolicy: null },
           conversation.workspace, options),
-        avatar: withAvatarParts({ seed: randomInt(AVATAR_SEED_LIMIT) }, input), scope, revision: 1
+        avatar: withAvatarParts({ seed: randomInt(AVATAR_SEED_LIMIT) }, input),
+        ...(input.connectorIds?.length ? { connectorIds: [...input.connectorIds] } : {}),
+        scope, revision: 1
       };
       await options.saveBot(bot, null);
       return bot;
@@ -41,6 +43,7 @@ export function createBotOperations(options: NoraToolOperationOptions): NoraBotO
       const bot: BotDefinition = { ...existing,
         ...(input.name !== undefined ? { name: input.name } : {}), ...(input.role !== undefined ? { role: input.role } : {}),
         ...(input.instructions !== undefined ? { instructions: input.instructions } : {}),
+        ...(input.connectorIds !== undefined ? { connectorIds: [...input.connectorIds] } : {}),
         binding: await resolveBotBinding(input, existing.binding, conversation.workspace, options),
         avatar: withAvatarParts(existing.avatar, input) };
       await options.saveBot(bot, existing.scope);

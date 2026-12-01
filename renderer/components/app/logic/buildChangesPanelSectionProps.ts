@@ -24,6 +24,9 @@ export const buildChangesPanelSectionProps = (
       actionLoading: false,
       commentLoading: false,
       onRefresh: d.refreshForgeOverview,
+      onReconnect: (provider) => {
+        void d.connectForgeAccount(provider);
+      },
       onOpenUrl: (url) => {
         void noraSystemClient.openExternalUrl(url);
       },

@@ -1,11 +1,7 @@
 import type {
   AccentColor,
-  AiChatMessage,
-  AiChatReasoningLevel,
-  AiChatTabState,
   BrowserTabState,
   ForgeViewerTabState,
-  StoredAiChatTabsState,
   StoredBrowserTabsState,
   StoredFileEditorTabState,
   StoredForgeViewerTabsState,
@@ -20,7 +16,6 @@ import type {
   UiFontId
 } from "@/components/app/types";
 import { DEFAULT_UI_FONT_ID, isUiFontId } from "@/components/app/logic/appUiFonts";
-import { isAiChatReasoningLevel } from "@/components/app/types";
 import { clampRounded } from "@shared/math";
 import { DEFAULT_COLOR_THEME_ID, isColorThemeId } from "@shared/appearance/colorThemes";
 import { DEFAULT_ACCENT_COLOR, isAccentColor } from "@shared/appearance/accentColors";
@@ -46,7 +41,6 @@ const VERCEL_ACCOUNT_LABEL_STORAGE_KEY = "nora-vercel-account-label";
 const VERCEL_WORKSPACE_LINKS_STORAGE_KEY = "nora-vercel-workspace-links";
 const WORKSPACE_SPLIT_VIEW_SELECTIONS_STORAGE_KEY = "nora-workspace-split-view-selections";
 const BROWSER_TABS_STORAGE_KEY = "nora-browser-tabs";
-const AI_CHAT_TABS_STORAGE_KEY = "nora-ai-chat-tabs";
 const FORGE_VIEWER_TABS_STORAGE_KEY = "nora-forge-viewer-tabs";
 const WORKSPACE_CONTENT_STORAGE_KEY = "nora-workspace-content";
 const ONBOARDING_COMPLETED_STORAGE_KEY = "nora-onboarding-completed";
@@ -159,59 +153,6 @@ function normalizeStoredFileEditorTab(value: unknown): StoredFileEditorTabState 
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeAiChatMessage(value: unknown): AiChatMessage | null {
-  if (!isPlainRecord(value)) {
-    return null;
-  }
-  if (typeof value.id !== "string" || !value.id.trim()) {
-    return null;
-  }
-  if (typeof value.role !== "string" || !value.role.trim()) {
-    return null;
-  }
-  if (!Array.isArray(value.parts)) {
-    return null;
-  }
-  return value as unknown as AiChatMessage;
-}
-
-function parseStoredReasoningLevel(raw: unknown): AiChatReasoningLevel {
-  if (typeof raw !== "string") {
-    return "off";
-  }
-  if (raw === "standard") {
-    return "off";
-  }
-  if (raw === "thinking") {
-    return "medium";
-  }
-  if (isAiChatReasoningLevel(raw)) {
-    return raw;
-  }
-  return "off";
-}
-
-function normalizeStoredAiChatTab(value: unknown): AiChatTabState | null {
-  if (!isPlainRecord(value)) {
-    return null;
-  }
-  if (typeof value.id !== "string" || !value.id.trim() || typeof value.projectId !== "string" || !value.projectId.trim()) {
-    return null;
-  }
-  const title = typeof value.title === "string" && value.title.trim() ? value.title.trim() : "AI Chat";
-  const messages = Array.isArray(value.messages)
-    ? value.messages.map((entry) => normalizeAiChatMessage(entry)).filter((m): m is AiChatMessage => m !== null)
-    : [];
-  const reasoningMode = parseStoredReasoningLevel(value.reasoningMode);
-  return {
-    id: value.id.trim(),
-    projectId: value.projectId.trim(),
-    title,
-    messages,
-    reasoningMode
-  };
 }
 
 function normalizeStoredForgeViewerTab(value: unknown): ForgeViewerTabState | null {
@@ -436,30 +377,6 @@ export function readStoredBrowserTabsState(): StoredBrowserTabsState {
   }
 }
 
-export function readStoredAiChatTabsState(): StoredAiChatTabsState {
-  try {
-    const raw = window.localStorage.getItem(AI_CHAT_TABS_STORAGE_KEY);
-    if (!raw) {
-      return { tabs: [], focusedTabId: null };
-    }
-
-    const parsed = JSON.parse(raw) as {
-      tabs?: unknown[];
-      focusedTabId?: unknown;
-    };
-    const tabs = Array.isArray(parsed.tabs)
-      ? parsed.tabs.map((entry) => normalizeStoredAiChatTab(entry)).filter((tab): tab is AiChatTabState => tab !== null)
-      : [];
-    const focusedTabId =
-      typeof parsed.focusedTabId === "string" && tabs.some((tab) => tab.id === parsed.focusedTabId)
-        ? parsed.focusedTabId
-        : null;
-    return { tabs, focusedTabId };
-  } catch {
-    return { tabs: [], focusedTabId: null };
-  }
-}
-
 export function readStoredForgeViewerTabsState(): StoredForgeViewerTabsState {
   try {
     const raw = window.localStorage.getItem(FORGE_VIEWER_TABS_STORAGE_KEY);
@@ -656,10 +573,6 @@ export function writeStoredBrowserTabsState(state: StoredBrowserTabsState): void
   window.localStorage.setItem(BROWSER_TABS_STORAGE_KEY, JSON.stringify(state));
 }
 
-export function writeStoredAiChatTabsState(state: StoredAiChatTabsState): void {
-  window.localStorage.setItem(AI_CHAT_TABS_STORAGE_KEY, JSON.stringify(state));
-}
-
 export function writeStoredForgeViewerTabsState(state: StoredForgeViewerTabsState): void {
   window.localStorage.setItem(FORGE_VIEWER_TABS_STORAGE_KEY, JSON.stringify(state));
 }
@@ -684,6 +597,22 @@ export function writeStoredForceMacTitleBarPreview(enabled: boolean): void {
   }
 
   window.localStorage.removeItem(FORCE_MAC_TITLE_BAR_PREVIEW_STORAGE_KEY);
+}
+
+const CLONE_PARENT_DIRECTORY_STORAGE_KEY = "nora.cloneParentDirectory.v1";
+
+export function readStoredCloneParentDirectory(): string {
+  return window.localStorage.getItem(CLONE_PARENT_DIRECTORY_STORAGE_KEY)?.trim() ?? "";
+}
+
+export function writeStoredCloneParentDirectory(directory: string): void {
+  const trimmed = directory.trim();
+  if (trimmed) {
+    window.localStorage.setItem(CLONE_PARENT_DIRECTORY_STORAGE_KEY, trimmed);
+    return;
+  }
+
+  window.localStorage.removeItem(CLONE_PARENT_DIRECTORY_STORAGE_KEY);
 }
 
 export function writeStoredStartupDependenciesDismissed(dismissed: boolean): void {

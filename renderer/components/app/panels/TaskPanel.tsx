@@ -1,15 +1,21 @@
+import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useWindowKeybinding } from "@/components/app/hooks/useKeybindings";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useActiveTaskThreads } from "@/components/app/hooks/useActiveTaskThreads";
 import { taskThreadKey } from "@/components/app/logic/taskThreads";
+import { TaskDueDateField } from "@/components/app/tasks/TaskDueDateField";
+import { TaskSourceBadge } from "@/components/app/tasks/TaskSourceBadge";
 import { TaskThreadIndicator } from "@/components/app/tasks/TaskThreadIndicator";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAppMonacoTheme } from "@/components/app/hooks/useAppMonacoTheme";
+import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import Editor from "@monaco-editor/react";
 import { CheckCircle2, CopyPlus, Eye, FileText, LoaderCircle, PencilLine, RotateCcw, Save, Sparkles, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { parseTaskDocument, updateTaskDocument } from "@shared/tasks/taskSource";
 
 export function TaskPanel() {
   const { taskPanelProps } = useAppMainCenterContent();
@@ -31,7 +37,6 @@ export function TaskPanel() {
     isLoading,
     isSaving,
     errorMessage,
-    resolvedTheme,
     onChange,
     onSave,
     onRevert,
@@ -41,8 +46,21 @@ export function TaskPanel() {
   } = taskPanelProps;
   const activeThread = useActiveTaskThreads().get(taskThreadKey(projectId, path)) ?? null;
   const [mode, setMode] = useState<"preview" | "edit">("preview");
+  const registerAppMonacoTheme = useAppMonacoTheme(true);
   const isDirty = content !== savedContent;
   const isBusy = isCreating || isLoading || isSaving;
+  // The preview shows the body only; the source frontmatter is rendered as a badge in the header instead.
+  const taskDocument = useMemo(() => parseTaskDocument(content), [content]);
+  const [dueDateError, setDueDateError] = useState<string | null>(null);
+  // Edits the frontmatter in the editor buffer, so the change shows as unsaved and is saved like any other edit.
+  const changeDueDate = (dueDate: string | null): void => {
+    try {
+      onChange(updateTaskDocument(content, { dueDate }));
+      setDueDateError(null);
+    } catch (error: unknown) {
+      setDueDateError(error instanceof Error ? error.message : "The due date could not be set.");
+    }
+  };
 
   useEffect(() => {
     setMode(completed ? "preview" : "edit");
@@ -81,6 +99,9 @@ export function TaskPanel() {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge variant="outline">{projectName}</Badge>
               {boardSectionTitle ? <Badge variant="outline">{boardSectionTitle}</Badge> : null}
+              {taskDocument.source ? <TaskSourceBadge source={taskDocument.source} variant="link" /> : null}
+              <TaskDueDateField dueDate={taskDocument.dueDate} disabled={isBusy} onChange={changeDueDate} />
+              {dueDateError ? <span role="alert" className="text-[11px] text-destructive">{dueDateError}</span> : null}
               {updatedAt ? (
                 <span className="text-[10px] text-muted-foreground">
                   Updated {new Date(updatedAt).toLocaleString()}
@@ -103,7 +124,7 @@ export function TaskPanel() {
                   <RotateCcw className="size-3.5" />
                   Revert
                 </Button>
-                <Button variant="default" size="sm" onClick={onSave} disabled={isBusy || !isDirty}>
+                <Button variant="default" size="sm" tooltip={<KeybindingTooltip label="Save" commandId="save-document" />} onClick={onSave} disabled={isBusy || !isDirty}>
                   {isCreating || isSaving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                   Save
                 </Button>
@@ -185,7 +206,7 @@ export function TaskPanel() {
                   ) : null}
                   <div className="space-y-4">
                     <MarkdownRenderer>
-                      {content}
+                      {taskDocument.body}
                     </MarkdownRenderer>
                   </div>
                 </div>
@@ -204,7 +225,8 @@ export function TaskPanel() {
                   path={path}
                   language="markdown"
                   value={content}
-                  theme={resolvedTheme === "dark" ? "vs-dark" : "vs"}
+                  theme={APP_MONACO_THEME}
+                  beforeMount={registerAppMonacoTheme}
                   onChange={(value) => onChange(value ?? "")}
                   options={{
                     automaticLayout: true,

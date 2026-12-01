@@ -17,6 +17,7 @@ import { createRemoteAccessBridge } from "./preload/createRemoteAccessBridge";
 import { createKeybindingsBridge } from "./preload/createKeybindingsBridge";
 import { createIslandBridge } from "./preload/createIslandBridge";
 import { createAppImportBridge } from "./preload/createAppImportBridge";
+import { createTaskImportBridge } from "./preload/createTaskImportBridge";
 
 import { createAppBridge } from "./preload/createAppBridge";
 import { createIntegrationBridge } from "./preload/createIntegrationBridge";
@@ -43,6 +44,7 @@ const noraApi: NoraBridge = {
   keybindings: createKeybindingsBridge(),
   island: createIslandBridge(),
   appImport: createAppImportBridge(),
+  taskImports: createTaskImportBridge(),
   ...createAppBridge(),
   ...createWorkspaceBridge(),
   ...createSessionBridge(),

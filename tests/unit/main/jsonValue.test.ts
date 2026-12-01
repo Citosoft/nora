@@ -1,4 +1,4 @@
-import { getBoolean, getJsonArray, getJsonObject, getNumber, getString, isJsonObject } from "@main/jsonValue";
+import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, isJsonObject } from "@main/jsonValue";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -28,4 +28,10 @@ test("primitive getters return typed values or null", () => {
 
   assert.equal(getBoolean(true), true);
   assert.equal(getBoolean("true"), null);
+});
+
+test("getJsonObjectArray keeps only object entries and tolerates non-arrays", () => {
+  assert.deepEqual(getJsonObjectArray([{ id: 1 }, null, "x", [1], { id: 2 }]), [{ id: 1 }, { id: 2 }]);
+  assert.deepEqual(getJsonObjectArray({ id: 1 }), []);
+  assert.deepEqual(getJsonObjectArray(undefined), []);
 });

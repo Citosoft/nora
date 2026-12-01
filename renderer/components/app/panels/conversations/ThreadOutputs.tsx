@@ -3,6 +3,7 @@ import { Shapes } from "lucide-react";
 import { WorkspaceFileIcon } from "@/lib/WorkspaceFileIcon";
 import { outputKindLabel } from "@/components/app/constants/outputKinds";
 import type { ThreadOutput, ThreadOutputsProps } from "@/components/app/types/threadOutputs.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 function outputDetail(output: ThreadOutput): string {
   return output.source === "tool" && output.description ? `Generated · ${output.description}` : `${outputKindLabel(output.kind)} · ${output.path}`;
@@ -13,7 +14,7 @@ export function ThreadOutputs({ outputs, partial, onOpen }: ThreadOutputsProps) 
   const [error, setError] = useState<string | null>(null);
   const open = (output: ThreadOutput): void => {
     setError(null);
-    onOpen(output).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : `${output.name} could not be opened.`));
+    onOpen(output).catch((reason: unknown) => setError(readIpcErrorMessage(reason, `${output.name} could not be opened.`)));
   };
   return <div className="space-y-2 border-t border-border/50 pt-3">
     <p className="flex items-center gap-1.5 font-medium"><Shapes className="size-3.5" aria-hidden="true" />Outputs

@@ -1,9 +1,10 @@
+import { memo } from "react";
 import { patchLineCounts, sumPatchLineCounts } from "@shared/conversations/diff";
 import type { NativeFileChangesProps } from "@/components/app/types/nativeDiff.types";
 import { DiffCounts } from "./DiffCounts";
 import { NativeDiff } from "./NativeDiff";
 
-export function NativeFileChanges({ item }: NativeFileChangesProps) {
+export const NativeFileChanges = memo(function NativeFileChanges({ item }: NativeFileChangesProps) {
   const patches = item.paths.map((path) => item.patches?.[path]);
   const partial = patches.some((patch) => patchLineCounts(patch) === null);
   return <details className="rounded-lg border bg-card/50 p-3 text-sm" aria-label="Reported file changes">
@@ -19,4 +20,4 @@ export function NativeFileChanges({ item }: NativeFileChangesProps) {
       </details>;
     })}</div>
   </details>;
-}
+});

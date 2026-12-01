@@ -40,6 +40,7 @@ export const assembleSignedInChangesPanelSectionBuild = (
     addForgeWorkItemComment: forge.addForgeWorkItemComment,
     appSettingsAi: core.appSettings.ai,
     captureError: core.captureError,
+    connectForgeAccount: forge.connectForgeAccount,
     forgeBranchPullRequestStatus: forge.forgeBranchPullRequestStatus,
     forgeOverview: forge.forgeOverview,
     forgeWorkItemDetail: forge.forgeWorkItemDetail,

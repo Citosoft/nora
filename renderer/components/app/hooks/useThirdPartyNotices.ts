@@ -1,5 +1,6 @@
 import type { ThirdPartyNoticesState } from "@/components/app/types/aboutDialog.types";
 import { useCallback, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Lazily loads the bundled third-party notices the first time they are shown. */
 export function useThirdPartyNotices(): ThirdPartyNoticesState {
@@ -22,7 +23,7 @@ export function useThirdPartyNotices(): ThirdPartyNoticesState {
       }
       setContent(await response.text());
     }).catch((loadError: unknown) => {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load third-party notices.");
+      setError(readIpcErrorMessage(loadError, "Failed to load third-party notices."));
     }).finally(() => {
       setIsLoading(false);
     });

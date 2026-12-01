@@ -11,6 +11,7 @@ export type UseAppRootWorkspaceChromeResult = UseAppUiLayoutStateResult & {
   isCreatingLocalTerminal: boolean;
   localTerminalState: LocalTerminalState | null;
   localTerminalDockFocusVersion: number;
+  ensureLocalTerminalOpen: () => Promise<void>;
   focusLocalTerminalDock: () => Promise<void>;
   setLocalTerminalState: Dispatch<SetStateAction<LocalTerminalState | null>>;
 };

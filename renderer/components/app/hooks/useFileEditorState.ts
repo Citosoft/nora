@@ -6,6 +6,7 @@ import type { OpenWorkspaceFileEditorOptions } from "@/components/app/types/work
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { resolveWorkspaceFileViewKind } from "@shared/workspaceFileViewKind";
 import { useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useFileEditorState({
   safely,
@@ -124,7 +125,7 @@ export function useFileEditorState({
         });
       }
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Unable to open file.";
+      const message = readIpcErrorMessage(error, "Unable to open file.");
       upsertFileEditorTab({
         ...baseTab,
         isLoading: false,
@@ -195,7 +196,7 @@ export function useFileEditorState({
         path: activeTab.path
       });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Unable to save file.";
+      const message = readIpcErrorMessage(error, "Unable to save file.");
       setFileEditorState((current) =>
         current
           ? {

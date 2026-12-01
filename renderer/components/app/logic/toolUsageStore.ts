@@ -1,4 +1,5 @@
 import type { ToolUsageEntry, ToolUsageSnapshot, ToolUsageStore, ToolUsageStoreDeps } from "@/components/app/types/toolUsage.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const EMPTY_ENTRY: ToolUsageEntry = { info: null, loading: false, error: null, loadedAt: null };
 
@@ -23,7 +24,7 @@ export function createToolUsageStore({ fetchUsage, now, maxAgeMs }: ToolUsageSto
       const work = Promise.resolve().then(() => fetchUsage(toolId)).then(
         (info) => { update(toolId, { info, error: null, loading: false, loadedAt: now() }); },
         (cause: unknown) => {
-          update(toolId, { error: cause instanceof Error ? cause.message : "Unable to load usage.", loading: false, loadedAt: now() });
+          update(toolId, { error: readIpcErrorMessage(cause, "Unable to load usage."), loading: false, loadedAt: now() });
         }
       ).finally(() => { pending.delete(toolId); });
       pending.set(toolId, work);

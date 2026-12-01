@@ -8,6 +8,7 @@ import {
 import type { ForgeReviewCommentSelection } from "@/components/app/types/forgeReviewHandoff.types";
 import type { ForgeOverview, ForgeWorkItemDetail, ForgeWorkItemSummary } from "@shared/appTypes";
 import { useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useLoopRunReviewFeedback(projectId: string | null, enabled: boolean) {
   const [overview, setOverview] = useState<ForgeOverview | null>(null);
@@ -52,7 +53,7 @@ export function useLoopRunReviewFeedback(projectId: string | null, enabled: bool
     }).catch((error: unknown) => {
       if (cancelled) return;
       setOverview(null);
-      setOverviewErrorMessage(error instanceof Error ? error.message : "Unable to load pull or merge requests.");
+      setOverviewErrorMessage(readIpcErrorMessage(error, "Unable to load pull or merge requests."));
     }).finally(() => {
       if (!cancelled) setIsLoadingOverview(false);
     });
@@ -96,7 +97,7 @@ export function useLoopRunReviewFeedback(projectId: string | null, enabled: bool
       if (cancelled) return;
       setDetail(null);
       setSelectedCommentIds([]);
-      setDetailErrorMessage(error instanceof Error ? error.message : "Unable to load review comments.");
+      setDetailErrorMessage(readIpcErrorMessage(error, "Unable to load review comments."));
     }).finally(() => {
       if (!cancelled) setIsLoadingDetail(false);
     });

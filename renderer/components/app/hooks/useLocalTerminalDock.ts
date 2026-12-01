@@ -13,6 +13,7 @@ export function useLocalTerminalDock({
   isCreatingLocalTerminal: boolean;
   localTerminalState: LocalTerminalState | null;
   localTerminalDockFocusVersion: number;
+  ensureLocalTerminalOpen: () => Promise<void>;
   focusLocalTerminalDock: () => Promise<void>;
   setLocalTerminalState: Dispatch<SetStateAction<LocalTerminalState | null>>;
 } {
@@ -64,6 +65,7 @@ export function useLocalTerminalDock({
     isCreatingLocalTerminal,
     localTerminalState,
     localTerminalDockFocusVersion,
+    ensureLocalTerminalOpen: openLocalTerminalDock,
     focusLocalTerminalDock,
     setLocalTerminalState
   };

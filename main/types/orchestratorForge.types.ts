@@ -4,12 +4,14 @@ import type {
   ForgeAddCommentPayload,
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
   ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemDetail,
+  ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail,
   ForgeWorkItemKind,
   ForgeWorkItemSummary,
@@ -46,6 +48,11 @@ export interface ForgeHelperDeps {
     runId: number,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkflowRunDetail>;
+  fetchForgeWorkflowJobLogForRepo: (
+    repo: ForgeRepoSummary,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkflowJobLog>;
   addForgeWorkItemCommentForRepo: (
     repo: ForgeRepoSummary,
     kind: ForgeWorkItemKind,
@@ -57,6 +64,11 @@ export interface ForgeHelperDeps {
     repo: ForgeRepoSummary,
     sourceBranch: string,
     payload: ForgeCreatePullRequestPayload,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkItemDetail>;
+  createForgeIssueForRepo: (
+    repo: ForgeRepoSummary,
+    payload: ForgeCreateIssuePayload,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
   performForgeWorkItemActionForRepo: (
@@ -102,6 +114,11 @@ export interface ForgeHelpers {
     runId: number,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkflowRunDetail>;
+  getForgeWorkflowJobLog: (
+    projectId: string,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkflowJobLog>;
   addForgeWorkItemComment: (
     projectId: string,
     kind: ForgeWorkItemKind,
@@ -112,6 +129,11 @@ export interface ForgeHelpers {
   createForgePullRequest: (
     projectId: string,
     payload: ForgeCreatePullRequestPayload,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkItemDetail>;
+  createForgeIssue: (
+    projectId: string,
+    payload: ForgeCreateIssuePayload,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
   performForgeWorkItemAction: (

@@ -2,7 +2,6 @@ import type { CreateTaskDialogProps } from "@/components/app/types/taskCreation.
 import type { AppUiCommands } from "@/components/app/hooks/useAppUiCommands";
 import type { AppView, UiState, WorkspaceTasksState } from "@/components/app/types";
 import type {
-  AgentSession,
   AppSettings,
   AppState,
   BrowserCookieProfileSummary,
@@ -24,7 +23,6 @@ export type AppModalDialogsBuildDeps = {
   uiState: UiState;
   snapshot: AppState;
   workspaceTasks: WorkspaceTasksState;
-  agentPendingDestroy: AgentSession | null;
   safely: (action: () => Promise<AppState>) => Promise<AppState | null>;
   setUiState: Dispatch<SetStateAction<UiState>>;
   uiCommands: Pick<
@@ -33,8 +31,6 @@ export type AppModalDialogsBuildDeps = {
     | "setAboutDialogOpen"
     | "setAddWorkspaceDialogOpen"
     | "setCreateTerminalDialogOpen"
-    | "setDestroyAgentDialogOpen"
-    | "setDestroyAgentId"
     | "setKeyboardShortcutsDialogOpen"
     | "setResourceMonitorDialogOpen"
     | "setRemoteWorkspaceDialogOpen"

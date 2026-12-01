@@ -50,6 +50,9 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
         isCollapsed: layout.isLocalTerminalDockCollapsed,
         isCreating: layout.isCreatingLocalTerminal,
         focusVersion: layout.localTerminalDockFocusVersion,
+        onEnsureOpen: () => {
+          void layout.ensureLocalTerminalOpen();
+        },
         onHeightChange: layout.setLocalTerminalDockHeight,
         onToggleCollapsed: () => layout.setIsLocalTerminalDockCollapsed((current) => !current)
       },
@@ -87,6 +90,7 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
     layout.isWorkspaceSidebarCollapsed,
     layout.sidebarsSwapped,
     layout.localTerminalDockFocusVersion,
+    layout.ensureLocalTerminalOpen,
     layout.localTerminalDockHeight,
     layout.localTerminalState,
     layout.setIsLocalTerminalDockCollapsed,

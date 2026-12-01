@@ -3,6 +3,7 @@ import { newBranchIds, sendBranchMessage } from "@/components/app/logic/chatBran
 import { chatBranchClient } from "@/components/app/clients/chatBranchClient";
 import { canForceEndThread } from "@/components/app/logic/threadStopControl";
 import type { ChatThreadSend, ChatThreadSendInput } from "@/components/app/types/chatThreadDetail.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Sending to one of a chat's work threads (or starting a draft branch), with retry-safe identities, and stopping its turn. */
 export function useChatThreadSend({ client, target, chatId, composer, onComposerChange, onStarted, reload, active }: ChatThreadSendInput): ChatThreadSend {
@@ -20,7 +21,7 @@ export function useChatThreadSend({ client, target, chatId, composer, onComposer
       reload();
     } catch (cause) {
       // The same identities are kept, so Retry repeats this message rather than sending a second one.
-      setError(cause instanceof Error ? cause.message : "Delivery was not confirmed. Retry sends the same message.");
+      setError(readIpcErrorMessage(cause, "Delivery was not confirmed. Retry sends the same message."));
     } finally { setSending(false); }
   };
   const forceEnd = active ? canForceEndThread(active.state) : false;
@@ -28,7 +29,7 @@ export function useChatThreadSend({ client, target, chatId, composer, onComposer
     label: forceEnd ? "End turn" : "Stop",
     disabled: false,
     onStop: () => void client.execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "The reply could not be stopped."))
+      .catch((cause: unknown) => setError(readIpcErrorMessage(cause, "The reply could not be stopped.")))
   } : null;
   return { sending, error, send, stop };
 }

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toolStateLabel } from "@/components/app/logic/toolStateLabel";
@@ -34,7 +34,7 @@ function renderItem(item: Extract<NativeTimelineEntry, { kind: "item" }>["item"]
 }
 
 export const NativeTimeline = memo(function NativeTimeline({ items, runs = NO_RUNS, onLinkClick, connectors, mentions, resolveBot, onOpenThread, mcpApps, toolOutputs, onOpenOutput, pins, turnUndo }: NativeTimelineProps) {
-  const rows = buildNativeTimeline(items, runs);
+  const rows = useMemo(() => buildNativeTimeline(items, runs), [items, runs]);
   // Rows sit 20px apart, except an agent message that runs straight on from the previous one in its turn.
   return <div>{rows.map(({ key, entry, timing, activity, continued }, index) => <div key={key} className={cn("space-y-5", index > 0 && (rows[index - 1].continued ? "mt-2" : "mt-5"))}>
       {entry.kind === "tools" ? <NativeToolHistory items={entry.items} servers={connectors?.summary.status === "ready" ? connectors.summary.servers : undefined} />

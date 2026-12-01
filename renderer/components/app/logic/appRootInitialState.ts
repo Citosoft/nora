@@ -12,7 +12,6 @@ export const appRootInitialUiState: UiState = {
   showKeyboardShortcutsDialog: false,
   showResourceMonitorDialog: false,
   showWorkspaceSwitcherDialog: false,
-  destroyAgentId: null,
   removeMissingWorkspaceRoot: null,
   showResetWorkspacesDialog: false,
   workspaceTerminalPresetsProjectId: null,
@@ -20,8 +19,6 @@ export const appRootInitialUiState: UiState = {
   focusedBrowserTabId: null,
   forgeViewerTabs: [],
   focusedForgeViewerTabId: null,
-  aiChatTabs: [],
-  focusedAiChatTabId: null,
   installCommandDrafts: {}
 };
 

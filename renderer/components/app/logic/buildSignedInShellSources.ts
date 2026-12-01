@@ -1,6 +1,5 @@
 import type { UseWorkspaceContentControllerResult } from "@/components/app/types/appHooks.types";
 import type {
-  AppShellSignedInAiModelSources,
   AppShellSignedInAssemblySources,
   AppShellSignedInCenterTabsSources,
   AppShellSignedInChangesFileHandlersSources,
@@ -26,7 +25,6 @@ export function buildSignedInShellSources(input: {
   gitBranches: AppShellSignedInGitBranchSources;
   sessionSurface: AppShellSignedInSessionSurfaceSources;
   centerTabs: AppShellSignedInCenterTabsSources;
-  aiModels: AppShellSignedInAiModelSources;
   modalExtras: AppShellSignedInModalExtrasSources;
   workspaceSidebarRest: AppShellSignedInWorkspaceSidebarRestSources;
   changesFileHandlers: AppShellSignedInChangesFileHandlersSources;
@@ -42,7 +40,6 @@ export function buildSignedInShellSources(input: {
     gitBranches: buildSignedInGitBranchSources(input.gitBranches),
     sessionSurface: buildSignedInSessionSurfaceSources(input.sessionSurface),
     centerTabs: buildSignedInCenterTabsSources(input.centerTabs),
-    aiModels: buildSignedInAiModelSources(input.aiModels),
     modalExtras: buildSignedInModalExtrasSources(input.modalExtras),
     workspaceSidebarRest: buildSignedInWorkspaceSidebarRestSources(input.workspaceSidebarRest),
     changesFileHandlers: buildSignedInChangesFileHandlersSources(input.changesFileHandlers),
@@ -96,10 +93,6 @@ function buildSignedInCenterTabsSources(
   centerTabs: AppShellSignedInCenterTabsSources
 ): AppShellSignedInCenterTabsSources {
   return centerTabs;
-}
-
-function buildSignedInAiModelSources(aiModels: AppShellSignedInAiModelSources): AppShellSignedInAiModelSources {
-  return aiModels;
 }
 
 function buildSignedInModalExtrasSources(

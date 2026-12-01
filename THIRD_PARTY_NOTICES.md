@@ -2,7 +2,7 @@
 
 This product includes third-party open-source software.
 
-Generated: 2026-11-27T13:08:26.359Z
+Generated: 2026-11-30T14:30:18.863Z
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -10,7 +10,6 @@ Generated: 2026-11-27T13:08:26.359Z
 | @ai-sdk/anthropic | 3.0.81 | Apache-2.0 |
 | @ai-sdk/google | 3.0.80 | Apache-2.0 |
 | @ai-sdk/openai | 3.0.67 | Apache-2.0 |
-| @ai-sdk/react | 3.0.196 | Apache-2.0 |
 | @anthropic-ai/claude-agent-sdk | 0.3.306 | SEE LICENSE IN README.md |
 | @babel/runtime | 7.29.7 | MIT |
 | @clerk/clerk-js | 6.43.0 | MIT |
@@ -30,7 +29,6 @@ Generated: 2026-11-27T13:08:26.359Z
 | @modelcontextprotocol/sdk | 1.32.2 | MIT |
 | @monaco-editor/loader | 1.7.0 | MIT |
 | @monaco-editor/react | 4.7.0 | MIT |
-| @posthog/react | 1.9.1 | MIT |
 | @radix-ui/number | 1.1.3 | MIT |
 | @radix-ui/primitive | 1.1.3 | MIT |
 | @radix-ui/primitive | 1.2.0 | MIT |
@@ -102,7 +100,6 @@ Generated: 2026-11-27T13:08:26.359Z
 | detect-node-es | 1.1.0 | MIT |
 | devlop | 1.1.0 | MIT |
 | dom-helpers | 5.2.1 | MIT |
-| electron-store | 8.2.0 | MIT |
 | entities | 9.0.0 | BSD-2-Clause |
 | escape-string-regexp | 5.0.0 | MIT |
 | estree-util-is-identifier-name | 3.0.0 | MIT |
@@ -174,7 +171,6 @@ Generated: 2026-11-27T13:08:26.359Z
 | node-pty | 1.1.0 | MIT |
 | parse5 | 8.1.1 | MIT |
 | pkce-challenge | 5.0.1 | MIT |
-| posthog-js | 1.378.1 | SEE LICENSE IN LICENSE |
 | prop-types | 15.8.1 | MIT |
 | property-information | 7.2.0 | MIT |
 | qrcode-generator | 2.0.4 | MIT |
@@ -198,7 +194,6 @@ Generated: 2026-11-27T13:08:26.359Z
 | sharp | 0.34.5 | Apache-2.0 |
 | space-separated-tokens | 2.0.2 | MIT |
 | state-local | 1.0.7 | MIT |
-| strip-ansi | 6.0.1 | MIT |
 | style-to-js | 1.1.21 | MIT |
 | style-to-object | 1.0.14 | MIT |
 | tailwind-merge | 3.6.0 | MIT |

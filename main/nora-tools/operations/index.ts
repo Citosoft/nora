@@ -9,6 +9,7 @@ import { createSecretOperations } from "./secrets";
 import { createBotOperations } from "./bots";
 import { createRoutineOperations } from "./routines";
 import { createTaskOperations } from "./tasks";
+import { createTaskImportSourceOperations } from "./taskImportSources";
 import { createTerminalOperations } from "./terminals";
 import { createThreadOperations } from "./threads";
 import { createChatOperations } from "./chats";
@@ -42,6 +43,7 @@ export function createNoraToolOperations(options: NoraToolOperationOptions & Nor
     threads: createThreadOperations(options),
     chats: createChatOperations(options),
     tasks,
+    taskImportSources: createTaskImportSourceOperations(options),
     terminals: createTerminalOperations(options),
     routines: createRoutineOperations(options),
     workflows: createWorkflowOperations(options, tasks),

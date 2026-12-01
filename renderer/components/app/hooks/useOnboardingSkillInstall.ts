@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { OnboardingSkillInstallState } from "@/components/app/types/onboardingSkill.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useOnboardingSkillInstall(install: () => Promise<void>) {
   const [state, setState] = useState<OnboardingSkillInstallState>({ kind: "idle" });
@@ -12,7 +13,7 @@ export function useOnboardingSkillInstall(install: () => Promise<void>) {
       await install();
       setState({ kind: "idle" });
     } catch (error) {
-      setState({ kind: "error", message: error instanceof Error ? error.message : "Unable to install the Nora skill. Try again or install it later from Settings → Skills." });
+      setState({ kind: "error", message: readIpcErrorMessage(error, "Unable to install the Nora skill. Try again or install it later from Settings → Skills.") });
     } finally {
       pending.current = false;
     }

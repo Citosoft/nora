@@ -1,3 +1,4 @@
+import { memo, useMemo } from "react";
 import { Pin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
@@ -6,11 +7,12 @@ import type { NativeMessageProps } from "@/components/app/types/nativePanels.typ
 import { NativeMessageActions } from "./NativeMessageActions";
 import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";
 
-export function NativeMessage({ item, onLinkClick, mentions, pins, actions = "inline" }: NativeMessageProps) {
+export const NativeMessage = memo(function NativeMessage({ item, onLinkClick, mentions, pins, actions = "inline" }: NativeMessageProps) {
   const isUser = item.role === "user";
   // Actions appear once the text is final, so a streaming reply is never copied or pinned half-written.
   const showActions = item.complete || isUser;
   const pinned = !!pins?.isPinned(item.id);
+  const pin = useMemo(() => pins && item.complete ? { pinned, onToggle: () => pins.toggle(item.id) } : undefined, [pins, item.complete, item.id, pinned]);
   return <div data-message-id={item.id} data-history-output={!isUser ? item.text : undefined} data-history-prompt={isUser ? item.id : undefined} data-history-text={isUser ? item.text : undefined}
     className={cn("group/message relative flex flex-col gap-1", isUser && "items-end", MESSAGE_REVEAL_CLASS_NAME)}>
     {pinned && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Pin className="size-3" aria-hidden="true" />Pinned</p>}
@@ -20,6 +22,6 @@ export function NativeMessage({ item, onLinkClick, mentions, pins, actions = "in
       className={isUser ? "max-w-[85%] rounded-lg bg-muted px-4 py-3" : "native-prose"}>
       <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions}>{item.text}</MarkdownRenderer>
     </article>
-    {showActions && <NativeMessageActions item={item} placement={actions} pin={pins && item.complete ? { pinned, onToggle: () => pins.toggle(item.id) } : undefined} />}
+    {showActions && <NativeMessageActions item={item} placement={actions} pin={pin} />}
   </div>;
-}
+});

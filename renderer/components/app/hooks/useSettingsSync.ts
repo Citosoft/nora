@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { settingsSyncClient } from "@/components/app/clients/settingsSyncClient";
 import type { SettingsSyncState, SettingsSyncRequest } from "@shared/types/settings-sync/sync.types";
 import type { SettingsSyncController } from "@/components/app/types/settingsSync.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useSettingsSync(): SettingsSyncController {
   const [state, setState] = useState<SettingsSyncState>({ enabled: false, phase: "off", lastSyncedAt: null, message: null });
@@ -14,7 +15,7 @@ export function useSettingsSync(): SettingsSyncController {
   }, []);
   const request = (input: SettingsSyncRequest): void => {
     setError(null);
-    void settingsSyncClient.request(input).then(setState).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Settings could not sync."));
+    void settingsSyncClient.request(input).then(setState).catch((cause: unknown) => setError(readIpcErrorMessage(cause, "Settings could not sync.")));
   };
   return { state, error, setEnabled: (enabled) => request({ kind: "set-enabled", enabled }), sync: () => request({ kind: "sync" }) };
 }

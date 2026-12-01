@@ -5,7 +5,7 @@ import type {
   VercelRuntimeLogEntry,
   VercelRuntimeLogStreamRequest
 } from "@shared/appTypes";
-import { getBoolean, getJsonArray, getJsonObject, getNumber, getString, type JsonObject, type JsonValue } from "../jsonValue";
+import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, type JsonObject, type JsonValue } from "../jsonValue";
 import type { VercelTeamRecord } from "../types/internal.types";
 
 export function getVercelHeaders(token: string): Record<string, string> {
@@ -91,11 +91,8 @@ async function listVercelTeams(token: string, timeoutMs: number): Promise<Vercel
       timeoutMs
     );
     const payloadObject = getJsonObject(payload);
-    const batch = getJsonArray(payloadObject?.teams);
     teams.push(
-      ...batch
-        .map((team) => getJsonObject(team))
-        .filter((team): team is JsonObject => !!team)
+      ...getJsonObjectArray(payloadObject?.teams)
         .map((team) => ({
           id: getString(team.id) ?? "",
           slug: getString(team.slug),
@@ -312,9 +309,7 @@ function parseVercelLogPayload(responseText: string): JsonObject[] {
   try {
     const parsed: JsonValue | unknown = JSON.parse(trimmed);
     const parsedObject = getJsonObject(parsed);
-    return getJsonArray(parsedObject?.entries ?? parsed)
-      .map((entry) => getJsonObject(entry))
-      .filter((entry): entry is JsonObject => !!entry);
+    return getJsonObjectArray(parsedObject?.entries ?? parsed);
   } catch {
     return trimmed
       .split(/\r?\n/)

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { discardBuild } from "@/components/app/logic/apps/discardBuild";
 import type { AppBuildCleanupStore } from "@/components/app/types/appBuildCleanup.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useAppBuildCleanup(store: AppBuildCleanupStore) {
   const pending = useRef(false);
@@ -11,7 +12,7 @@ export function useAppBuildCleanup(store: AppBuildCleanupStore) {
     pending.current = true;
     setDiscarding(id); setError(null);
     try { await discardBuild(store, id); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The build could not be discarded."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The build could not be discarded.")); }
     finally { pending.current = false; setDiscarding(null); void store.refresh(); }
   }, [store]);
   return { discard, discarding, error };

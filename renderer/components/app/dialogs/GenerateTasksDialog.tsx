@@ -12,6 +12,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function GenerateTasksDialog({
   open,
@@ -142,7 +143,7 @@ export function GenerateTasksDialog({
                 specPath: selectedSpecPath || null
               })
                 .catch((cause: unknown) => {
-                  setError(cause instanceof Error ? cause.message : "Unable to start the planning thread.");
+                  setError(readIpcErrorMessage(cause, "Unable to start the planning thread."));
                 })
                 .finally(() => {
                   setIsSubmitting(false);

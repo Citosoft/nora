@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { availableWorkspaceTools, defaultWorkspaceToolPins, toggleWorkspaceToolPin, workspaceToolLabels, workspaceToolPins } from "@/components/app/logic/workspace-navigation/tools";
+import { availableWorkspaceTools, defaultWorkspaceToolPins, reorderWorkspaceToolPins, toggleWorkspaceToolPin, workspaceToolLabels, workspaceToolPins, wouldWorkspaceToolPinMoveChangeOrder } from "@/components/app/logic/workspace-navigation/tools";
 import { parseSidebarPreferences } from "@/components/app/logic/workspace-navigation/preferences";
-import { resolveWorkspaceToolRoute } from "@/components/app/logic/workspace-navigation/routes";
+import { filterWorkspaceDocuments, resolveWorkspaceDocumentKindForPath } from "@/components/app/logic/workspace-navigation/documents";
+import { resolveWorkspaceSidebarView, resolveWorkspaceToolRoute } from "@/components/app/logic/workspace-navigation/routes";
+import { filterBySearchText, formatBrowserTabHost, getSidebarSearchConfig } from "@/components/app/logic/workspace-navigation/toolSidebars";
 import { workspaceActivity } from "@/components/app/logic/workspace-navigation/activity";
 import type { ProjectSummary } from "@shared/appTypes";
 import type { WorkspaceToolId } from "@/components/app/types/workspaceNavigation.types";
@@ -38,6 +40,37 @@ test("pinning is reversible and preserves unavailable pins without mutating save
   assert.deepEqual(toggleWorkspaceToolPin(updated, "documents"), ["worktrees", "browser"]);
   assert.deepEqual(saved, ["worktrees", "documents"]);
   assert.deepEqual(toggleWorkspaceToolPin(NO_ROLE, "browser"), ["terminals", "documents", "library"]);
+});
+
+test("reordering tool pins moves items before or after targets, preserves unavailable pins, and ignores no-ops", () => {
+  const original = ["terminals", "merge-requests", "issues", "browser"] as const;
+  assert.deepEqual(reorderWorkspaceToolPins(original, "browser", "terminals", "before"), ["browser", "terminals", "merge-requests", "issues"]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "terminals", "browser", "after"), ["merge-requests", "issues", "browser", "terminals"]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "terminals", "issues", "before"), ["merge-requests", "terminals", "issues", "browser"]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "issues", "terminals", "after"), ["terminals", "issues", "merge-requests", "browser"]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "terminals", "merge-requests", "before"), [...original]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "merge-requests", "terminals", "after"), [...original]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "terminals", "terminals", "after"), [...original]);
+  assert.deepEqual(reorderWorkspaceToolPins(original, "tasks", "terminals", "before"), [...original]);
+  assert.deepEqual(original, ["terminals", "merge-requests", "issues", "browser"]);
+
+  // Preserves hidden git pins while reordering visible non-git pins.
+  const nonGitAvailable = availableWorkspaceTools(false);
+  const reordered = reorderWorkspaceToolPins(original, "browser", "terminals", "before");
+  assert.deepEqual(workspaceToolPins(nonGitAvailable, reordered, NO_ROLE), ["browser", "terminals"]);
+  assert.deepEqual(workspaceToolPins(availableWorkspaceTools(true), reordered, NO_ROLE), ["browser", "terminals", "merge-requests", "issues"]);
+
+  // No-op detection matches visible positions.
+  const visible = ["terminals", "browser", "documents"] as const;
+  assert.equal(wouldWorkspaceToolPinMoveChangeOrder(visible, "terminals", "terminals", "before"), false);
+  assert.equal(wouldWorkspaceToolPinMoveChangeOrder(visible, "terminals", "browser", "before"), false);
+  assert.equal(wouldWorkspaceToolPinMoveChangeOrder(visible, "browser", "terminals", "after"), false);
+  assert.equal(wouldWorkspaceToolPinMoveChangeOrder(visible, "terminals", "browser", "after"), true);
+  assert.equal(wouldWorkspaceToolPinMoveChangeOrder(visible, "documents", "terminals", "before"), true);
+
+  // Persisted reordered pins round-trip through preferences.
+  const saved = parseSidebarPreferences(JSON.stringify({ pinnedWorkspaceIds: [], toolPins: { a: reordered } }));
+  assert.deepEqual(saved.toolPins.a, reordered);
 });
 
 test("every available tool can be pinned and persisted independently per workspace", () => {
@@ -148,4 +181,53 @@ test("MR navigation and pins persist for repositories and stay unavailable for p
   assert.equal(saved.workspaceViews.a?.activeTool, "issues");
   assert.ok(availableWorkspaceTools(true).includes("issues"));
   assert.ok(!availableWorkspaceTools(false).includes("issues"));
+});
+
+test("active workspace tools switch the main sidebar view into that tool's mode for the active workspace only", () => {
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "documents" }, "a"), "documents");
+  assert.equal(resolveWorkspaceSidebarView("bots", { projectId: "a", tool: "terminals" }, "a"), "terminals");
+  assert.equal(resolveWorkspaceSidebarView("inbox", { projectId: "a", tool: "browser" }, "a"), "browser");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "merge-requests" }, "a"), "merge-requests");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "issues" }, "a"), "issues");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "worktrees" }, "a"), "worktrees");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "tasks" }, "a"), "tasks");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "workflows" }, "a"), "workflows");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "library" }, "a"), "library");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "documents" }, "b"), "threads");
+  assert.equal(resolveWorkspaceSidebarView("threads", { projectId: "a", tool: "terminals" }, null), "threads");
+  assert.equal(resolveWorkspaceSidebarView("apps", null, "a"), "apps");
+});
+
+test("tool sidebar search configuration, browser host formatting, and text filtering work across modes", () => {
+  assert.equal(getSidebarSearchConfig("terminals", "notes", null).placeholder, "Search terminals…");
+  assert.equal(getSidebarSearchConfig("browser", "notes", null).placeholder, "Search tabs…");
+  assert.equal(getSidebarSearchConfig("merge-requests", "notes", "github").placeholder, "Search pull requests…");
+  assert.equal(getSidebarSearchConfig("merge-requests", "notes", "gitlab").placeholder, "Search merge requests…");
+  assert.equal(getSidebarSearchConfig("issues", "notes", "github").placeholder, "Search issues…");
+  assert.equal(getSidebarSearchConfig("documents", "specs", null).placeholder, "Search specs…");
+  assert.equal(getSidebarSearchConfig("library", "notes", null).visible, false);
+  assert.equal(getSidebarSearchConfig("inbox", "notes", null).visible, false);
+
+  assert.equal(formatBrowserTabHost("about:blank"), "Blank tab");
+  assert.equal(formatBrowserTabHost("http://localhost:3000/"), "localhost:3000");
+  assert.equal(formatBrowserTabHost("https://example.com/docs/intro"), "example.com/docs/intro");
+  assert.equal(formatBrowserTabHost("not-a-url"), "not-a-url");
+
+  const rows = [{ name: "Dev server" }, { name: "Git shell" }];
+  assert.deepEqual(filterBySearchText(rows, "  ", (row) => row.name), rows);
+  assert.deepEqual(filterBySearchText(rows, "server", (row) => row.name), [rows[0]]);
+});
+
+test("workspace document path kind resolution and filtering match notes and specs", () => {
+  assert.equal(resolveWorkspaceDocumentKindForPath(".nora/notes/note-1.md"), "notes");
+  assert.equal(resolveWorkspaceDocumentKindForPath(".nora/specs/spec-1.md"), "specs");
+  assert.equal(resolveWorkspaceDocumentKindForPath("README.md"), null);
+
+  const docs = [
+    { path: ".nora/notes/a.md", title: "Release Checklist" },
+    { path: ".nora/notes/b.md", title: "Architecture Notes" }
+  ];
+  assert.deepEqual(filterWorkspaceDocuments(docs, "  "), docs);
+  assert.deepEqual(filterWorkspaceDocuments(docs, "release"), [docs[0]]);
+  assert.deepEqual(filterWorkspaceDocuments(docs, "SPEC"), []);
 });

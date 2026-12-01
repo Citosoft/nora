@@ -1,4 +1,5 @@
 import { workspaceTasksChangedChannel } from "@shared/workspaceTaskEvents";
+import type { CloneWorkspaceProgressPayload } from "@shared/appTypes";
 import type { WorkspaceBridge, WorkspaceLoadingProgressPayload } from "@shared/ipc/types/workspaceGateway.types";
 
 import { invokeIpc } from "./invokeIpc";
@@ -13,6 +14,13 @@ export function createWorkspaceBridge(): WorkspaceBridge {
     chooseProject: () => invokeIpc("app:choose-project"),
     chooseProjectAtPath: (defaultPath, title) => invokeIpc("app:choose-project-at-path", defaultPath, title),
     createProjectWorkspace: (payload) => invokeIpc("app:create-project-workspace", payload),
+    getDefaultCloneParentDirectory: () => invokeIpc("app:get-default-clone-parent-directory"),
+    chooseCloneParentDirectory: (defaultPath) => invokeIpc("app:choose-clone-parent-directory", defaultPath),
+    listGitHubRepositories: (payload) => invokeIpc("app:list-github-repositories", payload),
+    cloneGitHubWorkspace: (payload) => invokeIpc("app:clone-github-workspace", payload),
+    cancelCloneGitHubWorkspace: () => invokeIpc("app:cancel-clone-github-workspace"),
+    onCloneWorkspaceProgress: (listener) =>
+      subscribeToIpcEvent<CloneWorkspaceProgressPayload>("workspace:clone-progress", listener),
     openSshProject: (payload) => invokeIpc("app:open-ssh-project", payload),
     mountRemoteProject: (payload) => invokeIpc("app:mount-remote-project", payload),
     connectRemoteProject: (mountPoint, host) => invokeIpc("app:connect-remote-project", mountPoint, host),

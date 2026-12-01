@@ -1,3 +1,5 @@
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
+import { updateWorkspaceView } from "@/components/app/logic/workspace-navigation/viewState";
 import {
   buildWorkspaceQuickSearchRows,
   workspaceQuickSearchResults
@@ -170,7 +172,13 @@ export const TitleBarWorkspaceQuickSearch = ({
     }
   };
 
+  const { openTool, setPreferences } = useWorkspaceNavigation();
   const handleSelectRow = (row: WorkspaceQuickSearchRow): void => {
+    if (row.pick.kind === "task") {
+      const { projectId, path } = row.pick;
+      setPreferences((current) => updateWorkspaceView(current, projectId, { taskPath: path }));
+      openTool(projectId, "tasks");
+    }
     onPick(row.pick);
     handleOpenChange(false);
   };

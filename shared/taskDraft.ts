@@ -1,5 +1,7 @@
+import { parseTaskDocument } from "@shared/tasks/taskSource";
+
 export function deriveTaskTitle(content: string, fallbackTitle: string): string {
-  return content
+  return parseTaskDocument(content).body
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line.startsWith("# "))
@@ -25,8 +27,9 @@ export function createTaskDraft(title: string): string {
   ].join("\n");
 }
 
+/** A copy is a new task, so it drops the original's source frontmatter rather than claiming the same external item. */
 export function createDuplicatedTaskContent(title: string, sourceContent: string): string {
-  const trimmedSource = sourceContent.trim();
+  const trimmedSource = parseTaskDocument(sourceContent).body.trim();
   return trimmedSource.startsWith("# ")
     ? trimmedSource.replace(/^#\s+.*/m, `# ${title}`)
     : `# ${title}\n\n${trimmedSource}`;

@@ -77,7 +77,7 @@ test("getWorkspaceSessionTabs uses terminal currentWorkingDirectory for terminal
     terminals: [terminal]
   };
 
-  const tabs = getWorkspaceSessionTabs(workspace, [], [], [], [], [], null);
+  const tabs = getWorkspaceSessionTabs(workspace, [], [], [], [], null);
 
   assert.equal(tabs[0]?.name, "Terminal · repo");
 });

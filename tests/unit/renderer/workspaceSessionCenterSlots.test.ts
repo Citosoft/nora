@@ -3,7 +3,7 @@ import {
   resolveActiveWorkspaceSessionCenterSlotId
 } from "@/components/app/logic/workspaceSessionCenterSlots";
 import { getDiffWorkspaceSessionTabId } from "@/components/app/logic/workspaceSessionTabs";
-import type { AiChatTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
+import type { FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
 import type { ChangeEntry } from "@shared/appTypes";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -30,14 +30,6 @@ const sampleFileTab: FileEditorTab = {
   errorMessage: null
 };
 
-const sampleAiChat: AiChatTabState = {
-  id: "chat-1",
-  projectId: "p1",
-  title: "Chat",
-  messages: [],
-  reasoningMode: "off"
-};
-
 const sampleForgeTab: ForgeViewerTabState = {
   id: "forge-1",
   projectId: "p1",
@@ -55,14 +47,12 @@ test("buildWorkspaceSessionCenterSlots orders synthetic and keyed slots", () => 
     isFullDiffExpanded: false,
     selectedDiffChange: sampleChange,
     fileEditorTabCount: 1,
-    forgeViewerTabCount: 1,
-    projectScopedAiChatTabs: [sampleAiChat]
+    forgeViewerTabCount: 1
   });
   const kinds = slots.map((s) => s.kind);
   assert.ok(kinds.includes("diff-file"));
   assert.ok(kinds.includes("file-editor"));
   assert.ok(kinds.includes("forge"));
-  assert.ok(kinds.includes("ai-chat"));
   assert.equal(slots.find((s) => s.kind === "agent-terminal")?.id, "center:agent-terminal");
 });
 
@@ -73,8 +63,7 @@ test("resolveActiveWorkspaceSessionCenterSlotId prefers full diff over other sur
     isFullDiffExpanded: true,
     selectedDiffChange: sampleChange,
     activeFileEditorTab: sampleFileTab,
-    forgeViewerTab: sampleForgeTab,
-    aiChatTab: sampleAiChat,
+    forgeViewerTab: sampleForgeTab
   });
   assert.equal(id, getDiffWorkspaceSessionTabId("__all_changes__"));
 });
@@ -86,8 +75,7 @@ test("resolveActiveWorkspaceSessionCenterSlotId returns the thread surface witho
     isFullDiffExpanded: false,
     selectedDiffChange: null,
     activeFileEditorTab: null,
-    forgeViewerTab: null,
-    aiChatTab: null,
+    forgeViewerTab: null
   });
   assert.equal(id, "center:agent-terminal");
 });
@@ -99,8 +87,7 @@ test("resolveActiveWorkspaceSessionCenterSlotId returns file editor surface when
     isFullDiffExpanded: false,
     selectedDiffChange: null,
     activeFileEditorTab: sampleFileTab,
-    forgeViewerTab: null,
-    aiChatTab: null,
+    forgeViewerTab: null
   });
   assert.equal(id, "center:file-editor");
 });

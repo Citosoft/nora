@@ -21,6 +21,7 @@ import type { RemoteAccessBridge } from "./remoteAccessGateway.types";
 import type { KeybindingsBridge } from "./keybindingsGateway.types";
 import type { IslandAppBridge } from "@shared/types/island/island.types";
 import type { AppImportBridge } from "./appImportGateway.types";
+import type { TaskImportBridge } from "./taskImportGateway.types";
 
 export interface NoraBridge
   extends AppBridge,
@@ -46,4 +47,5 @@ export interface NoraBridge
   keybindings: KeybindingsBridge;
   island: IslandAppBridge;
   appImport: AppImportBridge;
+  taskImports: TaskImportBridge;
 }

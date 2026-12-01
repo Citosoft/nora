@@ -103,6 +103,34 @@ export interface ForgeWorkflowRunDetail {
   jobs: ForgeWorkflowRunJobDetail[];
 }
 
+/** How a log line should be presented; provider markers (e.g. GitHub `##[error]`) are stripped from `text`. */
+export type ForgeWorkflowLogLineKind = "output" | "command" | "group" | "error" | "warning" | "notice" | "debug";
+
+export interface ForgeWorkflowLogLine {
+  /** Line text with provider markers and timestamps removed; ANSI colour codes are kept for the renderer. */
+  text: string;
+  kind: ForgeWorkflowLogLineKind;
+}
+
+/** One step's slice of a job log: a GitHub Actions step, or a GitLab job log section. */
+export interface ForgeWorkflowLogSection {
+  id: string;
+  name: string;
+  /** GitHub step number this section belongs to; null for GitLab sections and unmatched output. */
+  stepNumber: number | null;
+  durationMs: number | null;
+  /** The section has started but not finished (GitLab sections without an end marker). */
+  open: boolean;
+  hasErrors: boolean;
+  lines: ForgeWorkflowLogLine[];
+  /** Lines dropped from the start of the section to keep transport and rendering bounded. */
+  omittedLineCount: number;
+}
+
+export type ForgeWorkflowJobLog =
+  | { state: "ready"; jobId: string; sections: ForgeWorkflowLogSection[] }
+  | { state: "unavailable"; jobId: string; message: string };
+
 export interface ForgeWorkItemDetail {
   kind: ForgeWorkItemKind;
   item: ForgeWorkItemSummary;
@@ -147,7 +175,10 @@ export interface ForgeOverview {
   workflowRuns: ForgeWorkflowRunSummary[];
   gitlabUserMergeRequests: ForgeWorkItemSummary[];
   gitlabUserMergeRequestsErrorMessage: string | null;
+  /** User-facing summary of why loading failed; never a raw provider payload. */
   errorMessage: string | null;
+  /** Provider whose account the user can reconnect to recover from `errorMessage`, when known. */
+  reconnectProvider: ForgeProvider | null;
 }
 
 export type GithubBranchPullRequestState = "no_pull_request" | "draft" | "open" | "closed" | "merged";
@@ -199,6 +230,12 @@ export interface ForgeCreatePullRequestPayload {
   draft?: boolean;
   /** Checkout to push from; must be the project's root or one of its Git worktrees. Defaults to the active checkout. */
   sourcePath?: string;
+}
+
+export interface ForgeCreateIssuePayload {
+  title: string;
+  body: string;
+  labels?: string[];
 }
 
 export interface VercelProjectLink {

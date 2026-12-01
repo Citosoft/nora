@@ -11,6 +11,7 @@ import { MemorySettings } from "./bots/MemorySettings";
 import { ThreadModelDefaultSetting } from "./ThreadModelDefaultSetting";
 import type { BotDefinition, BotScope } from "@shared/types/bots/bots.types";
 import type { BotEditorTarget } from "@/components/app/types/botEditor.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Global bots, plus the focused workspace's own bots and per-workspace visibility of inherited ones. */
 export function BotsSettingsSection() {
@@ -31,7 +32,7 @@ export function BotsSettingsSection() {
   const open = (target: BotEditorTarget | null, scope: BotScope): void => setEditor((current) => ({ key: (current?.key ?? 0) + 1, target, scope }));
   const run = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true); setError(null);
-    try { await action(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Bots could not be updated. Try again."); } finally { setBusy(false); }
+    try { await action(); } catch (cause) { setError(readIpcErrorMessage(cause, "Bots could not be updated. Try again.")); } finally { setBusy(false); }
   };
   const edit = (bot: BotDefinition): void => open({ bot }, bot.scope);
   return <div className="max-w-4xl space-y-8">

@@ -7,6 +7,7 @@ let buffer = "";
 let nextRequestId = 1000;
 const pendingClientRequests = new Map();
 let activePrompt = null;
+let loadCount = 0;
 
 function send(message) { process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`); }
 function reply(id, result) { send({ id, result }); }
@@ -32,6 +33,18 @@ async function prompt(id, params) {
   activePrompt = { id, sessionId };
   if (mode === "hold") return; // Answered by session/cancel.
   if (mode === "crash") { update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "partial" } }); setTimeout(() => process.exit(1), 20); return; }
+  if (mode === "bg-early-end" || mode === "bg-cancel") {
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "npm test", kind: "execute", status: "in_progress",
+      rawInput: { CommandLine: "npm test", WaitMsBeforeAsync: 10000 } });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Running tests..." } });
+    reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
+  }
+  if (mode === "bg-daemon") {
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "npm run dev", kind: "execute", status: "in_progress",
+      rawInput: { CommandLine: "npm run dev", IsDaemon: true } });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Dev server started." } });
+    reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
+  }
   update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Thinking" } });
   update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "List files", kind: "execute", status: "pending",
     rawInput: { command: "ls", apiToken: "secret-value" } });
@@ -63,10 +76,28 @@ function handle(message) {
   const { id, method, params } = message;
   switch (method) {
     case "initialize":
-      return reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: false, sessionCapabilities: { close: {} } },
+      return reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: mode.startsWith("bg-"), sessionCapabilities: { close: {} } },
         authMethods: [{ id: "browser", name: "Sign in with browser" }], agentInfo: { name: "fixture", title: "Fixture Agent", version: "1.0.0" } });
     case "authenticate": return mode === "auth-rejected" ? fail(id, -32000, "This account type is not supported") : reply(id, {});
     case "session/new": return mode === "auth" || mode === "auth-rejected" ? fail(id, -32000, "Authentication required") : reply(id, { sessionId: "session-1", ...setup });
+    case "session/load": {
+      loadCount += 1;
+      const sessionId = params.sessionId;
+      update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Earlier turn" } });
+      if (mode === "bg-cancel" || loadCount === 1) {
+        update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "npm test", kind: "execute", status: "failed",
+          content: [{ type: "content", content: { type: "text", text: "" } }], rawOutput: { output: "" } });
+        update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Running tests..." } });
+      } else {
+        update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "npm test", kind: "execute", status: "completed",
+          content: [{ type: "content", content: { type: "text", text: "Command exited with code 0." } }] });
+        update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Running tests..." } });
+        update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t2", title: "npm run lint", kind: "execute", status: "completed",
+          content: [{ type: "content", content: { type: "text", text: "lint clean" } }] });
+        update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "All tests passed." } });
+      }
+      return reply(id, { ...setup });
+    }
     case "session/close": return reply(id, {});
     case "session/set_mode": return reply(id, {});
     case "session/set_config_option": return reply(id, { configOptions: setup.configOptions });

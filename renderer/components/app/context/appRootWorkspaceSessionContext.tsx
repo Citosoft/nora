@@ -33,8 +33,6 @@ export function AppRootWorkspaceSessionProvider({
   updateSnapshotState,
   focusWorkspaceWithRecovery,
   captureError,
-  openAiChat,
-  uiCommands,
   normalizeSnapshot,
   setDefaultTerminalShellId,
   installedIdes,
@@ -87,12 +85,9 @@ export function AppRootWorkspaceSessionProvider({
     defaultGridRows: appSettings.defaultSplitViewGridRows,
     rememberLastViewPerWorkspace: appSettings.rememberLastSplitViewPerWorkspace,
     confirmDeleteView: appSettings.confirmSplitViewDelete,
-    captureError,
-    focusWorkspaceWithRecovery,
-    openAiChat
+    captureError
   });
   const derived = useAppRootSignedInSecondaryWiring({
-    uiStateDestroyAgentId: uiState.destroyAgentId,
     isRemoteMountedWorkspace,
     workspaceTasks: resources.workspaceTasks,
     workspaceSpecs: resources.workspaceSpecs,
@@ -230,8 +225,7 @@ export function AppRootWorkspaceSessionProvider({
     openWorkspaceSpec,
     openWorkspaceNote,
     openFileEditor: sessionActions.openFileEditor,
-    workspaceFilesRootPath: resources.workspaceFileTree.rootPath,
-    uiCommands
+    workspaceFilesRootPath: resources.workspaceFileTree.rootPath
   });
 
   const value = useMemo<AppRootWorkspaceSessionContextValue>(() => ({

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { noraLoopClient } from "@/components/app/clients/noraLoopClient";
 import type { LoopDefinitionList } from "@/components/app/types/workflowLaunch.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Loads a workspace's saved workflows once per mount, so a menu that mounts on open always lists the current set. */
 export function useLoopDefinitionList(projectId: string): LoopDefinitionList {
@@ -11,7 +12,7 @@ export function useLoopDefinitionList(projectId: string): LoopDefinitionList {
     noraLoopClient.listLoopDefinitions(projectId)
       .then((definitions) => { if (!cancelled) setList({ definitions, isLoading: false, errorMessage: null }); })
       .catch((error: unknown) => {
-        if (!cancelled) setList({ definitions: [], isLoading: false, errorMessage: error instanceof Error ? error.message : "Unable to load workflows." });
+        if (!cancelled) setList({ definitions: [], isLoading: false, errorMessage: readIpcErrorMessage(error, "Unable to load workflows.") });
       });
     return () => { cancelled = true; };
   }, [projectId]);

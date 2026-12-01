@@ -11,6 +11,7 @@ import { MobileAppInstallRows } from "./MobileAppInstallRows";
 import { RemotePhoneLinkActions } from "./RemotePhoneLinkActions";
 import { RemoteRuntimeHeader } from "./RemoteRuntimeHeader";
 import { NoraRelayLinkAnimation } from "@/components/app/shared/NoraRelayLinkAnimation";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const STATUS_TONE_CLASS = { normal: "", success: "text-emerald-500", warning: "text-destructive" } as const;
 
@@ -26,7 +27,7 @@ export function RemoteAccessSettingsSection() {
   const saveLifecycle = (patch: Partial<typeof appSettings.lifecycle>) => {
     setSaving(true); setLocalError(null);
     void updateLifecycle({ ...appSettings.lifecycle, ...patch }).catch((cause: unknown) => {
-      setLocalError(cause instanceof Error ? cause.message : "Could not save lifecycle settings.");
+      setLocalError(readIpcErrorMessage(cause, "Could not save lifecycle settings."));
     }).finally(() => setSaving(false));
   };
   return <div className="max-w-4xl space-y-6">
@@ -42,7 +43,7 @@ export function RemoteAccessSettingsSection() {
         <p className="text-xs leading-5 text-muted-foreground">Makes an authenticated Nora endpoint reachable through Cloudflare, which carries and can see the traffic. Only your Nora account can use it, and this computer must stay on, awake and online.</p>
       </div>
       {view && !view.signedIn ? <SettingsCardRow title="Nora account" description={`Sign in to your Nora account to enable ${NORA_RELAY_NAME}.`}
-        control={<Button variant="outline" size="sm" onClick={() => { void accountClient.open().catch((cause: unknown) => setLocalError(cause instanceof Error ? cause.message : "Could not open sign in.")); }}>Sign in</Button>} /> : null}
+        control={<Button variant="outline" size="sm" onClick={() => { void accountClient.open().catch((cause: unknown) => setLocalError(readIpcErrorMessage(cause, "Could not open sign in."))); }}>Sign in</Button>} /> : null}
       <MobileAppInstallRows onError={setLocalError} />
       {view ? <SettingsCardRow title="Open on phone" description={<span className="break-all">{view.webAppUrl}</span>} control={<RemotePhoneLinkActions url={view.webAppUrl} onError={setLocalError} />} /> : null}
       {view?.pendingCleanup ? <p className="px-5 py-3 text-sm text-muted-foreground">{NORA_RELAY_NAME} is stopped locally. Online registration cleanup is pending and will be retried when connectivity returns.</p> : null}

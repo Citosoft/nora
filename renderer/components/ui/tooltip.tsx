@@ -143,6 +143,7 @@ export function Tooltip({
           setCursorPoint({ x: event.clientX, y: event.clientY });
         }}
         onMouseLeave={() => setOpen(false)}
+        onDragStart={() => setOpen(false)}
         onFocus={() => {
           // Only keyboard navigation opens on focus; dialogs and popovers move
           // focus programmatically when they open or close.

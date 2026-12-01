@@ -1,5 +1,4 @@
 import type {
-  AiChatTabState,
   BrowserTabState,
   FileEditorState,
   ForgeViewerTabState,
@@ -10,7 +9,6 @@ import type { useWorkspaceSplitViews } from "@/components/app/hooks/useWorkspace
 type WorkspaceSplitViewsBundle = ReturnType<typeof useWorkspaceSplitViews>;
 import type {
   AgentSession,
-  AppState,
   ChangeEntry,
   TerminalSession,
   WorkspaceSplitView,
@@ -34,8 +32,6 @@ export type UseAppRootSessionSurfaceLayoutArgs = {
   rememberLastViewPerWorkspace: boolean;
   confirmDeleteView: boolean;
   captureError: (error: unknown) => void;
-  focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;
-  openAiChat: (projectId: string) => void;
 };
 
 export type UseAppRootSessionSurfaceLayoutResult = {
@@ -44,12 +40,10 @@ export type UseAppRootSessionSurfaceLayoutResult = {
   focusedWorkspace: WorkspaceSummary | null;
   focusedBrowserTab: BrowserTabState | null;
   focusedForgeViewerTab: ForgeViewerTabState | null;
-  focusedAiChatTab: AiChatTabState | null;
   hasActiveWorkspace: boolean;
   activeSplitViewCollection: WorkspaceSplitViewCollection;
   shouldShowProjectSelectorScreen: boolean;
   splitViewsLoading: boolean;
   splitViewsErrorMessage: string | null;
   workspaceSessionViews: WorkspaceSessionViewsHandle;
-  openAiChatFromSidebar: (projectId: string) => void;
 };

@@ -1,6 +1,9 @@
 import type {
+  ForgeWorkflowJobLog,
+  ForgeWorkflowRunStepDetail,
   ForgeAddCommentPayload,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -17,8 +20,11 @@ import type {
 import { limitForgeDiffForTransport } from "@shared/forgeDiff";
 import { randomUUID } from "node:crypto";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../../types/forgeRemote.types";
-import { getBoolean, getJsonArray, getJsonObject, getNumber, getString, type JsonObject } from "../../jsonValue";
-import { normalizeInlineCommentTarget, validateCommentBody, validatePullRequestInput } from "./common";
+import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, type JsonObject } from "../../jsonValue";
+import { normalizeInlineCommentTarget, validateCommentBody, validateIssueInput, validatePullRequestInput } from "./common";
+import { readForgeResponseError } from "./responseError";
+import { assertWorkflowJobId, isWorkflowStatusInFlight } from "./workflow-logs/jobLogRequest";
+import { parseGithubJobLog } from "./workflow-logs/githubJobLog";
 
 function buildGithubHeaders(options: ForgeRequestOptions, includeContentType = false): Record<string, string> {
   const headers: Record<string, string> = {
@@ -31,6 +37,32 @@ function buildGithubHeaders(options: ForgeRequestOptions, includeContentType = f
     headers.Authorization = `Bearer ${options.githubToken}`;
   }
   return headers;
+}
+
+function buildGithubRepoBaseUrl(repo: ForgeRepoSummary): string {
+  return `https://api.github.com/repos/${repo.fullName}`;
+}
+
+/**
+ * The logs endpoint answers with a redirect to short-lived, pre-signed blob storage. The redirect is followed
+ * by hand without headers so the GitHub token is never sent to the storage host.
+ */
+async function fetchGithubJobLogText(url: string, headers: Record<string, string>): Promise<Response> {
+  const response = await fetch(url, { headers, redirect: "manual" });
+  const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+  return location ? fetch(location) : response;
+}
+
+function mapGithubWorkflowStep(step: JsonObject): ForgeWorkflowRunStepDetail {
+  return {
+    id: String(getNumber(step.number) ?? randomUUID()),
+    name: getString(step.name) ?? "Unnamed step",
+    number: getNumber(step.number) ?? 0,
+    status: getString(step.status) ?? "unknown",
+    conclusion: getString(step.conclusion),
+    startedAt: getString(step.started_at),
+    completedAt: getString(step.completed_at)
+  };
 }
 
 export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn): ForgeProviderRemoteAdapter {
@@ -132,10 +164,9 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     number: number,
     headers: Record<string, string>
   ): Promise<string> {
-    const response = await fetch(`https://api.github.com/repos/${repo.fullName}/pulls/${number}`, { headers });
+    const response = await fetch(`${buildGithubRepoBaseUrl(repo)}/pulls/${number}`, { headers });
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitHub request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("github", response);
     }
 
     const item = getJsonObject(await response.json()) ?? {};
@@ -150,20 +181,13 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
   async function fetchOverviewForRepo(repo: ForgeRepoSummary, options: ForgeRequestOptions): Promise<ForgeOverview> {
     const headers = buildGithubHeaders(options);
     const [pullsResponse, issuesResponse, workflowRunsResponse] = await Promise.all([
-      fetch(`https://api.github.com/repos/${repo.fullName}/pulls?state=open&per_page=20`, { headers }),
-      fetch(`https://api.github.com/repos/${repo.fullName}/issues?state=open&per_page=20&sort=updated&direction=desc`, { headers }),
-      fetch(`https://api.github.com/repos/${repo.fullName}/actions/runs?per_page=10`, { headers })
+      fetch(`${buildGithubRepoBaseUrl(repo)}/pulls?state=open&per_page=20`, { headers }),
+      fetch(`${buildGithubRepoBaseUrl(repo)}/issues?state=open&per_page=20&sort=updated&direction=desc`, { headers }),
+      fetch(`${buildGithubRepoBaseUrl(repo)}/actions/runs?per_page=10`, { headers })
     ]);
 
     if (!pullsResponse.ok || !issuesResponse.ok || !workflowRunsResponse.ok) {
-      const detail = !pullsResponse.ok
-        ? await pullsResponse.text()
-        : !issuesResponse.ok
-          ? await issuesResponse.text()
-          : await workflowRunsResponse.text();
-      throw new Error(
-        `GitHub request failed: ${detail || pullsResponse.statusText || issuesResponse.statusText || workflowRunsResponse.statusText}`
-      );
+      throw await readForgeResponseError("github", pullsResponse, issuesResponse, workflowRunsResponse);
     }
 
     const [pullsPayload, issuesPayload, workflowRunsPayload] = await Promise.all([
@@ -171,15 +195,9 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       issuesResponse.json(),
       workflowRunsResponse.json()
     ]);
-    const pulls = getJsonArray(pullsPayload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
-    const issues = getJsonArray(issuesPayload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
-    const workflowRuns = getJsonArray(getJsonObject(workflowRunsPayload)?.workflow_runs)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
+    const pulls = getJsonObjectArray(pullsPayload);
+    const issues = getJsonObjectArray(issuesPayload);
+    const workflowRuns = getJsonObjectArray(getJsonObject(workflowRunsPayload)?.workflow_runs);
 
     return {
       repo,
@@ -188,7 +206,8 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       workflowRuns: workflowRuns.map(mapWorkflowRun),
       gitlabUserMergeRequests: [],
       gitlabUserMergeRequestsErrorMessage: null,
-      errorMessage: null
+      errorMessage: null,
+      reconnectProvider: null
     };
   }
 
@@ -204,7 +223,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
 
     const headers = buildGithubHeaders(options);
     const branchResponse = await fetch(
-      `https://api.github.com/repos/${repo.fullName}/branches/${encodeURIComponent(normalizedBranch)}`,
+      `${buildGithubRepoBaseUrl(repo)}/branches/${encodeURIComponent(normalizedBranch)}`,
       { headers }
     );
     const branchExistsOnRemote = branchResponse.ok;
@@ -220,7 +239,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     }
 
     const response = await fetch(
-      `https://api.github.com/repos/${repo.fullName}/pulls?state=all&head=${encodeURIComponent(`${repo.owner}:${normalizedBranch}`)}&per_page=20&sort=updated&direction=desc`,
+      `${buildGithubRepoBaseUrl(repo)}/pulls?state=all&head=${encodeURIComponent(`${repo.owner}:${normalizedBranch}`)}&per_page=20&sort=updated&direction=desc`,
       { headers }
     );
     if (!response.ok) {
@@ -228,9 +247,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     }
 
     const payload = await response.json();
-    const pulls = getJsonArray(payload)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item);
+    const pulls = getJsonObjectArray(payload);
     const pull = pulls[0] ?? null;
     if (!pull) {
       return {
@@ -297,14 +314,14 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     const headers = buildGithubHeaders(options);
     const itemPath = kind === "pull_request" ? "pulls" : "issues";
     const fileChangesResponsePromise = kind === "pull_request"
-      ? fetch(`https://api.github.com/repos/${repo.fullName}/pulls/${number}/files?per_page=100`, { headers })
+      ? fetch(`${buildGithubRepoBaseUrl(repo)}/pulls/${number}/files?per_page=100`, { headers })
       : Promise.resolve<Response | null>(null);
     const reviewCommentsResponsePromise = kind === "pull_request"
-      ? fetch(`https://api.github.com/repos/${repo.fullName}/pulls/${number}/comments?per_page=100`, { headers })
+      ? fetch(`${buildGithubRepoBaseUrl(repo)}/pulls/${number}/comments?per_page=100`, { headers })
       : Promise.resolve<Response | null>(null);
     const [itemResponse, commentsResponse, fileChangesResponse, reviewCommentsResponse] = await Promise.all([
-      fetch(`https://api.github.com/repos/${repo.fullName}/${itemPath}/${number}`, { headers }),
-      fetch(`https://api.github.com/repos/${repo.fullName}/issues/${number}/comments?per_page=50`, { headers }),
+      fetch(`${buildGithubRepoBaseUrl(repo)}/${itemPath}/${number}`, { headers }),
+      fetch(`${buildGithubRepoBaseUrl(repo)}/issues/${number}/comments?per_page=50`, { headers }),
       fileChangesResponsePromise,
       reviewCommentsResponsePromise
     ]);
@@ -315,14 +332,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       (fileChangesResponse && !fileChangesResponse.ok) ||
       (reviewCommentsResponse && !reviewCommentsResponse.ok)
     ) {
-      const detail = !itemResponse.ok ? await itemResponse.text() : await commentsResponse.text();
-      if (fileChangesResponse && !fileChangesResponse.ok) {
-        throw new Error(`GitHub request failed: ${await fileChangesResponse.text() || fileChangesResponse.statusText}`);
-      }
-      if (reviewCommentsResponse && !reviewCommentsResponse.ok) {
-        throw new Error(`GitHub request failed: ${await reviewCommentsResponse.text() || reviewCommentsResponse.statusText}`);
-      }
-      throw new Error(`GitHub request failed: ${detail || itemResponse.statusText || commentsResponse.statusText}`);
+      throw await readForgeResponseError("github", itemResponse, commentsResponse, fileChangesResponse, reviewCommentsResponse);
     }
 
     const [itemPayload, commentsPayload, fileChangesPayload, reviewCommentsPayload] = await Promise.all([
@@ -334,9 +344,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     const item = getJsonObject(itemPayload) ?? {};
     const comments = getJsonArray(commentsPayload);
     const reviewComments = getJsonArray(reviewCommentsPayload);
-    const fileChanges = getJsonArray(fileChangesPayload)
-      .map((change) => getJsonObject(change))
-      .filter((change): change is JsonObject => !!change)
+    const fileChanges = getJsonObjectArray(fileChangesPayload)
       .map(mapPullRequestFileChange);
     const labels = getJsonArray(item.labels)
       .map((label) => getString(getJsonObject(label)?.name))
@@ -368,20 +376,17 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
   ): Promise<ForgeWorkflowRunDetail> {
     const headers = buildGithubHeaders(options);
     const [runResponse, jobsResponse] = await Promise.all([
-      fetch(`https://api.github.com/repos/${repo.fullName}/actions/runs/${runId}`, { headers }),
-      fetch(`https://api.github.com/repos/${repo.fullName}/actions/runs/${runId}/jobs?per_page=100`, { headers })
+      fetch(`${buildGithubRepoBaseUrl(repo)}/actions/runs/${runId}`, { headers }),
+      fetch(`${buildGithubRepoBaseUrl(repo)}/actions/runs/${runId}/jobs?per_page=100`, { headers })
     ]);
 
     if (!runResponse.ok || !jobsResponse.ok) {
-      const detail = !runResponse.ok ? await runResponse.text() : await jobsResponse.text();
-      throw new Error(`GitHub request failed: ${detail || runResponse.statusText || jobsResponse.statusText}`);
+      throw await readForgeResponseError("github", runResponse, jobsResponse);
     }
 
     const runPayload = getJsonObject(await runResponse.json()) ?? {};
     const jobsPayload = getJsonObject(await jobsResponse.json()) ?? {};
-    const jobs = getJsonArray(jobsPayload.jobs)
-      .map((item) => getJsonObject(item))
-      .filter((item): item is JsonObject => !!item)
+    const jobs = getJsonObjectArray(jobsPayload.jobs)
       .map((job) => ({
         id: String(getNumber(job.id) ?? randomUUID()),
         name: getString(job.name) ?? "Unnamed job",
@@ -390,18 +395,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
         startedAt: getString(job.started_at),
         completedAt: getString(job.completed_at),
         webUrl: getString(job.html_url),
-        steps: getJsonArray(job.steps)
-          .map((item) => getJsonObject(item))
-          .filter((item): item is JsonObject => !!item)
-          .map((step) => ({
-            id: String(getNumber(step.number) ?? randomUUID()),
-            name: getString(step.name) ?? "Unnamed step",
-            number: getNumber(step.number) ?? 0,
-            status: getString(step.status) ?? "unknown",
-            conclusion: getString(step.conclusion),
-            startedAt: getString(step.started_at),
-            completedAt: getString(step.completed_at)
-          }))
+        steps: getJsonObjectArray(job.steps).map(mapGithubWorkflowStep)
       }));
 
     return {
@@ -418,6 +412,38 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     };
   }
 
+  async function fetchWorkflowJobLogForRepo(
+    repo: ForgeRepoSummary,
+    jobId: string,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkflowJobLog> {
+    assertWorkflowJobId(jobId);
+    const headers = buildGithubHeaders(options);
+    const baseUrl = buildGithubRepoBaseUrl(repo);
+    const [jobResponse, logResponse] = await Promise.all([
+      fetch(`${baseUrl}/actions/jobs/${jobId}`, { headers }),
+      fetchGithubJobLogText(`${baseUrl}/actions/jobs/${jobId}/logs`, headers)
+    ]);
+    if (!jobResponse.ok) {
+      throw await readForgeResponseError("github", jobResponse);
+    }
+    const job = getJsonObject(await jobResponse.json()) ?? {};
+    if (logResponse.status === 404 || logResponse.status === 410) {
+      return {
+        state: "unavailable",
+        jobId,
+        message: isWorkflowStatusInFlight(getString(job.status) ?? "")
+          ? "GitHub publishes this job's log once the job finishes."
+          : "GitHub no longer has a log for this job. Logs expire after the repository's retention period."
+      };
+    }
+    if (!logResponse.ok) {
+      throw await readForgeResponseError("github", logResponse);
+    }
+    const steps = getJsonObjectArray(job.steps).map(mapGithubWorkflowStep);
+    return { state: "ready", jobId, sections: parseGithubJobLog(jobId, await logResponse.text(), steps) };
+  }
+
   async function performWorkItemActionForRepo(
     repo: ForgeRepoSummary,
     kind: ForgeWorkItemKind,
@@ -431,13 +457,13 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       if (kind !== "pull_request") {
         throw new Error("Only pull requests can be merged.");
       }
-      response = await fetch(`https://api.github.com/repos/${repo.fullName}/pulls/${number}/merge`, {
+      response = await fetch(`${buildGithubRepoBaseUrl(repo)}/pulls/${number}/merge`, {
         method: "PUT",
         headers,
         body: JSON.stringify({ merge_method: "merge" })
       });
     } else {
-      response = await fetch(`https://api.github.com/repos/${repo.fullName}/issues/${number}`, {
+      response = await fetch(`${buildGithubRepoBaseUrl(repo)}/issues/${number}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify({ state: action === "close" ? "closed" : "open" })
@@ -445,8 +471,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     }
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitHub request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("github", response);
     }
   }
 
@@ -464,7 +489,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     if (kind === "pull_request" && inlineTarget) {
       const target = normalizeInlineCommentTarget(inlineTarget);
       const commitId = await fetchPullRequestHeadSha(repo, number, headers);
-      const response = await fetch(`https://api.github.com/repos/${repo.fullName}/pulls/${number}/comments`, {
+      const response = await fetch(`${buildGithubRepoBaseUrl(repo)}/pulls/${number}/comments`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -477,21 +502,19 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       });
 
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(`GitHub request failed: ${detail || response.statusText}`);
+        throw await readForgeResponseError("github", response);
       }
       return;
     }
 
-    const response = await fetch(`https://api.github.com/repos/${repo.fullName}/issues/${number}/comments`, {
+    const response = await fetch(`${buildGithubRepoBaseUrl(repo)}/issues/${number}/comments`, {
       method: "POST",
       headers,
       body: JSON.stringify({ body: trimmedBody })
     });
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitHub request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("github", response);
     }
   }
 
@@ -503,7 +526,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
   ): Promise<ForgeWorkItemDetail> {
     validatePullRequestInput(sourceBranch, payload);
     const headers = buildGithubHeaders(options, true);
-    const response = await fetch(`https://api.github.com/repos/${repo.fullName}/pulls`, {
+    const response = await fetch(`${buildGithubRepoBaseUrl(repo)}/pulls`, {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -516,8 +539,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     });
 
     if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`GitHub request failed: ${detail || response.statusText}`);
+      throw await readForgeResponseError("github", response);
     }
 
     const item = getJsonObject(await response.json()) ?? {};
@@ -528,14 +550,45 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
     return fetchWorkItemDetail(repo, "pull_request", number, options);
   }
 
+  async function createIssueForRepo(
+    repo: ForgeRepoSummary,
+    payload: ForgeCreateIssuePayload,
+    options: ForgeRequestOptions
+  ): Promise<ForgeWorkItemDetail> {
+    const validated = validateIssueInput(payload);
+    const headers = buildGithubHeaders(options, true);
+    const response = await fetch(`${buildGithubRepoBaseUrl(repo)}/issues`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: validated.title,
+        body: validated.body,
+        ...(validated.labels.length ? { labels: validated.labels } : {})
+      })
+    });
+
+    if (!response.ok) {
+      throw await readForgeResponseError("github", response);
+    }
+
+    const item = getJsonObject(await response.json()) ?? {};
+    const number = getNumber(item.number);
+    if (!number) {
+      throw new Error("GitHub issue number is unavailable.");
+    }
+    return fetchWorkItemDetail(repo, "issue", number, options);
+  }
+
   return {
     fetchOverviewForRepo,
     fetchUserMergeRequests: async () => [],
     fetchBranchPullRequestStatusForRepo,
     fetchWorkItemDetail,
     fetchWorkflowRunDetailForRepo,
+    fetchWorkflowJobLogForRepo,
     performWorkItemActionForRepo,
     addWorkItemCommentForRepo,
-    createPullRequestForRepo
+    createPullRequestForRepo,
+    createIssueForRepo
   };
 }

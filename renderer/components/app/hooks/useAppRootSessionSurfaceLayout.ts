@@ -11,7 +11,6 @@ import type {
 import { useWorkspaceSessionViews } from "@/components/app/hooks/useWorkspaceSessionViews";
 import { createDefaultWorkspaceSplitViewCollection } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
-import { useCallback } from "react";
 
 export const useAppRootSessionSurfaceLayout = ({
   uiState,
@@ -26,9 +25,7 @@ export const useAppRootSessionSurfaceLayout = ({
   defaultGridRows,
   rememberLastViewPerWorkspace,
   confirmDeleteView,
-  captureError,
-  focusWorkspaceWithRecovery,
-  openAiChat
+  captureError
 }: UseAppRootSessionSurfaceLayoutArgs): UseAppRootSessionSurfaceLayoutResult => {
   const snapshot = useCanonicalAppSnapshot();
   const focusedAgent = snapshot ? getFocusedAgent(snapshot) : null;
@@ -46,12 +43,6 @@ export const useAppRootSessionSurfaceLayout = ({
           (tab) => tab.id === uiState.focusedForgeViewerTabId && tab.projectId === focusedWorkspace.project.id
         ) ?? null
       : null;
-  const focusedAiChatTab =
-    focusedWorkspace && uiState.focusedAiChatTabId
-      ? uiState.aiChatTabs.find(
-          (tab) => tab.id === uiState.focusedAiChatTabId && tab.projectId === focusedWorkspace.project.id
-        ) ?? null
-      : null;
   const activeFileEditorTab =
     focusedWorkspace && fileEditorState
       ? fileEditorState.tabs.find(
@@ -67,7 +58,6 @@ export const useAppRootSessionSurfaceLayout = ({
     ? getWorkspaceSessionTabs(
         focusedWorkspace,
         uiState.browserTabs,
-        uiState.aiChatTabs,
         uiState.forgeViewerTabs,
         activeSplitViewCollection.views,
         fileEditorState?.tabs ?? [],
@@ -100,31 +90,17 @@ export const useAppRootSessionSurfaceLayout = ({
     onError: captureError
   });
 
-  const openAiChatFromSidebar = useCallback(
-    (projectId: string) => {
-      void focusWorkspaceWithRecovery(projectId).then((next) => {
-        if (!next) {
-          return;
-        }
-        openAiChat(projectId);
-      });
-    },
-    [focusWorkspaceWithRecovery, openAiChat]
-  );
-
   return {
     focusedAgent,
     focusedTerminal,
     focusedWorkspace,
     focusedBrowserTab,
     focusedForgeViewerTab,
-    focusedAiChatTab,
     hasActiveWorkspace,
     activeSplitViewCollection,
     shouldShowProjectSelectorScreen,
     splitViewsLoading,
     splitViewsErrorMessage,
-    workspaceSessionViews,
-    openAiChatFromSidebar
+    workspaceSessionViews
   };
 };

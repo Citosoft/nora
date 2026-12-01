@@ -3,6 +3,7 @@ import type {
   ForgeAddCommentPayload,
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOAuthProviderConfig,
   ForgeOAuthResult,
@@ -10,6 +11,7 @@ import type {
   ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemDetail,
+  ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail,
   ForgeWorkItemKind,
   OAuthProvider,
@@ -46,6 +48,11 @@ export interface IntegrationBridge {
     runId: number,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkflowRunDetail>;
+  getForgeWorkflowJobLog: (
+    projectId: string,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkflowJobLog>;
   addForgeWorkItemComment: (
     projectId: string,
     kind: ForgeWorkItemKind,
@@ -56,6 +63,11 @@ export interface IntegrationBridge {
   createForgePullRequest: (
     projectId: string,
     payload: ForgeCreatePullRequestPayload,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkItemDetail>;
+  createForgeIssue: (
+    projectId: string,
+    payload: ForgeCreateIssuePayload,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
   performForgeWorkItemAction: (

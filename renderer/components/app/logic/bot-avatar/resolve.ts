@@ -1,4 +1,4 @@
-import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "@shared/bots/contracts";
+import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "@shared/bots/avatarOptions";
 import type { BotAvatar, ResolvedBotAvatar } from "@shared/types/bots/bots.types";
 import type { BotFaceStyle } from "@/components/app/types/botAvatar.types";
 

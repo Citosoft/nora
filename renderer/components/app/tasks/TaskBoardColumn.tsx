@@ -28,7 +28,7 @@ export function TaskBoardColumn({
     <section
       aria-label={section.title}
       className={cn(
-        "flex w-[290px] shrink-0 flex-col rounded-lg bg-muted/25 transition-colors",
+        "flex w-[290px] shrink-0 flex-col rounded-xl border border-border/60 bg-card/35 transition-colors",
         canDrop && "ring-1 ring-inset ring-border"
       )}
       onDragOver={(event) => {

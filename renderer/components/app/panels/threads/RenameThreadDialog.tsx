@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { RenameThreadDialogProps } from "@/components/app/types/thread-workspace/settlement.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const TITLE_MAX = 200;
 
@@ -17,7 +18,7 @@ export function RenameThreadDialog({ noun, title, onRename, onClose }: RenameThr
     if (!next || next === title) { onClose(); return; }
     setBusy(true); setError(null);
     try { await onRename(next); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : `The ${noun} could not be renamed.`); setBusy(false); }
+    catch (cause) { setError(readIpcErrorMessage(cause, `The ${noun} could not be renamed.`)); setBusy(false); }
   };
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <Dialog.Portal>

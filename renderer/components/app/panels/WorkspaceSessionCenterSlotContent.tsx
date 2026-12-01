@@ -1,5 +1,5 @@
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
-import type { AiChatReasoningLevel, AiChatMessage, FileEditorTab, ResolvedTheme } from "@/components/app/types";
+import type { FileEditorTab, ResolvedTheme } from "@/components/app/types";
 import type { FileEditorAgentSendTarget } from "@/components/app/types/fileEditor.types";
 import type { OpenWorkspaceFileEditorOptions } from "@/components/app/types/workflow.types";
 import type { ForgeDetailPanelProps } from "@/components/app/types/panel.types";
@@ -8,16 +8,12 @@ import { DiffViewer } from "@/components/app/panels/DiffViewer";
 import { FileEditorPanel } from "@/components/app/panels/FileEditorPanel";
 import { ThreadWorkspaceCenter } from "@/components/app/panels/threads/ThreadWorkspaceCenter";
 import { ForgeDetailPanel } from "@/components/app/panels/ForgePanel";
-import { ForgeWorkflowRunPanel } from "@/components/app/panels/ForgeWorkflowRunPanel";
+import { WorkflowRunPanel } from "@/components/app/panels/workflow-run/WorkflowRunPanel";
 import { CenterFullDiff } from "@/components/app/panels/CenterFullDiff";
 import type { ForgeViewerTabState } from "@/components/app/types";
 import type { ChangeEntry } from "@shared/appTypes";
 import type {
   AgentCatalogEntry,
-  AgentSession,
-  AiModelCatalogEntry,
-  AiProvider,
-  AiSettings,
   ForgeOverview,
 } from "@shared/appTypes";
 
@@ -26,6 +22,8 @@ export type WorkspaceSessionCenterSlotContentProps = {
   resolvedTheme: ResolvedTheme;
   snapshotChanges: ChangeEntry[];
   onCloseExpandedDiff: () => void;
+  sessionFileEditorTabs: FileEditorTab[];
+  activeSessionFileEditorTab: FileEditorTab | null;
   activeSpecEditorTab: FileEditorTab | null;
   onGenerateTasksFromSpec: (projectId: string, pathName: string) => void;
   fileEditorAgentSendTargets: FileEditorAgentSendTarget[];
@@ -51,15 +49,6 @@ export type WorkspaceSessionCenterSlotContentProps = {
   >;
   stableTools: AgentCatalogEntry[];
   forgeOverview: ForgeOverview | null;
-  aiSettings: AiSettings;
-  aiModelOptions: Record<AiProvider, AiModelCatalogEntry[]>;
-  aiModelLoading: Record<AiProvider, boolean>;
-  onSelectAiChatProviderModel: (provider: AiProvider, model: string) => void;
-  onOpenAiSettings: () => void;
-  onUpdateAiChatTabReasoningMode: (tabId: string, mode: AiChatReasoningLevel) => void;
-  onUpdateAiChatTabTitle: (tabId: string, title: string) => void;
-  onUpdateAiChatTabMessages: (tabId: string, updater: (current: AiChatMessage[]) => AiChatMessage[]) => void;
-  stableAgent: AgentSession | null;
 };
 
 export function WorkspaceSessionCenterSlotContent(props: WorkspaceSessionCenterSlotContentProps) {
@@ -80,10 +69,12 @@ export function WorkspaceSessionCenterSlotContent(props: WorkspaceSessionCenterS
         />
       );
     case "file-editor": {
-      if (route?.tool === "documents") return null;
+      if (route?.tool === "documents" || route?.tool === "tasks") return null;
       const specTab = props.activeSpecEditorTab;
       return (
         <FileEditorPanel
+          tabs={props.sessionFileEditorTabs}
+          activePath={props.activeSessionFileEditorTab?.path ?? ""}
           title="File editor"
           showTabStrip={false}
           onGenerateTasks={
@@ -106,9 +97,12 @@ export function WorkspaceSessionCenterSlotContent(props: WorkspaceSessionCenterS
       }
       if (props.forgeViewerTab.kind === "workflow_run") {
         return (
-          <ForgeWorkflowRunPanel
+          <WorkflowRunPanel
+            key={`${props.forgeViewerTab.projectId}:${props.forgeViewerTab.number}`}
             projectId={props.forgeViewerTab.projectId}
             runId={props.forgeViewerTab.number}
+            repoFullName={props.forgeOverview?.repo?.fullName ?? null}
+            provider={props.forgeOverview?.repo?.provider ?? "github"}
             onOpenUrl={props.forgeDetailProps.onOpenUrl}
           />
         );
@@ -122,8 +116,6 @@ export function WorkspaceSessionCenterSlotContent(props: WorkspaceSessionCenterS
           repoProvider={props.forgeOverview?.repo?.provider ?? "github"}
         />
       );
-    case "ai-chat":
-      return <div className="p-6 text-sm text-muted-foreground">This conversation belongs to archived chat history.</div>;
     case "agent-terminal":
       return <ThreadWorkspaceCenter />;
     default: {

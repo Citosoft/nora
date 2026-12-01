@@ -8,7 +8,14 @@ export function pathIsWithinAnyMount(projectPath: string, mountPoints: string[])
   );
 }
 
+const cachedAppIcons = new Map<string, NativeImage>();
+
 export function getAppIcon(appDirname: string): NativeImage {
+  const cached = cachedAppIcons.get(appDirname);
+  if (cached) {
+    return cached;
+  }
+
   const iconCandidates =
     process.platform === "win32"
       ? [path.join(appDirname, "..", "renderer", "icon.ico")]
@@ -23,11 +30,14 @@ export function getAppIcon(appDirname: string): NativeImage {
   for (const candidate of iconCandidates) {
     const icon = nativeImage.createFromPath(candidate);
     if (!icon.isEmpty()) {
+      cachedAppIcons.set(appDirname, icon);
       return icon;
     }
   }
 
-  return nativeImage.createEmpty();
+  const empty = nativeImage.createEmpty();
+  cachedAppIcons.set(appDirname, empty);
+  return empty;
 }
 
 export function applyMacDockIcon(icon: NativeImage): void {

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { McpServerLogo } from "@/components/app/panels/settings/McpServerLogo";
 import { Check, ChevronRight, CircleHelp, LoaderCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,13 @@ import { NativeToolActivity } from "./NativeToolActivity";
 
 const NO_SERVERS: readonly McpServer[] = [];
 
-export function NativeToolHistory({ items, servers }: NativeToolHistoryProps) {
+function sameToolHistoryProps(previous: NativeToolHistoryProps, next: NativeToolHistoryProps): boolean {
+  return previous.servers === next.servers
+    && previous.items.length === next.items.length
+    && previous.items.every((item, index) => item === next.items[index]);
+}
+
+export const NativeToolHistory = memo(function NativeToolHistory({ items, servers }: NativeToolHistoryProps) {
   const connectors = items.map((item) => connectorForTool(item, servers ?? NO_SERVERS));
   const logos = [...new Map(connectors.flatMap((connector) => connector ? [[connector.name, connector]] : [])).values()].slice(0, 3);
   const summary = summarizeToolHistory(items);
@@ -29,4 +36,4 @@ export function NativeToolHistory({ items, servers }: NativeToolHistoryProps) {
     </summary>
     <div className="mt-1 space-y-0.5" aria-label="Tool call history">{items.map((item, index) => <NativeToolActivity key={item.id} item={item} connector={connectors[index]} />)}</div>
   </details>;
-}
+}, sameToolHistoryProps);

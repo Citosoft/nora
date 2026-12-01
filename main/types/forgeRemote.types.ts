@@ -1,6 +1,7 @@
 import type {
   ForgeAddCommentPayload,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -9,6 +10,7 @@ import type {
   ForgeWorkItemDetail,
   ForgeWorkItemKind,
   ForgeWorkItemSummary,
+  ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail
 } from "@shared/appTypes";
 
@@ -41,6 +43,11 @@ export interface ForgeProviderRemoteAdapter {
     runId: number,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkflowRunDetail>;
+  fetchWorkflowJobLogForRepo: (
+    repo: ForgeRepoSummary,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkflowJobLog>;
   performWorkItemActionForRepo: (
     repo: ForgeRepoSummary,
     kind: ForgeWorkItemKind,
@@ -59,6 +66,11 @@ export interface ForgeProviderRemoteAdapter {
     repo: ForgeRepoSummary,
     sourceBranch: string,
     payload: ForgeCreatePullRequestPayload,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkItemDetail>;
+  createIssueForRepo: (
+    repo: ForgeRepoSummary,
+    payload: ForgeCreateIssuePayload,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
 }

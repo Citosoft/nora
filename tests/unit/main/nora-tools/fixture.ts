@@ -15,6 +15,8 @@ import type { WorkspaceTaskBoard, WorkspaceTaskSummary } from "@shared/appTypes"
 import { bot } from "../../shared/bots/fixtures";
 import { normalizeLoopDefinition } from "@main/loops/loopValidation";
 import type { LoopDefinition, LoopRun, LoopRunStatus, StartLoopRunPayload, ReportLoopStagePayload } from "@shared/appTypes";
+import { parseTaskDocument } from "@shared/tasks/taskSource";
+import { deriveTaskTitle } from "@shared/taskDraft";
 import type { NoraRoutineStore, NoraTerminalStore, NoraWorkflowRunPlacement, NoraWorkflowStore } from "@main/types/nora-tools/operations.types";
 
 /** An in-memory stand-in for the app's workflow runner that keeps its real definition validation. */
@@ -98,7 +100,8 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
   const items = new Map<string, TimelineItem[]>([["older", [message("a", "user", "Plan the release"), { kind: "tool", id: "t", runId: "r", createdAt: "2026-11-13T00:00:02.000Z", label: "ls", output: "x", state: "completed" },
     message("bb", "assistant", "Here is the plan."), message("ccc", "assistant", "partial", false)]]]);
   const saved: BotDefinition[] = [];
-  let tasks: WorkspaceTaskSummary[] = [{ path: ".nora/tasks/a.md", title: "First", updatedAt: null, completed: false }, { path: ".nora/tasks/b.md", title: "Second", updatedAt: null, completed: false }];
+  let tasks: WorkspaceTaskSummary[] = [{ path: ".nora/tasks/a.md", title: "First", updatedAt: null, completed: false, source: null, dueDate: null }, { path: ".nora/tasks/b.md", title: "Second", updatedAt: null, completed: false, source: null, dueDate: null }];
+  const taskFiles = new Map<string, string>();
   let board: WorkspaceTaskBoard = { ...createDefaultWorkspaceTaskBoard(), taskPositions: { ".nora/tasks/a.md": { sectionId: "done", order: 0 }, ".nora/tasks/b.md": { sectionId: "todo", order: 0 } } };
   const summary = (entry: Conversation): ConversationSummary => ({ conversation: entry, latestRun: null, queuedCount: 0, pendingRequestCount: 0 });
   const header = (entry: Conversation): ConversationHeader => ({ conversation: entry, activeRuns: [], queuedRuns: [], pendingRequests: [] } as unknown as ConversationHeader);
@@ -134,7 +137,7 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
       else boot = { ...boot, personalization: { ...boot.personalization, bots: putStoredBot(boot.personalization.bots, stored) } };
     },
     tasks: {
-      async read(_projectId, path) { const task = tasks.find((entry) => entry.path === path); if (!task) throw new Error("Missing task"); return `# ${task.title}\n\nComplete the work.`; },
+      async read(_projectId, path) { const task = tasks.find((entry) => entry.path === path); if (!task) throw new Error("Missing task"); return taskFiles.get(path) ?? `# ${task.title}\n\nComplete the work.`; },
       async move(_projectId, fromPath, toPath) {
         tasks = tasks.map((task) => task.path === fromPath ? { ...task, path: toPath, completed: toPath.startsWith(".nora/tasks/completed/") } : task);
         // The real workspace move can prune source entries before saving the renamed board.
@@ -145,9 +148,12 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
       async list(projectId) { if (projectId !== "shell-w") throw new Error("wrong project"); return tasks; },
       async board() { return board; },
       async saveBoard(_projectId, next) { board = next; return board; },
+      async write(_projectId, path, content) { taskFiles.set(path, content); },
       async create(_projectId, title, content) {
         const path = `.nora/tasks/${title.toLowerCase()}.md`;
-        tasks = [...tasks, { path, title: content.split("\n")[0].replace("# ", ""), updatedAt: null, completed: false }];
+        const { source, dueDate, body } = parseTaskDocument(content);
+        tasks = [...tasks, { path, title: deriveTaskTitle(body, title), updatedAt: null, completed: false, source, dueDate }];
+        taskFiles.set(path, content);
         board = { ...board, taskPositions: { ...board.taskPositions, [path]: { sectionId: "todo", order: 1 } } };
         return path;
       }

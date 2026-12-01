@@ -7,7 +7,7 @@ import { registerBotTools, registerBotListTool } from "./bots";
 import { registerAskBotTool, registerChatTools, registerMemoryTools } from "./conversation";
 import { registerSecretTools } from "./secrets";
 import { registerRoutineListTool, registerRoutineTools } from "./routines";
-import { registerTaskTools } from "./tasks";
+import { registerTaskImportSourceTools, registerTaskTools } from "./tasks";
 import { registerTerminalTools } from "./terminals";
 import { registerThreadTools } from "./threads";
 import { registerWorkflowTools, registerWorkflowReportTool } from "./workflows";
@@ -52,6 +52,7 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
   registerTerminalTools(server, context, deps);
   registerBotTools(server, context, deps);
   registerRoutineTools(server, context, deps);
+  registerTaskImportSourceTools(server, context, deps);
   registerAppTools(server, context, deps);
   registerAppBuilderTools(server, context, deps);
   registerWorkflowTools(server, context, deps);

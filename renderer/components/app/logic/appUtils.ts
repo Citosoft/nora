@@ -33,55 +33,31 @@ export function joinWorkspacePath(rootPath: string, relativePath: string): strin
 }
 
 export function resolveCompletedTaskPath(taskPath: string): string {
-  return replaceTaskPathSegment(taskPath, "/.nora/tasks/", "/.nora/tasks/completed/");
+  const normalized = taskPath.replace(/\\/g, "/");
+  let nextNormalized = normalized;
+  if (normalized.startsWith(".nora/tasks/completed/") || normalized.includes("/.nora/tasks/completed/")) {
+    nextNormalized = normalized;
+  } else if (normalized.startsWith(".nora/tasks/")) {
+    nextNormalized = `.nora/tasks/completed/${normalized.slice(".nora/tasks/".length)}`;
+  } else if (normalized.includes("/.nora/tasks/")) {
+    nextNormalized = normalized.replace("/.nora/tasks/", "/.nora/tasks/completed/");
+  }
+  return taskPath.includes("\\") ? nextNormalized.replace(/\//g, "\\") : nextNormalized;
 }
 
 export function resolveIncompleteTaskPath(taskPath: string): string {
-  return replaceTaskPathSegment(taskPath, "/.nora/tasks/completed/", "/.nora/tasks/");
+  const normalized = taskPath.replace(/\\/g, "/");
+  let nextNormalized = normalized;
+  if (normalized.startsWith(".nora/tasks/completed/")) {
+    nextNormalized = `.nora/tasks/${normalized.slice(".nora/tasks/completed/".length)}`;
+  } else if (normalized.includes("/.nora/tasks/completed/")) {
+    nextNormalized = normalized.replace("/.nora/tasks/completed/", "/.nora/tasks/");
+  }
+  return taskPath.includes("\\") ? nextNormalized.replace(/\//g, "\\") : nextNormalized;
 }
 
 export function resolveTaskCompletionTogglePath(taskPath: string, completed: boolean): string {
   return completed ? resolveIncompleteTaskPath(taskPath) : resolveCompletedTaskPath(taskPath);
-}
-
-function replaceTaskPathSegment(taskPath: string, fromSegment: string, toSegment: string): string {
-  const normalized = taskPath.replace(/\\/g, "/");
-  const nextNormalized = normalized.includes(fromSegment)
-    ? normalized.replace(fromSegment, toSegment)
-    : normalized;
-  return taskPath.includes("\\") ? nextNormalized.replace(/\//g, "\\") : nextNormalized;
-}
-
-export function normalizeForgeCreatePullRequestError(error: unknown): string {
-  const message = error instanceof Error ? error.message : "Unable to create pull request.";
-  const withoutIpcPrefix = message.replace(/^Error invoking remote method 'app:create-forge-pull-request':\s*/i, "");
-  const githubPrefix = "GitHub request failed: ";
-  const gitlabPrefix = "GitLab request failed: ";
-  const apiPayload =
-    withoutIpcPrefix.startsWith(githubPrefix)
-      ? withoutIpcPrefix.slice(githubPrefix.length)
-      : withoutIpcPrefix.startsWith(gitlabPrefix)
-        ? withoutIpcPrefix.slice(gitlabPrefix.length)
-        : null;
-
-  if (apiPayload) {
-    try {
-      const parsed = JSON.parse(apiPayload) as { message?: string; errors?: Array<{ message?: string }> };
-      const specificMessages = Array.isArray(parsed.errors)
-        ? parsed.errors.map((entry) => entry.message).filter((entry): entry is string => !!entry)
-        : [];
-      if (specificMessages.length) {
-        return specificMessages.join(" ");
-      }
-      if (parsed.message) {
-        return parsed.message;
-      }
-    } catch {
-      return withoutIpcPrefix;
-    }
-  }
-
-  return withoutIpcPrefix;
 }
 
 function normalizeComparableRepoUrl(value: string | null | undefined): string | null {

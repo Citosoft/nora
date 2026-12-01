@@ -2,6 +2,7 @@ import { useContext, useMemo } from "react";
 import { NativeRuntimeContext } from "@/components/app/context/nativeRuntimeContext";
 import { noraSessionClient } from "@/components/app/clients/noraSessionClient";
 import { workspaceForThread } from "@/components/app/logic/thread-workspace/checkouts";
+import { previousWorkspaceProvider } from "@/components/app/logic/thread-workspace/previousProvider";
 import { createThreadWorktree } from "@/components/app/logic/thread-workspace/worktreeCheckout";
 import { NativeConversationContext } from "@/components/app/context/nativeConversationContext";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
@@ -70,9 +71,15 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
     && summary.conversation.workspace.environmentId === state.boot.environmentId).map(({ conversation }) => ({ id: conversation.id, title: conversation.title,
       workspace: state.boot.workspaces.find((entry) => entry.id === conversation.workspace.projectId)?.name ?? conversation.workspace.path, settled: !!conversation.archivedAt })),
     [state.summaries, state.boot.environmentId, state.boot.workspaces, conversationId]);
-  const ports = useMemo<NativeConversationPorts | null>(() => document && workspace && baseWorkspace ? { visible, client: store.client, workspace, baseWorkspace, state: state.boot, userDisplayName, threadForge, openThreadSettings, openBotSettings, referenceChoices, workThreads, botWorkThreads, threadBackdrop, providerSetup,
+  const inheritedBinding = useMemo(
+    () => !conversationId && document && !document.direct && !document.group && document.source?.kind !== "app"
+      ? previousWorkspaceProvider(state, document.workspaceId)
+      : null,
+    [conversationId, document, state]
+  );
+  const ports = useMemo<NativeConversationPorts | null>(() => document && workspace && baseWorkspace ? { visible, client: store.client, workspace, baseWorkspace, state: state.boot, userDisplayName, threadForge, openThreadSettings, openBotSettings, referenceChoices, workThreads, botWorkThreads, threadBackdrop, providerSetup, inheritedBinding,
     document, runtime: state.runtime[documentId] ?? { busy: false, error: null, readyBinding: null }, storageError: state.storageError, latestFailure, ...actions } : null,
-  [visible, store.client, workspace, baseWorkspace, state.boot, document, state.runtime, state.storageError, latestFailure, actions, documentId, userDisplayName, threadForge, openThreadSettings, openBotSettings, referenceChoices, workThreads, botWorkThreads, threadBackdrop, providerSetup]);
+  [visible, store.client, workspace, baseWorkspace, state.boot, document, state.runtime, state.storageError, latestFailure, actions, documentId, userDisplayName, threadForge, openThreadSettings, openBotSettings, referenceChoices, workThreads, botWorkThreads, threadBackdrop, providerSetup, inheritedBinding]);
   if (!ports) return <section className="p-6 text-sm text-muted-foreground" role="status">This thread's workspace is unavailable on its owning host. Its saved draft has been retained.</section>;
   return <NativeConversationContext.Provider value={ports}>{chat ? <ChatConversationPanel /> : <NativeConversationPanel />}</NativeConversationContext.Provider>;
 }

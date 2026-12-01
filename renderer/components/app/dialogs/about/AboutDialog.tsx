@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { APP_COMPANY_NAME, APP_VERSION } from "@shared/appMeta";
 import { useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function AboutDialog({ open, onOpenChange, focusLocalTerminalDock }: AboutDialogProps) {
   const updateStatus = useAboutUpdateStatus(open);
@@ -36,7 +37,7 @@ export function AboutDialog({ open, onOpenChange, focusLocalTerminalDock }: Abou
         await focusLocalTerminalDock();
       })
       .catch((error: unknown) => {
-        setSelfUpdateError(error instanceof Error ? error.message : "Unable to run the installer in the local terminal.");
+        setSelfUpdateError(readIpcErrorMessage(error, "Unable to run the installer in the local terminal."));
       })
       .finally(() => {
         setIsStartingSelfUpdate(false);

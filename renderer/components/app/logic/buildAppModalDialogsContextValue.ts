@@ -156,6 +156,15 @@ export const buildAppModalDialogsContextValue = (d: AppModalDialogsBuildDeps): A
       } catch (error) {
         d.captureError(error);
       }
+    },
+    onWorkspaceCloned: (nextState) => {
+      const next = d.normalizeSnapshot(nextState);
+      d.setUiState((current) => ({
+        ...current,
+        showAddWorkspaceModal: false,
+        activeErrorMessage: next.errorMessage || current.activeErrorMessage,
+        snapshot: next
+      }));
     }
   },
   remoteWorkspace: {

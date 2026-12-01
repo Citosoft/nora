@@ -3,12 +3,15 @@ import { createContext, useCallback, useEffect, useMemo, useState } from "react"
 import { useWorkspaceToolNavigation } from "@/components/app/hooks/useWorkspaceToolNavigation";
 import { useNavigationShortcuts } from "@/components/app/hooks/useNavigationShortcuts";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
+import { useThreadTabsPorts } from "@/components/app/hooks/useThreadTabsPorts";
+import { isBotChatDocument } from "@/components/app/logic/directChats";
 import { parseSidebarPreferences, SIDEBAR_PREFERENCES_KEY } from "@/components/app/logic/workspace-navigation/preferences";
 import type { SidebarMode, WorkspaceNavigationProviderProps, WorkspaceNavigationValue } from "@/components/app/types/workspaceNavigation.types";
 
 export const WorkspaceNavigationContext = createContext<WorkspaceNavigationValue | null>(null);
 export function WorkspaceNavigationProvider({ children }: WorkspaceNavigationProviderProps) {
-  const { setThreadVisible, showHome } = useThreadNavigationPorts();
+  const { state, setThreadVisible, showHome } = useThreadNavigationPorts();
+  const threadTabs = useThreadTabsPorts();
   const [preferences, updatePreferences] = useState(() => {
     try { return parseSidebarPreferences(localStorage.getItem(SIDEBAR_PREFERENCES_KEY)); }
     catch { return parseSidebarPreferences(null); }
@@ -24,13 +27,33 @@ export function WorkspaceNavigationProvider({ children }: WorkspaceNavigationPro
   }, [preferences]);
   const setPreferences = updatePreferences;
   const { route, openedTools, openTool, closeTool, returnToThread } = useWorkspaceToolNavigation({ preferences, setPreferences });
-  // Choosing Bots, Apps or Inbox opens its home; going back to Threads keeps whatever thread is open.
+  // Choosing Bots, Apps or Inbox opens its home; going back to Threads keeps an open regular thread,
+  // or switches off a bot chat onto the workspace's open thread / home so bot chats stay in Bots view.
   const selectSidebarMode = useCallback((sidebarMode: SidebarMode): void => {
     setPreferences((current) => ({ ...current, sidebarMode }));
     trackAnalyticsEvent({ name: "view.opened", properties: { view: `sidebar:${sidebarMode}` } });
     closeTool();
-    if (sidebarMode !== "threads") showHome();
-  }, [closeTool, setPreferences, showHome]);
+    if (sidebarMode !== "threads") {
+      showHome();
+      return;
+    }
+    const activeDoc = state.layout.activeId
+      ? state.layout.documents.find((entry) => entry.id === state.layout.activeId) ?? null
+      : null;
+    if (activeDoc && isBotChatDocument(state, activeDoc)) {
+      const fallbackThread = state.layout.openIds
+        .map((id) => state.layout.documents.find((entry) => entry.id === id) ?? null)
+        .filter((entry): entry is NonNullable<typeof entry> =>
+          Boolean(entry && entry.workspaceId === state.layout.focusedWorkspaceId && !isBotChatDocument(state, entry))
+        )
+        .at(-1);
+      if (fallbackThread) {
+        threadTabs.focus(fallbackThread.id);
+      } else {
+        showHome();
+      }
+    }
+  }, [closeTool, setPreferences, showHome, state, threadTabs.focus]);
   useNavigationShortcuts({ openTool, selectSidebarMode });
   const threadVisible = !route;
   useEffect(() => { setThreadVisible(threadVisible); }, [setThreadVisible, threadVisible]);

@@ -181,7 +181,7 @@ export const NORA_TOOLS = {
   create_task: {
     audience: ["nora", "bot", "member", "worker"],
     title: "Create a workspace task",
-    description: "Add a task to the board (Markdown under .nora/tasks). Always include the returned Markdown task link in your reply to the user."
+    description: "Add a task to the board (Markdown under .nora/tasks). When it tracks an item in another system, pass source_system with external_id and source_url so Nora records its origin and skips duplicates. Always include the returned Markdown task link in your reply to the user."
   },
   read_task: {
     audience: ["nora", "bot", "member", "worker"],
@@ -202,6 +202,26 @@ export const NORA_TOOLS = {
     audience: ["nora", "bot", "member", "worker"],
     title: "Move a workspace task",
     description: "Move a task to another column by path (from list_tasks) and column id or title."
+  },
+  list_task_import_sources: {
+    audience: ["nora"],
+    title: "List task import sources",
+    description: "List this workspace's repeatable connector task import sources (direct MCP tool calls that sync new tasks without an LLM)."
+  },
+  save_task_import_source: {
+    audience: ["nora"],
+    title: "Save a repeatable task import source",
+    description: "Create or update a repeatable task import source that directly calls a connector MCP tool, extracts tasks with a JSONata select expression, creates tasks for new items, updates the title, due date, link and closed state of tasks already tracking an item (a deleted task is re-imported on the next sync), and optionally syncs on an interval without an LLM."
+  },
+  run_task_import_source: {
+    audience: ["nora"],
+    title: "Run a task import source",
+    description: "Run a saved task import source immediately via direct MCP call (no LLM) and report how many new tasks were imported."
+  },
+  remove_task_import_source: {
+    audience: ["nora"],
+    title: "Remove a task import source",
+    description: "Delete a saved repeatable task import source by id (from list_task_import_sources)."
   },
   list_workflows: {
     audience: ["nora"],

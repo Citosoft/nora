@@ -5,7 +5,6 @@ import type {
   UseAppRootWorkspaceMainSurfaceArgs,
   UseAppRootWorkspaceMainSurfaceResult
 } from "@/components/app/types/useAppRootWorkspaceMainSurface.types";
-import { useCallback } from "react";
 
 export function useAppRootWorkspaceMainSurface({
   lastFocusedSessionRef,
@@ -23,8 +22,7 @@ export function useAppRootWorkspaceMainSurface({
   openWorkspaceSpec,
   openWorkspaceNote,
   openFileEditor,
-  workspaceFilesRootPath,
-  uiCommands
+  workspaceFilesRootPath
 }: UseAppRootWorkspaceMainSurfaceArgs): UseAppRootWorkspaceMainSurfaceResult {
   const { resetWorkspaceMainSurface } = useAppMainViewReset({
     setActiveView,
@@ -36,21 +34,6 @@ export function useAppRootWorkspaceMainSurface({
     setWorkspaceSessionActiveViewId,
     setUiState
   });
-
-  const focusWorkspaceAiChatTab = useCallback(
-    (projectId: string, tabId: string) => {
-      void focusWorkspaceWithRecovery(projectId).then((next) => {
-        if (!next) {
-          return;
-        }
-        resetWorkspaceMainSurface({
-          clearFocusedAiChatTab: false
-        });
-        uiCommands.setFocusedAiChatTabId(tabId);
-      });
-    },
-    [focusWorkspaceWithRecovery, resetWorkspaceMainSurface, uiCommands]
-  );
 
   const { handleWorkspaceQuickSearchPick } = useWorkspaceQuickSearchActions({
     safely,
@@ -70,7 +53,6 @@ export function useAppRootWorkspaceMainSurface({
 
   return {
     resetWorkspaceMainSurface,
-    focusWorkspaceAiChatTab,
     handleWorkspaceQuickSearchPick
   };
 }

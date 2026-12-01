@@ -33,7 +33,6 @@ export type WorkspaceSessionContextValue = {
   onOpenCreateTerminal: (defaults: CreateTerminalDialogDefaults) => void;
   onOpenWorkspaceTerminalPresets: (projectId: string) => void;
   onOpenWorkspaceBrowser: (projectId: string, url?: string) => void;
-  onOpenAiChat: (projectId: string) => void;
   onOpenWorkspaceSwitcher: () => void;
   onOpenTaskBoard: () => void;
   onOpenSpecBrowser: () => void;
@@ -45,7 +44,6 @@ export type WorkspaceSessionContextValue = {
   onRestartTerminal: (sessionId: string) => Promise<AppState | null>;
   onClearTerminal: (sessionId: string) => Promise<AppState | null>;
   onCheckoutSessionBranch: (payload: CheckoutWorkspaceBranchPayload) => Promise<AppState | null>;
-  onDestroyRequest: (agentId: string) => void;
   onDestroyTerminal: (sessionId: string) => Promise<AppState | null>;
   browserTabs: BrowserTabState[];
 };

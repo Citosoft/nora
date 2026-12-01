@@ -1,6 +1,6 @@
 import type { RoleId } from "@shared/types/personalization/roles.types";
 import { WORKSPACE_TOOLS } from "@/components/app/constants/workspaceTools";
-import type { WorkspaceToolId, WorkspaceToolItem } from "@/components/app/types/workspaceNavigation.types";
+import type { WorkspaceToolId, WorkspaceToolItem, WorkspaceToolPinPlacement } from "@/components/app/types/workspaceNavigation.types";
 
 /** Tools pinned to the sidebar rail before you pin or unpin any yourself; tools a workspace lacks (such as MRs outside Git) drop out. */
 const ROLE_WORKSPACE_TOOL_PINS: Readonly<Record<RoleId, readonly WorkspaceToolId[]>> = {
@@ -38,4 +38,33 @@ export function workspaceToolPins(available: readonly WorkspaceToolId[], saved: 
 
 export function toggleWorkspaceToolPin(pins: readonly WorkspaceToolId[], tool: WorkspaceToolId): WorkspaceToolId[] {
   return pins.includes(tool) ? pins.filter((entry) => entry !== tool) : [...new Set([...pins, tool])];
+}
+
+export function reorderWorkspaceToolPins(
+  pins: readonly WorkspaceToolId[],
+  source: WorkspaceToolId,
+  target: WorkspaceToolId,
+  placement: WorkspaceToolPinPlacement
+): WorkspaceToolId[] {
+  const unique = [...new Set(pins)];
+  if (source === target || !unique.includes(source) || !unique.includes(target)) return unique;
+  const withoutSource = unique.filter((entry) => entry !== source);
+  const targetIndex = withoutSource.indexOf(target);
+  const insertIndex = placement === "before" ? targetIndex : targetIndex + 1;
+  return [
+    ...withoutSource.slice(0, insertIndex),
+    source,
+    ...withoutSource.slice(insertIndex)
+  ];
+}
+
+/** Whether dropping `source` before or after `target` changes the visible rail order. */
+export function wouldWorkspaceToolPinMoveChangeOrder(
+  visiblePins: readonly WorkspaceToolId[],
+  source: WorkspaceToolId,
+  target: WorkspaceToolId,
+  placement: WorkspaceToolPinPlacement
+): boolean {
+  const next = reorderWorkspaceToolPins(visiblePins, source, target, placement);
+  return next.length === visiblePins.length && next.some((tool, index) => tool !== visiblePins[index]);
 }

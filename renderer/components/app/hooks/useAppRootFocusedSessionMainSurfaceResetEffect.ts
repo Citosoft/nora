@@ -23,8 +23,7 @@ export const useAppRootFocusedSessionMainSurfaceResetEffect = ({
     }
 
     resetWorkspaceMainSurface({
-      setMainView: false,
-      clearFocusedAiChatTab: false
+      setMainView: false
     });
   }, [lastFocusedSessionRef, resetWorkspaceMainSurface, snapshot?.focusedAgentId, snapshot?.focusedTerminalId]);
 };

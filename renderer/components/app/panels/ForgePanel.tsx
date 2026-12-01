@@ -1,54 +1,27 @@
-import { IssueDetailPanel } from "@/components/app/panels/forge-issues/IssueDetailPanel";
-import { splitForgeComments } from "@/components/app/logic/forgePanelDiff";
-import {
-  formatForgeReviewLineLabel,
-  getForgeReviewCommentSelections
-} from "@/components/app/logic/forgeReviewHandoff";
 import { resolveForgeWorkflowRunBadgeVariant } from "@/components/app/logic/forgeWorkflowRunUi";
-import { ForgeChangedFilesTree } from "@/components/app/panels/ForgeChangedFilesTree";
-import { ForgeChangedFile } from "@/components/app/panels/ForgeChangedFile";
-import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
-import { AgentToolIcon } from "@/components/app/shared/Tooling";
-import type { ForgeDetailPanelProps, ForgePanelProps } from "@/components/app/types/component.types";
-import type { ForgeReviewAgentTargetMode } from "@/components/app/types/forgeReviewHandoff.types";
+import { ForgeDetailView } from "@/components/app/panels/forge-detail/ForgeDetailView";
+import { ForgeOverviewError } from "@/components/app/panels/ForgeOverviewError";
+import type { ForgePanelProps } from "@/components/app/types/component.types";
 import { ForgeProviderIcon } from "@/components/app/views/ForgeProviderIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SidebarIconAction } from "@/components/app/panels/changes-panel/SidebarIconAction";
 import { SidebarTabBar } from "@/components/app/panels/changes-panel/SidebarTabBar";
 import type { SidebarTabItem } from "@/components/app/types/changesPanelSections.types";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { isAgentToolAvailable } from "@shared/agentToolState";
 import type {
-  AgentCatalogEntry,
   ForgeProvider,
   ForgeWorkflowRunSummary,
   ForgeWorkItemKind,
   ForgeWorkItemSummary
 } from "@shared/appTypes";
-import { Activity, ArrowLeft, CircleDot, CalendarClock, ExternalLink, FileDiff, GitBranch, GitMerge, GitPullRequest, ListTree, MessageSquare, RefreshCcw, Tags, User } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Activity, CircleDot, ExternalLink, GitPullRequest, RefreshCcw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type ForgeListTab = "pull_requests" | "issues" | "actions";
 type ForgeProviderTab = "github" | "gitlab";
 type ForgeMergeRequestScopeTab = "project" | "global";
 const ACTIONS_POLL_INTERVAL_MS = 15000;
-
-function getCommentInitials(author: string | null): string {
-  const normalized = (author || "?").trim();
-  if (!normalized) {
-    return "?";
-  }
-
-  const parts = normalized.split(/[\s._-]+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-
-  return normalized.slice(0, 2).toUpperCase();
-}
 
 function getWorkflowRunLabel(run: ForgeWorkflowRunSummary): string {
   if (run.conclusion) {
@@ -90,21 +63,6 @@ function ActiveWorkflowRunBadge({ label }: { label: string }) {
       </span>
       {label}
     </Badge>
-  );
-}
-
-function ForgeBranchSummary({ item }: { item: ForgeWorkItemSummary }) {
-  if (!item.sourceBranch && !item.targetBranch) {
-    return null;
-  }
-
-  return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      <GitBranch className="size-3 shrink-0 opacity-75" aria-hidden />
-      <span className="font-mono text-[10px] text-foreground/80">
-        {item.sourceBranch || "?"} {"->"} {item.targetBranch || "?"}
-      </span>
-    </div>
   );
 }
 
@@ -273,6 +231,7 @@ export function ForgePanel(props: ForgePanelProps) {
     commentLoading,
     tools,
     onRefresh,
+    onReconnect,
     onOpenUrl,
     onOpenInViewer,
     onOpenItem,
@@ -349,7 +308,8 @@ export function ForgePanel(props: ForgePanelProps) {
 
   if (detail || detailLoading || detailErrorMessage) {
     return (
-      <ForgeDetailPanel
+      <ForgeDetailView
+        expectedKind={activeListTab === "issues" ? "issue" : "pull_request"}
         detail={detail}
         detailLoading={detailLoading}
         detailErrorMessage={detailErrorMessage}
@@ -399,7 +359,16 @@ export function ForgePanel(props: ForgePanelProps) {
         {repo ? <SidebarIconAction label="Open repository" icon={<ExternalLink className="size-3.5" aria-hidden="true" />} onClick={() => onOpenUrl(repo.webUrl)} /> : null}
         <SidebarIconAction label="Refresh" icon={<RefreshCcw className={cn("size-3.5", isLoading && "animate-spin")} aria-hidden="true" />} disabled={isLoading} onClick={onRefresh} />
       </div>
-      {overview?.errorMessage ? <p className="px-4 pb-2 text-xs text-destructive">{overview.errorMessage}</p> : null}
+      {overview?.errorMessage ? (
+        <ForgeOverviewError
+          message={overview.errorMessage}
+          reconnectProvider={overview.reconnectProvider}
+          isLoading={isLoading}
+          layout="sidebar"
+          onRetry={onRefresh}
+          onReconnect={onReconnect}
+        />
+      ) : null}
 
       <SidebarTabBar<ForgeListTab> ariaLabel="Forge lists" items={listTabs} active={activeListTab} onChange={setActiveListTab} />
 
@@ -470,487 +439,4 @@ export function ForgePanel(props: ForgePanelProps) {
   );
 }
 
-export function ForgeDetailPanel(props: ForgeDetailPanelProps) {
-  if (props.detail?.kind === "issue") return <IssueDetailPanel key={props.detail.item.id} {...props} detail={props.detail} />;
-  return <ForgeReviewDetailPanel {...props} />;
-}
-
-function ForgeReviewDetailPanel({
-  detail,
-  detailLoading,
-  detailErrorMessage,
-  actionLoading,
-  commentLoading,
-  resolvedTheme,
-  tools,
-  onOpenUrl,
-  onOpenInViewer,
-  onBackToList,
-  onRefreshDetail,
-  onAction,
-  onCommentSubmit,
-  onSpawnReviewAgent,
-  repoFullName = null,
-  repoProvider = "github"
-}: ForgeDetailPanelProps) {
-  const [commentDraft, setCommentDraft] = useState("");
-  const [reviewAgentTargetMode, setReviewAgentTargetMode] = useState<ForgeReviewAgentTargetMode>("new-worktree");
-  const [isChangedFilesTreeOpen, setIsChangedFilesTreeOpen] = useState(false);
-  const [expandedChangeId, setExpandedChangeId] = useState<string | null>(null);
-  const availableTools = useMemo(() => tools.filter((tool) => isAgentToolAvailable(tool)), [tools]);
-  const detailProvider: ForgeProviderTab = detail?.item.id.startsWith("gitlab-") ? "gitlab" : repoProvider;
-  const pullRequestLabel = detailProvider === "gitlab" ? "Merge Request" : "Pull Request";
-  const canOpenDetailInViewer = !!detail && detail.kind === "pull_request" && !!repoFullName && detail.item.sourceRepository === repoFullName;
-  const { topLevelComments, inlineCommentsByKey } = useMemo(
-    () => splitForgeComments(detail?.comments ?? []),
-    [detail?.comments]
-  );
-  const reviewCommentSelections = useMemo(
-    () => getForgeReviewCommentSelections(detail),
-    [detail]
-  );
-  const [selectedReviewCommentIds, setSelectedReviewCommentIds] = useState<string[]>([]);
-  const selectedReviewComments = useMemo(
-    () => reviewCommentSelections.filter((comment) => selectedReviewCommentIds.includes(comment.commentId)),
-    [reviewCommentSelections, selectedReviewCommentIds]
-  );
-  const selectedChangePath = useMemo(
-    () => detail?.changes.find((change) => change.id === expandedChangeId)?.path ?? null,
-    [detail?.changes, expandedChangeId]
-  );
-
-  useEffect(() => {
-    setCommentDraft("");
-    setReviewAgentTargetMode("new-worktree");
-    setIsChangedFilesTreeOpen(false);
-    setExpandedChangeId(null);
-    setSelectedReviewCommentIds([]);
-  }, [detail?.kind, detail?.item.id]);
-
-  useEffect(() => {
-    setSelectedReviewCommentIds(reviewCommentSelections.map((comment) => comment.commentId));
-  }, [reviewCommentSelections]);
-
-  useEffect(() => {
-    if (!expandedChangeId) {
-      return;
-    }
-
-    const element = document.getElementById(`forge-change-${expandedChangeId}`);
-    if (!element) {
-      return;
-    }
-
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [expandedChangeId]);
-
-  const reviewCommentSelector = detail?.kind === "pull_request" && reviewCommentSelections.length ? (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            Review comments
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {selectedReviewComments.length} of {reviewCommentSelections.length} selected
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelectedReviewCommentIds(reviewCommentSelections.map((comment) => comment.commentId))}
-            disabled={selectedReviewComments.length === reviewCommentSelections.length}
-          >
-            Select all
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelectedReviewCommentIds([])}
-            disabled={!selectedReviewComments.length}
-          >
-            Clear
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-2 text-xs font-medium text-muted-foreground">
-          Target
-        </div>
-        <div className="flex rounded-lg border border-border/60 bg-background p-0.5">
-          <Button
-            type="button"
-            variant={reviewAgentTargetMode === "new-worktree" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 rounded-md px-2.5 text-xs"
-            onClick={() => setReviewAgentTargetMode("new-worktree")}
-          >
-            New worktree
-          </Button>
-          <Button
-            type="button"
-            variant={reviewAgentTargetMode === "current-branch" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 rounded-md px-2.5 text-xs"
-            onClick={() => setReviewAgentTargetMode("current-branch")}
-          >
-            Checked-out branch
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-2 text-xs font-medium text-muted-foreground">
-          Send to agent
-        </div>
-        {availableTools.map((tool: AgentCatalogEntry) => (
-          <Button
-            key={tool.id}
-            variant="ghost"
-            size="icon"
-            className="size-9"
-            tooltip={`Spawn a new ${tool.label} agent for selected review comments`}
-            aria-label={`Spawn a new ${tool.label} agent for selected review comments`}
-            onClick={() => {
-              void onSpawnReviewAgent(tool.id, selectedReviewComments, reviewAgentTargetMode);
-            }}
-            disabled={!selectedReviewComments.length || detailLoading || actionLoading || commentLoading}
-          >
-            <AgentToolIcon
-              toolId={tool.id}
-              label={tool.label}
-              className="size-6 rounded-md bg-transparent"
-              imageClassName="size-5 rounded-md"
-            />
-          </Button>
-        ))}
-        {!availableTools.length ? (
-          <div className="text-sm text-muted-foreground">No detected agent CLIs are available.</div>
-        ) : null}
-      </div>
-      <div className="max-h-[min(30rem,calc(100vh-14rem))] space-y-2 overflow-y-auto pr-1">
-        {reviewCommentSelections.map((comment) => {
-          const checkboxId = `review-comment-${comment.commentId}`;
-          const isSelected = selectedReviewCommentIds.includes(comment.commentId);
-          return (
-            <label
-              key={comment.commentId}
-              htmlFor={checkboxId}
-              className="flex cursor-pointer gap-3 rounded-lg border border-border/50 bg-background p-3 transition hover:border-primary/40 hover:bg-accent/20"
-            >
-              <input
-                id={checkboxId}
-                type="checkbox"
-                className="mt-1 size-4 shrink-0 accent-primary"
-                checked={isSelected}
-                onChange={(event) => {
-                  setSelectedReviewCommentIds((current) =>
-                    event.target.checked
-                      ? Array.from(new Set([...current, comment.commentId]))
-                      : current.filter((commentId) => commentId !== comment.commentId)
-                  );
-                }}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono text-foreground/90">{comment.path}</span>
-                  <span>{formatForgeReviewLineLabel(comment.oldLine, comment.newLine)}</span>
-                  <span>{comment.author || "Unknown"}</span>
-                </div>
-                <div className="terminal-text mt-2 overflow-x-auto rounded-md border border-border/40 bg-background px-2 py-1 text-[10px] leading-5">
-                  {comment.lineText || "(line context unavailable)"}
-                </div>
-                <div className="mt-2 whitespace-pre-wrap text-sm leading-5 text-foreground/85">
-                  {comment.body}
-                </div>
-              </div>
-            </label>
-          );
-        })}
-      </div>
-    </div>
-  ) : null;
-
-  return (
-    <div className="center-column-surface flex h-full min-h-0 flex-col bg-card">
-      <div className="border-b border-border/50 bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/35 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Button variant="ghost" size="sm" className="h-8 px-2.5" onClick={onBackToList}>
-              <ArrowLeft className="size-4" />
-              Back
-            </Button>
-            {detail ? (
-              <div className="flex min-w-0 items-center gap-2 rounded-[5px] border border-border/60 bg-background px-2.5 py-1.5 text-xs text-muted-foreground">
-                <ForgeProviderIcon provider={detailProvider} className="size-3.5 shrink-0" />
-                {detail.kind === "pull_request" ? <GitPullRequest className="size-3.5 shrink-0" /> : <MessageSquare className="size-3.5 shrink-0" />}
-                <span className="truncate">{detail.kind === "pull_request" ? pullRequestLabel : "Issue"}</span>
-                <span className="font-mono text-foreground/80">#{detail.item.number}</span>
-              </div>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button variant="ghost" size="sm" className="h-8" onClick={onRefreshDetail} disabled={detailLoading || actionLoading}>
-              <RefreshCcw className="size-4" />
-              Refresh
-            </Button>
-            {detail?.kind === "pull_request" && detail.changes.length ? (
-              <Popover open={isChangedFilesTreeOpen} onOpenChange={setIsChangedFilesTreeOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={isChangedFilesTreeOpen ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-8"
-                  >
-                    <ListTree className="size-4" />
-                    {isChangedFilesTreeOpen ? "Hide files" : "Files"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" side="bottom" sideOffset={8} className="w-[min(22rem,calc(100vw-2rem))] p-0">
-                  <ForgeChangedFilesTree
-                    changes={detail.changes}
-                    selectedChangePath={selectedChangePath}
-                    onSelectChange={(changePath) => {
-                      const selectedChange = detail.changes.find((change) => change.path === changePath);
-                      if (selectedChange) {
-                        setExpandedChangeId(selectedChange.id);
-                      }
-                    }}
-                    onClose={() => setIsChangedFilesTreeOpen(false)}
-                  />
-                </PopoverContent>
-              </Popover>
-            ) : null}
-            {reviewCommentSelector ? (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8">
-                    <MessageSquare className="size-4" />
-                    Review
-                    <Badge variant="outline" className="ml-1 px-1.5">
-                      {selectedReviewComments.length}/{reviewCommentSelections.length}
-                    </Badge>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-[min(42rem,calc(100vw-2rem))]">
-                  {reviewCommentSelector}
-                </PopoverContent>
-              </Popover>
-            ) : null}
-            {canOpenDetailInViewer && onOpenInViewer ? (
-              <Button variant="ghost" size="sm" className="h-8" onClick={onOpenInViewer}>
-                <FileDiff className="size-4" />
-                Viewer
-              </Button>
-            ) : null}
-            {detail?.canMerge ? (
-              <Button variant="default" size="sm" className="h-8" onClick={() => onAction("merge")} disabled={detailLoading || actionLoading}>
-                <GitMerge className="size-4" />
-                Merge
-              </Button>
-            ) : null}
-            {detail?.canClose ? (
-              <Button variant="ghost" size="sm" className="h-8" onClick={() => onAction("close")} disabled={detailLoading || actionLoading}>
-                Close
-              </Button>
-            ) : null}
-            {detail?.canReopen ? (
-              <Button variant="ghost" size="sm" className="h-8" onClick={() => onAction("reopen")} disabled={detailLoading || actionLoading}>
-                Reopen
-              </Button>
-            ) : null}
-            {detail ? (
-              <Button variant="ghost" size="sm" className="h-8" onClick={() => onOpenUrl(detail.item.webUrl)}>
-                <ExternalLink className="size-4" />
-                Open
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        <div className="px-4 py-3">
-          {detail ? (
-            <div className="min-w-0 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-xl font-semibold leading-tight text-foreground">
-                    {detail.item.title}
-                  </div>
-                  {detail.kind === "pull_request" ? <ForgeBranchSummary item={detail.item} /> : null}
-                </div>
-                <Badge variant={getForgeStateBadgeVariant(detail.item.state)} className="capitalize">
-                  {detail.item.state}
-                </Badge>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {detail.item.author ? (
-                  <div className="inline-flex max-w-full items-center gap-1.5 rounded-[5px] border border-border/55 bg-background px-2.5 py-1.5">
-                    <User className="size-3.5 shrink-0" />
-                    <span className="truncate">{detail.item.author}</span>
-                  </div>
-                ) : null}
-                <div className="inline-flex max-w-full items-center gap-1.5 rounded-[5px] border border-border/55 bg-background px-2.5 py-1.5">
-                  <CalendarClock className="size-3.5 shrink-0" />
-                  <span className="truncate">{formatForgeUpdatedAt(detail.item.updatedAt)}</span>
-                </div>
-                {detail.kind === "pull_request" && detail.changes.length ? (
-                  <div className="inline-flex max-w-full items-center gap-1.5 rounded-[5px] border border-border/55 bg-background px-2.5 py-1.5">
-                    <FileDiff className="size-3.5 shrink-0" />
-                    <span>{detail.changes.length} file{detail.changes.length === 1 ? "" : "s"}</span>
-                    <span className="text-emerald-600 dark:text-emerald-300">+{detail.changes.reduce((total, change) => total + change.additions, 0)}</span>
-                    <span className="text-red-600 dark:text-red-300">-{detail.changes.reduce((total, change) => total + change.deletions, 0)}</span>
-                  </div>
-                ) : null}
-                {detail.labels.length ? (
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {detail.labels.slice(0, 4).map((label) => (
-                      <Badge key={label} variant="outline" className="max-w-40 truncate">
-                        {label}
-                      </Badge>
-                    ))}
-                    {detail.labels.length > 4 ? <Badge variant="outline">+{detail.labels.length - 4}</Badge> : null}
-                  </div>
-                ) : null}
-              </div>
-
-            </div>
-          ) : (
-            <div className="text-lg font-semibold leading-tight text-foreground">Forge item</div>
-          )}
-          {detailErrorMessage ? <div className="mt-3 text-xs text-destructive">{detailErrorMessage}</div> : null}
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {detailLoading && !detail ? (
-          <div className="text-sm text-muted-foreground">Loading forge item…</div>
-        ) : !detail ? (
-          <div className="text-sm text-muted-foreground">Unable to load this forge item.</div>
-        ) : (
-          <div className="space-y-4">
-            {detail.labels.length ? (
-              <div className="rounded-lg border border-border/60 bg-card p-4">
-                <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <Tags className="size-3.5" />
-                  Labels
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {detail.labels.map((label) => (
-                    <Badge key={label} variant="outline">{label}</Badge>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            <div>
-              <div className="mb-3 text-xs font-medium text-muted-foreground">
-                Description
-              </div>
-              {detail.body.trim() ? (
-                <MarkdownRenderer allowHtml className="space-y-4 text-sm leading-6 text-foreground/90">
-                  {detail.body}
-                </MarkdownRenderer>
-              ) : (
-                <div className="text-sm text-muted-foreground">No description provided.</div>
-              )}
-            </div>
-
-            {detail.kind === "pull_request" ? (
-              <div>
-                <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                  <FileDiff className="size-3.5" />
-                  Changes
-                </div>
-                {detail.changes.length ? (
-                  <div className="space-y-3">
-                    {detail.changes.map((change) => (
-                      <ForgeChangedFile
-                        key={change.id}
-                        change={change}
-                        commentsByLine={inlineCommentsByKey}
-                        expanded={expandedChangeId === change.id}
-                        supportsInlineComments={detail.capabilities.supportsInlineComments}
-                        commentLoading={commentLoading}
-                        resolvedTheme={resolvedTheme}
-                        onToggle={() => setExpandedChangeId((current) => current === change.id ? null : change.id)}
-                        onCommentSubmit={onCommentSubmit}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-sm text-muted-foreground">No changed files available.</div>
-                )}
-              </div>
-            ) : null}
-
-            <div className="rounded-lg border border-border/60 bg-card p-4">
-              <div className="mb-3 text-xs font-medium text-muted-foreground">
-                Comments
-              </div>
-              <div className="mb-4 space-y-3 rounded-lg border border-border/50 bg-background p-3">
-                <Textarea
-                  value={commentDraft}
-                  onChange={(event) => setCommentDraft(event.target.value)}
-                  placeholder="Write a comment"
-                  className="min-h-28 resize-y"
-                  disabled={commentLoading}
-                />
-                <div className="flex justify-end">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!commentDraft.trim() || commentLoading}
-                    onClick={() => {
-                      const nextComment = commentDraft.trim();
-                      if (!nextComment) {
-                        return;
-                      }
-                      void onCommentSubmit({ body: nextComment }).then(() => {
-                        setCommentDraft("");
-                      });
-                    }}
-                  >
-                    {commentLoading ? "Posting" : "Add comment"}
-                  </Button>
-                </div>
-              </div>
-              {topLevelComments.length ? (
-                <div className="space-y-3">
-                  {topLevelComments.map((comment) => (
-                    <div key={comment.id} className="rounded-lg border border-border/50 bg-background p-3">
-                      <div className="mb-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <div className="flex min-w-0 items-center gap-2">
-                          {comment.authorAvatarUrl ? (
-                            <img
-                              src={comment.authorAvatarUrl}
-                              alt={comment.author ? `${comment.author} avatar` : "Comment author avatar"}
-                              className="size-7 shrink-0 rounded-full border border-border/60 object-cover"
-                            />
-                          ) : (
-                            <div className="grid size-7 shrink-0 place-items-center rounded-full border border-border/60 bg-background/80 text-[9px] font-semibold text-foreground/80">
-                              {getCommentInitials(comment.author)}
-                            </div>
-                          )}
-                          <span className="truncate font-medium text-foreground/90">{comment.author || "Unknown"}</span>
-                        </div>
-                        <span>{new Date(comment.createdAt).toLocaleString()}</span>
-                      </div>
-                      {comment.body.trim() ? (
-                        <MarkdownRenderer allowHtml className="space-y-4 text-sm leading-6 text-foreground/90">
-                          {comment.body}
-                        </MarkdownRenderer>
-                      ) : (
-                        <div className="text-sm text-muted-foreground">No comment body provided.</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-sm text-muted-foreground">No comments yet.</div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+export { ForgeDetailView as ForgeDetailPanel } from "@/components/app/panels/forge-detail/ForgeDetailView";

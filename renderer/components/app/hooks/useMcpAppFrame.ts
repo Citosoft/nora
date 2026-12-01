@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { McpAppHost, McpAppLoadState } from "@/components/app/types/mcpApp.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /**
  * Asks the host to serve the widget. Each frame URL works once, so every mount (and every retry) opens a new one.
@@ -19,7 +20,7 @@ export function useMcpAppFrame(host: McpAppHost, itemId: string): { state: McpAp
         setState({ status: "unavailable", message: result.kind === "unavailable" ? result.message : "This widget could not be loaded." });
       }
     }, (error: unknown) => {
-      if (current) setState({ status: "unavailable", message: error instanceof Error ? error.message : "This widget could not be loaded." });
+      if (current) setState({ status: "unavailable", message: readIpcErrorMessage(error, "This widget could not be loaded.") });
     });
     return () => { current = false; };
   }, [host, itemId, attempt]);

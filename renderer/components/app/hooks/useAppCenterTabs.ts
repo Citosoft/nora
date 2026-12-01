@@ -1,7 +1,5 @@
-import { useNativeRuntimePorts } from "./useNativeRuntimePorts";
 import { writeStoredForgeViewerTabsState } from "@/components/app/logic/appPersistence";
 import { createForgeViewerTab } from "@/components/app/logic/forgeViewerTabs";
-import type { AiChatMessage, AiChatReasoningLevel } from "@/components/app/types";
 import type {
   ForgeRepoOverride,
   UseAppCenterTabsArgs,
@@ -18,8 +16,6 @@ export function useAppCenterTabs({
   openWorkspaceBrowser,
   gitlabHost
 }: UseAppCenterTabsArgs): UseAppCenterTabsResult {
-  const native = useNativeRuntimePorts();
-
   useEffect(() => {
     writeStoredForgeViewerTabsState({
       tabs: forgeViewerTabs,
@@ -35,6 +31,15 @@ export function useAppCenterTabs({
     repoOverride?: ForgeRepoOverride | null
   ): void => {
     setUiState((current) => {
+      const nextTool: "issues" | "merge-requests" | null =
+        kind === "issue" ? "issues" : kind === "pull_request" ? "merge-requests" : null;
+      const workspaceToolRequest = nextTool
+        ? {
+            projectId,
+            tool: nextTool,
+            revision: (current.workspaceToolRequest?.revision ?? 0) + 1
+          }
+        : current.workspaceToolRequest;
       const existingTab = current.forgeViewerTabs.find((tab) =>
         tab.projectId === projectId
         && tab.kind === kind
@@ -45,8 +50,8 @@ export function useAppCenterTabs({
       if (existingTab) {
         return {
           ...current,
+          workspaceToolRequest,
           focusedBrowserTabId: null,
-          focusedAiChatTabId: null,
           focusedForgeViewerTabId: existingTab.id
         };
       }
@@ -54,9 +59,9 @@ export function useAppCenterTabs({
       const nextTab = createForgeViewerTab(projectId, kind, number, title, repoOverride);
       return {
         ...current,
+        workspaceToolRequest,
         forgeViewerTabs: [...current.forgeViewerTabs, nextTab],
         focusedBrowserTabId: null,
-        focusedAiChatTabId: null,
         focusedForgeViewerTabId: nextTab.id
       };
     });
@@ -67,7 +72,6 @@ export function useAppCenterTabs({
     setUiState((current) => ({
       ...current,
       focusedBrowserTabId: null,
-      focusedAiChatTabId: null,
       focusedForgeViewerTabId: tabId
     }));
   }, [setUiState]);
@@ -79,7 +83,7 @@ export function useAppCenterTabs({
       const closingFocusedTab = current.focusedForgeViewerTabId === tabId;
       const nextFocusedForgeViewerTabId = closingFocusedTab
         ? (closingTab
-            ? nextTabs.filter((tab) => tab.projectId === closingTab.projectId).at(-1)?.id ?? null
+            ? nextTabs.filter((tab) => tab.projectId === closingTab.projectId && tab.kind === closingTab.kind).at(-1)?.id ?? null
             : null)
         : current.focusedForgeViewerTabId;
 
@@ -92,113 +96,9 @@ export function useAppCenterTabs({
   }, [setUiState]);
 
   const handleOpenWorkspaceBrowser = useCallback((projectId: string, url?: string): void => {
-    setUiState((current) => ({ ...current, focusedForgeViewerTabId: null, focusedAiChatTabId: null }));
+    setUiState((current) => ({ ...current, focusedForgeViewerTabId: null }));
     openWorkspaceBrowser(projectId, url);
   }, [openWorkspaceBrowser, setUiState]);
-
-  const openAiChat = useCallback((projectId: string): void => {
-    setActiveView("main");
-    void native.launch({ projectId }).catch((cause: unknown) => setUiState((current) => ({ ...current, activeErrorMessage: cause instanceof Error ? cause.message : "Thread could not be opened." })));
-  }, [native.launch, setActiveView, setUiState]);
-
-  const focusAiChatTab = useCallback((tabId: string): void => {
-    setUiState((current) => ({
-      ...current,
-      focusedBrowserTabId: null,
-      focusedForgeViewerTabId: null,
-      focusedAiChatTabId: tabId
-    }));
-  }, [setUiState]);
-
-  const closeAiChatTab = useCallback((tabId: string): void => {
-    setUiState((current) => {
-      const closingTab = current.aiChatTabs.find((tab) => tab.id === tabId) ?? null;
-      const nextTabs = current.aiChatTabs.filter((tab) => tab.id !== tabId);
-      const closingFocusedTab = current.focusedAiChatTabId === tabId;
-      const nextFocusedAiChatTabId = closingFocusedTab
-        ? (closingTab ? nextTabs.filter((tab) => tab.projectId === closingTab.projectId).at(-1)?.id ?? null : null)
-        : current.focusedAiChatTabId;
-      return {
-        ...current,
-        aiChatTabs: nextTabs,
-        focusedAiChatTabId: nextFocusedAiChatTabId
-      };
-    });
-  }, [setUiState]);
-
-  const updateAiChatTabMessages = useCallback((tabId: string, updater: (current: AiChatMessage[]) => AiChatMessage[]): void => {
-    setUiState((current) => {
-      let changed = false;
-      const nextTabs = current.aiChatTabs.map((tab) => {
-        if (tab.id !== tabId) {
-          return tab;
-        }
-        const nextMessages = updater(tab.messages);
-        if (nextMessages === tab.messages) {
-          return tab;
-        }
-        changed = true;
-        return { ...tab, messages: nextMessages };
-      });
-      if (!changed) {
-        return current;
-      }
-      return {
-        ...current,
-        aiChatTabs: nextTabs
-      };
-    });
-  }, [setUiState]);
-
-  const updateAiChatTabReasoningMode = useCallback((tabId: string, mode: AiChatReasoningLevel): void => {
-    setUiState((current) => {
-      let changed = false;
-      const nextTabs = current.aiChatTabs.map((tab) => {
-        if (tab.id !== tabId) {
-          return tab;
-        }
-        if (tab.reasoningMode === mode) {
-          return tab;
-        }
-        changed = true;
-        return { ...tab, reasoningMode: mode };
-      });
-      if (!changed) {
-        return current;
-      }
-      return {
-        ...current,
-        aiChatTabs: nextTabs
-      };
-    });
-  }, [setUiState]);
-
-  const updateAiChatTabTitle = useCallback((tabId: string, title: string): void => {
-    const nextTitle = title.trim();
-    if (nextTitle.length < 3) {
-      return;
-    }
-    setUiState((current) => {
-      let changed = false;
-      const nextTabs = current.aiChatTabs.map((tab) => {
-        if (tab.id !== tabId) {
-          return tab;
-        }
-        if (tab.title === nextTitle) {
-          return tab;
-        }
-        changed = true;
-        return { ...tab, title: nextTitle };
-      });
-      if (!changed) {
-        return current;
-      }
-      return {
-        ...current,
-        aiChatTabs: nextTabs
-      };
-    });
-  }, [setUiState]);
 
   const resolveGitlabForgeRepoOverride = useCallback((item: ForgeWorkItemSummary) => {
     const fullName = item.sourceRepository?.trim();
@@ -231,12 +131,6 @@ export function useAppCenterTabs({
     focusForgeViewerTab,
     closeForgeViewerTab,
     handleOpenWorkspaceBrowser,
-    openAiChat,
-    focusAiChatTab,
-    closeAiChatTab,
-    updateAiChatTabMessages,
-    updateAiChatTabReasoningMode,
-    updateAiChatTabTitle,
     resolveGitlabForgeRepoOverride
   };
 }

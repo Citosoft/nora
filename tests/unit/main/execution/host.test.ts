@@ -200,3 +200,56 @@ test("an unconfirmed stop expires without blocking new instructions", async (t) 
     await next;
   } finally { await host.shutdown(); }
 });
+
+test("streamed item updates do not trigger host effect scheduling or request-expiry scans", async (t) => {
+  const f = fixture(t); f.create();
+  const provider = new ProviderDouble();
+  const providers = new ProviderRegistry(); providers.register(provider);
+  const host = new ExecutionHost({ store: f.store, providers, workspaces: workspaceAuthority, owner: { id: randomUUID(), processId: process.pid },
+    isProcessAlive: () => true, now: () => "2026-10-21T10:00:00.000Z", nextId: randomUUID, effectConcurrency: 2,
+    onFailure: (failure) => assert.fail(failure.message) });
+  host.start();
+  try {
+    const running = waitFor(host, "running");
+    await host.execute({ kind: "submit", commandId: "send", conversationId: "conversation", runId: "run", instruction: "Stream" });
+    await running;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const attemptId = f.snapshot().runs[0].attemptId;
+    const active = provider.active.get(attemptId);
+    assert.ok(active);
+
+    const unfinished = t.mock.method(f.store, "unfinishedEffects");
+    const pendingRequests = t.mock.method(f.store, "pendingRequestStates");
+    const eventsQuery = t.mock.method(f.store, "events");
+    const delivered: string[] = [];
+    const unsubscribe = host.subscribe({
+      after: host.eventCursor(),
+      conversationId: "conversation",
+      onEvent: (event) => { if (event.payload.kind === "item" && event.payload.item.kind === "message") delivered.push(event.payload.item.text); },
+      onError: (error) => assert.fail(error.message)
+    });
+    try {
+      active.emit({
+        kind: "item",
+        conversationId: "conversation",
+        runId: "run",
+        attemptId,
+        eventId: "stream-1",
+        item: { id: "reply", kind: "message", role: "assistant", text: "Hello", runId: "run", complete: false, createdAt: "2026-10-21T10:00:00.000Z" }
+      });
+      active.emit({
+        kind: "item",
+        conversationId: "conversation",
+        runId: "run",
+        attemptId,
+        eventId: "stream-2",
+        item: { id: "reply", kind: "message", role: "assistant", text: "Hello world", runId: "run", complete: false, createdAt: "2026-10-21T10:00:00.000Z" }
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.deepEqual(delivered, ["Hello", "Hello world"]);
+      assert.equal(unfinished.mock.callCount(), 0);
+      assert.equal(pendingRequests.mock.callCount(), 0);
+      assert.equal(eventsQuery.mock.callCount(), 0);
+    } finally { unsubscribe(); }
+  } finally { await host.shutdown(); }
+});

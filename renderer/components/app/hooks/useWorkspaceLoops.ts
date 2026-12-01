@@ -2,6 +2,7 @@ import type { LoopDefinition, LoopRun } from "@shared/appTypes";
 import type { UseWorkspaceLoopsResult } from "@/components/app/types/useWorkspaceLoops.types";
 import { noraLoopClient } from "@/components/app/clients/noraLoopClient";
 import { useCallback, useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 function upsertById<T extends { id: string }>(values: T[], next: T): T[] {
   return [next, ...values.filter((value) => value.id !== next.id)];
@@ -24,7 +25,7 @@ export function useWorkspaceLoops(projectId: string): UseWorkspaceLoopsResult {
       setRuns(nextRuns);
       setErrorMessage(null);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load workflows.");
+      setErrorMessage(readIpcErrorMessage(error, "Unable to load workflows."));
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +60,7 @@ export function useWorkspaceLoops(projectId: string): UseWorkspaceLoopsResult {
         setDefinitions((current) => current.filter((definition) => definition.id !== definitionId));
         setErrorMessage(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "Unable to delete the workflow definition.");
+        setErrorMessage(readIpcErrorMessage(error, "Unable to delete the workflow definition."));
       }
     },
     upsertRun: (run) => setRuns((current) => upsertById(current, run)),
@@ -70,7 +71,7 @@ export function useWorkspaceLoops(projectId: string): UseWorkspaceLoopsResult {
         setErrorMessage(null);
         return true;
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "Unable to delete the workflow run.");
+        setErrorMessage(readIpcErrorMessage(error, "Unable to delete the workflow run."));
         return false;
       }
     }

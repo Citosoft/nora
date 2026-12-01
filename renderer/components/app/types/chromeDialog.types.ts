@@ -7,8 +7,8 @@ import type {
 import type { TitleBarWorkspaceQuickSearchConfig } from "@/components/app/types/titlebarWorkspaceSearch.types";
 import type {
   AgentCatalogEntry,
-  AgentSession,
   AppSettings,
+  AppState,
   BrowserCookieProfileSummary,
   ConnectRemoteProjectPayload,
   CreateAgentPayload,
@@ -92,6 +92,7 @@ export type AddWorkspaceDialogProps = {
   onChooseLocal: () => void;
   onChooseRemote: () => void;
   onCreateNewProjectAgent?: (payload: CreateAgentPayload, projectName: string) => Promise<void>;
+  onWorkspaceCloned?: (state: AppState) => void;
 };
 
 export type CreatePullRequestDialogProps = {
@@ -113,13 +114,6 @@ export type CreateTerminalDialogProps = {
   defaults: CreateTerminalDialogDefaults | null;
   onOpenChange: (open: boolean) => void;
   onCreateTerminal: (payload: CreateTerminalPayload) => void;
-};
-
-export type DestroyAgentDialogProps = {
-  agent: AgentSession | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onConfirm: () => Promise<void>;
 };
 
 export type ErrorDialogProps = {

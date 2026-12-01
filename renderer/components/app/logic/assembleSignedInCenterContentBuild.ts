@@ -11,11 +11,10 @@ type SignedInCenterContentAssemblySlice = Pick<
   | "sessionSurface"
   | "centerTabs"
   | "forge"
-  | "aiModels"
 >;
 
 export const assembleSignedInCenterContentBuild = (s: SignedInCenterContentAssemblySlice): AppCenterContentValueArgs => {
-  const { core, workspaceCatalog, workspaceContent, chromeShell, sessionSurface, centerTabs, forge, aiModels } = s;
+  const { core, workspaceCatalog, workspaceContent, chromeShell, sessionSurface, centerTabs, forge } = s;
   const { handleCreateForgePullRequest, ...forgeForCenter } = forge;
   void handleCreateForgePullRequest;
 
@@ -38,7 +37,6 @@ export const assembleSignedInCenterContentBuild = (s: SignedInCenterContentAssem
       openCreateTerminalDialog: core.uiCommands.openCreateTerminalDialog,
       openWorkspaceSwitcherDialog: core.uiCommands.openWorkspaceSwitcherDialog,
       openWorkspaceTerminalPresetsDialog: core.uiCommands.openWorkspaceTerminalPresetsDialog,
-      setDestroyAgentId: core.uiCommands.setDestroyAgentId,
       setInstallCommandDraft: core.uiCommands.setInstallCommandDraft
     },
     appSettings: core.appSettings,
@@ -50,7 +48,6 @@ export const assembleSignedInCenterContentBuild = (s: SignedInCenterContentAssem
     },
     ...sessionSurface,
     ...centerTabs,
-    ...forgeForCenter,
-    ...aiModels
+    ...forgeForCenter
   };
 };

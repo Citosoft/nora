@@ -4,7 +4,7 @@ import { selectUpcomingTasks } from "@/components/app/logic/workspace-home/upcom
 import { createDefaultWorkspaceTaskBoard } from "@shared/appTypes";
 import type { WorkspaceTaskSummary } from "@shared/appTypes";
 
-const task = (path: string, overrides: Partial<WorkspaceTaskSummary> = {}): WorkspaceTaskSummary => ({ path, title: path, updatedAt: null, completed: false, ...overrides });
+const task = (path: string, overrides: Partial<WorkspaceTaskSummary> = {}): WorkspaceTaskSummary => ({ path, title: path, updatedAt: null, completed: false, source: null, dueDate: null, ...overrides });
 
 test("upcoming tasks follow board order, skip completed ones and count the rest", () => {
   const board = { ...createDefaultWorkspaceTaskBoard(), taskPositions: {

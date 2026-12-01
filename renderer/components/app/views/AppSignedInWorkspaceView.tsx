@@ -31,7 +31,7 @@ export function AppSignedInWorkspaceView() {
   const titleBarLayout = useTitleBarLayout();
 
   const workspaceSidebarCell = (
-    <div className={`flex min-h-0 ${areSidebarsSwapped ? "flex-row-reverse" : ""}`} style={{ gridColumn: areSidebarsSwapped ? 3 : 1, gridRow: 1 }}>
+    <div className={`flex min-h-0 min-w-0 overflow-hidden ${areSidebarsSwapped ? "flex-row-reverse" : ""}`} style={{ gridColumn: areSidebarsSwapped ? 3 : 1, gridRow: 1 }}>
       <SidebarModeStrip edge={areSidebarsSwapped ? "right" : "left"} />
       <div className="relative min-h-0 min-w-0 flex-1">
       <AppWorkspaceSidebar />
@@ -53,7 +53,7 @@ export function AppSignedInWorkspaceView() {
 
   // Stays mounted while collapsed (zero-width, invisible) so panel drafts like the commit message survive toggling.
   const changesSidebarCell = hasActiveWorkspace ? (
-    <div className={isChangesSidebarCollapsed ? "invisible min-h-0 overflow-hidden" : "relative flex min-h-0 min-w-0 flex-col"} style={{ gridColumn: areSidebarsSwapped ? 1 : 3, gridRow: 1 }}>
+    <div className={isChangesSidebarCollapsed ? "invisible min-h-0 overflow-hidden" : "relative flex min-h-0 min-w-0 flex-col overflow-hidden"} style={{ gridColumn: areSidebarsSwapped ? 1 : 3, gridRow: 1 }}>
       <ChangesPanelSection {...changesPanelSectionProps} />
       {!isChangesSidebarCollapsed && <div role="separator" aria-label="Resize changes sidebar" aria-orientation="vertical"
         className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize bg-transparent transition hover:bg-border/60 ${areSidebarsSwapped ? "right-0" : "left-0"}`} onPointerDown={onStartChangesSidebarResize} />}
@@ -67,9 +67,6 @@ export function AppSignedInWorkspaceView() {
       <div className="min-h-0 flex-1 overflow-hidden">
         <AppMainCenterContent />
       </div>
-      <LocalTerminalDockProvider value={localTerminalDockProps}>
-        <AppLocalTerminalDock />
-      </LocalTerminalDockProvider>
       <WorkspaceSessionLoadingOverlay {...workspaceSessionLoadingOverlayProps} />
     </div>
   );
@@ -79,7 +76,7 @@ export function AppSignedInWorkspaceView() {
     <WorkspaceRuntimeProvider value={workspaceRuntimeValue}>
     <AppMainCenterContentProvider value={appMainCenterContentValue}>
       <div
-        className="relative grid h-full min-h-0"
+        className="relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden"
         style={{
           gridTemplateColumns
         }}
@@ -88,6 +85,9 @@ export function AppSignedInWorkspaceView() {
         {centerColumnCell}
         {changesSidebarCell}
         <MobileRemoteOverlay edge={areSidebarsSwapped ? "right" : "left"} />
+        <LocalTerminalDockProvider value={localTerminalDockProps}>
+          <AppLocalTerminalDock />
+        </LocalTerminalDockProvider>
       </div>
     </AppMainCenterContentProvider>
     </WorkspaceRuntimeProvider>

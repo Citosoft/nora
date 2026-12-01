@@ -11,6 +11,7 @@ import type { LibraryEntry, LibraryFilter, LibraryToolProps, LibraryViewerState 
 import { LibraryGrid } from "./LibraryGrid";
 import { LibraryToolbar } from "./LibraryToolbar";
 import { LibraryViewerOverlay } from "./LibraryViewerOverlay";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const NO_FILTER: LibraryFilter = { query: "", kind: "all", conversationId: null };
 
@@ -54,7 +55,7 @@ export function LibraryTool({ projectId, active }: LibraryToolProps) {
         if (attempt !== request.current) return;
         setViewer(result.opened === "viewer" ? { status: "viewer", path: result.path } : { status: "unsupported" });
       }, (reason: unknown) => {
-        if (attempt === request.current) setViewer({ status: "unavailable", message: reason instanceof Error ? reason.message : `${entry.name} could not be opened.` });
+        if (attempt === request.current) setViewer({ status: "unavailable", message: readIpcErrorMessage(reason, `${entry.name} could not be opened.`) });
       });
   };
   const close = (): void => {

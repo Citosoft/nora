@@ -6,6 +6,7 @@ import type { ThreadCheckoutPickerProps } from "@/components/app/types/thread-wo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Chooses which checkout of the workspace (its checked-out branch or a worktree) a new thread runs in. */
 export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, onSelect, onCreateWorktree }: ThreadCheckoutPickerProps) {
@@ -36,7 +37,7 @@ export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, 
     if (!onCreateWorktree || busy) return;
     setBusy(true); setError(null);
     try { await onCreateWorktree(branch); close(false); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The worktree could not be created."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The worktree could not be created.")); }
     finally { setBusy(false); }
   };
   return <Popover open={open} onOpenChange={close}>

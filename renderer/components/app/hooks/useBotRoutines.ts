@@ -3,6 +3,7 @@ import { botRoutineClient } from "@/components/app/clients/botRoutineClient";
 import type { BotRoutineRequest } from "@shared/ipc/types/botRoutineGateway.types";
 import type { Routine, RoutineRun } from "@shared/types/bots/routines.types";
 import type { BotRoutinesState } from "@/components/app/types/botRoutines.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** A bot's routines and recent runs as stored in main; it reloads whenever main reports a change, including scheduled runs. */
 export function useBotRoutines(botId: string): BotRoutinesState {
@@ -18,13 +19,13 @@ export function useBotRoutines(botId: string): BotRoutinesState {
   const run = useCallback(async (request: BotRoutineRequest): Promise<boolean> => {
     setBusy(true); setError(null);
     try { await load(request); return true; }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The routine could not be updated."); return false; }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The routine could not be updated.")); return false; }
     finally { setBusy(false); }
   }, [load]);
   useEffect(() => {
     let current = true;
     const refresh = (): void => {
-      void load({ kind: "list", botId }).catch((cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Routines could not be loaded."); })
+      void load({ kind: "list", botId }).catch((cause: unknown) => { if (current) setError(readIpcErrorMessage(cause, "Routines could not be loaded.")); })
         .finally(() => { if (current) setLoading(false); });
     };
     setLoading(true); refresh();

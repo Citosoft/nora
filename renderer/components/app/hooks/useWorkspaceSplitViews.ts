@@ -5,6 +5,7 @@ import type { WorkspaceSplitViewCollection } from "@shared/appTypes";
 import { createDefaultWorkspaceSplitViewCollection } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useEffect, useRef, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useWorkspaceSplitViews() {
   const snapshot = useCanonicalAppSnapshot();
@@ -57,7 +58,7 @@ export function useWorkspaceSplitViews() {
           return {
             projectId,
             collection: createDefaultWorkspaceSplitViewCollection(),
-            errorMessage: error instanceof Error ? error.message : "Unable to load project split views."
+            errorMessage: readIpcErrorMessage(error, "Unable to load project split views.")
           };
         }
       })
@@ -121,7 +122,7 @@ export function useWorkspaceSplitViews() {
         [projectId]: {
           collection: previousState.collection,
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to save project split views."
+          errorMessage: readIpcErrorMessage(error, "Unable to save project split views.")
         }
       }));
       throw error;

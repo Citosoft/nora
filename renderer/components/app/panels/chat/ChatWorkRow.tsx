@@ -6,6 +6,7 @@ import { providerIconPresentation } from "@/components/app/logic/providerIcon";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import { ThreadAge } from "@/components/app/panels/threads/ThreadAge";
 import type { ChatWorkPhase, ChatWorkRowProps, ChatWorkSettleState } from "@/components/app/types/chatWork.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const ACTIVITY_ICONS: Record<ChatWorkPhase, LucideIcon> = {
   pending: Clock3, "in-progress": LoaderCircle, completed: CircleCheck, attention: CircleAlert
@@ -25,7 +26,7 @@ export function ChatWorkRow({ thread, now, onOpenThread, onSettleThread }: ChatW
   const settle = async (): Promise<void> => {
     setSettlement({ status: "settling" });
     try { await onSettleThread(thread.id); setSettlement({ status: "idle" }); }
-    catch (error: unknown) { setSettlement({ status: "failed", message: error instanceof Error ? error.message : "This thread could not be settled." }); }
+    catch (error: unknown) { setSettlement({ status: "failed", message: readIpcErrorMessage(error, "This thread could not be settled.") }); }
   };
   return <div>
     <div className="group/work-row flex items-center rounded-md hover:bg-accent">

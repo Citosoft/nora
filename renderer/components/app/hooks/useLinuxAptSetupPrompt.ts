@@ -2,6 +2,7 @@ import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import type { UseLinuxAptSetupPromptArgs, UseLinuxAptSetupPromptResult } from "@/components/app/types/component.types";
 import type { LinuxAptSetupStatus } from "@shared/appTypes";
 import { useCallback, useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useLinuxAptSetupPrompt({
   appSettings,
@@ -59,7 +60,7 @@ export function useLinuxAptSetupPrompt({
       setLinuxAptSetupStatus(status.kind === "missing" ? status : null);
     }).catch((error) => {
       setIsInstallingLinuxAptUpdates(false);
-      setLinuxAptSetupErrorMessage(error instanceof Error ? error.message : "Unable to enable Linux APT updates.");
+      setLinuxAptSetupErrorMessage(readIpcErrorMessage(error, "Unable to enable Linux APT updates."));
     });
   }, [captureError, updateLinuxAptSetupPromptDismissed]);
 

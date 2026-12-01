@@ -20,6 +20,7 @@ import type {
 } from "@shared/appTypes";
 import { Bot, Download, RefreshCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai: "OpenAI",
@@ -114,7 +115,7 @@ export function AiSettingsSection() {
       setModelStatus(nextModelStatus);
       setRuntimeStatus(nextRuntimeStatus);
     } catch (error) {
-      setLocalInstallError(error instanceof Error ? error.message : "Unable to inspect local model setup.");
+      setLocalInstallError(readIpcErrorMessage(error, "Unable to inspect local model setup."));
       setModelStatus(null);
       setRuntimeStatus(null);
     } finally {
@@ -136,7 +137,7 @@ export function AiSettingsSection() {
       setModelStatus(await noraSystemClient.installLocalAiModel(selectedLocalModelId));
       await refreshLocalStatus();
     } catch (error) {
-      setLocalInstallError(error instanceof Error ? error.message : "Unable to install local model.");
+      setLocalInstallError(readIpcErrorMessage(error, "Unable to install local model."));
     } finally {
       setIsInstallingLocal(false);
     }

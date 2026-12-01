@@ -4,6 +4,7 @@ import { useNativeConversation } from "@/components/app/hooks/useNativeConversat
 import { NativeRequest } from "@/components/app/panels/conversations/NativeRequest";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import type { WorkflowThreadRequestsProps } from "@/components/app/types/workflowSurface.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function WorkflowThreadRequests({ target }: WorkflowThreadRequestsProps) {
   const { store } = useNativeRuntimePorts();
@@ -21,7 +22,7 @@ export function WorkflowThreadRequests({ target }: WorkflowThreadRequestsProps) 
       setBusy(true); setResponseError(null);
       try {
         await store.client.execute({ kind: "respond", commandId: crypto.randomUUID(), conversationId: target.conversationId, requestId: request.id, response });
-      } catch (cause) { setResponseError(cause instanceof Error ? cause.message : "The response could not be delivered."); }
+      } catch (cause) { setResponseError(readIpcErrorMessage(cause, "The response could not be delivered.")); }
       finally { setBusy(false); }
     }} />)}
     {error || responseError ? <p role="alert" className="text-sm text-destructive">{responseError ?? error}</p> : null}

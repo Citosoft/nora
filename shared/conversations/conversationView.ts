@@ -1,16 +1,32 @@
 import type { ConversationEvent, ConversationRun, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 
+function mergeById<T extends { id: string }>(existing: readonly T[], incoming: readonly T[]): T[] {
+  if (!incoming.length) return existing.slice();
+  if (incoming.length === 1) {
+    const nextItem = incoming[0];
+    for (let index = existing.length - 1; index >= 0; index -= 1) {
+      if (existing[index].id === nextItem.id) {
+        const copy = existing.slice();
+        copy[index] = nextItem;
+        return copy;
+      }
+    }
+    return [...existing, nextItem];
+  }
+  const values = new Map(existing.map((item) => [item.id, item]));
+  for (const item of incoming) values.set(item.id, item);
+  return [...values.values()];
+}
+
 /** Pure event reducer shared by every client of the conversation gateway (desktop window, remote web app). */
 export function mergeTimeline(older: readonly TimelineItem[], newer: readonly TimelineItem[]): TimelineItem[] {
-  const values = new Map(older.map((item) => [item.id, item]));
-  for (const item of newer) values.set(item.id, item);
-  return [...values.values()];
+  return mergeById(older, newer);
 }
 
 /** Preserve turn creation order when late metadata or reviews update an earlier turn. */
 export function mergeRunHistory(earlier: readonly ConversationRun[], later: readonly ConversationRun[]): ConversationRun[] {
-  return [...new Map([...earlier, ...later].map((run) => [run.id, run])).values()];
+  return mergeById(earlier, later);
 }
 
 const settledRunStates: ReadonlySet<ConversationRun["state"]> = new Set(["completed", "failed", "interrupted"]);

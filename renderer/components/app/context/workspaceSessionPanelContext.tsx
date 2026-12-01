@@ -15,14 +15,6 @@ export const createWorkspaceSessionPanelValue = (d: WorkspaceSessionPanelBuildDe
   terminal: d.terminal,
   browserTab: d.browserTab,
   browserTabs: d.browserTabs,
-  aiChatTab: d.aiChatTab,
-  aiChatTabs: d.aiChatTabs,
-  aiSettings: d.aiSettings,
-  aiModelOptions: d.aiModelOptions,
-  aiModelLoading: d.aiModelLoading,
-  onSelectAiChatProviderModel: d.handleSelectAiChatProviderModel,
-  onOpenAiSettings: () => d.openSettingsPage("ai"),
-  onUpdateAiChatTabTitle: d.updateAiChatTabTitle,
   forgeViewerTab: d.forgeViewerTab,
   forgeViewerTabs: d.forgeViewerTabs,
   fileEditorState: d.fileEditorState,
@@ -62,7 +54,6 @@ export const createWorkspaceSessionPanelValue = (d: WorkspaceSessionPanelBuildDe
   onOpenCreateTerminal: (defaults) => d.uiCommands.openCreateTerminalDialog(defaults),
   onOpenWorkspaceTerminalPresets: (projectId) => d.uiCommands.openWorkspaceTerminalPresetsDialog(projectId),
   onOpenWorkspaceBrowser: d.handleOpenWorkspaceBrowser,
-  onOpenAiChat: d.openAiChat,
   onOpenFileEditor: d.openFileEditor,
   onOpenWorkspaceSwitcher: d.uiCommands.openWorkspaceSwitcherDialog,
   onOpenTaskBoard: () => {
@@ -127,10 +118,6 @@ export const createWorkspaceSessionPanelValue = (d: WorkspaceSessionPanelBuildDe
   onFocusBrowserTab: d.focusBrowserTab,
   onCloseBrowserTab: d.closeBrowserTab,
   onUpdateBrowserTab: d.updateBrowserTab,
-  onFocusAiChatTab: d.focusAiChatTab,
-  onCloseAiChatTab: d.closeAiChatTab,
-  onUpdateAiChatTabMessages: d.updateAiChatTabMessages,
-  onUpdateAiChatTabReasoningMode: d.updateAiChatTabReasoningMode,
   onFocusForgeViewerTab: d.focusForgeViewerTab,
   onCloseForgeViewerTab: d.closeForgeViewerTab,
   onFocusFileEditorTab: (pathName) => {
@@ -225,7 +212,6 @@ export const createWorkspaceSessionPanelValue = (d: WorkspaceSessionPanelBuildDe
   onRestartTerminal: (sessionId) => d.safely(() => noraSessionClient.restartTerminal(sessionId)),
   onClearTerminal: (sessionId) => d.safely(() => noraSessionClient.clearTerminal(sessionId)),
   onCheckoutSessionBranch: (payload) => d.safely(() => noraWorkspaceClient.checkoutWorkspaceBranch(payload)),
-  onDestroyRequest: (agentId) => d.uiCommands.setDestroyAgentId(agentId),
   onDestroyAgent: (agentId) => d.safely(() => noraSessionClient.destroyAgent(agentId)),
   onDestroyTerminal: (sessionId) => {
     const terminal = d.workspace?.terminals.find((item) => item.id === sessionId) ?? null;
@@ -336,11 +322,6 @@ type WorkspaceSessionPanelData = Pick<
   | "terminal"
   | "browserTab"
   | "browserTabs"
-  | "aiChatTab"
-  | "aiChatTabs"
-  | "aiSettings"
-  | "aiModelOptions"
-  | "aiModelLoading"
   | "forgeViewerTab"
   | "forgeViewerTabs"
   | "fileEditorState"
@@ -392,11 +373,6 @@ export function WorkspaceSessionPanelProvider({
     terminal: value.terminal,
     browserTab: value.browserTab,
     browserTabs: value.browserTabs,
-    aiChatTab: value.aiChatTab,
-    aiChatTabs: value.aiChatTabs,
-    aiSettings: value.aiSettings,
-    aiModelOptions: value.aiModelOptions,
-    aiModelLoading: value.aiModelLoading,
     forgeViewerTab: value.forgeViewerTab,
     forgeViewerTabs: value.forgeViewerTabs,
     fileEditorState: value.fileEditorState,
@@ -447,15 +423,7 @@ export function WorkspaceSessionPanelProvider({
     onFocusBrowserTab: value.onFocusBrowserTab,
     onCloseBrowserTab: value.onCloseBrowserTab,
     onUpdateBrowserTab: value.onUpdateBrowserTab,
-    onOpenAiChat: value.onOpenAiChat,
     onOpenFileEditor: value.onOpenFileEditor,
-    onSelectAiChatProviderModel: value.onSelectAiChatProviderModel,
-    onOpenAiSettings: value.onOpenAiSettings,
-    onFocusAiChatTab: value.onFocusAiChatTab,
-    onCloseAiChatTab: value.onCloseAiChatTab,
-    onUpdateAiChatTabMessages: value.onUpdateAiChatTabMessages,
-    onUpdateAiChatTabReasoningMode: value.onUpdateAiChatTabReasoningMode,
-    onUpdateAiChatTabTitle: value.onUpdateAiChatTabTitle,
     onFocusForgeViewerTab: value.onFocusForgeViewerTab,
     onCloseForgeViewerTab: value.onCloseForgeViewerTab,
     onFocusFileEditorTab: value.onFocusFileEditorTab,
@@ -473,7 +441,6 @@ export function WorkspaceSessionPanelProvider({
     onRestartTerminal: value.onRestartTerminal,
     onClearTerminal: value.onClearTerminal,
     onCheckoutSessionBranch: value.onCheckoutSessionBranch,
-    onDestroyRequest: value.onDestroyRequest,
     onDestroyAgent: value.onDestroyAgent,
     onDestroyTerminal: value.onDestroyTerminal,
     onDeleteViewById: value.onDeleteViewById,

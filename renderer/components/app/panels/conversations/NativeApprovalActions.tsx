@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { groupApprovalActions } from "@/components/app/logic/approvalActions";
 import type { ApprovalAction, NativeApprovalProps } from "@/components/app/types/nativeActivity.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function NativeApprovalActions({ request, disabled, onRespond }: NativeApprovalProps) {
   const [sending, setSending] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function NativeApprovalActions({ request, disabled, onRespond }: NativeAp
         if (inFlight.current || disabled || Date.parse(request.expiresAt) <= Date.now()) return;
         inFlight.current = true; setSending(option.id); setError(null);
         try { await onRespond({ kind: "approval", optionId: option.id }); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : "The response could not be sent. Try again."); }
+        catch (cause) { setError(readIpcErrorMessage(cause, "The response could not be sent. Try again.")); }
         finally { inFlight.current = false; setSending(null); }
       }}>
       <Icon className={cn("size-3.5 shrink-0", sending === option.id && "motion-safe:animate-spin")} aria-hidden="true" />

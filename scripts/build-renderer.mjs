@@ -48,6 +48,7 @@ const result = await build({
   entryPoints: [{ in: "renderer/main.tsx", out: "bundle" }, { in: "renderer/island.tsx", out: "islandBundle" }],
   metafile: true,
   bundle: true,
+  minify: true,
   format: "iife",
   platform: "browser",
   target: "es2022",

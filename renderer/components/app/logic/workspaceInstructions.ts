@@ -1,4 +1,5 @@
 import type { InstructionDocument, InstructionsReader, InstructionsWorkspace } from "@/components/app/types/workspaceInstructions.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const INSTRUCTION_FILE_NAMES = [
   ["AGENTS.md", "AGENTS.MD", "agents.md"],
@@ -19,7 +20,7 @@ export async function readWorkspaceInstructions(reader: InstructionsReader, work
       }
       return null;
     } catch (error: unknown) {
-      return { path, status: "error", message: error instanceof Error ? error.message : "Unable to read workspace instructions." };
+      return { path, status: "error", message: readIpcErrorMessage(error, "Unable to read workspace instructions.") };
     }
   }));
   return documents.filter((document): document is InstructionDocument => document !== null);

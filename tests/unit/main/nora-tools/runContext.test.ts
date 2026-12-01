@@ -163,3 +163,17 @@ test("connector endpoints receive the asking thread and its parents so authorize
   await source.resolve(conversation("worker", { parentId: "chat", source: { kind: "worker" }, bot: snapshotBot(bot("ada")) }));
   assert.deepEqual(conversationIds, [["worker", "chat", "root"]]);
 });
+
+test("task-import threads get only the chosen connectors and carry direct-MCP task-import guidance", async (t) => {
+  const memory = memoryFixture(t);
+  const chosen: (readonly string[] | undefined)[] = [];
+  const source = createRunContext(server(true), memory, connectors([linear], [], chosen));
+  const importer = await source.resolve(conversation("importer", {
+    source: { kind: "task-import", projectId: "shell-w", connectorIds: ["11111111-1111-4111-8111-111111111111"] }
+  }));
+  assert.deepEqual(chosen, [["11111111-1111-4111-8111-111111111111"]]);
+  assert.match(importer.guidance ?? "", /imports tasks from the user's selected connectors/);
+  assert.match(importer.guidance ?? "", /clarifying questions/);
+  assert.match(importer.guidance ?? "", /save_task_import_source/);
+  assert.match(importer.guidance ?? "", /without an LLM/);
+});

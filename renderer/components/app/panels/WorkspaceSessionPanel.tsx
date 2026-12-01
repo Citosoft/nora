@@ -1,69 +1,34 @@
 import { WorkspaceSessionProvider } from "@/components/app/context/workspaceSessionContext";
 import {
-useWorkspaceSessionPanelActions,
-useWorkspaceSessionPanelData
+  useWorkspaceSessionPanelActions,
+  useWorkspaceSessionPanelData
 } from "@/components/app/context/workspaceSessionPanelContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
-import { useTitleBarLayout } from "@/components/app/hooks/useTitleBarLayout";
+import { useThreadWorkspaceSnapshot } from "@/components/app/hooks/useThreadWorkspaceSnapshot";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { backFromForgeViewer } from "@/components/app/logic/forgeViewerNavigation";
-import { useThreadWorkspaceSnapshot } from "@/components/app/hooks/useThreadWorkspaceSnapshot";
-import { isAgentBusyAt } from "@/components/app/logic/agentBusy";
-import { performWorkspaceSessionTabClose } from "@/components/app/logic/performWorkspaceSessionTabClose";
-import { createQuickTerminalDialogDefaults,createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
-import { resolvePreferredTerminalShellId } from "@/components/app/logic/terminalShellPreferences";
-import { isWorkspaceSpecMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
+import { isWorkspaceSpecMarkdownPath, isWorkspaceTaskMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
 import {
-buildWorkspaceSessionCenterSlots,
-resolveActiveWorkspaceSessionCenterSlotId
+  buildWorkspaceSessionCenterSlots,
+  resolveActiveWorkspaceSessionCenterSlotId
 } from "@/components/app/logic/workspaceSessionCenterSlots";
 import {
-getAgentRenderSignature,
-getBrowserTabsSignature,
-getProjectScriptsSignature,
-getTerminalShellsSignature,
-getToolsSignature,
-getWorkspaceContextSignature
+  getBrowserTabsSignature,
+  getProjectScriptsSignature,
+  getTerminalShellsSignature,
+  getToolsSignature,
+  getWorkspaceContextSignature
 } from "@/components/app/logic/workspaceSessionSignatures";
-import {
-getActiveWorkspaceSessionTabId,
-getWorkspaceSessionTabId,
-getWorkspaceSessionTabToFocusAfterClose,
-getWorkspaceSessionTabs
-} from "@/components/app/logic/workspaceSessionTabs";
-import { SessionTabPane,SessionTabStack } from "@/components/app/panels/SessionTabStack";
-import { buildThreadSessionTabs } from "@/components/app/logic/thread-workspace/sessionTabs";
+import { SessionTabPane, SessionTabStack } from "@/components/app/panels/SessionTabStack";
 import { WorkspaceSessionCenterSlotContent } from "@/components/app/panels/WorkspaceSessionCenterSlotContent";
-import { WorkspaceSessionTabs } from "@/components/app/panels/WorkspaceSessionTabs";
 import { WorkspaceSessionToolbar } from "@/components/app/panels/WorkspaceSessionToolbar";
 import { WorkspaceSplitViewPanel } from "@/components/app/panels/WorkspaceSplitViewPanel";
 import type { CreateTerminalDialogDefaults } from "@/components/app/types";
 import type { FileEditorAgentSendTarget } from "@/components/app/types/fileEditor.types";
-import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types";
 import type { CheckoutWorkspaceBranchPayload } from "@shared/appTypes";
 import type { ReactNode } from "react";
-import { useCallback,useEffect,useMemo,useRef,useState } from "react";
-import { createPortal } from "react-dom";
-
-function assertUnreachable(value: never): never {
-  throw new Error(`Unhandled workspace session tab kind: ${String(value)}`);
-}
-
-function buildBulkDestroyAgentsMessage(agentTabs: WorkspaceSessionTab[]): string {
-  const agentCount = agentTabs.length;
-  const busyCount = agentTabs.filter((tab) => tab.kind === "agent" && isAgentBusyAt(tab, Date.now())).length;
-  const agentLabel = agentCount === 1 ? "agent tab" : "agent tabs";
-  const busySentence = busyCount > 0
-    ? ` ${busyCount === 1 ? "One agent is" : `${busyCount} agents are`} still working and will be interrupted.`
-    : "";
-
-  return `Close ${agentCount} ${agentLabel}? This will stop ${agentCount === 1 ? "that agent" : "those agents"}.${busySentence}`;
-}
-
-function getTabOrderKey(tab: WorkspaceSessionTab): string {
-  return `${tab.kind}:${getWorkspaceSessionTabId(tab)}`;
-}
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 export function WorkspaceSessionPanel() {
   const native = useNativeRuntimePorts();
@@ -72,14 +37,8 @@ export function WorkspaceSessionPanel() {
   const {
     project,
     workspace,
-    agent,
     browserTab,
     browserTabs,
-    aiChatTab,
-    aiChatTabs,
-    aiSettings,
-    aiModelOptions,
-    aiModelLoading,
     forgeOverview,
     forgeDetail,
     forgeDetailLoading,
@@ -92,25 +51,20 @@ export function WorkspaceSessionPanel() {
     isDiffExpanded,
     isFullDiffExpanded,
     selectedDiffChange,
-    splitViews,
     tools,
     projectScripts,
     terminalShells,
-    terminalQuickLaunchDefaults,
     platform,
     resolvedTheme,
     terminalThemeId,
     terminalFontId,
-    showSessionTabs,
     activeView,
-    activeWorkspaceContentTab,
+    activeWorkspaceContentTab
   } = useWorkspaceSessionPanelData();
-  const titleBarTabSlot = useTitleBarLayout()?.tabSlot ?? null;
   const {
     onChooseProject,
     onRefreshCatalog,
     onCreateInWorkspace,
-    onLaunchTerminalFromDefaults,
     onOpenCreateTerminal,
     onOpenWorkspaceTerminalPresets,
     onOpenWorkspaceBrowser,
@@ -119,19 +73,8 @@ export function WorkspaceSessionPanel() {
     onOpenSpecBrowser,
     onOpenNoteBrowser,
     onGenerateTasksFromSpec,
-    onFocusView,
     onFocusBrowserTab,
-    onCloseBrowserTab,
-    onOpenAiChat,
     onOpenFileEditor,
-    onSelectAiChatProviderModel,
-    onOpenAiSettings,
-    onFocusAiChatTab,
-    onCloseAiChatTab,
-    onUpdateAiChatTabMessages,
-    onUpdateAiChatTabReasoningMode,
-    onUpdateAiChatTabTitle,
-    onFocusForgeViewerTab,
     onCloseForgeViewerTab,
     onOpenForgeUrl,
     onRefreshForgeItem,
@@ -139,19 +82,14 @@ export function WorkspaceSessionPanel() {
     onForgeCommentSubmit,
     onStartIssueThread,
     onSpawnReviewAgent,
-    onFocusFileEditorTab,
     onCloseFileEditorTab,
     onSetActiveWorkspaceContentTab,
     onCloseExpandedDiff,
-    onCloseFullDiff,
     onRestart,
     onRestartTerminal,
     onClearTerminal,
     onCheckoutSessionBranch,
-    onDestroyRequest,
-    onDestroyAgent,
     onDestroyTerminal,
-    onDeleteViewById,
     onExitSplitView,
     onFocusAgent,
     onFocusTerminal
@@ -161,10 +99,6 @@ export function WorkspaceSessionPanel() {
   const stableProjectScripts = useMemo(() => projectScripts, [getProjectScriptsSignature(projectScripts)]);
   const stableTools = useMemo(() => tools, [getToolsSignature(tools)]);
   const stableBrowserTabs = useMemo(() => browserTabs, [getBrowserTabsSignature(browserTabs)]);
-  const projectScopedAiChatTabs = useMemo(
-    () => (!project?.id ? aiChatTabs : aiChatTabs.filter((t) => t.projectId === project.id)),
-    [aiChatTabs, project?.id]
-  );
 
   const chooseProjectRef = useRef(onChooseProject);
   const refreshCatalogRef = useRef(onRefreshCatalog);
@@ -172,7 +106,6 @@ export function WorkspaceSessionPanel() {
   const openCreateTerminalRef = useRef(onOpenCreateTerminal);
   const openWorkspaceTerminalPresetsRef = useRef(onOpenWorkspaceTerminalPresets);
   const openWorkspaceBrowserRef = useRef(onOpenWorkspaceBrowser);
-  const openAiChatRef = useRef(onOpenAiChat);
   const openWorkspaceSwitcherRef = useRef(onOpenWorkspaceSwitcher);
   const openTaskBoardRef = useRef(onOpenTaskBoard);
   const openSpecBrowserRef = useRef(onOpenSpecBrowser);
@@ -184,8 +117,6 @@ export function WorkspaceSessionPanel() {
   const restartTerminalRef = useRef(onRestartTerminal);
   const clearTerminalRef = useRef(onClearTerminal);
   const checkoutSessionBranchRef = useRef(onCheckoutSessionBranch);
-  const destroyRequestRef = useRef(onDestroyRequest);
-  const destroyAgentRef = useRef(onDestroyAgent);
   const destroyTerminalRef = useRef(onDestroyTerminal);
 
   useEffect(() => {
@@ -195,7 +126,6 @@ export function WorkspaceSessionPanel() {
     openCreateTerminalRef.current = onOpenCreateTerminal;
     openWorkspaceTerminalPresetsRef.current = onOpenWorkspaceTerminalPresets;
     openWorkspaceBrowserRef.current = onOpenWorkspaceBrowser;
-    openAiChatRef.current = onOpenAiChat;
     openWorkspaceSwitcherRef.current = onOpenWorkspaceSwitcher;
     openTaskBoardRef.current = onOpenTaskBoard;
     openSpecBrowserRef.current = onOpenSpecBrowser;
@@ -207,8 +137,6 @@ export function WorkspaceSessionPanel() {
     restartTerminalRef.current = onRestartTerminal;
     clearTerminalRef.current = onClearTerminal;
     checkoutSessionBranchRef.current = onCheckoutSessionBranch;
-    destroyRequestRef.current = onDestroyRequest;
-    destroyAgentRef.current = onDestroyAgent;
     destroyTerminalRef.current = onDestroyTerminal;
   }, [
     onChooseProject,
@@ -217,7 +145,6 @@ export function WorkspaceSessionPanel() {
     onOpenCreateTerminal,
     onOpenWorkspaceTerminalPresets,
     onOpenWorkspaceBrowser,
-    onOpenAiChat,
     onOpenWorkspaceSwitcher,
     onOpenTaskBoard,
     onOpenSpecBrowser,
@@ -229,8 +156,6 @@ export function WorkspaceSessionPanel() {
     onRestartTerminal,
     onClearTerminal,
     onCheckoutSessionBranch,
-    onDestroyRequest,
-    onDestroyAgent,
     onDestroyTerminal
   ]);
 
@@ -240,7 +165,6 @@ export function WorkspaceSessionPanel() {
   const openCreateTerminal = useCallback((defaults: CreateTerminalDialogDefaults) => openCreateTerminalRef.current(defaults), []);
   const openWorkspaceTerminalPresets = useCallback((projectId: string) => openWorkspaceTerminalPresetsRef.current(projectId), []);
   const openWorkspaceBrowser = useCallback((projectId: string, url?: string) => openWorkspaceBrowserRef.current(projectId, url), []);
-  const openAiChat = useCallback((projectId: string) => openAiChatRef.current(projectId), []);
   const openFileEditor = useCallback((pathName: string, options?: { selectChange?: boolean; rootPath?: string | null }) => onOpenFileEditor(pathName, options), [onOpenFileEditor]);
   const openWorkspaceSwitcher = useCallback(() => openWorkspaceSwitcherRef.current(), []);
   const openTaskBoard = useCallback(() => openTaskBoardRef.current(), []);
@@ -256,91 +180,20 @@ export function WorkspaceSessionPanel() {
     (payload: CheckoutWorkspaceBranchPayload) => checkoutSessionBranchRef.current(payload),
     []
   );
-  const destroyRequest = useCallback((agentId: string) => destroyRequestRef.current(agentId), []);
-  const destroyAgent = useCallback((agentId: string) => destroyAgentRef.current(agentId), []);
   const destroyTerminal = useCallback((sessionId: string) => destroyTerminalRef.current(sessionId), []);
 
-  const activeFileEditorTab = fileEditorState?.tabs.find((tab) => tab.path === fileEditorState.activePath) ?? fileEditorState?.tabs[0] ?? null;
+  const sessionFileEditorTabs = useMemo(
+    () => (fileEditorState?.tabs ?? []).filter((tab) => !isWorkspaceTaskMarkdownPath(tab.path)),
+    [fileEditorState?.tabs]
+  );
+  const activeFileEditorTab =
+    sessionFileEditorTabs.find((tab) => tab.path === fileEditorState?.activePath) ?? sessionFileEditorTabs[0] ?? null;
+  const sessionActiveWorkspaceContentTab =
+    activeWorkspaceContentTab === "file" && !activeFileEditorTab ? null : activeWorkspaceContentTab;
   const snapshot = useCanonicalAppSnapshot();
   const activeSpecEditorTab =
     activeFileEditorTab && isWorkspaceSpecMarkdownPath(activeFileEditorTab.path) ? activeFileEditorTab : null;
-  const stableAgent = useMemo(() => agent, [getAgentRenderSignature(agent)]);
-  const expandedDiffPath = isDiffExpanded
-    ? (isFullDiffExpanded ? "__all_changes__" : (selectedDiffChange ? selectedDiffChange.path : null))
-    : null;
-  const toolTabs = getWorkspaceSessionTabs(
-    stableWorkspace,
-    stableBrowserTabs,
-    aiChatTabs,
-    forgeViewerTabs,
-    splitViews,
-    fileEditorState?.tabs ?? [],
-    expandedDiffPath,
-    isFullDiffExpanded ? (snapshot?.changes.length ?? 0) : undefined
-  );
   const nativeWorkspaceId = threadState.boot.workspaces.find((entry) => entry.shellProjectId === workspace?.project.id)?.id;
-  const openDocuments = threadState.layout.documents.filter((entry) => entry.workspaceId === nativeWorkspaceId && threadState.layout.openIds.includes(entry.id));
-  const sessionTabs: WorkspaceSessionTab[] = [...buildThreadSessionTabs(threadState, openDocuments, nativeWorkspaceId ?? null), ...toolTabs.filter((entry) => entry.kind !== "agent" && entry.kind !== "ai-chat" && entry.kind !== "browser" && entry.kind !== "terminal")];
-  const [closingTerminalTabIds, setClosingTerminalTabIds] = useState<string[]>([]);
-  const sessionTabOrderRef = useRef<string[]>([]);
-  useEffect(() => {
-    sessionTabOrderRef.current = [];
-    setClosingTerminalTabIds([]);
-  }, [workspace?.project.id]);
-  useEffect(() => {
-    const activeTerminalIds = new Set(
-      sessionTabs.filter((tab) => tab.kind === "terminal").map((tab) => tab.id)
-    );
-    setClosingTerminalTabIds((current) => {
-      const next = current.filter((id) => activeTerminalIds.has(id));
-      if (next.length !== current.length) {
-        return next;
-      }
-      for (let index = 0; index < next.length; index += 1) {
-        if (next[index] !== current[index]) {
-          return next;
-        }
-      }
-      return current;
-    });
-  }, [sessionTabs]);
-  const visibleSessionTabs = useMemo(
-    () => sessionTabs.filter((tab) => tab.kind !== "terminal" || !closingTerminalTabIds.includes(tab.id)),
-    [closingTerminalTabIds, sessionTabs]
-  );
-  const orderedSessionTabs = useMemo(() => {
-    if (!visibleSessionTabs.length) {
-      sessionTabOrderRef.current = [];
-      return visibleSessionTabs;
-    }
-    const keyedTabs = visibleSessionTabs.map((tab) => ({
-      key: getTabOrderKey(tab),
-      tab
-    }));
-    const tabByKey = new Map(keyedTabs.map((entry) => [entry.key, entry.tab]));
-    const existingOrder = sessionTabOrderRef.current.filter((key) => tabByKey.has(key));
-    const nextKeys = keyedTabs.map((entry) => entry.key);
-    const newKeys = nextKeys.filter((key) => !existingOrder.includes(key));
-    const nextOrder = [...existingOrder, ...newKeys];
-    sessionTabOrderRef.current = nextOrder;
-    return nextOrder
-      .map((key) => tabByKey.get(key))
-      .filter((tab): tab is WorkspaceSessionTab => Boolean(tab));
-  }, [visibleSessionTabs]);
-  const preferredTerminalShellId = resolvePreferredTerminalShellId(stableTerminalShells);
-  const activeToolTabId = getActiveWorkspaceSessionTabId({
-    activeViewId: activeView?.id ?? null,
-    activeWorkspaceContentTab,
-    activeFileEditorPath: activeFileEditorTab?.path ?? null,
-    expandedDiffPath,
-    activeForgeViewerTabId: forgeViewerTab?.id ?? null,
-    activeAiChatTabId: aiChatTab?.id ?? null,
-    activeBrowserTabId: null,
-    activeAgentId: agent?.id ?? null,
-    activeTerminalId: null
-  });
-  const showNativeThread = !!threadState.layout.activeId && !activeWorkspaceContentTab && !forgeViewerTab && !activeView;
-  const activeTabId = showNativeThread ? threadState.layout.activeId : activeToolTabId;
   const fileEditorAgentSendTargets = useMemo<FileEditorAgentSendTarget[]>(() => threadState.summaries
     .filter((entry) => !entry.conversation.archivedAt && entry.conversation.workspace.projectId === nativeWorkspaceId)
     .map((entry) => ({ id: entry.conversation.id, label: entry.conversation.title })), [threadState.summaries, nativeWorkspaceId]);
@@ -390,24 +243,28 @@ export function WorkspaceSessionPanel() {
     ]
   );
 
+  const sessionForgeViewerTabs = useMemo(
+    () => forgeViewerTabs.filter((tab) => tab.kind === "workflow_run"),
+    [forgeViewerTabs]
+  );
+  const sessionForgeViewerTab = forgeViewerTab?.kind === "workflow_run" ? forgeViewerTab : null;
+
   const workspaceSessionCenterSlots = useMemo(
     () =>
       buildWorkspaceSessionCenterSlots({
-        activeWorkspaceContentTab,
+        activeWorkspaceContentTab: sessionActiveWorkspaceContentTab,
         isDiffExpanded,
         isFullDiffExpanded,
         selectedDiffChange,
-        fileEditorTabCount: fileEditorState?.tabs.length ?? 0,
-        forgeViewerTabCount: forgeViewerTabs.length,
-        projectScopedAiChatTabs
+        fileEditorTabCount: sessionFileEditorTabs.length,
+        forgeViewerTabCount: sessionForgeViewerTabs.length
       }),
     [
-      activeWorkspaceContentTab,
-      fileEditorState?.tabs.length,
-      forgeViewerTabs.length,
+      sessionActiveWorkspaceContentTab,
+      sessionFileEditorTabs.length,
+      sessionForgeViewerTabs.length,
       isDiffExpanded,
       isFullDiffExpanded,
-      projectScopedAiChatTabs,
       selectedDiffChange
     ]
   );
@@ -415,20 +272,18 @@ export function WorkspaceSessionPanel() {
   const activeCenterSlotId = useMemo(
     () =>
       resolveActiveWorkspaceSessionCenterSlotId({
-        activeWorkspaceContentTab,
+        activeWorkspaceContentTab: sessionActiveWorkspaceContentTab,
         isDiffExpanded,
         isFullDiffExpanded,
         selectedDiffChange,
         activeFileEditorTab,
-        forgeViewerTab,
-        aiChatTab,
+        forgeViewerTab: sessionForgeViewerTab
       }),
     [
       activeFileEditorTab,
-      activeWorkspaceContentTab,
-      aiChatTab,
+      sessionActiveWorkspaceContentTab,
       browserTab,
-      forgeViewerTab,
+      sessionForgeViewerTab,
       isDiffExpanded,
       isFullDiffExpanded,
       selectedDiffChange
@@ -451,7 +306,6 @@ export function WorkspaceSessionPanel() {
     onOpenCreateTerminal: openCreateTerminal,
     onOpenWorkspaceTerminalPresets: openWorkspaceTerminalPresets,
     onOpenWorkspaceBrowser: openWorkspaceBrowser,
-    onOpenAiChat: openAiChat,
     onOpenWorkspaceSwitcher: openWorkspaceSwitcher,
     onOpenTaskBoard: openTaskBoard,
     onOpenSpecBrowser: openSpecBrowser,
@@ -463,162 +317,8 @@ export function WorkspaceSessionPanel() {
     onRestartTerminal: restartTerminal,
     onClearTerminal: clearTerminal,
     onCheckoutSessionBranch: checkoutSessionBranch,
-    onDestroyRequest: destroyRequest,
     onDestroyTerminal: destroyTerminal,
     browserTabs: stableBrowserTabs
-  };
-  const handleSelectTab = (tab: WorkspaceSessionTab): void => {
-    if (tab.kind === "thread") { onExitSplitView(); onSetActiveWorkspaceContentTab(null); native.store.focusDocument(tab.id); return; }
-    native.store.deactivate();
-    switch (tab.kind) {
-      case "agent":
-        onSetActiveWorkspaceContentTab(null);
-        onExitSplitView();
-        onFocusAgent(tab.id);
-        return;
-      case "terminal":
-        onSetActiveWorkspaceContentTab(null);
-        onExitSplitView();
-        onFocusTerminal(tab.id);
-        return;
-      case "browser":
-        onSetActiveWorkspaceContentTab(null);
-        onExitSplitView();
-        onFocusBrowserTab(tab.id);
-        return;
-      case "forge":
-        onSetActiveWorkspaceContentTab(null);
-        onExitSplitView();
-        onFocusForgeViewerTab(tab.id);
-        return;
-      case "ai-chat":
-        onSetActiveWorkspaceContentTab(null);
-        onExitSplitView();
-        onFocusAiChatTab(tab.id);
-        return;
-      case "view":
-        onSetActiveWorkspaceContentTab(null);
-        onFocusView(tab.id);
-        return;
-      case "file":
-        onExitSplitView();
-        onSetActiveWorkspaceContentTab("file");
-        onFocusFileEditorTab(tab.path);
-        return;
-      case "diff":
-        onExitSplitView();
-        onSetActiveWorkspaceContentTab("diff");
-        return;
-    }
-    return assertUnreachable(tab);
-  };
-  const handleCloseTab = (tab: WorkspaceSessionTab): void => {
-    const closedStableId = getWorkspaceSessionTabId(tab);
-    const closingActiveSessionTab = closedStableId === activeTabId;
-    const tabToFocusAfter =
-      closingActiveSessionTab ? getWorkspaceSessionTabToFocusAfterClose(orderedSessionTabs, closedStableId) : null;
-    const refocusNeighborAfterClose = (): void => {
-      if (!tabToFocusAfter) {
-        return;
-      }
-      window.setTimeout(() => {
-        handleSelectTab(tabToFocusAfter);
-      }, 0);
-    };
-
-    performWorkspaceSessionTabClose(tab, {
-      closeThread: (id) => native.store.closeDocument(id),
-      closeAgent: (agentId) => {
-        onDestroyRequest(agentId);
-      },
-      closeTerminal: (sessionId) => {
-        setClosingTerminalTabIds((current) =>
-          current.includes(sessionId) ? current : [...current, sessionId]
-        );
-        void onDestroyTerminal(sessionId)
-          .then((result) => {
-            if (result) {
-              refocusNeighborAfterClose();
-              return;
-            }
-            setClosingTerminalTabIds((current) => current.filter((id) => id !== sessionId));
-          })
-          .catch(() => {
-            setClosingTerminalTabIds((current) => current.filter((id) => id !== sessionId));
-          });
-      },
-      closeBrowser: (tabId) => {
-        onCloseBrowserTab(tabId);
-      },
-      closeForge: (tabId) => {
-        onCloseForgeViewerTab(tabId);
-      },
-      closeAiChat: (tabId) => {
-        onCloseAiChatTab(tabId);
-      },
-      deleteSplitView: (viewId) => {
-        void onDeleteViewById(viewId).then((deleted) => {
-          if (deleted) {
-            refocusNeighborAfterClose();
-          }
-        });
-      },
-      closeFileEditorAtPath: (pathName) => {
-        onCloseFileEditorTab(pathName);
-      },
-      closeDiff: () => {
-        onSetActiveWorkspaceContentTab(activeFileEditorTab ? "file" : null);
-        if (isFullDiffExpanded) {
-          onCloseFullDiff();
-        } else {
-          onCloseExpandedDiff();
-        }
-      }
-    });
-
-    if (tab.kind === "agent" || tab.kind === "terminal" || tab.kind === "view") {
-      return;
-    }
-
-    refocusNeighborAfterClose();
-  };
-  const handleCloseTabs = (targets: WorkspaceSessionTab[]): void => {
-    if (targets.length === 0) {
-      return;
-    }
-    if (targets.length === 1) {
-      const target = targets[0];
-      if (target) {
-        handleCloseTab(target);
-      }
-      return;
-    }
-
-    const agentTargets = targets.filter((tab) => tab.kind === "agent");
-    if (agentTargets.length > 0 && !window.confirm(buildBulkDestroyAgentsMessage(agentTargets))) {
-      return;
-    }
-
-    targets
-      .filter((tab) => tab.kind !== "agent")
-      .forEach((tab) => handleCloseTab(tab));
-
-    if (agentTargets.length === 0) {
-      return;
-    }
-
-    const activeAgentTarget = agentTargets.find((tab) => getWorkspaceSessionTabId(tab) === activeTabId) ?? null;
-    const tabToFocusAfterAgentClose = activeAgentTarget
-      ? getWorkspaceSessionTabToFocusAfterClose(orderedSessionTabs, getWorkspaceSessionTabId(activeAgentTarget))
-      : null;
-
-    void Promise.all(agentTargets.map((tab) => destroyAgent(tab.id))).then(() => {
-      if (tabToFocusAfterAgentClose) {
-        window.setTimeout(() => {
-          handleSelectTab(tabToFocusAfterAgentClose);
-        }, 0);
-      }
-    });
   };
 
   const workspaceCenterBody: ReactNode = activeView ? (
@@ -636,25 +336,18 @@ export function WorkspaceSessionPanel() {
             resolvedTheme={resolvedTheme}
             snapshotChanges={snapshot?.changes ?? []}
             onCloseExpandedDiff={onCloseExpandedDiff}
+            sessionFileEditorTabs={sessionFileEditorTabs}
+            activeSessionFileEditorTab={activeFileEditorTab}
             activeSpecEditorTab={activeSpecEditorTab}
             onGenerateTasksFromSpec={onGenerateTasksFromSpec}
             fileEditorAgentSendTargets={fileEditorAgentSendTargets}
             onExitFileEditorForAgentHandoff={handleExitFileEditorForAgentHandoff}
             onOpenFileEditor={openFileEditor}
             onCloseActiveFileEditorTab={handleCloseActiveFileEditorTab}
-            forgeViewerTab={forgeViewerTab}
+            forgeViewerTab={sessionForgeViewerTab}
             forgeDetailProps={forgeDetailPanelProps}
             stableTools={stableTools}
             forgeOverview={forgeOverview}
-            aiSettings={aiSettings}
-            aiModelOptions={aiModelOptions}
-            aiModelLoading={aiModelLoading}
-            onSelectAiChatProviderModel={onSelectAiChatProviderModel}
-            onOpenAiSettings={onOpenAiSettings}
-            onUpdateAiChatTabReasoningMode={onUpdateAiChatTabReasoningMode}
-            onUpdateAiChatTabTitle={onUpdateAiChatTabTitle}
-            onUpdateAiChatTabMessages={onUpdateAiChatTabMessages}
-            stableAgent={stableAgent}
           />
         </SessionTabPane>
       ))}
@@ -664,45 +357,6 @@ export function WorkspaceSessionPanel() {
   return (
     <WorkspaceSessionProvider value={contextValue}>
       <div className="flex h-full min-h-0 flex-col">
-        {showSessionTabs && titleBarTabSlot ? createPortal(
-          <WorkspaceSessionTabs
-            tabs={orderedSessionTabs}
-            activeTabId={activeTabId}
-            tools={tools}
-            onSelect={handleSelectTab}
-            onClose={handleCloseTab}
-            onCloseMany={handleCloseTabs}
-            onCreateThread={() => {
-              if (!workspace) {
-                return;
-              }
-              onExitSplitView();
-              onCreateInWorkspace({});
-            }}
-            onCreateTerminalFromDefaults={() => {
-              if (!workspace || !preferredTerminalShellId) {
-                return;
-              }
-              onExitSplitView();
-              onLaunchTerminalFromDefaults(createQuickTerminalPayload(preferredTerminalShellId, terminalQuickLaunchDefaults));
-            }}
-            onCreateTerminal={() => {
-              if (!workspace) {
-                return;
-              }
-              onExitSplitView();
-              onOpenCreateTerminal(createQuickTerminalDialogDefaults(preferredTerminalShellId, terminalQuickLaunchDefaults));
-            }}
-            onCreateBrowser={() => {
-              if (!workspace) {
-                return;
-              }
-              onExitSplitView();
-              onOpenWorkspaceBrowser(workspace.project.id);
-            }}
-          />,
-          titleBarTabSlot
-        ) : null}
         {activeView ? (
           <div className="border-b border-border/60 bg-background/60 px-3 py-2">
             <WorkspaceSessionToolbar />

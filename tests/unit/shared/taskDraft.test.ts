@@ -34,6 +34,11 @@ test("createDuplicatedTaskContent prepends heading if source has no heading", ()
   assert.equal(duplicated, "# New Title\n\nBody content");
 });
 
+test("createDuplicatedTaskContent drops the original's source frontmatter", () => {
+  const duplicated = createDuplicatedTaskContent("Copy", "---\nsource:\n  system: Linear\n  external-id: LIN-3\n---\n\n# Ship\n\nBody");
+  assert.equal(duplicated, "# Copy\n\nBody");
+});
+
 test("createTaskPlanningInstruction prioritizes specPath guidance over brief", () => {
   const instruction = createTaskPlanningInstruction({
     projectName: "Nora",

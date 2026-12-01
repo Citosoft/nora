@@ -20,11 +20,6 @@ type WorkspaceSessionPanelDataDepsKeys =
   | "activeWorkspaceContentTab"
   | "agent"
   | "appSettings"
-  | "aiChatTab"
-  | "aiChatTabs"
-  | "aiModelLoading"
-  | "aiModelOptions"
-  | "aiSettings"
   | "browserTab"
   | "browserTabs"
   | "fileEditorState"
@@ -60,18 +55,15 @@ export type WorkspaceSessionPanelDataDeps = Pick<WorkspaceSessionPanelProps, Wor
 
 export type WorkspaceSessionPanelOrchestrationDeps = {
   addForgeWorkItemComment: WorkspaceSessionPanelProps["onForgeCommentSubmit"];
-  closeAiChatTab: WorkspaceSessionPanelProps["onCloseAiChatTab"];
   closeBrowserTab: WorkspaceSessionPanelProps["onCloseBrowserTab"];
   closeForgeViewerTab: WorkspaceSessionPanelProps["onCloseForgeViewerTab"];
   createTerminalWithStatus: (payload: CreateTerminalPayload) => Promise<AppState | null>;
   createWorkspaceSpec: UseWorkspaceContentControllerResult["createWorkspaceSpec"];
   createWorkspaceTask: UseWorkspaceContentControllerResult["createWorkspaceTask"];
-  focusAiChatTab: WorkspaceSessionPanelProps["onFocusAiChatTab"];
   focusBrowserTab: WorkspaceSessionPanelProps["onFocusBrowserTab"];
   focusForgeViewerTab: WorkspaceSessionPanelProps["onFocusForgeViewerTab"];
   focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;
   handleOpenWorkspaceBrowser: WorkspaceSessionPanelProps["onOpenWorkspaceBrowser"];
-  handleSelectAiChatProviderModel: WorkspaceSessionPanelProps["onSelectAiChatProviderModel"];
   handleStartForgeIssueThread: WorkspaceSessionPanelProps["onStartIssueThread"];
   handleSpawnForgeReviewAgent: WorkspaceSessionPanelProps["onSpawnReviewAgent"];
   loadForgeWorkItemDetail: (
@@ -80,7 +72,6 @@ export type WorkspaceSessionPanelOrchestrationDeps = {
     repoOverride?: { host: string; fullName: string } | null
   ) => Promise<void>;
   openAddWorkspaceModal: WorkspaceSessionPanelProps["onChooseProject"];
-  openAiChat: WorkspaceSessionPanelProps["onOpenAiChat"];
   openFileEditor: WorkspaceSessionPanelProps["onOpenFileEditor"];
   openForgeViewer: (
     projectId: string,
@@ -111,11 +102,7 @@ export type WorkspaceSessionPanelOrchestrationDeps = {
     | "openCreateTerminalDialog"
     | "openWorkspaceSwitcherDialog"
     | "openWorkspaceTerminalPresetsDialog"
-    | "setDestroyAgentId"
   >;
-  updateAiChatTabMessages: WorkspaceSessionPanelProps["onUpdateAiChatTabMessages"];
-  updateAiChatTabReasoningMode: WorkspaceSessionPanelProps["onUpdateAiChatTabReasoningMode"];
-  updateAiChatTabTitle: WorkspaceSessionPanelProps["onUpdateAiChatTabTitle"];
   updateBrowserTab: WorkspaceSessionPanelProps["onUpdateBrowserTab"];
   workspaceSessionViews: WorkspaceSessionViewsApi;
 };

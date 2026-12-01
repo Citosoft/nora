@@ -8,7 +8,7 @@ import { WorkspaceSetupScriptMenuItems } from "./WorkspaceSetupScriptMenuItems";
 export function WorkspaceScriptsMenu({ workspace }: WorkspaceToolProps) {
   const scripts = getWorkspaceRunnableScripts(workspace);
   if (!hasWorkspaceRunnableScripts(scripts)) return null;
-  return <DropdownMenu trigger={<Button variant="outline" size="sm">Scripts</Button>}>
+  return <DropdownMenu align="end" trigger={<Button variant="ghost" size="sm" className="app-no-drag h-8 text-xs text-muted-foreground hover:text-foreground">Scripts</Button>}>
     <WorkspaceScriptMenuItems workspace={workspace} scripts={scripts.packageScripts} />
     <WorkspaceSetupScriptMenuItems workspace={workspace} />
   </DropdownMenu>;

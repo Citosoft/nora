@@ -1,3 +1,4 @@
+import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { NORA_ASCII_3D } from "@/components/app/logic/asciiWordmark";
@@ -47,7 +48,7 @@ export function ProjectSelectorScreen() {
             <div>Open a project folder once, then switch between projects and sessions from the left sidebar.</div>
           </div>
           <div className="flex justify-center">
-            <Button variant="invisible" className="min-w-[220px] justify-between" onClick={onChooseProject}>
+            <Button variant="invisible" className="min-w-[220px] justify-between" tooltip={<KeybindingTooltip label="Add workspace" commandId="open-add-workspace" />} onClick={onChooseProject}>
               <span className="inline-flex items-center gap-2">
                 <FolderGit2 className="size-4" />
                 Add project

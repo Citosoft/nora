@@ -1,6 +1,5 @@
 import type { UseWorkspaceContentControllerResult } from "@/components/app/types/appHooks.types";
 import type {
-  AppShellSignedInAiModelSources,
   AppShellSignedInCenterTabsSources,
   AppShellSignedInChangesFileHandlersSources,
   AppShellSignedInChromeShellSources,
@@ -26,7 +25,6 @@ export type AssembleSignedInShellAssemblyInput = {
   gitBranches: AppShellSignedInGitBranchSources;
   sessionSurface: AppShellSignedInSessionSurfaceSources;
   centerTabs: AppShellSignedInCenterTabsSources;
-  aiModels: AppShellSignedInAiModelSources;
   modalExtras: AppShellSignedInModalExtrasSources;
   workspaceSidebarRest: AppShellSignedInWorkspaceSidebarRestSources;
   changesFileHandlers: AppShellSignedInChangesFileHandlersSources;

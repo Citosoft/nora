@@ -245,37 +245,32 @@ export function useAppRuntimeEffects({
     finishAddingWorkspace();
   }, [isAddingWorkspace, workspaceLoading, finishAddingWorkspace]);
 
+  const workspaceProjectIdsKey = snapshot
+    ? Array.from(
+        new Set([
+          ...(snapshot.project ? [snapshot.project.id] : []),
+          ...snapshot.workspaces.map((workspace) => workspace.project.id)
+        ])
+      ).join("\n")
+    : "";
+
   useEffect(() => {
-    if (!snapshot) {
+    if (!workspaceProjectIdsKey) {
       return;
     }
 
-    const validProjectIds = new Set([
-      ...(snapshot.project ? [snapshot.project.id] : []),
-      ...snapshot.workspaces.map((workspace) => workspace.project.id)
-    ]);
-
-    if (validProjectIds.size === 0) {
-      return;
-    }
+    const validProjectIds = new Set(workspaceProjectIdsKey.split("\n"));
 
     setUiState((current) => {
       const nextForgeViewerTabs = current.forgeViewerTabs.filter((tab) => validProjectIds.has(tab.projectId));
-      const nextAiChatTabs = current.aiChatTabs.filter((tab) => validProjectIds.has(tab.projectId));
       const nextFocusedForgeViewerTabId =
         current.focusedForgeViewerTabId && nextForgeViewerTabs.some((tab) => tab.id === current.focusedForgeViewerTabId)
           ? current.focusedForgeViewerTabId
           : null;
-      const nextFocusedAiChatTabId =
-        current.focusedAiChatTabId && nextAiChatTabs.some((tab) => tab.id === current.focusedAiChatTabId)
-          ? current.focusedAiChatTabId
-          : null;
 
       if (
         nextForgeViewerTabs.length === current.forgeViewerTabs.length &&
-        nextFocusedForgeViewerTabId === current.focusedForgeViewerTabId &&
-        nextAiChatTabs.length === current.aiChatTabs.length &&
-        nextFocusedAiChatTabId === current.focusedAiChatTabId
+        nextFocusedForgeViewerTabId === current.focusedForgeViewerTabId
       ) {
         return current;
       }
@@ -283,10 +278,8 @@ export function useAppRuntimeEffects({
       return {
         ...current,
         forgeViewerTabs: nextForgeViewerTabs,
-        focusedForgeViewerTabId: nextFocusedForgeViewerTabId,
-        aiChatTabs: nextAiChatTabs,
-        focusedAiChatTabId: nextFocusedAiChatTabId
+        focusedForgeViewerTabId: nextFocusedForgeViewerTabId
       };
     });
-  }, [snapshot, setUiState]);
+  }, [workspaceProjectIdsKey, setUiState]);
 }

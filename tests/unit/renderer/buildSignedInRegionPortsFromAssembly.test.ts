@@ -8,7 +8,6 @@ test("buildSessionCenterSurfacePortsFromAssembly forwards session slices and cor
   const snapshot = { project: null } as AppShellSignedInAssemblySources["core"]["snapshot"];
   const sessionSurfaceBase = { focusedBrowserTab: null } as AppShellSignedInAssemblySources["sessionSurface"];
   const centerTabs = {} as AppShellSignedInAssemblySources["centerTabs"];
-  const aiModels = { aiModelOptions: {}, aiModelLoading: {} } as AppShellSignedInAssemblySources["aiModels"];
   const resolvedTheme = "dark" as const;
   const terminalThemeId = "vscode-dark" as AppShellSignedInAssemblySources["sessionSurface"]["terminalThemeId"];
   const terminalFontId = "jetbrains-mono" as AppShellSignedInAssemblySources["sessionSurface"]["terminalFontId"];
@@ -20,7 +19,6 @@ test("buildSessionCenterSurfacePortsFromAssembly forwards session slices and cor
     core: { snapshot, resolvedTheme, appSettings: DEFAULT_APP_SETTINGS, openSettingsPage: (group) => { settingsGroup = group; } } as AppShellSignedInAssemblySources["core"],
     sessionSurface,
     centerTabs,
-    aiModels,
     forge: { forgeOverview: null, isLoadingForgeOverview: false, refreshForgeOverview: () => undefined }
   } as unknown as AppShellSignedInAssemblySources;
 
@@ -28,7 +26,6 @@ test("buildSessionCenterSurfacePortsFromAssembly forwards session slices and cor
 
   assert.strictEqual(ports.sessionSurface, sessionSurface);
   assert.strictEqual(ports.centerTabs, centerTabs);
-  assert.strictEqual(ports.aiModels, aiModels);
   assert.strictEqual(ports.resolvedTheme, resolvedTheme);
   assert.strictEqual(ports.terminalThemeId, terminalThemeId);
   assert.strictEqual(ports.terminalFontId, terminalFontId);

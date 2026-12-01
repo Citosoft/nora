@@ -3,6 +3,7 @@ import type { NativeConversationDeps } from "@/components/app/types/nativeConver
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import { applyConversationEvent, mergeRunHistory, mergeTimeline } from "@shared/conversations/conversationView";
 import { loadNativeRunHistory } from "@/components/app/logic/nativeRunHistory";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useNativeConversation({ client, conversationId }: NativeConversationDeps) {
   const [view, setView] = useState<ConversationView | null>(null);
@@ -23,7 +24,7 @@ export function useNativeConversation({ client, conversationId }: NativeConversa
       stop = client.subscribe({ conversationId, after: header.cursor, onEvent: (event) => {
         if (!disposed) startTransition(() => setView((current) => current ? applyConversationEvent(current, event) : current));
       }, onError: (cause) => { if (!disposed) setError(cause.message); } });
-    })().catch((cause: unknown) => { if (!disposed) setError(cause instanceof Error ? cause.message : "Conversation is unavailable"); });
+    })().catch((cause: unknown) => { if (!disposed) setError(readIpcErrorMessage(cause, "Conversation is unavailable")); });
     return () => { disposed = true; stop(); };
   }, [client, conversationId, revision]);
   const older = useCallback(async (): Promise<void> => {
@@ -35,7 +36,7 @@ export function useNativeConversation({ client, conversationId }: NativeConversa
       startTransition(() => setView((current) => current?.header.conversation.id === conversationId
         ? { ...current, items: mergeTimeline(page.items, current.items), nextBefore: page.nextBefore,
           runHistory: { ...runHistory, runs: mergeRunHistory(runHistory.runs, current.runHistory.runs) } } : current));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Older messages could not be loaded"); }
+    } catch (cause) { setError(readIpcErrorMessage(cause, "Older messages could not be loaded")); }
   }, [view?.nextBefore, view?.runHistory, conversationId, client]);
   return { view: view?.header.conversation.id === conversationId ? view : null, error, older, reload: () => setRevision((value) => value + 1) };
 }

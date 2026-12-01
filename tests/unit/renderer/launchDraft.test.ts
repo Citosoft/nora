@@ -4,8 +4,8 @@ import test from "node:test";
 import { launchThreadDraft } from "@/components/app/logic/thread-workspace/launchDraft";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { formatTaskHandoffInstruction } from "@/components/app/logic/taskHandoff";
-import { threadWorkspaceFixture } from "./threadWorkspaceFixtures";
-import { pickerCatalog } from "./modelPickerFixtures";
+import { threadSummary, threadWorkspaceFixture } from "./threadWorkspaceFixtures";
+import { pickerCatalog, pickerWorkspace } from "./modelPickerFixtures";
 
 const task = { workspaceId: "project", text: formatTaskHandoffInstruction(".nora/tasks/fix-login.md"),
   source: { kind: "task" as const, projectId: "shell", path: ".nora/tasks/fix-login.md" } };
@@ -91,4 +91,23 @@ test("issue starts submit the compact provider reference unchanged", async () =>
   if (submit?.kind !== "submit") throw new Error("Expected issue submission");
   assert.equal(submit.instruction, text);
   assert.equal(store.snapshot().layout.documents[0].text, "");
+});
+
+test("explicit starts inherit the previous thread's model, permissions and reasoning in that workspace", async () => {
+  const f = threadWorkspaceFixture();
+  const previous = threadSummary("prev-project");
+  previous.conversation.workspace = { ...pickerWorkspace, projectId: "project", checkoutId: "git", path: "/project", branch: "main", versionControl: "git" };
+  previous.conversation.provider = { kind: "codex", instanceId: "account", model: "first", permissionPolicy: "write", reasoning: "high" };
+  f.summaries.push(previous);
+  const store = createThreadWorkspaceStore({ ...f.deps, boot: { ...f.deps.boot, personalization: {
+    ...f.deps.boot.personalization, threadModel: { kind: "codex", instanceId: "account", model: "second" }
+  } } });
+  await store.refresh();
+  await launchThreadDraft(store, task, true);
+  const create = f.commands[0];
+  assert.equal(create.kind, "create");
+  if (create.kind !== "create") throw new Error("Expected a create command");
+  assert.equal(create.provider.model, "first");
+  assert.equal(create.provider.permissionPolicy, "write");
+  assert.equal(create.provider.reasoning, "high");
 });

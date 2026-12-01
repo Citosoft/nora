@@ -7,7 +7,7 @@ import { useWorkspaceAvatarSource } from "@/components/app/hooks/useWorkspaceAva
 import { AccountAvatarImage } from "./AccountAvatarImage";
 import { PersonalWorkspaceArt } from "./PersonalWorkspaceArt";
 
-export function WorkspaceAvatar({ workspace, size = "default" }: WorkspaceAvatarProps) {
+export function WorkspaceAvatar({ workspace, size = "default", logoStyle = "tile" }: WorkspaceAvatarProps) {
   const selectedColor = useWorkspaceAvatarColor(workspace.id);
   const source = useWorkspaceAvatarSource(workspace.id);
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
@@ -16,9 +16,8 @@ export function WorkspaceAvatar({ workspace, size = "default" }: WorkspaceAvatar
   if (source.kind === "personal") return <span aria-hidden="true" title={workspace.name} data-workspace-avatar={workspace.id} className={frame}>
     <AccountAvatarImage fallback={<PersonalWorkspaceArt className="size-full" />} />
   </span>;
-  // Logos are mostly drawn for light backgrounds, so they sit on a white tile in either theme.
   if (source.kind === "logo" && failedLogo !== source.dataUrl) return <span aria-hidden="true" title={workspace.name} data-workspace-avatar={workspace.id}
-    className={`${frame} items-center justify-center bg-white p-0.5 ring-1 ring-inset ring-black/10`}>
+    className={cn(frame, "items-center justify-center", logoStyle === "tile" && "bg-white p-0.5 ring-1 ring-inset ring-black/10")}>
     <img src={source.dataUrl} alt="" className="size-full object-contain" onError={() => setFailedLogo(source.dataUrl)} />
   </span>;
   return <span aria-hidden="true" title={workspace.name} data-workspace-avatar={workspace.id}

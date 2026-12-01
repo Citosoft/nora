@@ -4,8 +4,7 @@ import type {
   ThreadChangeRequestCreateInput,
   ThreadChangeRequestNoun
 } from "@/components/app/types/threadForge.types";
-
-const PROVIDER_LABELS: Record<ForgeProvider, string> = { github: "GitHub", gitlab: "GitLab" };
+import { FORGE_PROVIDER_LABELS } from "@shared/forgeProvider";
 
 export function changeRequestNoun(provider: ForgeProvider | null): ThreadChangeRequestNoun {
   return provider === "gitlab" ? "MR" : "PR";
@@ -23,7 +22,7 @@ export function describeChangeRequestCreate(input: ThreadChangeRequestCreateInpu
   const noun = changeRequestNoun(changes.provider);
   const blocked = (message: string, connect: ForgeProvider | null = null): ThreadChangeRequestCreate => ({ kind: "blocked", message, connect });
   if (!changes.provider) return blocked("No GitHub or GitLab remote is configured for this repository.");
-  if (!input.connections[changes.provider]) return blocked(`Connect ${PROVIDER_LABELS[changes.provider]} to create ${noun}s from threads.`, changes.provider);
+  if (!input.connections[changes.provider]) return blocked(`Connect ${FORGE_PROVIDER_LABELS[changes.provider]} to create ${noun}s from threads.`, changes.provider);
   if (changes.branch !== input.threadBranch) return blocked(`This checkout moved to ${changes.branch}.`);
   if (!changes.baseBranch) return blocked("No default branch was found to compare with.");
   if (changes.branch === changes.baseBranch) return blocked(`Work on a branch other than ${changes.baseBranch} to open a ${noun}.`);

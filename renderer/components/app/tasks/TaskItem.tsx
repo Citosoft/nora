@@ -2,6 +2,8 @@ import { CheckCircle2, Circle, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { TaskItemProps } from "@/components/app/types/taskCenter.types";
+import { TaskDueBadge } from "./TaskDueBadge";
+import { TaskSourceBadge } from "./TaskSourceBadge";
 import { TaskThreadIndicator } from "./TaskThreadIndicator";
 import { TaskWorkflowMenu } from "./TaskWorkflowMenu";
 
@@ -64,6 +66,12 @@ export function TaskItem({
             {task.path}
           </span>
         </button>
+        {(task.dueDate || task.source) && (
+          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            {task.dueDate && <TaskDueBadge dueDate={task.dueDate} completed={task.completed} variant="label" />}
+            {task.source && <TaskSourceBadge source={task.source} variant="link" />}
+          </div>
+        )}
         {(isBoard || activeThread) && (
           <div className={cn("mt-2 flex items-center gap-2", !isBoard && "mt-1")}>
             {activeThread && <TaskThreadIndicator thread={activeThread} onOpenThread={onOpenThread} />}

@@ -3,7 +3,7 @@ import test from "node:test";
 import { openTaskLink } from "@/components/app/logic/openTaskLink";
 import type { WorkspaceTaskSummary } from "@shared/appTypes";
 
-const task = (path: string): WorkspaceTaskSummary => ({ path, title: "Release", completed: path.includes("completed/"), updatedAt: null });
+const task = (path: string): WorkspaceTaskSummary => ({ path, title: "Release", completed: path.includes("completed/"), updatedAt: null, source: null, dueDate: null });
 
 test("task links open the resolved task directly, leaving workspace selection to the editor", async () => {
   const calls: string[] = [];

@@ -94,6 +94,26 @@ export const forgeWorkflowRunHasInFlightItems = (detail: ForgeWorkflowRunDetail)
       job.steps.some((step) => isForgeWorkflowStatusInFlight(step.status))
   );
 
+/** Whole-run timing: earliest job start to latest job finish, or elapsed so far while any job is in flight. */
+export const getForgeWorkflowRunTimingParts = (detail: ForgeWorkflowRunDetail, nowMs: number): ForgeWorkflowTimingParts => {
+  const starts = detail.jobs.map((job) => parseWorkflowInstantMs(job.startedAt)).filter((ms): ms is number => ms !== null);
+  if (!starts.length) {
+    return { startedLabel: null, durationLabel: null, isRunning: false };
+  }
+  const startMs = Math.min(...starts);
+  const startedLabel = formatForgeWorkflowInstantLabel(new Date(startMs).toISOString());
+  if (forgeWorkflowRunHasInFlightItems(detail)) {
+    return { startedLabel, durationLabel: formatForgeWorkflowDurationMs(Math.max(0, nowMs - startMs)), isRunning: true };
+  }
+  const ends = detail.jobs.map((job) => parseWorkflowInstantMs(job.completedAt)).filter((ms): ms is number => ms !== null);
+  const endMs = ends.length ? Math.max(...ends) : null;
+  return {
+    startedLabel,
+    durationLabel: endMs !== null && endMs >= startMs ? formatForgeWorkflowDurationMs(endMs - startMs) : null,
+    isRunning: false
+  };
+};
+
 /** Single muted line: start wall time, duration, and optional "so far" while running. */
 export const formatForgeWorkflowTimingLine = (parts: ForgeWorkflowTimingParts): string | null => {
   if (!parts.startedLabel && !parts.durationLabel) {

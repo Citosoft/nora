@@ -1,3 +1,4 @@
+import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import {
   buildMonacoModelPath,
   normalizeMonacoCompilerBaseUrl,
@@ -54,9 +55,9 @@ test("resolveMonacoLanguageId recognizes a wider set of Monaco-supported languag
   assert.equal(resolveMonacoLanguageId("notes/file.unknown"), "plaintext");
 });
 
-test("resolveFileEditorMonacoTheme keeps Monaco themes in sync with light and dark app modes", () => {
-  assert.equal(resolveFileEditorMonacoTheme("default", "light"), "vs");
-  assert.equal(resolveFileEditorMonacoTheme("default", "dark"), "vs-dark");
+test("resolveFileEditorMonacoTheme uses the app color theme by default and Monaco's high-contrast themes on request", () => {
+  assert.equal(resolveFileEditorMonacoTheme("default", "light"), APP_MONACO_THEME);
+  assert.equal(resolveFileEditorMonacoTheme("default", "dark"), APP_MONACO_THEME);
   assert.equal(resolveFileEditorMonacoTheme("high-contrast", "light"), "hc-light");
   assert.equal(resolveFileEditorMonacoTheme("high-contrast", "dark"), "hc-black");
 });

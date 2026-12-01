@@ -3,7 +3,9 @@ import type {
   ForgeAddCommentPayload,
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
+  ForgeOverview,
   ForgeRepoSummary,
   ForgeRequestOptions,
   ForgeWorkItemAction,
@@ -11,7 +13,9 @@ import type {
   ForgeWorkItemSummary,
   ProjectSummary
 } from "@shared/appTypes";
+import { createEmptyForgeOverview } from "@shared/forgeOverview";
 import { isGitProject } from "@shared/projectVersionControl";
+import { ForgeRequestError } from "./forge-remote/responseError";
 import type { ForgeHelperDeps, ForgeHelpers } from "../types/orchestratorForge.types";
 
 const NO_REPO_ERROR = "No supported GitHub or GitLab origin remote was found for this workspace.";
@@ -66,7 +70,18 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
       : null;
   }
 
-  async function getForgeOverview(projectId: string, options: ForgeRequestOptions) {
+  function requireRepo(repo: ForgeRepoSummary | null): ForgeRepoSummary {
+    if (!repo) {
+      throw new Error(NO_REPO_ERROR);
+    }
+    return repo;
+  }
+
+  async function requireForgeRepo(projectId: string, options: ForgeRequestOptions): Promise<ForgeRepoSummary> {
+    return requireRepo(await resolveForgeRepo(projectId, options));
+  }
+
+  async function getForgeOverview(projectId: string, options: ForgeRequestOptions): Promise<ForgeOverview> {
     const project = await deps.resolveProjectSummaryById(projectId);
     let gitlabUserMergeRequests: ForgeWorkItemSummary[] = [];
     let gitlabUserMergeRequestsErrorMessage: string | null = null;
@@ -77,19 +92,11 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
         try {
           gitlabUserMergeRequests = await deps.fetchGitlabUserMergeRequests(gitlabHost, options);
         } catch (error: unknown) {
-          gitlabUserMergeRequestsErrorMessage = error instanceof Error ? error.message : "Unable to load GitLab merge requests.";
+          gitlabUserMergeRequestsErrorMessage = error instanceof ForgeRequestError ? error.message : "Couldn't load GitLab merge requests.";
         }
       }
       if (!repo) {
-        return {
-          repo: null,
-          pullRequests: [],
-          issues: [],
-          workflowRuns: [],
-          gitlabUserMergeRequests,
-          gitlabUserMergeRequestsErrorMessage,
-          errorMessage: null
-        };
+        return createEmptyForgeOverview({ gitlabUserMergeRequests, gitlabUserMergeRequestsErrorMessage });
       }
 
       const overview = await deps.fetchForgeOverviewForRepo(repo, options);
@@ -99,15 +106,15 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
         gitlabUserMergeRequestsErrorMessage
       };
     } catch (error: unknown) {
-      return {
-        repo: null,
-        pullRequests: [],
-        issues: [],
-        workflowRuns: [],
+      if (!(error instanceof ForgeRequestError)) {
+        console.warn("Failed to load forge overview", error);
+      }
+      return createEmptyForgeOverview({
         gitlabUserMergeRequests,
         gitlabUserMergeRequestsErrorMessage,
-        errorMessage: error instanceof Error ? error.message : "Unable to load forge data."
-      };
+        errorMessage: error instanceof ForgeRequestError ? error.message : "Couldn't load repository activity. Try again later.",
+        reconnectProvider: error instanceof ForgeRequestError ? error.provider : null
+      });
     }
   }
 
@@ -131,79 +138,36 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
         ? deps.getActiveChangesRoot(state)
         : project.rootPath;
       const sourceTarget = { path: sourcePath, location: project.location };
-      const hasRemoteTrackingBranch = await deps.hasRemoteTrackingBranchForTarget(sourceTarget);
-      const hasRemoteBranch = hasRemoteTrackingBranch
-        ? true
-        : await deps.hasRemoteBranchForTarget(sourceTarget, normalizedBranch);
-      const hasPublishedBranch = hasRemoteTrackingBranch || hasRemoteBranch;
-      console.info("[forge-pr-debug][main] branch publish checks", {
-        projectId,
-        branch: normalizedBranch,
-        sourcePath,
-        hasRemoteTrackingBranch,
-        hasRemoteBranch,
-        hasPublishedBranch
-      });
+      const hasPublishedBranch = await deps.hasRemoteTrackingBranchForTarget(sourceTarget)
+        || await deps.hasRemoteBranchForTarget(sourceTarget, normalizedBranch);
       const repo = await readProjectForgeRepo(project, options);
       if (!repo) {
-        console.info("[forge-pr-debug][main] no forge repo resolved", {
-          projectId,
-          branch: normalizedBranch
-        });
         return null;
       }
       const status = await deps.fetchForgeBranchPullRequestStatusForRepo(repo, normalizedBranch, options);
       if (!status) {
         if (!hasPublishedBranch) {
-          console.info("[forge-pr-debug][main] no status and branch not published", {
-            projectId,
-            branch: normalizedBranch,
-            repo: repo.fullName
-          });
           return null;
         }
-        const fallbackStatus: ForgeBranchPullRequestStatus = {
+        return {
           branch: normalizedBranch,
           branchExistsOnRemote: true,
           state: "no_pull_request",
           label: "No pull request",
           pullRequestNumber: null,
           webUrl: null
-        };
-        console.info("[forge-pr-debug][main] using published-branch fallback status", {
-          projectId,
-          branch: normalizedBranch,
-          repo: repo.fullName
-        });
-        return fallbackStatus;
+        } satisfies ForgeBranchPullRequestStatus;
       }
 
       if (hasPublishedBranch && !status.branchExistsOnRemote) {
-        console.info("[forge-pr-debug][main] overriding branchExistsOnRemote to true from local checks", {
-          projectId,
-          branch: normalizedBranch,
-          repo: repo.fullName,
-          originalStatus: status
-        });
         return {
           ...status,
           branchExistsOnRemote: true
         };
       }
 
-      console.info("[forge-pr-debug][main] returning forge branch status", {
-        projectId,
-        branch: normalizedBranch,
-        repo: repo.fullName,
-        status
-      });
       return status;
-    } catch (error: unknown) {
-      console.info("[forge-pr-debug][main] getForgeBranchPullRequestStatus failed", {
-        projectId,
-        branch: normalizedBranch,
-        error: error instanceof Error ? error.message : String(error)
-      });
+    } catch {
       return null;
     }
   }
@@ -214,10 +178,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     number: number,
     options: ForgeRequestOptions
   ) {
-    const repo = await resolveForgeRepo(projectId, options);
-    if (!repo) {
-      throw new Error(NO_REPO_ERROR);
-    }
+    const repo = await requireForgeRepo(projectId, options);
     return deps.fetchForgeWorkItemDetail(repo, kind, number, options);
   }
 
@@ -226,11 +187,17 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     runId: number,
     options: ForgeRequestOptions
   ) {
-    const repo = await resolveForgeRepo(projectId, options);
-    if (!repo) {
-      throw new Error(NO_REPO_ERROR);
-    }
+    const repo = await requireForgeRepo(projectId, options);
     return deps.fetchForgeWorkflowRunDetailForRepo(repo, runId, options);
+  }
+
+  async function getForgeWorkflowJobLog(
+    projectId: string,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) {
+    const repo = await requireForgeRepo(projectId, options);
+    return deps.fetchForgeWorkflowJobLogForRepo(repo, jobId, options);
   }
 
   async function addForgeWorkItemComment(
@@ -240,10 +207,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     payload: ForgeAddCommentPayload,
     options: ForgeRequestOptions
   ) {
-    const repo = await resolveForgeRepo(projectId, options);
-    if (!repo) {
-      throw new Error(NO_REPO_ERROR);
-    }
+    const repo = await requireForgeRepo(projectId, options);
     await deps.addForgeWorkItemCommentForRepo(repo, kind, number, payload, options);
     return deps.fetchForgeWorkItemDetail(repo, kind, number, options);
   }
@@ -255,10 +219,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
   ) {
     const state = deps.getSnapshot();
     const project = await deps.resolveProjectSummaryById(projectId);
-    const repo = await readProjectForgeRepo(project, options);
-    if (!repo) {
-      throw new Error(NO_REPO_ERROR);
-    }
+    const repo = requireRepo(await readProjectForgeRepo(project, options));
 
     // Thread checkouts name their own source; other callers push from the active checkout.
     const source = payload.sourcePath
@@ -267,6 +228,15 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     await deps.pushWorkspaceChanges(source);
     const sourceBranch = payload.sourceBranch.trim() || await deps.readCurrentBranch(source);
     return deps.createForgePullRequestForRepo(repo, sourceBranch, payload, options);
+  }
+
+  async function createForgeIssue(
+    projectId: string,
+    payload: ForgeCreateIssuePayload,
+    options: ForgeRequestOptions
+  ) {
+    const repo = await requireForgeRepo(projectId, options);
+    return deps.createForgeIssueForRepo(repo, payload, options);
   }
 
   async function getForgeBranchChanges(
@@ -301,10 +271,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     action: ForgeWorkItemAction,
     options: ForgeRequestOptions
   ) {
-    const repo = await resolveForgeRepo(projectId, options);
-    if (!repo) {
-      throw new Error(NO_REPO_ERROR);
-    }
+    const repo = await requireForgeRepo(projectId, options);
 
     await deps.performForgeWorkItemActionForRepo(repo, kind, number, action, options);
     return deps.fetchForgeWorkItemDetail(repo, kind, number, options);
@@ -317,8 +284,10 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     getForgeBranchDiff,
     getForgeWorkItemDetail,
     getForgeWorkflowRunDetail,
+    getForgeWorkflowJobLog,
     addForgeWorkItemComment,
     createForgePullRequest,
+    createForgeIssue,
     performForgeWorkItemAction
   };
 }

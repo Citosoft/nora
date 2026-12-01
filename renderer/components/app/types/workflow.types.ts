@@ -3,11 +3,11 @@ import type { WorkbenchKeybindingCommandId } from "@shared/types/keybindings/key
 import type { ColorThemeId } from "@shared/types/appearance/colorTheme.types";
 import type {
 AccentColor,
-AiChatTabState,
 BrowserTabState,
 CreateTerminalDialogDefaults,
 FileEditorState,
 FileEditorTab,
+ForgeViewerTabState,
 ResolvedTheme,
 StoredVercelWorkspaceLinks,
 TerminalFontId,
@@ -149,8 +149,6 @@ export type WorkspaceSidebarProps = {
   workspaceTasks: Array<WorkspaceTaskSummary & { projectId: string; projectName: string; projectRootPath: string }>;
   workspaceSpecs: Array<WorkspaceSpecSummary & { projectId: string; projectName: string; projectRootPath: string }>;
   workspaceNotes: Array<WorkspaceNoteSummary & { projectId: string; projectName: string; projectRootPath: string }>;
-  aiChatTabs: AiChatTabState[];
-  focusedAiChatTabId: string | null;
   focusedBrowserTabId: string | null;
   focusedForgeViewerTabId: string | null;
   activeWorkspaceContentTab: "file" | "diff" | null;
@@ -188,7 +186,6 @@ export type WorkspaceSidebarProps = {
   onFocusWorkspaceAgent: (projectId: string, agentId: string) => Promise<AppState | null>;
   onFocusWorkspaceTerminal: (projectId: string, sessionId: string) => Promise<AppState | null>;
   onRestartAgent: (agentId: string) => Promise<AppState | null>;
-  onDestroyAgentRequest: (agentId: string) => void;
   onRenameTerminal: (sessionId: string, nextName: string) => Promise<AppState | null>;
   onDestroyTerminal: (sessionId: string) => Promise<AppState | null>;
   onOpenTask: (projectId: string, path: string) => void;
@@ -203,8 +200,6 @@ export type WorkspaceSidebarProps = {
   onOpenTaskBoard: () => void;
   onOpenSpecBrowser: () => void;
   onOpenNoteBrowser: () => void;
-  onOpenAiChatFromSidebar: (projectId: string) => void;
-  onFocusWorkspaceAiChatTab: (projectId: string, tabId: string) => void;
   isCreatingTask: boolean;
   isCreatingSpec: boolean;
   isCreatingNote: boolean;
@@ -413,7 +408,7 @@ export type UseWorkspaceSessionViewsArgs = {
 };
 
 export type WorkspaceSessionTab =
-  | { id: string; kind: "thread"; name: string; status: "running" | "idle" | "error"; participants: ChatParticipants | null }
+  | { id: string; kind: "thread"; name: string; status: "running" | "idle" | "error"; participants: ChatParticipants | null; isBotChat?: boolean }
   | {
       id: string;
       kind: "agent";
@@ -429,6 +424,7 @@ export type WorkspaceSessionTab =
       kind: "terminal";
       name: string;
       status: TerminalSession["status"];
+      isBusy?: boolean;
     }
   | {
       id: string;
@@ -440,14 +436,9 @@ export type WorkspaceSessionTab =
   | {
       id: string;
       kind: "forge";
+      forgeKind?: ForgeViewerTabState["kind"];
       name: string;
       status: "running";
-    }
-  | {
-      id: string;
-      kind: "ai-chat";
-      name: string;
-      status: "running" | "submitted" | "streaming" | "ready" | "error";
     }
   | {
       id: string;

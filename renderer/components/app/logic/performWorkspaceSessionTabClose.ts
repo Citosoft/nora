@@ -19,9 +19,6 @@ export const performWorkspaceSessionTabClose = (
     case "forge":
       handlers.closeForge(tab.id);
       return;
-    case "ai-chat":
-      handlers.closeAiChat(tab.id);
-      return;
     case "view":
       void handlers.deleteSplitView(tab.id);
       return;

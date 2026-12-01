@@ -12,7 +12,7 @@ export function WorkspaceColorPicker({ workspace }: WorkspaceColorPickerProps) {
   const { selectedColor, chooseColor: setColor } = useWorkspaceAvatarColorChoice(workspace.id);
   const source = useWorkspaceAvatarSource(workspace.id);
   // Only initials use a color; the user's photo, Personal artwork and project logos have none to pick.
-  if (source.kind !== "initials") return <span className="ml-1 flex size-9 shrink-0 items-center justify-center"><WorkspaceAvatar workspace={workspace} /></span>;
+  if (source.kind !== "initials") return <span className="ml-1 flex size-9 shrink-0 items-center justify-center"><WorkspaceAvatar workspace={workspace} logoStyle="plain" /></span>;
   const chooseColor = (color: WorkspaceAvatarColor | null) => {
     setColor(color);
     setOpen(false);

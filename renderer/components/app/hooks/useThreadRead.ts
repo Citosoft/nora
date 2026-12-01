@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ThreadReadState } from "@/components/app/types/threadForge.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /**
  * Loads `read` whenever `identity` or `revision` changes. A revision-only reload keeps the last
@@ -24,7 +25,7 @@ export function useThreadRead<T>(read: (() => Promise<T>) | null, identity: stri
     current().then((value) => {
       if (!cancelled) setState({ status: "ready", value });
     }, (cause: unknown) => {
-      if (!cancelled) setState({ status: "failed", message: cause instanceof Error ? cause.message : failureMessage });
+      if (!cancelled) setState({ status: "failed", message: readIpcErrorMessage(cause, failureMessage) });
     });
     return () => { cancelled = true; };
   }, [identity, revision, failureMessage]);

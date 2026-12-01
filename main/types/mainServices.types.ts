@@ -16,11 +16,13 @@ import type {
   ForgeAddCommentPayload,
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemDetail,
+  ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail,
   ForgeWorkItemKind,
   InstallAgentSkillPayload,
@@ -262,6 +264,11 @@ export interface ForgeService {
     runId: number,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkflowRunDetail>;
+  getForgeWorkflowJobLog: (
+    projectId: string,
+    jobId: string,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkflowJobLog>;
   addForgeWorkItemComment: (
     projectId: string,
     kind: ForgeWorkItemKind,
@@ -272,6 +279,11 @@ export interface ForgeService {
   createForgePullRequest: (
     projectId: string,
     payload: ForgeCreatePullRequestPayload,
+    options: ForgeRequestOptions
+  ) => Promise<ForgeWorkItemDetail>;
+  createForgeIssue: (
+    projectId: string,
+    payload: ForgeCreateIssuePayload,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
   performForgeWorkItemAction: (

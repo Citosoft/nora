@@ -1,4 +1,6 @@
 import { availableWorkspaceTools } from "@/components/app/logic/workspace-navigation/tools";
+import { NAVIGATION_KEYBINDING_COMMAND_IDS } from "@shared/keybindings/commandIds";
+import type { NavigationKeybindingCommandId } from "@shared/types/keybindings/keybindings.types";
 import type { NavigationShortcutTarget, NavigationShortcutTargets } from "@/components/app/types/workspaceNavigation.types";
 
 export const NAVIGATION_SHORTCUT_TARGETS: NavigationShortcutTargets = {
@@ -14,6 +16,16 @@ export const NAVIGATION_SHORTCUT_TARGETS: NavigationShortcutTargets = {
   "open-workspace-documents": { kind: "workspace-tool", tool: "documents" },
   "open-workspace-library": { kind: "workspace-tool", tool: "library" }
 };
+
+/** Resolve hints from the same targets that dispatch navigation shortcuts. */
+export function navigationShortcutCommand(target: NavigationShortcutTarget): NavigationKeybindingCommandId | undefined {
+  return NAVIGATION_KEYBINDING_COMMAND_IDS.find((id) => {
+    const candidate = NAVIGATION_SHORTCUT_TARGETS[id];
+    return candidate.kind === "sidebar-mode"
+      ? target.kind === "sidebar-mode" && candidate.mode === target.mode
+      : target.kind === "workspace-tool" && candidate.tool === target.tool;
+  });
+}
 
 /** Whether a shortcut can act now: rail views always can; a tool needs an active workspace that offers it (git tools need Git). */
 export function canRunNavigationShortcut(target: NavigationShortcutTarget, workspace: { git: boolean } | null): boolean {

@@ -13,7 +13,6 @@ export const buildWorkspaceSessionSurfaceSignedInSlice = (
     activeWorkspaceContentTab: input.activeWorkspaceContentTab,
     fileEditorState: input.fileEditorState,
     focusedAgent: input.focusedAgent,
-    focusedAiChatTab: input.focusedAiChatTab,
     focusedBrowserTab: input.focusedBrowserTab,
     focusedForgeViewerTab: input.focusedForgeViewerTab,
     focusedTerminal: input.focusedTerminal,

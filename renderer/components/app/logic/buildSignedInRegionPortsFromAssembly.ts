@@ -19,13 +19,17 @@ import { noraToolingManagementClient } from "@/components/app/clients/noraToolin
 
 /** Session center surface fields (terminal dock theme + tabs/editor slices) without center-column build deps. */
 export const buildSessionCenterSurfacePortsFromAssembly = (
-  a: AppShellSignedInAssemblySources
+  a: AppShellSignedInAssemblySources,
+  openCreateIssue: () => void = () => {}
 ): Omit<SessionCenterPorts, "centerContentBuild"> => ({
   forgeItems: {
     projectId: a.core.snapshot.project?.id ?? null,
     overview: a.forge.forgeOverview,
     loading: a.forge.isLoadingForgeOverview,
     refresh: a.forge.refreshForgeOverview,
+    reconnect: (provider) => {
+      void a.forge.connectForgeAccount(provider);
+    },
     readDetail: (projectId, kind, item) => {
       const repo = a.forge.forgeOverview?.repo;
       if (projectId !== a.core.snapshot.project?.id || !repo) return Promise.reject(new Error("This item’s workspace is no longer active."));
@@ -37,6 +41,28 @@ export const buildSessionCenterSurfacePortsFromAssembly = (
         forgeRepoFullNameOverride: repo.provider === "gitlab" ? repo.fullName : null
       });
     },
+    openCreatePullRequest: () => a.modalExtras.setIsCreatePullRequestDialogOpen(true),
+    openCreateIssue,
+    createIssue: async (projectId, payload) => {
+      const repo = a.forge.forgeOverview?.repo;
+      if (projectId !== a.core.snapshot.project?.id || !repo) {
+        throw new Error("Connect a GitHub or GitLab repository before creating an issue.");
+      }
+      const detail = await noraIntegrationClient.createForgeIssue(projectId, payload, {
+        githubToken: a.workspaceSidebarRest.githubToken,
+        gitlabToken: a.workspaceSidebarRest.gitlabToken,
+        gitlabHost: a.workspaceSidebarRest.gitlabHost,
+        forgeRepoHostOverride: repo.provider === "gitlab" ? repo.host : null,
+        forgeRepoFullNameOverride: repo.provider === "gitlab" ? repo.fullName : null
+      });
+      a.forgeWorkItemMutators.setForgeWorkItemDetail(detail);
+      a.forgeWorkItemMutators.setForgeWorkItemDetailErrorMessage(null);
+      const override = repo.provider === "gitlab" ? { host: repo.host, fullName: repo.fullName } : null;
+      a.centerTabs.openForgeViewer(projectId, "issue", detail.item.number, `#${detail.item.number} ${detail.item.title}`, override);
+      a.forge.refreshForgeOverview();
+      return detail;
+    },
+    showList: () => a.core.setUiState((current) => ({ ...current, focusedForgeViewerTabId: null })),
     openIntegrations: () => a.core.openSettingsPage("integrations"),
     open: (projectId, kind, item) => {
       if (projectId !== a.core.snapshot.project?.id) return;
@@ -61,15 +87,17 @@ export const buildSessionCenterSurfacePortsFromAssembly = (
   },
   sessionSurface: a.sessionSurface,
   centerTabs: a.centerTabs,
-  aiModels: a.aiModels,
   resolvedTheme: a.core.resolvedTheme,
   terminalThemeId: a.sessionSurface.terminalThemeId,
   terminalFontId: a.sessionSurface.terminalFontId,
   threadBackdrop: availableThreadBackdrop(a.core.appSettings)
 });
 
-export const buildSessionCenterPortsFromAssembly = (a: AppShellSignedInAssemblySources): SessionCenterPorts => ({
-  ...buildSessionCenterSurfacePortsFromAssembly(a),
+export const buildSessionCenterPortsFromAssembly = (
+  a: AppShellSignedInAssemblySources,
+  openCreateIssue: () => void = () => {}
+): SessionCenterPorts => ({
+  ...buildSessionCenterSurfacePortsFromAssembly(a, openCreateIssue),
   centerContentBuild: assembleSignedInCenterContentBuild(a)
 });
 

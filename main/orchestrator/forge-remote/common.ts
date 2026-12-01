@@ -1,4 +1,4 @@
-import type { ForgeCreatePullRequestPayload, ForgeInlineCommentTarget } from "@shared/appTypes";
+import type { ForgeCreateIssuePayload, ForgeCreatePullRequestPayload, ForgeInlineCommentTarget } from "@shared/appTypes";
 import type { NormalizedInlineCommentTarget } from "../../types/forgeRemote.types";
 
 export function validateCommentBody(body: string): string {
@@ -43,4 +43,21 @@ export function validatePullRequestInput(sourceBranch: string, payload: ForgeCre
   if (!payload.title.trim()) {
     throw new Error("Enter a pull request title.");
   }
+}
+
+export function normalizeIssueLabels(labels: readonly string[] | undefined): string[] {
+  if (!labels?.length) return [];
+  return Array.from(new Set(labels.map((label) => label.trim()).filter(Boolean)));
+}
+
+export function validateIssueInput(payload: ForgeCreateIssuePayload): { title: string; body: string; labels: string[] } {
+  const title = payload.title.trim();
+  if (!title) {
+    throw new Error("Enter an issue title.");
+  }
+  return {
+    title,
+    body: payload.body.trim(),
+    labels: normalizeIssueLabels(payload.labels)
+  };
 }

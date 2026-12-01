@@ -36,3 +36,8 @@ test("resizing restores tabs and missing or closed active tabs do not hide remai
   assert.deepEqual(partitionSessionTabs(tabs, tabs[3].id, 792).visibleTabs, tabs);
   assert.deepEqual(partitionSessionTabs([], null, 792), { visibleTabs: [], overflowTabs: [] });
 });
+
+test("reserving extra trailing width for mode controls collapses tabs into More earlier", () => {
+  assert.deepEqual(partitionSessionTabs(tabs, null, 792, 160).visibleTabs, tabs.slice(0, 2));
+  assert.deepEqual(partitionSessionTabs(tabs, null, 792, 160).overflowTabs, tabs.slice(2));
+});

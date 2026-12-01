@@ -68,7 +68,7 @@ test("task tools list by column, create with details and move by column title", 
   const f = noraFixture();
   const context = contextOf(f);
   assert.deepEqual((await f.deps.tasks.list(context)).map((task) => [task.title, task.column]), [["Second", "Todo"], ["First", "Done"]]);
-  const created = await f.deps.tasks.create("Ship", "Release it.", context);
+  const created = await f.deps.tasks.create({ title: "Ship", details: "Release it." }, context);
   assert.deepEqual([created.path, created.title, created.column], [".nora/tasks/ship.md", "Ship", "Todo"]);
   assert.equal(created.link, "nora://tasks/open?projectId=shell-w&taskId=ship");
   const moved = await f.deps.tasks.move(created.path, "in progress", context);
@@ -177,10 +177,14 @@ test("the loopback server serves every catalog tool only to the thread its token
   const existingTask = await client.callTool({ name: "read_task", arguments: { id: "b" } });
   assert.notEqual(existingTask.isError, true);
   assert.match(JSON.stringify(existingTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
-  const createdTask = await client.callTool({ name: "create_task", arguments: { title: "Ship [v2]", details: "Release it." } });
+  const createdTask = await client.callTool({ name: "create_task", arguments: { title: "Ship [v2]", details: "Release it.", column: "In Progress" } });
   assert.notEqual(createdTask.isError, true);
+  assert.match(JSON.stringify(createdTask.content), /in In Progress/);
   assert.match(JSON.stringify(createdTask.content), /nora:\/\/tasks\/open\?projectId=shell-w&taskId=/);
   assert.match(JSON.stringify(createdTask.content), /Include this Markdown link in your reply/);
+  const invalidColumnTask = await client.callTool({ name: "create_task", arguments: { title: "Bad column", column: "Nope" } });
+  assert.equal(invalidColumnTask.isError, true);
+  assert.match(JSON.stringify(invalidColumnTask.content), /No column .*Nope/);
   const startedTask = await client.callTool({ name: "start_task", arguments: { id: "b" } });
   assert.notEqual(startedTask.isError, true);
   assert.match(JSON.stringify(startedTask.content), /In Progress/);
@@ -203,8 +207,13 @@ test("the loopback server serves every catalog tool only to the thread its token
   assert.equal(f.settings.personalization.threads?.automaticTitles, false);
   const invalidSettings = await client.callTool({ name: "update_settings", arguments: { general: { confirmSplitViewDelete: "no" } } });
   assert.equal(invalidSettings.isError, true);
-  const created = await client.callTool({ name: "create_bot", arguments: { name: "Pip", role: "Notes" } });
-  assert.match(JSON.stringify(created.content), /Created Pip \(id pip\), available everywhere/);
+  const connectorId = "11111111-1111-4111-8111-111111111111";
+  const created = await client.callTool({ name: "create_bot", arguments: { name: "Pip", role: "Notes", connector_ids: [connectorId] } });
+  assert.match(JSON.stringify(created.content), /Created Pip \(id pip\), available everywhere.*1 connector/);
+  assert.deepEqual(f.deps.bots.list(contextOf(f)).find((entry) => entry.bot.id === "pip")?.bot.connectorIds, [connectorId]);
+  const updatedBot = await client.callTool({ name: "update_bot", arguments: { id: "pip", connector_ids: [] } });
+  assert.notEqual(updatedBot.isError, true);
+  assert.deepEqual(f.deps.bots.list(contextOf(f)).find((entry) => entry.bot.id === "pip")?.bot.connectorIds, []);
   const failed = await client.callTool({ name: "move_task", arguments: { path: "nope.md", column: "Done" } });
   assert.equal(failed.isError, true);
   assert.match(JSON.stringify(failed.content), /No task at/);
@@ -288,7 +297,7 @@ test("task lifecycle rejects unknown or ambiguous ids and missing lifecycle colu
   f.board.sections = f.board.sections.filter((section) => section.id !== "done");
   await assert.rejects(f.deps.tasks.finish("b", context), /no "done" column/);
   assert.ok(f.tasks.some((task) => task.path === ".nora/tasks/b.md"));
-  f.tasks.push({ path: ".nora/tasks/completed/b.md", title: "Duplicate", completed: true, updatedAt: null });
+  f.tasks.push({ path: ".nora/tasks/completed/b.md", title: "Duplicate", completed: true, updatedAt: null, source: null, dueDate: null });
   await assert.rejects(f.deps.tasks.start("b", context), /ambiguous/);
 });
 
@@ -308,7 +317,7 @@ test("task mutations notify the renderer for the owning project, including compl
     assert.equal(f.board.taskPositions[".nora/tasks/completed/b.md"]?.sectionId, "done");
     await f.deps.tasks.start("b", context);
     assert.equal(f.taskNotifications.length, 3);
-    const created = await f.deps.tasks.create("Ship", "Release it.", context);
+    const created = await f.deps.tasks.create({ title: "Ship", details: "Release it." }, context);
     assert.equal(f.taskNotifications.length, 4);
     await f.deps.tasks.move(created.path, "in progress", context);
     assert.deepEqual(f.taskNotifications, Array<string>(5).fill("shell-w"));
@@ -318,4 +327,25 @@ test("task mutations notify the renderer for the owning project, including compl
   } finally {
     f.memory.close();
   }
+});
+
+test("create_task records an external source in frontmatter and refuses a second task for the same item", async () => {
+  const f = noraFixture();
+  const context = contextOf(f);
+  const created = await f.deps.tasks.create({ title: "Fix login", details: "Users get logged out.", source: { system: "Jira", externalId: "AUTH-7", url: "https://acme.atlassian.net/browse/AUTH-7" } }, context);
+  assert.deepEqual(created.source, { system: "Jira", externalId: "AUTH-7", url: "https://acme.atlassian.net/browse/AUTH-7", connectorId: null, importSourceId: null });
+  const { content } = await f.deps.tasks.read(created.id, context);
+  assert.match(content, /^---\nsource:\n  system: Jira\n  external-id: AUTH-7\n/);
+  assert.match(content, /\n---\n\n# Fix login\n\nUsers get logged out.\n$/);
+  await assert.rejects(f.deps.tasks.create({ title: "Again", source: { system: "jira", externalId: "AUTH-7" } }, context), /already tracked by task "Fix login"/);
+  const plain = await f.deps.tasks.create({ title: "Plain" }, context);
+  assert.equal(plain.source, null);
+});
+
+test("create_task records a due date and list_tasks reports it", async () => {
+  const f = noraFixture();
+  const context = contextOf(f);
+  const created = await f.deps.tasks.create({ title: "Renew", dueDate: "2026-12-10" }, context);
+  assert.equal(created.dueDate, "2026-12-10");
+  assert.match((await f.deps.tasks.read(created.id, context)).content, /^---\ndue: 2026-12-10\n---\n\n# Renew\n/);
 });

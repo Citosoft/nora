@@ -20,6 +20,7 @@ import { WorkspaceFileIcon } from "@/lib/WorkspaceFileIcon";
 import type { ChangeEntry } from "@shared/appTypes";
 import { ChevronDown, ChevronRight, FilePenLine, FilePlus, Folder, FolderOpen, FolderPlus, LoaderCircle, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 type InlineRenameState =
   | {
@@ -589,7 +590,7 @@ export function FileTreePanel({
       setInlineRename(null);
       await onRenameFile(currentInlineRename.path, nextPath);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : "Unable to save.";
+      const errorMessage = readIpcErrorMessage(error, "Unable to save.");
       if (currentInlineRename.mode === "create-directory") {
         const failedPath = buildChildPath(currentInlineRename.parentPath, trimmedFileName);
         setCreatedDirectoryPaths((current) => current.filter((pathName) => pathName !== failedPath));

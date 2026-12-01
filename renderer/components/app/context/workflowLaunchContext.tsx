@@ -8,6 +8,14 @@ export const WorkflowLaunchContext = createContext<WorkflowLaunchValue | null>(n
 export function WorkflowLaunchProvider({ children }: WorkflowLaunchProviderProps) {
   const { openTool } = useWorkspaceNavigation();
   const [request, setRequest] = useState<WorkflowToolRequest | null>(null);
+  const openDesigner = useCallback<WorkflowLaunchValue["openDesigner"]>((projectId, definitionId) => {
+    setRequest((current) => ({ kind: "design", projectId, definitionId, revision: (current?.revision ?? 0) + 1 }));
+    openTool(projectId, "workflows");
+  }, [openTool]);
+  const runWorkflow = useCallback<WorkflowLaunchValue["runWorkflow"]>((projectId, definitionId) => {
+    setRequest((current) => ({ kind: "setup", projectId, definitionId, task: null, revision: (current?.revision ?? 0) + 1 }));
+    openTool(projectId, "workflows");
+  }, [openTool]);
   const runTaskWorkflow = useCallback<WorkflowLaunchValue["runTaskWorkflow"]>((projectId, definitionId, task) => {
     setRequest((current) => ({ kind: "setup", projectId, definitionId, task, revision: (current?.revision ?? 0) + 1 }));
     openTool(projectId, "workflows");
@@ -19,6 +27,9 @@ export function WorkflowLaunchProvider({ children }: WorkflowLaunchProviderProps
   const settleRequest = useCallback((revision: number) => {
     setRequest((current) => current?.revision === revision ? null : current);
   }, []);
-  const value = useMemo<WorkflowLaunchValue>(() => ({ request, runTaskWorkflow, openRun, settleRequest }), [request, runTaskWorkflow, openRun, settleRequest]);
+  const value = useMemo<WorkflowLaunchValue>(
+    () => ({ request, openDesigner, runWorkflow, runTaskWorkflow, openRun, settleRequest }),
+    [request, openDesigner, runWorkflow, runTaskWorkflow, openRun, settleRequest]
+  );
   return <WorkflowLaunchContext.Provider value={value}>{children}</WorkflowLaunchContext.Provider>;
 }

@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Brain } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { rememberCallIsFresh } from "@/components/app/logic/rememberCalls";
 import type { NativeMemoryLineProps } from "@/components/app/types/nativeActivity.types";
 
 /** "Remembered": a brain and a line that draws across the thread when Nora or a bot saves a note, with the note beneath it. */
-export function NativeMemoryLine({ call }: NativeMemoryLineProps) {
+export const NativeMemoryLine = memo(function NativeMemoryLine({ call }: NativeMemoryLineProps) {
   const running = call.tool.state === "running";
   // Only saves that happen while the thread is open play the reveal; reopening a thread shows past notes still.
   const [reveal] = useState(() => running || rememberCallIsFresh(call, Date.now()));
@@ -22,4 +22,4 @@ export function NativeMemoryLine({ call }: NativeMemoryLineProps) {
     </div>
     {call.text && <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words pl-8 text-muted-foreground" title={call.text}>{call.text}</p>}
   </div>;
-}
+}, (previous, next) => previous.call.tool === next.call.tool);

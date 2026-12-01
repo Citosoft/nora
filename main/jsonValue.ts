@@ -16,6 +16,11 @@ export function getJsonObject(value: JsonValue | unknown): JsonObject | null {
   return isJsonObject(value) ? value : null;
 }
 
+/** The object entries of a JSON array, skipping anything else; empty when the value is not an array. */
+export function getJsonObjectArray(value: JsonValue | unknown): JsonObject[] {
+  return getJsonArray(value).filter(isJsonObject);
+}
+
 export function getString(value: JsonValue | unknown): string | null {
   return typeof value === "string" ? value : null;
 }

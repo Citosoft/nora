@@ -6,11 +6,13 @@ import {
   useWorkspaceSessionPanelData
 } from "@/components/app/context/workspaceSessionPanelContext";
 import { noraWorkspaceClient } from "@/components/app/clients/noraWorkspaceClient";
+import { useAppMonacoTheme } from "@/components/app/hooks/useAppMonacoTheme";
+import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import { useFileEditorMonacoWorkspaceSupport } from "@/components/app/hooks/useFileEditorMonacoWorkspaceSupport";
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { joinWorkspacePath } from "@/components/app/logic/appUtils";
 import { normalizeBrowserUrl } from "@/components/app/logic/browserTabs";
-import { buildFileEditorBreadcrumbs, getFileEditorLeafName } from "@/components/app/logic/fileEditorPath";
+import { getFileEditorLeafName } from "@/components/app/logic/fileEditorPath";
 import {
   buildWorkspaceMarkdownLink,
   resolveWorkspaceMarkdownLinkTarget
@@ -28,6 +30,7 @@ import {
 } from "@/components/app/logic/fileEditorMonaco";
 import { ExternalFilePlaceholder } from "@/components/app/panels/file-editor/ExternalFilePlaceholder";
 import { DelimitedTableView } from "@/components/app/panels/file-editor/DelimitedTableView";
+import { FileEditorFloatingToolbar } from "@/components/app/panels/file-editor/FileEditorFloatingToolbar";
 import { FileEditorViewToggle } from "@/components/app/panels/file-editor/FileEditorViewToggle";
 import { delimiterForFile } from "@shared/text/delimited";
 import type { DelimitedFileView, FileEditorViewOption } from "@/components/app/types/delimitedText.types";
@@ -113,7 +116,6 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
   const imageDataUrl = activeTab?.imageDataUrl ?? null;
   const isReadOnlyTab = activeTab?.isReadOnly === true;
   const isDirty = isTextTab && !isReadOnlyTab && content !== savedContent;
-  const breadcrumbs = useMemo(() => buildFileEditorBreadcrumbs(pathName), [pathName]);
   const language = useMemo(() => resolveMonacoLanguageId(pathName), [pathName]);
   const disposeSendActionsRef = useRef<(() => void) | null>(null);
   const [monacoEditor, setMonacoEditor] = useState<editor.IStandaloneCodeEditor | null>(null);
@@ -144,7 +146,8 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
       wordWrap: "on",
       smoothScrolling: true,
       cursorBlinking: "smooth",
-      padding: { top: 16, bottom: 16 },
+      // Top padding starts the first lines below the floating file toolbar.
+      padding: { top: 56, bottom: 16 },
       renderLineHighlight: "gutter",
       renderValidationDecorations: "off",
       tabSize: 2,
@@ -241,8 +244,10 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
     [agentSendTargets]
   );
 
+  const registerAppMonacoTheme = useAppMonacoTheme(monacoTheme === APP_MONACO_THEME);
   const handleEditorBeforeMount: BeforeMount = (monacoInstance) => {
     monacoRef.current = monacoInstance;
+    registerAppMonacoTheme(monacoInstance);
     configureMonacoTypeScript(monacoInstance, projectRootPath);
   };
 
@@ -398,31 +403,6 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
 
   return (
     <div className="center-column-surface flex h-full min-h-0 flex-col bg-card">
-      <div className="border-b border-border/50 px-3 py-2">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs text-muted-foreground" title={pathName}>
-            {breadcrumbs.map((segment, index) => {
-              const isLast = index === breadcrumbs.length - 1;
-              return (
-                <div key={`${segment}-${index}`} className="flex min-w-0 items-center gap-1">
-                  {index > 0 ? <span className="shrink-0 text-muted-foreground/60">/</span> : null}
-                  <span className={cn("shrink-0 whitespace-nowrap", isLast ? "truncate font-medium text-foreground" : "")}>
-                    {segment}
-                  </span>
-                  {isLast && isDirty ? <span className="shrink-0 text-primary">•</span> : null}
-                </div>
-              );
-            })}
-          </div>
-          {!isLoading && isMarkdownFile && !isReadOnlyTab ? (
-            <FileEditorViewToggle label="Markdown view" value={markdownView} options={MARKDOWN_VIEWS} onChange={setMarkdownView} />
-          ) : null}
-          {delimiter !== null ? (
-            <FileEditorViewToggle label="Table view" value={delimitedView} options={DELIMITED_VIEWS}
-              onChange={(view) => setDelimitedViewByTabPath((current) => ({ ...current, [pathName]: view }))} />
-          ) : null}
-        </div>
-      </div>
       {showTabStrip ? (
       <div className="border-b border-border/50 bg-transparent px-2 pt-2">
         <div className="thin-scrollbar flex items-end gap-1 overflow-x-auto pb-0.5">
@@ -473,7 +453,16 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
           </div>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
+      <div className="file-viewer relative min-h-0 flex-1">
+        <FileEditorFloatingToolbar pathName={pathName} isDirty={isDirty}
+          clearance={!isLoading && delimiter !== null && delimitedView === "table" ? "sticky-header" : "content"}>
+          {!isLoading && isMarkdownFile && !isReadOnlyTab ? (
+            <FileEditorViewToggle label="Markdown view" value={markdownView} options={MARKDOWN_VIEWS} onChange={setMarkdownView} />
+          ) : delimiter !== null ? (
+            <FileEditorViewToggle label="Table view" value={delimitedView} options={DELIMITED_VIEWS}
+              onChange={(view) => setDelimitedViewByTabPath((current) => ({ ...current, [pathName]: view }))} />
+          ) : null}
+        </FileEditorFloatingToolbar>
         <div className="h-full min-h-0 overflow-hidden bg-card">
           {isLoading ? (
             <div className="flex h-full items-center justify-center gap-3 text-sm text-muted-foreground">
@@ -500,7 +489,7 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
             ) : delimiter !== null && delimitedView === "table" ? (
             <DelimitedTableView content={content} delimiter={delimiter} />
           ) : isMarkdownFile && (isReadOnlyTab || markdownView === "preview") ? (
-            <div className="thin-scrollbar h-full min-h-0 overflow-auto px-4 py-4">
+            <div className="thin-scrollbar h-full min-h-0 overflow-auto px-4 pb-4 pt-16">
               <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{content}</MarkdownRenderer>
             </div>
           ) : isMarkdownFile && markdownView === "hybrid" ? (
@@ -512,7 +501,7 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
               >
                 {monacoFileEditor}
               </div>
-              <div className="thin-scrollbar min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4">
+              <div className="thin-scrollbar min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-4 pt-16">
                 <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{content}</MarkdownRenderer>
               </div>
             </div>

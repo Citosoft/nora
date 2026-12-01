@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { FileEditorTab } from "@/components/app/types";
 import { ExternalLink, FileText, LoaderCircle } from "lucide-react";
 import { useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 type ExternalFilePlaceholderProps = {
   tab: Pick<FileEditorTab, "projectId" | "path" | "rootPath">;
@@ -25,7 +26,7 @@ export function ExternalFilePlaceholder({ tab }: ExternalFilePlaceholderProps) {
         rootPath: tab.rootPath || undefined
       });
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to open this file in the default app.");
+      setErrorMessage(readIpcErrorMessage(error, "Unable to open this file in the default app."));
     } finally {
       setIsOpening(false);
     }

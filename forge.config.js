@@ -99,7 +99,14 @@ module.exports = {
     // Separate deployables (mobile/web app, remote Worker) with their own node_modules; never part of the desktop bundle.
     // The Claude Agent SDK's per-platform native CLI packages (~300 MB each) are never used: Nora always runs the
     // user's installed `claude` via `pathToClaudeCodeExecutable`, so the SDK never resolves its bundled binary.
-    ignore: [/^\/apps(\/|$)/, /^\/node_modules\/@anthropic-ai\/claude-agent-sdk-[^/]+(\/|$)/],
+    // Dev/test artifacts, unbundled tsc renderer emissions, and sourcemaps are also excluded from packaged builds.
+    ignore: [
+      /^\/(apps|tests|dist-tests|dist-native|docs|screenshots|changelogs|scripts|\.github|\.claude|\.nora|\.superset)(\/|$)/,
+      /^\/dist\/tests(\/|$)/,
+      /^\/dist\/renderer\/(components|lib)(\/|$)/,
+      /\.map$/,
+      /^\/node_modules\/@anthropic-ai\/claude-agent-sdk-[^/]+(\/|$)/
+    ],
     asar: {
       // The auto-unpack plugin only unpacks `*.node` addons. sharp's addon dlopens libvips from the separate
       // `@img/sharp-libvips-*` package (no `.node` file), which the OS loader cannot read from inside the asar.

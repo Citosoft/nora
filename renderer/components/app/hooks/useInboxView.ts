@@ -8,6 +8,7 @@ import { useThreadTime } from "./useThreadTime";
 import { useThreadWorkspaceSnapshot } from "./useThreadWorkspaceSnapshot";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import type { InboxActions, InboxPageModel, InboxView } from "@/components/app/types/inbox.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Everything the Inbox page shows and does: the chosen view, scope and search, its sections, and the item actions. */
 export function useInboxView(): InboxPageModel {
@@ -31,7 +32,7 @@ export function useInboxView(): InboxPageModel {
   const execute = useCallback(async (command: Parameters<InboxActions["execute"]>[0]) => {
     setActionError(null);
     try { await store.execute(command); }
-    catch (cause) { setActionError(cause instanceof Error ? cause.message : "The inbox could not be updated."); throw cause; }
+    catch (cause) { setActionError(readIpcErrorMessage(cause, "The inbox could not be updated.")); throw cause; }
   }, [store]);
   const actions = useMemo<InboxActions>(() => ({
     open: (item) => open(inboxTarget(item)),
