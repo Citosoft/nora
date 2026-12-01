@@ -2,7 +2,7 @@
 
 This product includes third-party open-source software.
 
-Generated: 2026-11-30T14:30:18.863Z
+Generated: 2026-12-01T08:55:13.378Z
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -100,6 +100,7 @@ Generated: 2026-11-30T14:30:18.863Z
 | detect-node-es | 1.1.0 | MIT |
 | devlop | 1.1.0 | MIT |
 | dom-helpers | 5.2.1 | MIT |
+| electron-store | 8.2.0 | MIT |
 | entities | 9.0.0 | BSD-2-Clause |
 | escape-string-regexp | 5.0.0 | MIT |
 | estree-util-is-identifier-name | 3.0.0 | MIT |

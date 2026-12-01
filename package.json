@@ -3,7 +3,7 @@
   "productName": "Nora",
   "displayName": "Nora",
   "desktopName": "nora.desktop",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "description": "A desktop workspace for your AI team: Claude, Codex and ACP agents and bots, working side by side.",
   "main": "dist/main/main.js",
   "scripts": {
@@ -80,6 +80,7 @@
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "ai": "^6.0.168",
+    "electron-store": "8.2.0",
     "geist": "1.0.0",
     "jose": "6.2.13",
     "jsonata": "2.2.2",

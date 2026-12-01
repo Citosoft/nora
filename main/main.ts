@@ -1,5 +1,6 @@
+// Install fatal error handlers before loading startup dependencies.
+import { setMainProcessErrorReporter } from "./helpers/mainProcessErrors";
 import { createDesktopAnalytics } from "./helpers/analytics/desktop";
-import { observeProcessErrors } from "./helpers/analytics/processErrors";
 import { registerAnalyticsIpc } from "./ipc/registerAnalyticsIpc";
 import type { AnalyticsService } from "./types/analytics/analytics.types";
 import { createAppInstallRequests } from "./apps/installRequests";
@@ -705,7 +706,7 @@ async function bootstrap(): Promise<void> {
   analytics = desktopAnalytics;
   // Before any IPC module registers, so every channel is counted.
   desktopAnalytics.instrumentIpc(ipcMain);
-  observeProcessErrors(desktopAnalytics.recordError);
+  setMainProcessErrorReporter(desktopAnalytics.recordError);
   void desktopAnalytics.start().catch(() => console.warn("[analytics] Could not send app launch count."));
   await keybindings.load();
   configureMediaPermissions();

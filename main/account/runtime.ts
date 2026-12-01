@@ -2,6 +2,7 @@ import type { AccountSession } from "@main/types/account/session.types";
 import { createClerkNativeClient } from "./clerkClient";
 import { mintSessionToken } from "./sessionToken";
 import { createClerkBridge } from "@clerk/electron";
+// Importing Clerk storage requires its optional electron-store peer at runtime.
 import { storage } from "@clerk/electron/storage";
 import { app, protocol, shell } from "electron";
 import { ACCOUNT_CHANNELS } from "@shared/account/contracts";
