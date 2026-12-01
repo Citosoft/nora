@@ -4,8 +4,7 @@ import type { NoraBridge } from "@shared/ipc/types/noraBridge.types";
 export const NORA_APP_CLIENT_METHODS = [
   "getSnapshot",
   "onStateChanged",
-  "onStateDelta",
-  "onDomainEvents"
+  "onStateDelta"
 ] as const satisfies readonly (keyof AppGateway)[];
 
 export const NORA_WORKSPACE_CLIENT_METHODS = [
@@ -13,6 +12,12 @@ export const NORA_WORKSPACE_CLIENT_METHODS = [
   "focusWorkspace",
   "chooseProjectAtPath",
   "createProjectWorkspace",
+  "getDefaultCloneParentDirectory",
+  "chooseCloneParentDirectory",
+  "listGitHubRepositories",
+  "cloneGitHubWorkspace",
+  "cancelCloneGitHubWorkspace",
+  "onCloneWorkspaceProgress",
   "closeProject",
   "removeProject",
   "refresh",
@@ -120,9 +125,11 @@ export const NORA_INTEGRATION_CLIENT_METHODS = [
   "getForgeBranchDiff",
   "getForgeWorkItemDetail",
   "getForgeWorkflowRunDetail",
+  "getForgeWorkflowJobLog",
   "performForgeWorkItemAction",
   "addForgeWorkItemComment",
   "createForgePullRequest",
+  "createForgeIssue",
   "listVercelProjects",
   "listVercelDeployments",
   "redeployVercelDeployment",

@@ -56,8 +56,10 @@ import { registerBotRoutineIpc } from "./ipc/registerBotRoutineIpc";
 import { registerConnectorIpc } from "./ipc/registerConnectorIpc";
 import { registerConnectorAuthPromptIpc } from "./ipc/registerConnectorAuthPromptIpc";
 import { registerAppsIpc } from "./ipc/registerAppsIpc";
+import { registerTaskImportIpc } from "./ipc/registerTaskImportIpc";
 import { createAppFileDialogs } from "./apps/appFileDialogs";
 import { appsBuildingChannel, appsChangedChannel, appsDataChannel } from "@shared/apps/gateway";
+import { taskImportSourcesChangedChannel } from "@shared/tasks/importSources";
 import { connectorsChangedChannel } from "@shared/connectors/gateway";
 import { connectorAuthPromptsChangedChannel } from "@shared/connectors/authPrompt";
 import { registerSecretIpc } from "./ipc/registerSecretIpc";
@@ -89,8 +91,10 @@ import { applyLinuxDesktopIdentity, applyMacDockIcon as applyMacDockIconHelper, 
 import { getImportedImageTargetPath } from "./helpers/browserImageImport";
 import { createLaunchCommandQueueController } from "./helpers/launchCommandQueue";
 import { createMainWindowNotifications } from "./helpers/mainWindowNotifications";
+import { createTerminalDataBatcher } from "./helpers/terminalDataBatcher";
 import { attachMainWindowRecovery } from "./helpers/mainWindowRecovery";
 import { createMainUserInteractionsController } from "./helpers/mainUserInteractions";
+import { createGitHubCloneController } from "./helpers/githubRepoClone";
 import { createProjectWorkspace } from "./helpers/projectWorkspaceCreation";
 import { handleSquirrelLifecycle, loadEnvFile } from "./helpers/startupRuntime";
 import { configureWebviewGuests, isAllowedBrowserGuestUrl } from "./helpers/webviewSecurity";
@@ -108,7 +112,6 @@ import {
   validateMoveWorkspaceFilePayload as validateMoveWorkspaceFilePayloadHelper,
   validateWriteWorkspaceFilePayload as validateWriteWorkspaceFilePayloadHelper
 } from "./helpers/ipcValidation";
-import { deriveAppDomainEvents } from "./helpers/deriveAppDomainEvents";
 import { buildStateDelta, compactStateForRenderer } from "./helpers/stateSnapshot";
 import { createStateBroadcastController } from "./helpers/stateBroadcast";
 import { registerDeploymentIpc } from "./ipc/registerDeploymentIpc";
@@ -183,6 +186,7 @@ const appShutdown = createAppShutdown({
     const analyticsFlushed = analytics?.shutdown();
     island?.dispose();
     desktopLifecycle.dispose();
+    terminalDataBatcher.dispose();
     await remoteAccess?.shutdown();
     await settingsSync.dispose();
     accountRuntime.dispose();
@@ -268,6 +272,7 @@ const {
   getWindowState,
   workspaceLoadingTimingByProject
 });
+const terminalDataBatcher = createTerminalDataBatcher({ flush: notifyTerminalData });
 
 const {
   notifyStateChanged,
@@ -277,7 +282,6 @@ const {
   getMainWindow: () => mainWindow,
   compactStateForRenderer,
   buildStateDelta,
-  deriveAppDomainEvents,
   stateBroadcastIntervalMs: STATE_BROADCAST_INTERVAL_MS
 });
 
@@ -590,6 +594,7 @@ function registerIpc(): void {
   registerConnectorIpc({ ipc: ipcMain, isAllowedSender, connectors: nativeRuntime.connectors });
   registerConnectorAuthPromptIpc({ ipc: ipcMain, isAllowedSender, prompts: nativeRuntime.connectorAuthPrompts, connectors: nativeRuntime.connectors });
   registerAppsIpc({ ipc: ipcMain, isAllowedSender, apps: nativeRuntime.apps, connectors: nativeRuntime.connectors, installRequests: appInstallRequests, files: createAppFileDialogs(() => mainWindow), now: () => new Date().toISOString() });
+  registerTaskImportIpc({ ipc: ipcMain, isAllowedSender, service: nativeRuntime.taskImportSources });
   registerSecretIpc({ ipc: ipcMain, isAllowedSender, secrets: nativeRuntime.secrets });
   registerChatBranchIpc({ ipc: ipcMain, isAllowedSender, start: (request) => nativeRuntime.startBranch(request),
     name: (message) => nativeRuntime.nameBranch(message) });
@@ -598,6 +603,17 @@ function registerIpc(): void {
     notify: (state) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(personalizationChangedChannel, state); } });
   onAutoUpdateStatusChanged((status) => {
     notifyAutoUpdateStatus(status);
+  });
+
+  const githubClone = createGitHubCloneController({
+    getMainWindow: () => mainWindow,
+    withSnapshot,
+    selectProject: (projectRoot) => services.workspace.selectProject(projectRoot),
+    notifyCloneProgress: (payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("workspace:clone-progress", payload);
+      }
+    }
   });
 
   registerWorkspaceIpc({
@@ -615,7 +631,12 @@ function registerIpc(): void {
         compactStateForRenderer,
         withSnapshot,
         selectProject: (projectRoot) => services.workspace.selectProject(projectRoot)
-      })
+      }),
+    getDefaultCloneParentDirectory: githubClone.getDefaultCloneParentDirectory,
+    chooseCloneParentDirectory: githubClone.chooseCloneParentDirectory,
+    listGitHubRepositories: githubClone.listGitHubRepositories,
+    cloneGitHubWorkspace: githubClone.cloneGitHubWorkspace,
+    cancelCloneGitHubWorkspace: githubClone.cancelActiveClone
   });
 
   registerForgeIpc({
@@ -755,7 +776,7 @@ async function bootstrap(): Promise<void> {
     if (nativeRuntime) syncWorktreeCheckouts(snapshot);
   });
   orchestrator.onAgentTerminalData((sessionId, data) => {
-    notifyTerminalData(sessionId, data);
+    terminalDataBatcher.push(sessionId, data);
   });
   const initialSnapshot = await orchestrator.initialize();
   nativeRuntime = await openNativeRuntime({ stateDirectory: getStateDir(), personalDirectory: path.join(getNoraRoot(), "Personal"),
@@ -782,6 +803,7 @@ async function bootstrap(): Promise<void> {
     onAppData: (data) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(appsDataChannel, data); },
     onAppBuildStep: (step) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(appsBuildingChannel, step); },
     onAppAlertsChanged: () => { inbox?.service.refreshAlerts(); },
+    onTaskImportSourcesChanged: (sources) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(taskImportSourcesChangedChannel, sources); },
     workerWorkspaces: createWorkerWorkspaces({
       boot: () => nativeRuntime.personalization.state(), nextId: randomUUID,
       createWorktree: (payload) => services.session.createWorktree(payload),
@@ -792,7 +814,8 @@ async function bootstrap(): Promise<void> {
       move: async (projectId, fromPath, toPath) => { await services.workspace.moveWorkspaceFile({ projectId, fromPath, toPath }); },
       list: (projectId) => services.workspace.listWorkspaceTasks(projectId), board: (projectId) => services.workspace.getWorkspaceTaskBoard(projectId),
       saveBoard: (projectId, board) => services.workspace.saveWorkspaceTaskBoard(projectId, board),
-      create: (projectId, title, content) => services.workspace.createWorkspaceTaskFile(projectId, title, content) },
+      create: (projectId, title, content) => services.workspace.createWorkspaceTaskFile(projectId, title, content),
+      write: async (projectId, path, content) => { await services.workspace.writeWorkspaceFile({ projectId, path, content }); } },
     workflows: {
       runner: loopRunner,
       // Runs prepare against the project open in the window, in a new worktree when it is a Git repository.

@@ -4,13 +4,13 @@ import type { AppMainChromeShellProps } from "@/components/app/types/component.t
 export const AppMainChromeShell = ({
   titleBar,
   topBanners,
-  mainScrollChildren
+  mainContent
 }: AppMainChromeShellProps) => (
   <TitleBarLayoutProvider>
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col overflow-hidden">
       {titleBar}
       {topBanners}
-      <div className="min-h-0 flex-1 overflow-auto">{mainScrollChildren}</div>
+      <div className="min-h-0 flex-1 overflow-hidden">{mainContent}</div>
     </div>
   </TitleBarLayoutProvider>
 );

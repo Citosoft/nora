@@ -18,6 +18,7 @@ export interface ThreadInsightsInput {
   workspace: NativeWorkspace;
   hasOlderHistory: boolean;
   forge: ThreadForgeClient | null;
+  visible?: boolean;
 }
 export interface ThreadInsightsPanelProps {
   header: ConversationHeader;

@@ -110,6 +110,8 @@ export function buildPreLaunchStartupDependenciesDialogProps(args: {
 
 export function buildPreLaunchAddWorkspaceDialogProps(args: {
   uiState: UiState;
+  setUiState: Dispatch<SetStateAction<UiState>>;
+  normalizeSnapshot: (next: AppState) => AppState;
   uiCommands: AppUiCommands;
   onChooseLocalWorkspace: () => void;
 }): AddWorkspaceDialogProps {
@@ -119,7 +121,16 @@ export function buildPreLaunchAddWorkspaceDialogProps(args: {
     preferredAgentToolId: null,
     onOpenChange: args.uiCommands.setAddWorkspaceDialogOpen,
     onChooseLocal: args.onChooseLocalWorkspace,
-    onChooseRemote: args.uiCommands.openRemoteWorkspaceDialog
+    onChooseRemote: args.uiCommands.openRemoteWorkspaceDialog,
+    onWorkspaceCloned: (nextState) => {
+      const next = args.normalizeSnapshot(nextState);
+      args.setUiState((current) => ({
+        ...current,
+        showAddWorkspaceModal: false,
+        activeErrorMessage: next.errorMessage || current.activeErrorMessage,
+        snapshot: next
+      }));
+    }
   };
 }
 

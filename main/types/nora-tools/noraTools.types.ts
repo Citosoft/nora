@@ -11,7 +11,9 @@ import type { SecretPromptOutcome, SecretRunOutcome } from "@main/types/secrets/
 import type { BotMemoryEntry, BotAvatarEyes, BotAvatarPalette, BotAvatarShape, BotDefinition, EffectiveBot } from "@shared/types/bots/bots.types";
 import type { RoutineSchedule } from "@shared/types/bots/routines.types";
 import type { AppDefinition, AppRenderData, AppSpecInput } from "@shared/types/apps/apps.types";
+import type { TaskImportSource, TaskImportSyncResult } from "@shared/types/tasks/importSources.types";
 import type { JsonValue } from "@main/jsonValue";
+import type { TaskSource } from "@shared/types/tasks/taskSource.types";
 
 /** Where a runtime reaches Nora's own tools for one conversation; the token identifies that conversation. */
 export interface NoraToolEndpoint { url: string; token: string; }
@@ -67,12 +69,14 @@ export interface CreateBotToolInput extends BotModelInput, BotAvatarInput {
   instructions?: string;
   availability?: "everywhere" | "workspace";
   sharing?: "private" | "shared";
+  connectorIds?: readonly string[];
 }
 export interface UpdateBotToolInput extends BotModelInput, BotAvatarInput {
   id: string;
   name?: string;
   role?: string;
   instructions?: string;
+  connectorIds?: readonly string[];
 }
 export interface NoraBotOperations {
   create(input: CreateBotToolInput, context: NoraToolContext): Promise<BotDefinition>;
@@ -131,11 +135,37 @@ export interface NoraChatOperations {
   history(skip: number, limit: number, context: NoraToolContext): NoraChatHistory;
 }
 
-export interface NoraTaskInfo { link: string; id: string; path: string; title: string; column: string; columnId: string; completed: boolean; }
+export interface NoraTaskInfo { link: string; id: string; path: string; title: string; column: string; columnId: string; completed: boolean; source: TaskSource | null; dueDate: string | null; }
+/** Where a model-created task came from; recorded in the task file's frontmatter. */
+export interface CreateNoraTaskSourceInput { system: string; externalId?: string; url?: string; }
+export interface CreateNoraTaskInput { title: string; details?: string; column?: string; source?: CreateNoraTaskSourceInput; dueDate?: string; }
 export interface NoraTaskDetail { task: NoraTaskInfo; content: string; }
+export interface SaveNoraTaskImportSourceInput {
+  id?: string;
+  name: string;
+  connectorId: string;
+  tool: string;
+  args: Record<string, JsonValue>;
+  select: string;
+  column?: string | null;
+  intervalMinutes?: number | null;
+  enabled?: boolean;
+  syncNow?: boolean;
+}
+
+export interface NoraTaskImportSourceOperations {
+  list(context: NoraToolContext): TaskImportSource[];
+  save(input: SaveNoraTaskImportSourceInput, context: NoraToolContext): Promise<{
+    source: TaskImportSource;
+    sync: TaskImportSyncResult | null;
+  }>;
+  run(id: string, context: NoraToolContext): Promise<TaskImportSyncResult>;
+  remove(id: string, context: NoraToolContext): TaskImportSource;
+}
+
 export interface NoraTaskOperations {
   list(context: NoraToolContext): Promise<NoraTaskInfo[]>;
-  create(title: string, details: string | undefined, context: NoraToolContext): Promise<NoraTaskInfo>;
+  create(input: CreateNoraTaskInput, context: NoraToolContext): Promise<NoraTaskInfo>;
   move(path: string, column: string, context: NoraToolContext): Promise<NoraTaskInfo>;
   read(id: string, context: NoraToolContext): Promise<NoraTaskDetail>;
   start(id: string, context: NoraToolContext): Promise<NoraTaskInfo>;
@@ -288,6 +318,7 @@ export interface NoraToolDeps {
   threads: NoraThreadOperations;
   chats: NoraChatOperations;
   tasks: NoraTaskOperations;
+  taskImportSources: NoraTaskImportSourceOperations;
   terminals: NoraTerminalOperations;
   routines: NoraRoutineOperations;
   workflows: NoraWorkflowOperations;

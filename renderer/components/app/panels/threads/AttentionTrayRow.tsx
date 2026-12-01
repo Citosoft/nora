@@ -8,6 +8,7 @@ import { compactApprovalActions } from "@/components/app/logic/approvalActions";
 import { inlineQuestion } from "@/components/app/logic/attentionToasts";
 import type { RequestResponse } from "@shared/types/conversation/contracts.types";
 import type { AttentionTrayRowProps } from "@/components/app/types/attentionToasts.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** One waiting request as a single row: who and what, the command or choices beneath, and its main actions on the right. */
 export function AttentionTrayRow({ toast, onRespond, onOpen, onDismiss, menuItems }: AttentionTrayRowProps) {
@@ -18,7 +19,7 @@ export function AttentionTrayRow({ toast, onRespond, onOpen, onDismiss, menuItem
     if (busy) return;
     setBusy(true); setError(null);
     try { await onRespond(response); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The response could not be sent. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The response could not be sent. Try again.")); }
     finally { setBusy(false); }
   };
   const approval = request.kind === "approval" ? compactApprovalActions(request.options) : null;

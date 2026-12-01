@@ -76,6 +76,8 @@ export const chatBranchOriginSchema = z.object({ itemId: id, role: z.enum(["user
 export const chatBranchSchema = z.object({ from: chatBranchOriginSchema.nullable() }).strict();
 export const conversationSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("task"), projectId: id, path: z.string().min(1) }).strict(),
+  /** An interactive task-import thread: gets only the chosen connectors alongside Nora's task, bot, and routine tools. */
+  z.object({ kind: z.literal("task-import"), projectId: id, connectorIds: z.array(z.uuid()).min(1).max(50) }).strict(),
   z.object({ kind: z.literal("workflow"), projectId: id, runId: id, stageId: id }).strict(),
   /** An app's builder thread: its agent gets the builder guidance, and edits the app once `create_app` names it (null until then). `connectorIds` limits the connectors it is handed. */
   z.object({ kind: z.literal("app"), appId: id.nullable(), connectorIds: z.array(z.uuid()).max(50).optional() }).strict(),

@@ -1,7 +1,16 @@
+import type { LucideIcon } from "lucide-react";
+import type { KeybindingCommandId } from "@shared/types/keybindings/keybindings.types";
 import type { StatusBarEntry } from "@/components/app/types";
 import type { TitleBarProps } from "@/components/app/types/chromeDialog.types";
 import type { UpdateIndicators } from "@/components/app/types/updateIndicators.types";
 import type { AgentCatalogEntry, ToolUsageInfo } from "@shared/appTypes";
+
+export interface AppToolAction {
+  label: string;
+  icon: LucideIcon;
+  run?: () => void;
+  commandId?: KeybindingCommandId;
+}
 
 export type AppToolsProps = Pick<TitleBarProps,
   "resolvedTheme" | "onToggleTheme" | "onOpenSettings" | "onOpenKeyboardShortcuts" | "onOpenAbout" |

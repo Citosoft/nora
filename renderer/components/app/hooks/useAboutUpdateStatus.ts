@@ -3,6 +3,7 @@ import type { AboutUpdateStatusState } from "@/components/app/types/aboutDialog.
 import { APP_VERSION } from "@shared/appMeta";
 import type { ReleaseVersionStatus } from "@shared/appTypes";
 import { useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Re-checks the release status (and local updater test support) each time the About dialog opens. */
 export function useAboutUpdateStatus(open: boolean): AboutUpdateStatusState {
@@ -29,7 +30,7 @@ export function useAboutUpdateStatus(open: boolean): AboutUpdateStatusState {
         setStatus({
           kind: "error",
           currentVersion: APP_VERSION,
-          message: error instanceof Error ? error.message : "Unable to check for updates.",
+          message: readIpcErrorMessage(error, "Unable to check for updates."),
           releaseUrl: ""
         });
         setHasChecked(true);

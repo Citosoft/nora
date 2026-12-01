@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NAVIGATION_KEYBINDING_COMMAND_IDS } from "@shared/keybindings/commandIds";
 import { WORKSPACE_TOOLS } from "@/components/app/constants/workspaceTools";
-import { canRunNavigationShortcut, NAVIGATION_SHORTCUT_TARGETS } from "@/components/app/logic/workspace-navigation/shortcuts";
+import { canRunNavigationShortcut, navigationShortcutCommand, NAVIGATION_SHORTCUT_TARGETS } from "@/components/app/logic/workspace-navigation/shortcuts";
+
+test("rail tooltip commands match dispatch targets and omit actions without navigation bindings", () => {
+  for (const id of NAVIGATION_KEYBINDING_COMMAND_IDS) {
+    assert.equal(navigationShortcutCommand(NAVIGATION_SHORTCUT_TARGETS[id]), id);
+  }
+  assert.equal(navigationShortcutCommand({ kind: "sidebar-mode", mode: "mobile" }), undefined);
+  assert.equal(navigationShortcutCommand({ kind: "workspace-tool", tool: "terminals" }), undefined);
+  assert.equal(navigationShortcutCommand({ kind: "workspace-tool", tool: "browser" }), undefined);
+});
 
 test("every navigation shortcut targets a real rail view or workspace tool", () => {
   const tools = new Set(WORKSPACE_TOOLS.map((tool) => tool.id));

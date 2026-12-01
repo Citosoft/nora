@@ -4,11 +4,12 @@ import { AppMainCenterContentProvider, useAppMainCenterContent } from "@/compone
 import { useWorkspaceSidebarActions } from "@/components/app/context/workspaceSidebarContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
-import { TaskCenter } from "@/components/app/tasks/TaskCenter";
+import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { WorkspaceWorkflowsTool } from "./WorkspaceWorkflowsTool";
 import { WorkspaceBrowserTool } from "./WorkspaceBrowserTool";
 import { WorkspaceSessionPanelProvider } from "@/components/app/context/workspaceSessionPanelContext";
 import { WorkspaceDocumentsTool } from "@/components/app/panels/workspace-tools/WorkspaceDocumentsTool";
+import { WorkspaceTasksTool } from "@/components/app/panels/workspace-tools/WorkspaceTasksTool";
 import { WorkspaceTerminalsTool } from "@/components/app/panels/workspace-tools/WorkspaceTerminalsTool";
 import { WorkspaceWorktreesTool } from "./WorkspaceWorktreesTool";
 import { LibraryTool } from "./library/LibraryTool";
@@ -21,11 +22,12 @@ export function WorkspaceToolContent({ tool, workspace, active }: WorkspaceToolC
   const actions = useWorkspaceSidebarActions();
   const { closeTool, returnToThread } = useWorkspaceNavigation();
   const projectId = workspace.project.id;
+  const { updateView } = useWorkspaceView(projectId);
   const scoped: AppMainCenterContentValue = { ...value,
     workspaceSessionPanelProps: { ...value.workspaceSessionPanelProps, project: workspace.project, workspace },
     taskCenterProps: { ...value.taskCenterProps, projectId, onClose: returnToThread,
       onCreateTask: value.taskCenterProps.onCreateTask,
-      onOpenTask: (id: string, path: string) => { closeTool(); value.taskCenterProps.onOpenTask(id, path); } },
+      onOpenTask: (id: string, path: string) => { updateView({ taskPath: path }); value.taskCenterProps.onOpenTask(id, path); } },
     noteCenterProps: { ...value.noteCenterProps, projectId, onClose: returnToThread,
       onCreateNote: value.noteCenterProps.onCreateNote,
       onOpenNote: value.noteCenterProps.onOpenNote },
@@ -38,7 +40,7 @@ export function WorkspaceToolContent({ tool, workspace, active }: WorkspaceToolC
   switch (tool) {
     case "merge-requests": content = <ForgeItemsTool workspace={workspace} kind="pull_request" />; break;
     case "issues": content = <ForgeItemsTool workspace={workspace} kind="issue" />; break;
-    case "tasks": content = <TaskCenter />; break;
+    case "tasks": content = <WorkspaceTasksTool workspace={workspace} active={active} />; break;
     case "documents": content = <WorkspaceDocumentsTool workspace={workspace} active={active} />; break;
     case "library": content = <LibraryTool projectId={projectId} active={active} />; break;
     case "terminals": content = <WorkspaceTerminalsTool workspace={workspace} />; break;

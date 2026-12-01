@@ -1,3 +1,4 @@
+import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { ArrowUp } from "lucide-react";
 import { useKeybindingKeyDown, useKeybindingLabel } from "@/components/app/hooks/useKeybindings";
 import { NativeProviderPicker } from "@/components/app/panels/conversations/NativeProviderPicker";
@@ -29,7 +30,7 @@ export function NewAppComposer({ draft, autoFocus = false }: NewAppComposerProps
       {workspace && <NativeProviderPicker state={boot} workspace={workspace} client={draft.client} locked={null} initial={null} onBinding={draft.setProvider} />}
       <div className="ml-auto flex items-center gap-3">
         {submitShortcut && <kbd className="hidden rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground sm:inline-block" aria-hidden="true">{submitShortcut}</kbd>}
-        <Button type="submit" disabled={!canSubmit} className="gap-1.5 rounded-lg pl-3.5 pr-3">
+        <Button type="submit" tooltip={<KeybindingTooltip label="Build app" commandId="submit-form" />} disabled={!canSubmit} className="gap-1.5 rounded-lg pl-3.5 pr-3">
           {draft.busy ? "Starting…" : "Build app"}<ArrowUp className="size-3.5" aria-hidden="true" /></Button>
       </div>
     </div>

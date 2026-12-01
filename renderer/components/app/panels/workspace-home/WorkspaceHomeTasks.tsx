@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceHomeHeading } from "./WorkspaceHomeHeading";
 import { useWorkspaceHomeTasks } from "@/components/app/hooks/useWorkspaceHomeTasks";
 import type { UpcomingTask, WorkspaceHomeTasksProps } from "@/components/app/types/workspace-home/tasks.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** The board's next open tasks, each openable or handed straight to a new thread. */
 export function WorkspaceHomeTasks({ projectId }: WorkspaceHomeTasksProps) {
@@ -13,7 +14,7 @@ export function WorkspaceHomeTasks({ projectId }: WorkspaceHomeTasksProps) {
   const run = async (task: UpcomingTask) => {
     if (starting) return;
     setStarting(task.task.path); setStartError(null);
-    try { await start(task); } catch (cause) { setStartError(cause instanceof Error ? cause.message : "The thread could not be started."); } finally { setStarting(null); }
+    try { await start(task); } catch (cause) { setStartError(readIpcErrorMessage(cause, "The thread could not be started.")); } finally { setStarting(null); }
   };
   return <section aria-labelledby="home-tasks-title">
     <WorkspaceHomeHeading id="home-tasks-title" count={tasks.length ? tasks.length + more : undefined}

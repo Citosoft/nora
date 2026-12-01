@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo } from "react";
 import { inboxClient } from "@/components/app/clients/inboxClient";
+import { isChat } from "@/components/app/logic/directChats";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkflowLaunch } from "@/components/app/hooks/useWorkflowLaunch";
@@ -17,7 +18,15 @@ export function InboxOpenProvider({ children }: InboxOpenProviderProps) {
   const onOpenConnectorSettings = useOptionalSessionCenterPorts()?.onOpenConnectorSettings;
   const open = useCallback((target: InboxTarget): void => {
     switch (target.kind) {
-      case "thread": closeTool(); store.openThread(target.conversationId); return;
+      case "thread": {
+        closeTool();
+        const conversation = store.snapshot().summaries.find((entry) => entry.conversation.id === target.conversationId)?.conversation;
+        if (conversation && isChat(conversation)) {
+          setPreferences((current) => ({ ...current, sidebarMode: "bots" }));
+        }
+        store.openThread(target.conversationId);
+        return;
+      }
       case "workflow": openRun(target.projectId, target.runId); return;
       case "connectors": onOpenConnectorSettings?.(); return;
       case "app": closeTool(); setPreferences((current) => ({ ...current, sidebarMode: "apps", activeAppId: target.appId })); store.showHome(); return;

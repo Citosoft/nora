@@ -5,6 +5,7 @@ import { appToolUsageStore } from "@/components/app/logic/appToolUsageStore";
 import { getEnabledUsageTools, getUsagePollingToolIds } from "@/components/app/logic/modelUsageTools";
 import type { ModelUsageInput } from "@/components/app/types/workspaceUtilities.types";
 import { useToolUsageSnapshot } from "./useToolUsageSnapshot";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useModelUsage({ tools, onInstallTool, onSwitchToolAccount }: ModelUsageInput) {
   const visibleTools = useMemo(() => getEnabledUsageTools(tools), [tools]);
@@ -24,7 +25,7 @@ export function useModelUsage({ tools, onInstallTool, onSwitchToolAccount }: Mod
     setActionErrorById((current) => ({ ...current, [toolId]: null }));
     try { await onInstallTool(toolId); }
     catch (cause) {
-      setActionErrorById((current) => ({ ...current, [toolId]: cause instanceof Error ? cause.message : "Unable to install CLI." }));
+      setActionErrorById((current) => ({ ...current, [toolId]: readIpcErrorMessage(cause, "Unable to install CLI.") }));
     } finally { setActionToolId((current) => current === toolId ? null : current); }
   };
 

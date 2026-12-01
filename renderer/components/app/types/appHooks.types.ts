@@ -109,10 +109,7 @@ export type UseWorkspaceFileMutationsResult = {
 export type UseAiModelCatalogArgs = {
   apiKeys: Record<AiProvider, string>;
   modelByProvider: Record<AiProvider, string>;
-  preferredProvider: AiProvider;
-  updateAiPreferredProvider: (provider: AiProvider) => Promise<void>;
   updateAiModel: (provider: AiProvider, model: string) => Promise<void>;
-  captureError: (error: unknown) => void;
 };
 
 export type UseAiModelCatalogResult = {
@@ -120,7 +117,6 @@ export type UseAiModelCatalogResult = {
   aiModelLoading: Record<AiProvider, boolean>;
   aiModelError: Record<AiProvider, string | null>;
   refreshAiModels: (provider: AiProvider) => Promise<void>;
-  handleSelectAiChatProviderModel: (provider: AiProvider, model: string) => Promise<void>;
 };
 
 export type UseBrowserCookieImportArgs = {

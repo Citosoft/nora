@@ -20,6 +20,7 @@ import {
   XAxis,
   YAxis
 } from "recharts";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const RESOURCE_MONITOR_POLL_MS = 2500;
 const RESOURCE_MONITOR_HISTORY_LIMIT = 48;
@@ -157,7 +158,7 @@ export function ResourceMonitorDialog({
       setHistory((current) => [...current, next].slice(-RESOURCE_MONITOR_HISTORY_LIMIT));
       setLoadState("idle");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load resource usage.");
+      setErrorMessage(readIpcErrorMessage(error, "Unable to load resource usage."));
       setLoadState("error");
     }
   }, []);

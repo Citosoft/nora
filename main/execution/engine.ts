@@ -1,6 +1,6 @@
 import { importedHistoryEvents } from "./externalImport";
 import { conversationCommandSchema, workspaceRefSchema } from "@shared/conversations/contracts";
-import type { CommandReceipt, ContextReading, ContextUsage, ConversationCommand, ConversationSnapshot, EventPayload, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { CommandReceipt, ContextReading, ContextUsage, ConversationCommand, ConversationEvent, ConversationSnapshot, EventPayload, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ActiveSubscription, EngineDependencies, EventSubscription } from "@main/types/execution/engine.types";
 import type { StoreTransaction, ExecutionEffect } from "@main/types/execution/store.types";
 import type { ProviderUpdate } from "@main/types/execution/provider.types";
@@ -32,14 +32,17 @@ import { sameBackgroundTasks } from "@shared/conversations/backgroundTasks";
 
 export class ConversationEngine {
   private readonly subscriptions = new Set<ActiveSubscription>();
+  private latestPublishedCursor = 0;
   constructor(private readonly deps: EngineDependencies) {}
 
-  private commitEvents(transaction: StoreTransaction, conversationId: string, at: string, payloads: EventPayload[]): number {
+  private commitEvents(transaction: StoreTransaction, conversationId: string, at: string, payloads: EventPayload[]): { cursor: number; events: ConversationEvent[] } {
+    const events: ConversationEvent[] = [];
     for (const payload of payloads) {
       const event = transaction.appendEvent(this.deps.nextId(), conversationId, at, payload);
       transaction.project(event);
+      events.push(event);
     }
-    return transaction.cursor();
+    return { cursor: events.at(-1)?.cursor ?? transaction.cursor(), events };
   }
 
   /** Durable retry lookup precedes filesystem preparation, so retries survive later workspace changes. */
@@ -62,6 +65,7 @@ export class ConversationEngine {
         ...(preparedRole && !command.botId && !command.group && !command.direct ? { role: preparedRole } : {}) } : command;
     const fingerprint = commandFingerprint(command);
     const key = JSON.stringify(["command", command.conversationId, command.commandId]);
+    let committed: ConversationEvent[] = [];
     const result = this.deps.store.transaction((transaction) => {
       const previous = transaction.receipt(key);
       if (previous) {
@@ -93,16 +97,17 @@ export class ConversationEngine {
       const created = decision.events.find((event) => event.kind === "conversation");
       const events = command.kind === "create" && importedHistory && created?.kind === "conversation"
         ? importedHistoryEvents(created.conversation, importedHistory) : decision.events;
-      const cursor = this.commitEvents(transaction, command.conversationId, now, events);
+      const batch = this.commitEvents(transaction, command.conversationId, now, events);
+      committed = batch.events;
       for (const effect of decision.effects) {
         if (effect.action.kind === "interrupt" && effect.action.force) transaction.interruptCheckpoint(effect.conversationId, effect.runId);
         transaction.putEffect(effect);
       }
-      const receipt = { commandId: command.commandId, conversationId: command.conversationId, cursor, acceptedAt: now };
+      const receipt = { commandId: command.commandId, conversationId: command.conversationId, cursor: batch.cursor, acceptedAt: now };
       transaction.putReceipt({ key, fingerprint, receipt });
       return receipt;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
     return result;
   }
 
@@ -110,14 +115,15 @@ export class ConversationEngine {
     this.deps.assertOwnership();
     const normalized = title.trim().slice(0, 60);
     if (!normalized) return;
+    let committed: ConversationEvent[] = [];
     this.deps.store.transaction((transaction) => {
       const conversation = transaction.state(conversationId)?.conversation;
       if (!conversation || conversation.archivedAt || conversation.title !== expectedTitle || conversation.title === normalized) return;
       const at = this.deps.now();
-      this.commitEvents(transaction, conversationId, at, [{ kind: "conversation",
-        conversation: { ...conversation, title: normalized, updatedAt: at } }]);
+      committed = this.commitEvents(transaction, conversationId, at, [{ kind: "conversation",
+        conversation: { ...conversation, title: normalized, updatedAt: at } }]).events;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
   }
 
   accept(input: ProviderUpdate): void {
@@ -127,6 +133,7 @@ export class ConversationEngine {
     const update = parsed.data;
     const commandId = JSON.stringify(["provider", update.conversationId, update.attemptId, update.eventId]);
     const fingerprint = commandFingerprint(update);
+    let committed: ConversationEvent[] = [];
     this.deps.store.transaction((transaction) => {
       const previous = transaction.receipt(commandId);
       if (previous) {
@@ -143,11 +150,12 @@ export class ConversationEngine {
       if (decision.events.some((payload) => payload.kind === "run" && payload.run.state === "recovering")) {
         transaction.interruptCheckpoint(update.conversationId, update.runId);
       }
-      const cursor = this.commitEvents(transaction, update.conversationId, now, decision.events);
+      const batch = this.commitEvents(transaction, update.conversationId, now, decision.events);
+      committed = batch.events;
       for (const effect of decision.effects) transaction.putEffect(effect);
-      transaction.putReceipt({ key: commandId, fingerprint, receipt: { commandId, conversationId: update.conversationId, cursor, acceptedAt: now } });
+      transaction.putReceipt({ key: commandId, fingerprint, receipt: { commandId, conversationId: update.conversationId, cursor: batch.cursor, acceptedAt: now } });
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
   }
 
   /** Queues a run for a turn the runtime started by itself. Returns false when the conversation can no longer take it. */
@@ -155,6 +163,7 @@ export class ConversationEngine {
     this.deps.assertOwnership();
     const key = JSON.stringify(["follow-up", followUp.conversationId, followUp.followUpId]);
     const fingerprint = commandFingerprint({ ...followUp, provider: { ...followUp.provider } });
+    let committed: ConversationEvent[] = [];
     const accepted = this.deps.store.transaction((transaction) => {
       const previous = transaction.receipt(key);
       if (previous) {
@@ -164,26 +173,28 @@ export class ConversationEngine {
       const now = this.deps.now();
       const decision = decideFollowUp(transaction.state(followUp.conversationId), followUp, now);
       if (!decision) return false;
-      const cursor = this.commitEvents(transaction, followUp.conversationId, now, decision.events);
+      const batch = this.commitEvents(transaction, followUp.conversationId, now, decision.events);
+      committed = batch.events;
       for (const effect of decision.effects) transaction.putEffect(effect);
-      transaction.putReceipt({ key, fingerprint, receipt: { commandId: key, conversationId: followUp.conversationId, cursor, acceptedAt: now } });
+      transaction.putReceipt({ key, fingerprint, receipt: { commandId: key, conversationId: followUp.conversationId, cursor: batch.cursor, acceptedAt: now } });
       return true;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
     return accepted;
   }
 
   /** Replaces the conversation's live background-task list; works while idle so the thread can show work between turns. */
   acceptBackgroundTasks(update: ProviderBackgroundTasks): void {
     this.deps.assertOwnership();
+    let committed: ConversationEvent[] = [];
     this.deps.store.transaction((transaction) => {
       const state = transaction.state(update.conversationId);
       if (!state) return;
       if (sameBackgroundTasks(state.backgroundTasks, update.tasks)) return;
       const now = this.deps.now();
-      this.commitEvents(transaction, update.conversationId, now, [{ kind: "background-tasks", tasks: update.tasks }]);
+      committed = this.commitEvents(transaction, update.conversationId, now, [{ kind: "background-tasks", tasks: update.tasks }]).events;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
   }
 
   snapshot(conversationId: string): ConversationSnapshot | null { return this.deps.store.snapshot(conversationId); }
@@ -215,6 +226,11 @@ export class ConversationEngine {
 
   claimEffect(allowed?: readonly ExecutionEffect["action"]["kind"][]): ExecutionEffect | null {
     this.deps.assertOwnership();
+    // Skip opening a BEGIN IMMEDIATE write transaction when no pending effect matches.
+    const hasPending = this.deps.store.unfinishedEffects().some(
+      (effect) => effect.status === "pending" && (!allowed || allowed.includes(effect.action.kind))
+    );
+    if (!hasPending) return null;
     return this.deps.store.transaction((transaction) => {
       for (const effect of transaction.unfinishedEffects()) {
         if (effect.status !== "pending") continue;
@@ -289,18 +305,20 @@ export class ConversationEngine {
   /** Records the checkout's current branch so a thread follows a switch made in its own checkout. */
   followWorkspace(conversationId: string, current: WorkspaceRef): void {
     this.deps.assertOwnership();
+    let committed: ConversationEvent[] = [];
     this.deps.store.transaction((transaction) => {
       const conversation = transaction.state(conversationId)?.conversation;
       if (!conversation || conversation.workspace.checkoutId !== current.checkoutId || conversation.workspace.branch === current.branch) return;
       // Following the checkout is not activity, so the conversation's updatedAt (and its sort position) stays put.
-      this.commitEvents(transaction, conversationId, this.deps.now(), [{ kind: "conversation",
-        conversation: { ...conversation, workspace: { ...conversation.workspace, branch: current.branch } } }]);
+      committed = this.commitEvents(transaction, conversationId, this.deps.now(), [{ kind: "conversation",
+        conversation: { ...conversation, workspace: { ...conversation.workspace, branch: current.branch } } }]).events;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
   }
 
   recordContext(conversationId: string, reading: ContextReading): ContextUsage | null {
     this.deps.assertOwnership();
+    let committed: ConversationEvent[] = [];
     const recorded = this.deps.store.transaction((transaction): ContextUsage | null => {
       const state = transaction.state(conversationId);
       if (!state) throw new ExecutionCommandError("missing", "Conversation does not exist");
@@ -308,10 +326,10 @@ export class ConversationEngine {
       const now = this.deps.now();
       const context = { ...reading, updatedAt: now };
       // Measuring is not activity, so the conversation's updatedAt (and its sort position) stays put.
-      this.commitEvents(transaction, conversationId, now, [{ kind: "conversation", conversation: { ...state.conversation, context } }]);
+      committed = this.commitEvents(transaction, conversationId, now, [{ kind: "conversation", conversation: { ...state.conversation, context } }]).events;
       return context;
     });
-    this.publish();
+    if (committed.length) this.publish(committed);
     return recorded;
   }
 
@@ -343,8 +361,10 @@ export class ConversationEngine {
 
   expireRequests(): void {
     this.deps.assertOwnership();
+    const states = this.deps.store.pendingRequestStates();
+    if (!states.length) return;
     const now = Date.parse(this.deps.now());
-    for (const snapshot of this.deps.store.activeStates()) {
+    for (const snapshot of states) {
       for (const request of snapshot.requests) {
         if (!["pending", "responding"].includes(request.status) || Date.parse(request.expiresAt) > now) continue;
         this.accept({ kind: "request-expired", eventId: `expired:${request.id}`, conversationId: snapshot.conversation.id,
@@ -364,13 +384,14 @@ export class ConversationEngine {
   }
 
   subscribe(input: EventSubscription): () => void {
-    if (!Number.isSafeInteger(input.after) || input.after < 0 || input.after > this.deps.store.cursor()) {
+    const currentCursor = this.deps.store.cursor();
+    if (!Number.isSafeInteger(input.after) || input.after < 0 || input.after > currentCursor) {
       throw new ExecutionCommandError("cursor", "Event cursor is unavailable; hydrate a new snapshot");
     }
     const subscription: ActiveSubscription = { ...input, cursor: input.after, draining: false };
     // Register before replay; reentrant writes are picked up by the same cursor drain.
     this.subscriptions.add(subscription);
-    this.drain(subscription);
+    if (subscription.cursor < currentCursor) this.drain(subscription);
     return () => { this.subscriptions.delete(subscription); };
   }
 
@@ -397,7 +418,38 @@ export class ConversationEngine {
     } finally { subscription.draining = false; }
   }
 
-  private publish(): void {
-    for (const subscription of this.subscriptions) this.drain(subscription);
+  private deliver(subscription: ActiveSubscription, committed?: readonly ConversationEvent[]): void {
+    if (subscription.draining) return;
+    if (!committed?.length || subscription.cursor !== committed[0].cursor - 1) {
+      this.drain(subscription);
+      return;
+    }
+    subscription.draining = true;
+    let reentrant = false;
+    try {
+      for (const event of committed) {
+        if (!this.subscriptions.has(subscription)) break;
+        subscription.cursor = event.cursor;
+        if (!subscription.conversationId || subscription.conversationId === event.conversationId) {
+          subscription.onEvent(event);
+        }
+      }
+      reentrant = this.subscriptions.has(subscription) && this.latestPublishedCursor > subscription.cursor;
+    } catch (error) {
+      this.subscriptions.delete(subscription);
+      try {
+        subscription.onError(error instanceof Error ? error : new Error("Event subscription failed"));
+      } catch {
+        // Observers must never turn a committed command into an apparent rejection.
+      }
+    } finally { subscription.draining = false; }
+    if (reentrant) this.drain(subscription);
+  }
+
+  private publish(committed?: readonly ConversationEvent[]): void {
+    const last = committed?.at(-1);
+    if (last && last.cursor > this.latestPublishedCursor) this.latestPublishedCursor = last.cursor;
+    else if (!last) this.latestPublishedCursor = Math.max(this.latestPublishedCursor, this.deps.store.cursor());
+    for (const subscription of this.subscriptions) this.deliver(subscription, committed);
   }
 }

@@ -12,6 +12,7 @@ import { closeThreadDocument, createThreadDraft, focusThreadDocument, isEmptyDra
 import type { ThreadWorkspaceDeps, ThreadWorkspaceStore, ThreadWorkspaceSnapshot, ThreadLayout, ThreadDocumentRuntime } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
 import { createThreadSubmission } from "./submission";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Shared presentation owner. It holds drafts/views, never provider execution or transcript copies. */
 export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWorkspaceStore {
@@ -79,7 +80,7 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
             const summaries = await deps.client.summaries();
             if (generation === epoch && !dirty) publish({ ...state, summaries, loading: false, error: null });
           } catch (cause) {
-            if (generation === epoch && !dirty) publish({ ...state, loading: false, error: cause instanceof Error ? cause.message : "Threads could not be loaded from their execution host." });
+            if (generation === epoch && !dirty) publish({ ...state, loading: false, error: readIpcErrorMessage(cause, "Threads could not be loaded from their execution host.") });
           }
         } while (generation === epoch && dirty);
       } finally {
@@ -141,7 +142,7 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
         save(focusThreadDocument({ ...state.layout, documents: existing ? state.layout.documents : [...state.layout.documents, document] }, document));
         publish({ ...state, focusRevision: state.focusRevision + 1 });
         return document.id;
-      } catch (cause) { publish({ ...state, error: cause instanceof Error ? cause.message : "New thread could not be opened." }); return null; }
+      } catch (cause) { publish({ ...state, error: readIpcErrorMessage(cause, "New thread could not be opened.") }); return null; }
     },
     openThread(conversationId) {
       const summary = state.summaries.find((entry) => entry.conversation.id === conversationId);

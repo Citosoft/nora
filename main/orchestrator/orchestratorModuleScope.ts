@@ -52,9 +52,11 @@ const {
   fetchForgeBranchPullRequestStatusForRepo,
   fetchForgeWorkItemDetail,
   fetchForgeWorkflowRunDetailForRepo,
+  fetchForgeWorkflowJobLogForRepo,
   performForgeWorkItemActionForRepo,
   addForgeWorkItemCommentForRepo,
-  createForgePullRequestForRepo
+  createForgePullRequestForRepo,
+  createForgeIssueForRepo
 } = forgeRemoteOps;
 
 const detectLocalAgentCatalogFromEnvironment = (): Promise<import("@shared/appTypes").AgentDetectionInfo[]> =>
@@ -163,6 +165,7 @@ export {
   addForgeWorkItemCommentForRepo,
   addTaskToWorkspaceTaskBoard,
   commitWorkspaceChanges,
+  createForgeIssueForRepo,
   createForgePullRequestForRepo,
   createWorkspaceDirectory,
   deleteWorkspaceFile,
@@ -181,6 +184,7 @@ export {
   fetchForgeOverviewForRepo,
   fetchForgeWorkItemDetail,
   fetchForgeWorkflowRunDetailForRepo,
+  fetchForgeWorkflowJobLogForRepo,
   fetchGitlabUserMergeRequests,
   getProjectMetadata,
   getWorkspaceForgeRepo,

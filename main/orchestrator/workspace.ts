@@ -23,6 +23,7 @@ import { normalizeWorkspaceTaskBoard, WORKSPACE_TASK_BOARD_PATH } from "../taskB
 import type { WorkspaceTarget } from "../types/internal.types";
 import { normalizeWorkspaceSplitViewCollection } from "../workspaceSplitViewStore";
 import { getWorkspaceStateAbsolutePath, loadWorkspaceStateStorageMode, WORKSPACE_SPLIT_VIEWS_PATH } from "../workspaceStatePaths";
+import { parseTaskDocument } from "@shared/tasks/taskSource";
 
 type WorkspaceOpsDeps = {
   getWorkspaceLocation: (target: WorkspaceTarget) => { kind: "local" } | { kind: "ssh"; host: string; user: string; port: number | null; remotePath: string; alias?: string | null };
@@ -609,7 +610,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const paths = await listWorkspaceTaskPaths(target, projectId);
     const summaries = await Promise.all(
       paths.map(async (taskPath) => {
-        const content = await readWorkspaceTextFile(target, projectId, taskPath).catch(() => "");
+        const { source, dueDate, body } = parseTaskDocument(await readWorkspaceTextFile(target, projectId, taskPath).catch(() => ""));
         let updatedAt: string | null = null;
         if (deps.getWorkspaceLocation(target).kind === "local") {
           const stats = await fs.stat(await resolveExistingWorkspaceAbsolutePath(target, projectId, taskPath)).catch(() => null);
@@ -617,9 +618,11 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
         }
         return {
           path: taskPath,
-          title: extractMarkdownTitle(content, taskPath),
+          title: extractMarkdownTitle(body, taskPath),
           updatedAt,
-          completed: taskPath.startsWith(".nora/tasks/completed/")
+          completed: taskPath.startsWith(".nora/tasks/completed/"),
+          source,
+          dueDate
         } satisfies WorkspaceTaskSummary;
       })
     );

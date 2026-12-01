@@ -3,6 +3,7 @@ import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePo
 import { SettingRow } from "./settingsUi";
 import { Select } from "@/components/ui/select";
 import { idleCompactionModeSchema } from "@shared/personalization/contracts";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function IdleCompactionSetting() {
   const { boot, request } = useNativeRuntimePorts();
@@ -16,7 +17,7 @@ export function IdleCompactionSetting() {
           const mode = idleCompactionModeSchema.parse(event.target.value);
           setBusy(true); setError(null);
           try { await request({ kind: "set-idle-compaction", mode }); }
-          catch (cause) { setError(cause instanceof Error ? cause.message : "Compaction preferences could not be saved."); }
+          catch (cause) { setError(readIpcErrorMessage(cause, "Compaction preferences could not be saved.")); }
           finally { setBusy(false); }
         }}>
         <option value="suggest">Suggest after cache expiry</option>

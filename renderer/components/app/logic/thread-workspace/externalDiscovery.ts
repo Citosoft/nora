@@ -1,4 +1,5 @@
 import type { ExternalDiscoveryState, ExternalDiscoveryStore, ExternalDiscoveryStoreDeps, ExternalDiscoveryTarget, ExternalSessionEntry } from "@/components/app/types/externalSessions.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 interface TargetResult { entries: ExternalSessionEntry[]; error: string | null; }
 
@@ -30,7 +31,7 @@ export function createExternalDiscoveryStore({ client }: ExternalDiscoveryStoreD
       return result.status === "available"
         ? { error: null, entries: result.sessions.map((session) => ({ session, workspaceId: workspace.id, workspaceName: workspace.name, workspacePath: workspace.workspace.path })) }
         : { entries: [], error: result.message };
-    } catch (cause) { return { entries: [], error: cause instanceof Error ? cause.message : "External sessions could not be loaded." }; }
+    } catch (cause) { return { entries: [], error: readIpcErrorMessage(cause, "External sessions could not be loaded.") }; }
   };
   const load = (targets: readonly ExternalDiscoveryTarget[]): void => {
     if (!targets.length) return;

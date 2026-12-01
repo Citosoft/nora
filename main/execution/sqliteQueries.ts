@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { z } from "zod";
 import { backgroundTaskSchema, conversationSchema, requestSchema, runSchema, timelineItemSchema } from "@shared/conversations/contracts";
 import type { Conversation, ConversationSnapshot, TimelineItem, WorkspaceRef } from "@shared/types/conversation/contracts.types";
@@ -21,16 +21,26 @@ const outputRowSchema = z.object({ conversationId: z.string(), json: z.string() 
 const activeSql = activeRunStates.map((state) => `'${state}'`).join(", ");
 
 export class SqliteQueries {
+  protected readonly statements = new Map<string, StatementSync>();
   constructor(protected readonly database: DatabaseSync) {}
+
+  protected prepare(sql: string): StatementSync {
+    let statement = this.statements.get(sql);
+    if (!statement) {
+      statement = this.database.prepare(sql);
+      this.statements.set(sql, statement);
+    }
+    return statement;
+  }
 
   /** Full export/debug snapshot. Live engine paths deliberately use state/execution instead. */
   snapshot(conversationId: string): ConversationSnapshot | null {
     const head = this.head(conversationId);
     if (!head) return null;
     return { schemaVersion: 1, ...head,
-      runs: this.database.prepare("SELECT json FROM conversation_runs WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, runSchema)),
-      items: this.database.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, timelineItemSchema)),
-      requests: this.database.prepare("SELECT json FROM conversation_requests WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, requestSchema)) };
+      runs: this.prepare("SELECT json FROM conversation_runs WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, runSchema)),
+      items: this.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, timelineItemSchema)),
+      requests: this.prepare("SELECT json FROM conversation_requests WHERE conversation_id = ? ORDER BY position").all(conversationId).map((row) => readJsonRow(row, requestSchema)) };
   }
   snapshots(): ConversationSnapshot[] {
     return this.ids("SELECT id FROM conversation_heads ORDER BY rowid").flatMap((id) => {
@@ -38,7 +48,7 @@ export class SqliteQueries {
     });
   }
   private head(id: string) {
-    const row = this.database.prepare("SELECT cursor, json, background_tasks FROM conversation_heads WHERE id = ?").get(id);
+    const row = this.prepare("SELECT cursor, json, background_tasks FROM conversation_heads WHERE id = ?").get(id);
     if (!row) return null;
     const head = headSchema.parse(row);
     return {
@@ -47,15 +57,15 @@ export class SqliteQueries {
       backgroundTasks: backgroundTasksSchema.parse(JSON.parse(head.background_tasks))
     };
   }
-  private ids(sql: string): string[] { return this.database.prepare(sql).all().map((row) => idRowSchema.parse(row).id); }
+  private ids(sql: string): string[] { return this.prepare(sql).all().map((row) => idRowSchema.parse(row).id); }
 
   state(conversationId: string, runId?: string): ConversationState | null {
     const head = this.head(conversationId);
     if (!head) return null;
-    const runs = this.database.prepare(`SELECT json FROM conversation_runs
+    const runs = this.prepare(`SELECT json FROM conversation_runs
       WHERE conversation_id = ? AND (state IN (${activeSql}, 'queued') OR id = ?) ORDER BY position`)
       .all(conversationId, runId ?? null).map((row) => readJsonRow(row, runSchema));
-    const requests = this.database.prepare(`SELECT q.json FROM conversation_requests q JOIN conversation_runs r
+    const requests = this.prepare(`SELECT q.json FROM conversation_requests q JOIN conversation_runs r
       ON r.conversation_id = q.conversation_id AND r.id = q.run_id
       WHERE q.conversation_id = ? AND (r.state IN (${activeSql}, 'queued') OR r.id = ?) ORDER BY q.position`)
       .all(conversationId, runId ?? null).map((row) => readJsonRow(row, requestSchema));
@@ -66,31 +76,37 @@ export class SqliteQueries {
       (SELECT 1 FROM conversation_runs r WHERE r.conversation_id = h.id AND r.state IN (${activeSql})) ORDER BY h.rowid`)
       .flatMap((id) => { const state = this.state(id); return state ? [state] : []; });
   }
+  pendingRequestStates(): ConversationState[] {
+    return this.ids(`SELECT DISTINCT q.conversation_id AS id FROM conversation_requests q
+      WHERE q.status IN ('pending', 'responding') AND EXISTS
+      (SELECT 1 FROM conversation_runs r WHERE r.conversation_id = q.conversation_id AND r.state IN (${activeSql}))`)
+      .flatMap((id) => { const state = this.state(id); return state ? [state] : []; });
+  }
   hasBackgroundActivity(conversationId: string): boolean {
-    return !!this.database.prepare(`SELECT 1 FROM conversation_items WHERE conversation_id = ?
+    return !!this.prepare(`SELECT 1 FROM conversation_items WHERE conversation_id = ?
       AND json_extract(json, '$.kind') IN ('tool', 'subagent')
       AND json_extract(json, '$.state') IN ('running', 'unconfirmed') LIMIT 1`).get(conversationId);
   }
   execution(conversationId: string, runId: string): ExecutionState | null {
     const state = this.state(conversationId, runId);
     if (!state) return null;
-    const items = this.database.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? AND run_id = ? ORDER BY position")
+    const items = this.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? AND run_id = ? ORDER BY position")
       .all(conversationId, runId).map((row) => readJsonRow(row, timelineItemSchema));
     return { ...state, items };
   }
   item(conversationId: string, itemId: string) {
-    const row = this.database.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? AND id = ?").get(conversationId, itemId);
+    const row = this.prepare("SELECT json FROM conversation_items WHERE conversation_id = ? AND id = ?").get(conversationId, itemId);
     return row ? readJsonRow(row, timelineItemSchema) : null;
   }
   request(conversationId: string, requestId: string) {
-    const row = this.database.prepare("SELECT json FROM conversation_requests WHERE conversation_id = ? AND id = ?").get(conversationId, requestId);
+    const row = this.prepare("SELECT json FROM conversation_requests WHERE conversation_id = ? AND id = ?").get(conversationId, requestId);
     return row ? readJsonRow(row, requestSchema) : null;
   }
   checkpoint(conversationId: string, runId: string) {
     return loadCheckpoint(this.database, conversationId, runId);
   }
   checkpointReservations(): WorkspaceRef[] {
-    return this.database.prepare(`SELECT DISTINCT h.id, h.json FROM conversation_heads h JOIN turn_checkpoints c ON c.conversation_id = h.id
+    return this.prepare(`SELECT DISTINCT h.id, h.json FROM conversation_heads h JOIN turn_checkpoints c ON c.conversation_id = h.id
       JOIN effects e ON json_extract(e.json, '$.conversationId') = c.conversation_id AND json_extract(e.json, '$.runId') = c.run_id
       WHERE json_extract(e.json, '$.status') IN ('pending', 'claimed') AND (
         (json_extract(e.json, '$.action.kind') = 'review' AND c.baseline_ready = 1
@@ -108,7 +124,7 @@ export class SqliteQueries {
     return readCheckpointBlob(this.database, hash);
   }
   writers(workspace: WorkspaceRef): string[] {
-    return this.database.prepare(`SELECT h.id, h.json FROM conversation_heads h WHERE h.access = 'write'
+    return this.prepare(`SELECT h.id, h.json FROM conversation_heads h WHERE h.access = 'write'
       AND (EXISTS (SELECT 1 FROM conversation_runs r WHERE r.conversation_id = h.id AND r.state IN (${activeSql}))
         OR EXISTS (SELECT 1 FROM turn_checkpoints c JOIN effects e ON json_extract(e.json, '$.conversationId') = c.conversation_id
           AND json_extract(e.json, '$.runId') = c.run_id WHERE c.conversation_id = h.id
@@ -120,13 +136,13 @@ export class SqliteQueries {
   maintenanceConversations(scope: "workers" | "claude" | "all"): Conversation[] {
     const scopeFilter = scope === "workers" ? "AND json_extract(json, '$.source.kind') = 'worker'"
       : scope === "claude" ? "AND json_extract(json, '$.provider.kind') = 'claude'" : "";
-    return this.database.prepare(`SELECT json FROM conversation_heads
+    return this.prepare(`SELECT json FROM conversation_heads
       WHERE json_extract(json, '$.archivedAt') IS NULL AND NOT coalesce(json_extract(json, '$.queuePaused'), 0) ${scopeFilter}
       ORDER BY rowid`).all().map((row) => readJsonRow(row, conversationSchema));
   }
 
   summaries(projectId?: string): ConversationSummary[] {
-    const statement = this.database.prepare(`SELECT h.json,
+    const statement = this.prepare(`SELECT h.json,
       (SELECT r.json FROM conversation_runs r WHERE r.conversation_id = h.id
         ORDER BY CASE WHEN r.state IN (${activeSql}) THEN 0 WHEN r.state = 'queued' THEN 2 ELSE 1 END,
           r.position DESC LIMIT 1) AS latest,
@@ -142,7 +158,7 @@ export class SqliteQueries {
     });
   }
   outputItems(projectId: string, limit: number): { conversationId: string; item: TimelineItem }[] {
-    const rows = this.database.prepare(`SELECT i.conversation_id AS conversationId, i.json FROM conversation_items i
+    const rows = this.prepare(`SELECT i.conversation_id AS conversationId, i.json FROM conversation_items i
       JOIN conversation_heads h ON h.id = i.conversation_id WHERE h.project_id = ? AND (
         (json_extract(i.json, '$.kind') = 'tool' AND json_extract(i.json, '$.details.outputFiles') IS NOT NULL)
         OR (json_extract(i.json, '$.kind') = 'review' AND json_extract(i.json, '$.result.scope') = 'turn'))
@@ -164,7 +180,7 @@ export class SqliteQueries {
     const head = this.head(query.conversationId);
     if (!head) throw new ExecutionCommandError("missing", "Conversation does not exist");
     const table = query.scope === "timeline" ? "conversation_items" : "conversation_runs";
-    const rows = this.database.prepare(`SELECT position, json FROM ${table} WHERE conversation_id = ? AND position < ? ORDER BY position DESC LIMIT ?`)
+    const rows = this.prepare(`SELECT position, json FROM ${table} WHERE conversation_id = ? AND position < ? ORDER BY position DESC LIMIT ?`)
       .all(query.conversationId, query.before ?? Number.MAX_SAFE_INTEGER, limit + 1).map((row) => positionRowSchema.parse(row));
     const more = rows.length > limit;
     const page = rows.slice(0, limit).reverse();

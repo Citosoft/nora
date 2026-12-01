@@ -115,47 +115,8 @@ export type ForgeViewerTabState = {
   forgeRepoFullNameOverride: string | null;
 };
 
-/**
- * Workspace AI chat reasoning depth. Mapped per provider in `workspaceChatProviderOptions`.
- * Legacy persisted values `standard` → off, `thinking` → medium.
- */
-export type AiChatReasoningLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
-
-export const AI_CHAT_REASONING_LEVELS: readonly AiChatReasoningLevel[] = [
-  "off",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh"
-] as const;
-
-export function isAiChatReasoningLevel(value: string): value is AiChatReasoningLevel {
-  return (AI_CHAT_REASONING_LEVELS as readonly string[]).includes(value);
-}
-
-export type AiChatMode = "ask" | "agent" | "plan";
-
-export const AI_CHAT_MODES: readonly AiChatMode[] = ["ask", "agent", "plan"] as const;
-
-export type AiChatTabState = {
-  id: string;
-  projectId: string;
-  title: string;
-  messages: AiChatMessage[];
-  /** Reasoning / thinking depth for this tab (see `AiChatReasoningLevel`). */
-  reasoningMode: AiChatReasoningLevel;
-};
-
-export type AiChatMessage = import("ai").UIMessage<unknown, never, import("ai").InferUITools<{}>>;
-
 export type StoredBrowserTabsState = {
   tabs: BrowserTabState[];
-  focusedTabId: string | null;
-};
-
-export type StoredAiChatTabsState = {
-  tabs: AiChatTabState[];
   focusedTabId: string | null;
 };
 
@@ -209,7 +170,6 @@ export type UiState = {
   showKeyboardShortcutsDialog: boolean;
   showResourceMonitorDialog: boolean;
   showWorkspaceSwitcherDialog: boolean;
-  destroyAgentId: string | null;
   removeMissingWorkspaceRoot: string | null;
   showResetWorkspacesDialog: boolean;
   workspaceTerminalPresetsProjectId: string | null;
@@ -217,8 +177,6 @@ export type UiState = {
   focusedBrowserTabId: string | null;
   forgeViewerTabs: ForgeViewerTabState[];
   focusedForgeViewerTabId: string | null;
-  aiChatTabs: AiChatTabState[];
-  focusedAiChatTabId: string | null;
   installCommandDrafts: Record<string, string>;
 };
 
@@ -289,7 +247,7 @@ export type TaskEditorState = {
   errorMessage: string | null;
 };
 
-export type TaskBoardViewMode = "list" | "board";
+export type TaskBoardViewMode = "hub" | "board";
 
 export type StoredVercelWorkspaceLink = {
   vercelProjectId: string;

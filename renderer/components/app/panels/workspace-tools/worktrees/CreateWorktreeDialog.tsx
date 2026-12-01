@@ -5,6 +5,7 @@ import { noraSessionClient } from "@/components/app/clients/noraSessionClient";
 import type { CreateWorktreeDialogProps } from "@/components/app/types/worktreeCreation.types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function CreateWorktreeDialog({ project, onClose }: CreateWorktreeDialogProps) {
   const [branch, setBranch] = useState("");
@@ -14,7 +15,7 @@ export function CreateWorktreeDialog({ project, onClose }: CreateWorktreeDialogP
     if (busy || !branch.trim()) return;
     setBusy(true); setError(null);
     try { await noraSessionClient.createWorktree({ projectId: project.id, branch: branch.trim() }); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The worktree could not be created. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The worktree could not be created. Try again.")); }
     finally { setBusy(false); }
   };
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>

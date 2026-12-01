@@ -306,6 +306,8 @@ export function useAppPreLaunchViewProps(args: UseAppPreLaunchViewPropsArgs): {
       onboardingActivity,
       addWorkspaceDialogProps: buildPreLaunchAddWorkspaceDialogProps({
         uiState,
+        setUiState,
+        normalizeSnapshot,
         uiCommands,
         onChooseLocalWorkspace: () => {
           void handleChooseLocalWorkspace();

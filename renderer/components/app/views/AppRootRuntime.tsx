@@ -25,7 +25,6 @@ import { useKeyboardShortcuts } from "@/components/app/hooks/useKeyboardShortcut
 import { useLinuxUpdateNotice } from "@/components/app/hooks/useLinuxUpdateNotice";
 import { useWorkspaceLifecycleActions } from "@/components/app/hooks/useWorkspaceLifecycleActions";
 import { useWorkspaceLoading } from "@/components/app/hooks/useWorkspaceLoading";
-import { useWorkspaceSessionFocusCommands } from "@/components/app/hooks/useWorkspaceSessionFocusCommands";
 import { useWorkspaceSnapshotRefresh } from "@/components/app/hooks/useWorkspaceSnapshotRefresh";
 import type { MacApplicationMenuActionHandlers } from "@/components/app/logic/applyMacApplicationMenuCommand";
 import { buildMacApplicationMenuSyncPayload } from "@/components/app/logic/buildMacApplicationMenuSyncPayload";
@@ -36,20 +35,20 @@ import { buildKeyboardShortcutActions } from "@/components/app/logic/buildKeyboa
 import { getStoredTerminalShellIds } from "@/components/app/logic/terminalShellPreferences";
 import type { AppRootRuntimeProps } from "@/components/app/types/appRootRuntime.types";
 import type { CreateTerminalPayload } from "@shared/appTypes";
-import type { FileEditorState } from "@/components/app/types";
 import type { ShortcutActionMap } from "@/components/app/types/workflow.types";
 import { AppPreLaunchView } from "@/components/app/views/AppPreLaunchView";
 import { AppToastRegions } from "@/components/app/views/AppToastRegions";
 import { SignedInAppRoot } from "@/components/app/views/SignedInAppRoot";
 import { trackAnalyticsError } from "@/lib/analytics";
-import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactElement, type SetStateAction } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactElement } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function AppRootRuntime({ storedWorkspaceContentState }: AppRootRuntimeProps): ReactElement {
   const { setUiState } = useAppRootState();
   const preferences = useAppPreferences();
   const uiCommands = useAppUiCommands(setUiState);
   const captureError = useCallback((error: unknown): void => {
-    const message = error instanceof Error ? error.message : "Unknown error";
+    const message = readIpcErrorMessage(error, "Unknown error");
     console.error("[nora] captured renderer error", error);
     trackAnalyticsError(error, "captured");
     setUiState((current) => ({
@@ -103,9 +102,6 @@ function AppRootRuntimeContent({
     activeView,
     setActiveView,
     setSettingsGroup,
-    setIsCenterDiffExpanded,
-    setIsCenterFullDiffExpanded,
-    setActiveWorkspaceContentTab,
     setIsChangesSidebarCollapsed,
     setIsLocalTerminalDockCollapsed,
     setIsWorkspaceSidebarCollapsed,
@@ -138,10 +134,7 @@ function AppRootRuntimeContent({
   const aiModels = useAiModelCatalog({
     apiKeys: preferences.appSettings.ai.apiKeys,
     modelByProvider: preferences.appSettings.ai.modelByProvider,
-    preferredProvider: preferences.appSettings.ai.preferredProvider,
-    updateAiPreferredProvider: preferences.updateAiPreferredProvider,
-    updateAiModel: preferences.updateAiModel,
-    captureError
+    updateAiModel: preferences.updateAiModel
   });
   const bootstrap = useAppBootstrap({
     setUiState,
@@ -228,8 +221,6 @@ function AppRootRuntimeContent({
     }
   });
   const centerTabs = useAppCenterTabs({
-    aiChatTabs: uiState.aiChatTabs,
-    focusedAiChatTabId: uiState.focusedAiChatTabId,
     forgeViewerTabs: uiState.forgeViewerTabs,
     focusedForgeViewerTabId: uiState.focusedForgeViewerTabId,
     setUiState,
@@ -247,39 +238,17 @@ function AppRootRuntimeContent({
     terminalQuickLaunchDefaults: preferences.appSettings.terminalQuickLaunchDefaults,
     handleOpenWorkspaceBrowser: centerTabs.handleOpenWorkspaceBrowser
   });
-  const sessionFocusCommands = useWorkspaceSessionFocusCommands({
-    setUiState,
-    normalizeSnapshot
-  });
-  const noopDeleteWorkspaceSplitView = useCallback(async (): Promise<boolean> => false, []);
-  const preLaunchKeyboardShortcutActions = useMemo((): ShortcutActionMap => {
-    const ignoreFileEditorStateUpdate: Dispatch<SetStateAction<FileEditorState | null>> = () => undefined;
-
-    return buildKeyboardShortcutActions({
-      activeWorkspaceContentTab: null,
+  const preLaunchKeyboardShortcutActions = useMemo((): ShortcutActionMap =>
+    buildKeyboardShortcutActions({
       appSettingsTerminalQuickLaunchDefaults: preferences.appSettings.terminalQuickLaunchDefaults,
-      closeAiChatTab: centerTabs.closeAiChatTab,
-      closeBrowserTab: browserTabs.closeBrowserTab,
-      closeForgeViewerTab: centerTabs.closeForgeViewerTab,
       createTerminalWithStatus,
       defaultTerminalShellId,
-      deleteWorkspaceSplitViewById: noopDeleteWorkspaceSplitView,
-      fileEditorState: null,
       focusLocalTerminalDock,
       handleOpenWorkspaceBrowser: centerTabs.handleOpenWorkspaceBrowser,
-      isCenterDiffExpanded: false,
-      isCenterFullDiffExpanded: false,
       openSettingsPage: navigation.openSettingsPage,
       openStartupDependenciesDialog: dialogs.openStartupDependenciesDialog,
-      sessionFocusCommands,
-      sessionSurfaceSplitViews: [],
       safely,
-      selectedChange: null,
       setActiveView,
-      setActiveWorkspaceContentTab,
-      setFileEditorState: ignoreFileEditorStateUpdate,
-      setIsCenterDiffExpanded,
-      setIsCenterFullDiffExpanded,
       setIsChangesSidebarCollapsed,
       setIsLocalTerminalDockCollapsed,
       setIsWorkspaceSidebarCollapsed,
@@ -290,36 +259,19 @@ function AppRootRuntimeContent({
         openNewThread: uiCommands.openNewThread,
         openCreateTerminalDialog: uiCommands.openCreateTerminalDialog,
         openKeyboardShortcutsDialog: uiCommands.openKeyboardShortcutsDialog,
-        openWorkspaceSwitcherDialog: uiCommands.openWorkspaceSwitcherDialog,
-        setDestroyAgentId: uiCommands.setDestroyAgentId
-      },
-      uiState: {
-        aiChatTabs: uiState.aiChatTabs,
-        browserTabs: uiState.browserTabs,
-        focusedAiChatTabId: uiState.focusedAiChatTabId,
-        focusedBrowserTabId: uiState.focusedBrowserTabId,
-        focusedForgeViewerTabId: uiState.focusedForgeViewerTabId,
-        forgeViewerTabs: uiState.forgeViewerTabs
-      },
-      workspaceSessionActiveViewId: null
-    });
-  }, [
-    noopDeleteWorkspaceSplitView,
+        openWorkspaceSwitcherDialog: uiCommands.openWorkspaceSwitcherDialog
+      }
+    }),
+  [
     preferences.appSettings.terminalQuickLaunchDefaults,
-    centerTabs.closeAiChatTab,
-    browserTabs.closeBrowserTab,
-    centerTabs.closeForgeViewerTab,
     createTerminalWithStatus,
     defaultTerminalShellId,
     focusLocalTerminalDock,
     centerTabs.handleOpenWorkspaceBrowser,
     navigation.openSettingsPage,
     dialogs.openStartupDependenciesDialog,
-    sessionFocusCommands,
     safely,
     setActiveView,
-    setIsCenterDiffExpanded,
-    setIsCenterFullDiffExpanded,
     setIsChangesSidebarCollapsed,
     setIsLocalTerminalDockCollapsed,
     setIsWorkspaceSidebarCollapsed,
@@ -329,14 +281,7 @@ function AppRootRuntimeContent({
     uiCommands.openNewThread,
     uiCommands.openCreateTerminalDialog,
     uiCommands.openKeyboardShortcutsDialog,
-    uiCommands.openWorkspaceSwitcherDialog,
-    uiCommands.setDestroyAgentId,
-    uiState.aiChatTabs,
-    uiState.browserTabs,
-    uiState.focusedAiChatTabId,
-    uiState.focusedBrowserTabId,
-    uiState.focusedForgeViewerTabId,
-    uiState.forgeViewerTabs
+    uiCommands.openWorkspaceSwitcherDialog
   ]);
   const toolInstallFlows = useAppToolInstallFlows({
     windowPlatform: bootstrap.windowUiState.platform,

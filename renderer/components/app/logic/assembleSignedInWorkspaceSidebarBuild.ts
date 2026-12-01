@@ -28,15 +28,12 @@ export const assembleSignedInWorkspaceSidebarBuild = (
       openCreateTerminalDialog: core.uiCommands.openCreateTerminalDialog,
       openResetWorkspacesDialog: core.uiCommands.openResetWorkspacesDialog,
       openWorkspaceTerminalPresetsDialog: core.uiCommands.openWorkspaceTerminalPresetsDialog,
-      setDestroyAgentId: core.uiCommands.setDestroyAgentId,
       setInstallCommandDraft: core.uiCommands.setInstallCommandDraft
     },
     workspaceNotes: workspaceCatalog.allWorkspaceNotes,
     workspaceSpecs: workspaceCatalog.allWorkspaceSpecs,
     workspaceTasks: workspaceCatalog.allWorkspaceTasks,
     workspaceSidebarUiState: {
-      aiChatTabs: core.uiState.aiChatTabs,
-      focusedAiChatTabId: core.uiState.focusedAiChatTabId,
       focusedBrowserTabId: core.uiState.focusedBrowserTabId,
       focusedForgeViewerTabId: core.uiState.focusedForgeViewerTabId,
       installCommandDrafts: core.uiState.installCommandDrafts

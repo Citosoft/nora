@@ -42,10 +42,6 @@ export function buildWorkspaceSessionCenterSlots(
     slots.push({ id: "center:forge", kind: "forge", payload: null });
   }
 
-  for (const tab of input.projectScopedAiChatTabs) {
-    slots.push({ id: tab.id, kind: "ai-chat", payload: { tab } });
-  }
-
   slots.push({ id: "center:agent-terminal", kind: "agent-terminal", payload: null });
 
   return slots;
@@ -75,10 +71,6 @@ export function resolveActiveWorkspaceSessionCenterSlotId(
 
   if (input.forgeViewerTab) {
     return "center:forge";
-  }
-
-  if (input.aiChatTab) {
-    return input.aiChatTab.id;
   }
 
   return "center:agent-terminal";

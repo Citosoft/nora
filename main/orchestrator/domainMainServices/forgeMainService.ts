@@ -1,5 +1,6 @@
 import type {
   ForgeAddCommentPayload,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeRequestOptions,
   ForgeWorkItemAction,
@@ -29,6 +30,9 @@ export class ForgeMainService implements ForgeService {
   getForgeWorkflowRunDetail = (projectId: string, runId: number, options: ForgeRequestOptions) =>
     this.helpers.getForgeWorkflowRunDetail(projectId, runId, options);
 
+  getForgeWorkflowJobLog = (projectId: string, jobId: string, options: ForgeRequestOptions) =>
+    this.helpers.getForgeWorkflowJobLog(projectId, jobId, options);
+
   addForgeWorkItemComment = (
     projectId: string,
     kind: ForgeWorkItemKind,
@@ -42,6 +46,12 @@ export class ForgeMainService implements ForgeService {
     payload: ForgeCreatePullRequestPayload,
     options: ForgeRequestOptions
   ) => this.helpers.createForgePullRequest(projectId, payload, options);
+
+  createForgeIssue = (
+    projectId: string,
+    payload: ForgeCreateIssuePayload,
+    options: ForgeRequestOptions
+  ) => this.helpers.createForgeIssue(projectId, payload, options);
 
   performForgeWorkItemAction = (
     projectId: string,

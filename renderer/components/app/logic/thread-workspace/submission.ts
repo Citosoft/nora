@@ -7,6 +7,7 @@ import { compactContextCommand } from "@/components/app/logic/contextUsage";
 import { ConversationAccessError } from "@shared/conversations/errors";
 import { directDraft } from "@/components/app/logic/directChats";
 import { workspaceForThread } from "./checkouts";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Persist exact command identities before IPC, retaining them after uncertain or lost replies. */
 export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "execute" | "compact"> {
@@ -38,8 +39,9 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
         if (!internal.save({ ...state.layout, documents: state.layout.documents.map((entry) => entry.id === id ? { ...entry, pending: intent } : entry) })) return;
         const conversationId = await deliverDraftIntent(deps.client, intent);
         const latest = internal.snapshot();
+        const submittedProvider = intent.create?.provider ?? intent.submit.providerChange?.next ?? binding;
         internal.save({ ...latest.layout, documents: latest.layout.documents.map((entry) => entry.id === id
-          ? { ...entry, target: { kind: "thread", conversationId }, text: "", attachments: [], threadReferences: [], pending: null, updatedAt: deps.now() } : entry) });
+          ? { ...entry, target: { kind: "thread", conversationId }, provider: submittedProvider ?? entry.provider, text: "", attachments: [], threadReferences: [], pending: null, updatedAt: deps.now() } : entry) });
         internal.refresh();
       } catch (cause) {
         // These typed rejections guarantee no transition was admitted. Keep the editable draft; uncertain delivery keeps its identity.
@@ -50,7 +52,7 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
             internal.refresh();
           }
         }
-        internal.setRuntime(id, { error: cause instanceof Error ? cause.message : "Delivery was not confirmed. Retry checks the saved instruction identity." });
+        internal.setRuntime(id, { error: readIpcErrorMessage(cause, "Delivery was not confirmed. Retry checks the saved instruction identity.") });
       }
       finally { internal.setRuntime(id, { busy: false }); }
     },
@@ -60,7 +62,7 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
       if (!document || document.target.kind !== "thread" || document.pending || internal.runtime(id).busy) return;
       internal.setRuntime(id, { busy: true, error: null });
       try { await deps.client.execute(compactContextCommand(document.target.conversationId, deps.nextId)); internal.refresh(); }
-      catch (cause) { internal.setRuntime(id, { error: cause instanceof Error ? cause.message : "Context compaction could not be requested." }); }
+      catch (cause) { internal.setRuntime(id, { error: readIpcErrorMessage(cause, "Context compaction could not be requested.") }); }
       finally { internal.setRuntime(id, { busy: false }); }
     },
     async execute(id, command) {
@@ -72,7 +74,7 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
         else await deps.client.execute(command);
         internal.refresh();
       }
-      catch (cause) { internal.setRuntime(id, { error: cause instanceof Error ? cause.message : "The thread command could not be delivered." }); }
+      catch (cause) { internal.setRuntime(id, { error: readIpcErrorMessage(cause, "The thread command could not be delivered.") }); }
       finally { internal.setRuntime(id, { busy: false }); }
     }
   };

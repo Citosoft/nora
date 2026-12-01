@@ -18,6 +18,7 @@ const viewSchema = z.object({
   activeTool: toolSchema.nullable().catch(null), terminalId: z.string().nullable().catch(null), browserTabId: z.string().nullable().catch(null),
   documentPath: z.string().nullable().catch(null),
   documentKind: z.enum(["notes", "specs"]).catch("notes"),
+  taskPath: z.string().nullable().catch(null),
   libraryGrouping: z.enum(["date", "thread", "type"]).catch("date")
 }).catch(defaultWorkspaceView);
 /** Older saves call the work-thread choice `memberThreads`, from when only group chats had work threads. */

@@ -1,5 +1,6 @@
 import { noraIntegrationClient } from "@/components/app/clients/noraIntegrationClient";
 import { canAutoLinkVercelProject, findSuggestedVercelProject } from "@/components/app/logic/appUtils";
+import { readWorkspaceScopedValue } from "@/components/app/logic/workspaceScopedValue";
 import type { UseVercelIntegrationArgs, UseVercelIntegrationResult } from "@/components/app/types/appHooks.types";
 import type {
   VercelDeploymentSummary,
@@ -9,6 +10,7 @@ import type {
 } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useVercelIntegration({
   activeChangesPanelTab,
@@ -23,7 +25,10 @@ export function useVercelIntegration({
   const [vercelProjects, setVercelProjects] = useState<VercelProjectSummary[]>([]);
   const [isLoadingVercelProjects, setIsLoadingVercelProjects] = useState(false);
   const [vercelProjectsErrorMessage, setVercelProjectsErrorMessage] = useState<string | null>(null);
-  const [vercelDeployments, setVercelDeployments] = useState<VercelDeploymentSummary[]>([]);
+  const [vercelDeploymentsEntry, setVercelDeploymentsEntry] = useState<{
+    scopeKey: string;
+    value: VercelDeploymentSummary[];
+  } | null>(null);
   const [isLoadingVercelDeployments, setIsLoadingVercelDeployments] = useState(false);
   const [vercelRuntimeLogs, setVercelRuntimeLogs] = useState<VercelRuntimeLogEntry[]>([]);
   const [isLoadingVercelRuntimeLogs, setIsLoadingVercelRuntimeLogs] = useState(false);
@@ -32,6 +37,7 @@ export function useVercelIntegration({
   const [vercelDeploymentsErrorMessage, setVercelDeploymentsErrorMessage] = useState<string | null>(null);
   const [vercelRuntimeLogsErrorMessage, setVercelRuntimeLogsErrorMessage] = useState<string | null>(null);
   const activeVercelRuntimeLogDeploymentIdRef = useRef<string | null>(null);
+  const manuallyUnlinkedWorkspaceIdsRef = useRef<Set<string>>(new Set());
 
   const currentVercelLink = snapshot?.project ? vercelWorkspaceLinks[snapshot.project.id] ?? null : null;
   const linkedVercelProject = currentVercelLink
@@ -40,6 +46,13 @@ export function useVercelIntegration({
       (currentVercelLink.teamId ? project.teamId === currentVercelLink.teamId : true)
     ) ?? null
     : null;
+  const linkedVercelProjectScopeKey = linkedVercelProject
+    ? `${linkedVercelProject.teamId ?? ""}:${linkedVercelProject.id}`
+    : null;
+  const vercelDeployments = useMemo(
+    () => readWorkspaceScopedValue(vercelDeploymentsEntry, linkedVercelProjectScopeKey) ?? [],
+    [linkedVercelProjectScopeKey, vercelDeploymentsEntry]
+  );
   const activeVercelLogDeployment = useMemo(() => (
     vercelDeployments.find((deployment) => {
       const state = (deployment.readyState || deployment.state || "").toLowerCase();
@@ -111,7 +124,7 @@ export function useVercelIntegration({
       }
       setVercelProjects([]);
       setIsLoadingVercelProjects(false);
-      setVercelProjectsErrorMessage(error instanceof Error ? error.message : "Unable to load Vercel projects.");
+      setVercelProjectsErrorMessage(readIpcErrorMessage(error, "Unable to load Vercel projects."));
     });
 
     return () => {
@@ -120,17 +133,23 @@ export function useVercelIntegration({
   }, [vercelToken]);
 
   useEffect(() => {
-    if (!snapshot?.project || !suggestedVercelProject || currentVercelLink || !canAutoLinkVercelProject(
-      suggestedVercelProject,
-      forgeOverview?.repo
-        ? {
-            provider: forgeOverview.repo.provider,
-            owner: forgeOverview.repo.owner,
-            name: forgeOverview.repo.name,
-            webUrl: forgeOverview.repo.webUrl
-          }
-        : null
-    )) {
+    if (
+      !snapshot?.project ||
+      !suggestedVercelProject ||
+      currentVercelLink ||
+      manuallyUnlinkedWorkspaceIdsRef.current.has(snapshot.project.id) ||
+      !canAutoLinkVercelProject(
+        suggestedVercelProject,
+        forgeOverview?.repo
+          ? {
+              provider: forgeOverview.repo.provider,
+              owner: forgeOverview.repo.owner,
+              name: forgeOverview.repo.name,
+              webUrl: forgeOverview.repo.webUrl
+            }
+          : null
+      )
+    ) {
       return;
     }
 
@@ -144,14 +163,15 @@ export function useVercelIntegration({
   }, [snapshot?.project, suggestedVercelProject, currentVercelLink, forgeOverview?.repo, vercelWorkspaceLinks, updateVercelWorkspaceLinks]);
 
   useEffect(() => {
-    if (!vercelToken.trim() || !linkedVercelProject) {
-      setVercelDeployments([]);
+    if (!vercelToken.trim() || !linkedVercelProject || !linkedVercelProjectScopeKey) {
+      setVercelDeploymentsEntry(null);
       setIsLoadingVercelDeployments(false);
       setVercelDeploymentsErrorMessage(null);
       return;
     }
 
     let mounted = true;
+    const scopeKey = linkedVercelProjectScopeKey;
     setIsLoadingVercelDeployments(true);
     setVercelDeploymentsErrorMessage(null);
 
@@ -159,21 +179,21 @@ export function useVercelIntegration({
       if (!mounted) {
         return;
       }
-      setVercelDeployments(deployments);
+      setVercelDeploymentsEntry({ scopeKey, value: deployments });
       setIsLoadingVercelDeployments(false);
     }).catch((error: unknown) => {
       if (!mounted) {
         return;
       }
-      setVercelDeployments([]);
+      setVercelDeploymentsEntry(null);
       setIsLoadingVercelDeployments(false);
-      setVercelDeploymentsErrorMessage(error instanceof Error ? error.message : "Unable to load Vercel deployments.");
+      setVercelDeploymentsErrorMessage(readIpcErrorMessage(error, "Unable to load Vercel deployments."));
     });
 
     return () => {
       mounted = false;
     };
-  }, [vercelToken, linkedVercelProject?.id, linkedVercelProject?.teamId]);
+  }, [vercelToken, linkedVercelProject?.id, linkedVercelProject?.teamId, linkedVercelProjectScopeKey]);
 
   useEffect(() => {
     return noraIntegrationClient.onVercelRuntimeLogEvent((payload: VercelRuntimeLogStreamEvent) => {
@@ -233,7 +253,7 @@ export function useVercelIntegration({
       setIsLoadingVercelRuntimeLogs(false);
       setIsStreamingVercelRuntimeLogs(false);
       setVercelRuntimeLogs([]);
-      setVercelRuntimeLogsErrorMessage(error instanceof Error ? error.message : "Unable to stream Vercel logs.");
+      setVercelRuntimeLogsErrorMessage(readIpcErrorMessage(error, "Unable to stream Vercel logs."));
     });
 
     return () => {
@@ -249,7 +269,7 @@ export function useVercelIntegration({
     updateVercelToken("");
     updateVercelAccountLabel(null);
     setVercelProjects([]);
-    setVercelDeployments([]);
+    setVercelDeploymentsEntry(null);
     setVercelRuntimeLogs([]);
     setIsStreamingVercelRuntimeLogs(false);
     setVercelProjectsErrorMessage(null);
@@ -271,19 +291,20 @@ export function useVercelIntegration({
       setVercelProjects(projects);
     } catch (error: unknown) {
       setVercelProjects([]);
-      setVercelProjectsErrorMessage(error instanceof Error ? error.message : "Unable to load Vercel projects.");
+      setVercelProjectsErrorMessage(readIpcErrorMessage(error, "Unable to load Vercel projects."));
     } finally {
       setIsLoadingVercelProjects(false);
     }
   }, [vercelToken]);
 
   const refreshVercelDeployments = useCallback(async (): Promise<void> => {
-    if (!vercelToken.trim() || !linkedVercelProject) {
-      setVercelDeployments([]);
+    if (!vercelToken.trim() || !linkedVercelProject || !linkedVercelProjectScopeKey) {
+      setVercelDeploymentsEntry(null);
       setVercelDeploymentsErrorMessage(null);
       return;
     }
 
+    const scopeKey = linkedVercelProjectScopeKey;
     setIsLoadingVercelDeployments(true);
     setVercelDeploymentsErrorMessage(null);
     try {
@@ -292,14 +313,14 @@ export function useVercelIntegration({
         linkedVercelProject.id,
         linkedVercelProject.teamId
       );
-      setVercelDeployments(deployments);
+      setVercelDeploymentsEntry({ scopeKey, value: deployments });
     } catch (error: unknown) {
-      setVercelDeployments([]);
-      setVercelDeploymentsErrorMessage(error instanceof Error ? error.message : "Unable to load Vercel deployments.");
+      setVercelDeploymentsEntry(null);
+      setVercelDeploymentsErrorMessage(readIpcErrorMessage(error, "Unable to load Vercel deployments."));
     } finally {
       setIsLoadingVercelDeployments(false);
     }
-  }, [linkedVercelProject, vercelToken]);
+  }, [linkedVercelProject, linkedVercelProjectScopeKey, vercelToken]);
 
   const refreshVercelRuntimeLogs = useCallback(async (): Promise<void> => {
     try {
@@ -308,7 +329,7 @@ export function useVercelIntegration({
       setIsLoadingVercelRuntimeLogs(false);
       setIsStreamingVercelRuntimeLogs(false);
       setVercelRuntimeLogs([]);
-      setVercelRuntimeLogsErrorMessage(error instanceof Error ? error.message : "Unable to stream Vercel logs.");
+      setVercelRuntimeLogsErrorMessage(readIpcErrorMessage(error, "Unable to stream Vercel logs."));
     }
   }, [startVercelRuntimeLogStream]);
 
@@ -322,6 +343,7 @@ export function useVercelIntegration({
       return;
     }
 
+    manuallyUnlinkedWorkspaceIdsRef.current.delete(snapshot.project.id);
     updateVercelWorkspaceLinks({
       ...vercelWorkspaceLinks,
       [snapshot.project.id]: {
@@ -337,11 +359,12 @@ export function useVercelIntegration({
     }
 
     activeVercelRuntimeLogDeploymentIdRef.current = null;
+    manuallyUnlinkedWorkspaceIdsRef.current.add(snapshot.project.id);
     void noraIntegrationClient.stopVercelRuntimeLogStream();
     const nextLinks = { ...vercelWorkspaceLinks };
     delete nextLinks[snapshot.project.id];
     updateVercelWorkspaceLinks(nextLinks);
-    setVercelDeployments([]);
+    setVercelDeploymentsEntry(null);
     setVercelRuntimeLogs([]);
     setIsStreamingVercelRuntimeLogs(false);
     setVercelDeploymentsErrorMessage(null);
@@ -364,7 +387,7 @@ export function useVercelIntegration({
       });
       await refreshVercelDeployments();
     } catch (error: unknown) {
-      setVercelDeploymentsErrorMessage(error instanceof Error ? error.message : "Unable to redeploy Vercel deployment.");
+      setVercelDeploymentsErrorMessage(readIpcErrorMessage(error, "Unable to redeploy Vercel deployment."));
     } finally {
       setRedeployingVercelDeploymentId(null);
     }

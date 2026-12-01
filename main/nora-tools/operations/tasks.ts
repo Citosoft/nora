@@ -1,7 +1,9 @@
 import { buildTaskLink } from "@shared/taskLink";
 import { taskIdFromPath } from "@shared/taskIdentity";
+import { isSameTaskSourceItem, serializeTaskDocument } from "@shared/tasks/taskSource";
+import type { TaskSource } from "@shared/types/tasks/taskSource.types";
 import type { WorkspaceTaskBoard, WorkspaceTaskSummary } from "@shared/appTypes";
-import { TASK_BOARD_DONE_SECTION_ID, TASK_BOARD_IN_PROGRESS_SECTION_ID } from "@shared/appTypes";
+import { setTaskCompletion } from "@main/tasks/taskCompletion";
 import type { NoraTaskInfo, NoraTaskOperations, NoraToolContext } from "@main/types/nora-tools/noraTools.types";
 import type { NoraTaskStore, NoraToolOperationOptions } from "@main/types/nora-tools/operations.types";
 import { shellProjectOf } from "./shellProject";
@@ -9,7 +11,7 @@ import { shellProjectOf } from "./shellProject";
 function taskInfo(task: WorkspaceTaskSummary, board: WorkspaceTaskBoard, projectId: string): NoraTaskInfo {
   const sectionId = board.taskPositions[task.path]?.sectionId ?? board.sections[0]?.id ?? "todo";
   const section = board.sections.find((entry) => entry.id === sectionId);
-  return { link: buildTaskLink(projectId, taskIdFromPath(task.path)), id: taskIdFromPath(task.path), path: task.path, title: task.title, columnId: sectionId, column: section?.title ?? sectionId, completed: task.completed };
+  return { link: buildTaskLink(projectId, taskIdFromPath(task.path)), id: taskIdFromPath(task.path), path: task.path, title: task.title, columnId: sectionId, column: section?.title ?? sectionId, completed: task.completed, source: task.source, dueDate: task.dueDate };
 }
 
 export function createTaskOperations(options: NoraToolOperationOptions): NoraTaskOperations {
@@ -33,20 +35,7 @@ export function createTaskOperations(options: NoraToolOperationOptions): NoraTas
   const transition = async (id: string, completed: boolean, context: NoraToolContext): Promise<NoraTaskInfo> => {
     const { tasks, board, store, projectId } = await snapshot(context);
     const task = findTask(tasks, id);
-    const sectionId = completed ? TASK_BOARD_DONE_SECTION_ID : TASK_BOARD_IN_PROGRESS_SECTION_ID;
-    if (!board.sections.some((section) => section.id === sectionId)) {
-      throw new Error(`The task board has no "${sectionId}" column. Restore that column before changing task status.`);
-    }
-    const relative = task.path.slice(".nora/tasks/".length).replace(/^completed\//, "");
-    const path = `.nora/tasks/${completed ? "completed/" : ""}${relative}`;
-    const last = Math.max(-1, ...Object.entries(board.taskPositions).filter(([key, position]) => key !== task.path && position.sectionId === sectionId).map(([, position]) => position.order));
-    const taskPositions = { ...board.taskPositions };
-    const previousPosition = taskPositions[task.path];
-    delete taskPositions[task.path];
-    taskPositions[path] = previousPosition?.sectionId === sectionId ? previousPosition : { sectionId, order: last + 1 };
-    // Capture board metadata before moving: the workspace store may prune the old path during the move.
-    if (path !== task.path) await store.move(projectId, task.path, path);
-    const saved = await store.saveBoard(projectId, { ...board, taskPositions });
+    const { path, board: saved } = await setTaskCompletion(store, projectId, task, board, completed);
     options.onTasksChanged?.(projectId);
     return taskInfo({ ...task, path, completed }, saved, projectId);
   };
@@ -65,9 +54,32 @@ export function createTaskOperations(options: NoraToolOperationOptions): NoraTas
       return tasks.map((task) => taskInfo(task, board, projectId))
         .sort((a, b) => sections.indexOf(a.columnId) - sections.indexOf(b.columnId) || order(a.path) - order(b.path));
     },
-    async create(title, details, context) {
+    async create({ title, details, column, source, dueDate }, context) {
       const { store, projectId } = target(context);
-      const path = await store.create(projectId, title, `# ${title}\n${details ? `\n${details}\n` : ""}`);
+      let targetSectionId: string | null = null;
+      if (column?.trim()) {
+        const board = await store.board(projectId);
+        const wanted = column.trim().toLocaleLowerCase();
+        const section = board.sections.find((entry) => entry.id.toLocaleLowerCase() === wanted || entry.title.toLocaleLowerCase() === wanted);
+        if (!section) throw new Error(`No column "${column}". Columns: ${board.sections.map((entry) => entry.title).join(", ")}.`);
+        targetSectionId = section.id;
+      }
+      const body = `# ${title}\n${details ? `\n${details}\n` : ""}`;
+      const taskSource: TaskSource | null = source
+        ? { system: source.system, externalId: source.externalId ?? null, url: source.url ?? null, connectorId: null, importSourceId: null }
+        : null;
+      if (taskSource?.externalId) {
+        const duplicate = (await store.list(projectId)).find((task) => task.source && isSameTaskSourceItem(task.source, taskSource));
+        if (duplicate) {
+          throw new Error(`${taskSource.system} item ${taskSource.externalId} is already tracked by task "${duplicate.title}" (id ${taskIdFromPath(duplicate.path)}).`);
+        }
+      }
+      const path = await store.create(projectId, title, serializeTaskDocument({ source: taskSource, dueDate: dueDate ?? null, body }));
+      if (targetSectionId) {
+        const board = await store.board(projectId);
+        const last = Math.max(-1, ...Object.entries(board.taskPositions).filter(([key, position]) => key !== path && position.sectionId === targetSectionId).map(([, position]) => position.order));
+        await store.saveBoard(projectId, { ...board, taskPositions: { ...board.taskPositions, [path]: { sectionId: targetSectionId, order: last + 1 } } });
+      }
       options.onTasksChanged?.(projectId);
       const { tasks, board } = await snapshot(context);
       const task = tasks.find((entry) => entry.path === path);

@@ -1,4 +1,3 @@
-export type { AppDomainEvent, AppDomainEventBatch } from "./types/appDomainEvent.types";
 export type {
   AppDomainState,
   GitDomainModel,
@@ -13,6 +12,7 @@ export * from "./types/analytics.types";
 export * from "./types/browserAnnotation.types";
 export * from "./types/diffAnnotation.types";
 export * from "./types/fileEditorTheme.types";
+export * from "./types/githubClone.types";
 export * from "./types/threadBackdrop.types";
 export * from "./types/integrations.types";
 export * from "./types/loop.types";

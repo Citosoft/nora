@@ -6,13 +6,12 @@ import type {
 } from "@/components/app/types";
 import type { WorkspaceRuntimeValue } from "@/components/app/types/workspaceRuntime.types";
 import type { WorkspaceQuickSearchSource } from "@/components/app/types/titlebarWorkspaceSearch.types";
-import type { AgentSession, AppState, InstalledIde } from "@shared/appTypes";
+import type { AppState, InstalledIde } from "@shared/appTypes";
 import type { Dispatch, SetStateAction } from "react";
 
 import type { useWorkspaceAggregates } from "@/components/app/hooks/useWorkspaceAggregates";
 
 export type UseAppRootSignedInSecondaryWiringArgs = {
-  uiStateDestroyAgentId: string | null;
   isRemoteMountedWorkspace: boolean;
   workspaceTasks: WorkspaceTasksState;
   workspaceSpecs: WorkspaceSpecsState;
@@ -32,7 +31,6 @@ export type WorkspaceAggregatesResult = ReturnType<typeof useWorkspaceAggregates
 export type UseAppRootSignedInSecondaryWiringResult = {
   activeBranch: string;
   parentRepoBranch: string;
-  agentPendingDestroy: AgentSession | null;
   fileChangeCounts: Record<string, { additions: number; deletions: number }>;
   canOpenProjectInIde: boolean;
   preferredIde: InstalledIde | null;

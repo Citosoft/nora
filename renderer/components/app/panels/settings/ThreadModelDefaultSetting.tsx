@@ -6,6 +6,7 @@ import type { ThreadModelDefaultFieldsProps, ThreadModelDefaultSettingProps, Thr
 import { threadPreferences } from "@shared/personalization/threads";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
 import { ProviderModelFields } from "./ProviderModelFields";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Copy, storage and save request for each saved model default, so the setting stays one component. */
 const TARGETS: Readonly<Record<ThreadModelSettingTarget, ThreadModelSettingConfig>> = {
@@ -52,7 +53,7 @@ function ThreadModelDefaultFields({ workspace, target = "thread", providerKinds 
   const save = async (model: ThreadModelDefault | null): Promise<void> => {
     setBusy(true); setError(null);
     try { await request(config.request(model)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "The default model could not be saved. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "The default model could not be saved. Try again.")); }
     finally { setBusy(false); }
   };
   return <ProviderModelFields workspace={workspace} value={config.saved(boot)} onChange={(model) => void save(model)} disabled={busy} error={error} {...(providerKinds ? { providerKinds } : {})}

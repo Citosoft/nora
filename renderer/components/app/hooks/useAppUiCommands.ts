@@ -4,6 +4,7 @@ import type { Dispatch,SetStateAction } from "react";
 import { useCallback } from "react";
 import { useCanonicalAppSnapshot } from "./useAppDomainState";
 import { useNativeRuntimePorts } from "./useNativeRuntimePorts";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export type AppUiCommands = {
   openAboutDialog: () => void;
@@ -23,15 +24,12 @@ export type AppUiCommands = {
   openWorkspaceTerminalPresetsDialog: (projectId: string) => void;
   openWorkspaceSwitcherDialog: () => void;
   setWorkspaceSwitcherDialogOpen: (open: boolean) => void;
-  setDestroyAgentId: (agentId: string | null) => void;
-  setDestroyAgentDialogOpen: (open: boolean) => void;
   setCreateTerminalDialogOpen: (open: boolean) => void;
   closeCreateTerminalDialog: () => void;
   setResetWorkspacesDialogOpen: (open: boolean) => void;
   setWorkspaceTerminalPresetsDialogOpen: (open: boolean) => void;
   clearSessionTabFocus: () => void;
   clearBrowserAndForgeFocus: () => void;
-  setFocusedAiChatTabId: (tabId: string | null) => void;
   setInstallCommandDraft: (toolId: string, value: string) => void;
 };
 
@@ -96,7 +94,7 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
 
   const openNewThread = useCallback((defaults?: ThreadLaunchInput | null) => {
     void native.launch({ projectId, ...defaults }).catch((cause: unknown) => {
-      setUiState((current) => ({ ...current, activeErrorMessage: cause instanceof Error ? cause.message : "Thread could not be opened." }));
+      setUiState((current) => ({ ...current, activeErrorMessage: readIpcErrorMessage(cause, "Thread could not be opened.") }));
     });
   }, [native.launch, projectId, setUiState]);
 
@@ -121,17 +119,6 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
 
   const setWorkspaceSwitcherDialogOpen = useCallback((open: boolean) => {
     setUiState((current) => ({ ...current, showWorkspaceSwitcherDialog: open }));
-  }, [setUiState]);
-
-  const setDestroyAgentId = useCallback((agentId: string | null) => {
-    setUiState((current) => ({ ...current, destroyAgentId: agentId }));
-  }, [setUiState]);
-
-  const setDestroyAgentDialogOpen = useCallback((open: boolean) => {
-    setUiState((current) => ({
-      ...current,
-      destroyAgentId: open ? current.destroyAgentId : null
-    }));
   }, [setUiState]);
 
   const setCreateTerminalDialogOpen = useCallback((open: boolean) => {
@@ -165,8 +152,7 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
     setUiState((current) => ({
       ...current,
       focusedBrowserTabId: null,
-      focusedForgeViewerTabId: null,
-      focusedAiChatTabId: null
+      focusedForgeViewerTabId: null
     }));
   }, [setUiState]);
 
@@ -175,13 +161,6 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
       ...current,
       focusedBrowserTabId: null,
       focusedForgeViewerTabId: null
-    }));
-  }, [setUiState]);
-
-  const setFocusedAiChatTabId = useCallback((tabId: string | null) => {
-    setUiState((current) => ({
-      ...current,
-      focusedAiChatTabId: tabId
     }));
   }, [setUiState]);
 
@@ -213,15 +192,12 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
     openWorkspaceTerminalPresetsDialog,
     openWorkspaceSwitcherDialog,
     setWorkspaceSwitcherDialogOpen,
-    setDestroyAgentId,
-    setDestroyAgentDialogOpen,
     setCreateTerminalDialogOpen,
     closeCreateTerminalDialog,
     setResetWorkspacesDialogOpen,
     setWorkspaceTerminalPresetsDialogOpen,
     clearSessionTabFocus,
     clearBrowserAndForgeFocus,
-    setFocusedAiChatTabId,
     setInstallCommandDraft
   };
 }

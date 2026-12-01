@@ -45,7 +45,6 @@ export type AppRootWorkspaceSessionProviderProps = {
   updateSnapshotState: (next: AppState) => void;
   focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;
   captureError: (error: unknown) => void;
-  openAiChat: (projectId: string) => void;
   uiCommands: AppUiCommands;
   normalizeSnapshot: (snapshot: AppState) => AppState;
   setDefaultTerminalShellId: Dispatch<SetStateAction<string | null>>;

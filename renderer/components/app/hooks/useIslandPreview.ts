@@ -3,6 +3,7 @@ import { islandClient } from "@/components/app/clients/islandClient";
 import { islandDemoNotice } from "@/components/app/logic/island/islandDemoNotice";
 import type { IslandDemoNotice } from "@/components/app/types/island.types";
 import type { IslandDemoScenario } from "@shared/types/island/island.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /**
  * Starts island previews from a settings section, explains when one cannot show, and ends a preview this section
@@ -17,7 +18,7 @@ export function useIslandPreview() {
     void islandClient.demo(scenario).then((result) => {
       if (result === "shown") started.current = true;
       setNotice(islandDemoNotice(result));
-    }).catch((error: unknown) => setNotice({ title: "Could not preview the island", description: error instanceof Error ? error.message : "Nora did not answer." }));
+    }).catch((error: unknown) => setNotice({ title: "Could not preview the island", description: readIpcErrorMessage(error, "Nora did not answer.") }));
   }, []);
 
   useEffect(() => () => {

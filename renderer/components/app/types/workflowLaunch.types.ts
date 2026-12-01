@@ -6,13 +6,18 @@ import type { LoopLimitsDraft } from "@shared/loopLimits";
 /** The task a workflow run is launched for; the title names the run's worktree branch. */
 export interface WorkflowRunTask { path: string; title: string; }
 
-/** Asks the Workflows tool to open run setup for a saved workflow prefilled with a task, or the monitor of one run. */
+/** Asks the Workflows tool to open the designer, run setup for a saved workflow, or the monitor of one run. */
 export type WorkflowToolRequest =
-  | { kind: "setup"; projectId: string; definitionId: string; task: WorkflowRunTask; revision: number }
+  | { kind: "design"; projectId: string; definitionId: string | null; revision: number }
+  | { kind: "setup"; projectId: string; definitionId: string; task: WorkflowRunTask | null; revision: number }
   | { kind: "monitor"; projectId: string; runId: string; revision: number };
 
 export interface WorkflowLaunchValue {
   request: WorkflowToolRequest | null;
+  /** Opens the Workflows tool on the designer for a new or existing workflow definition. */
+  openDesigner(projectId: string, definitionId: string | null): void;
+  /** Opens the Workflows tool on run setup for this workflow without a prefilled task. */
+  runWorkflow(projectId: string, definitionId: string): void;
   /** Opens the Workflows tool on run setup for this workflow and task. */
   runTaskWorkflow(projectId: string, definitionId: string, task: WorkflowRunTask): void;
   /** Opens the Workflows tool on one run's monitor, for example from the inbox. */

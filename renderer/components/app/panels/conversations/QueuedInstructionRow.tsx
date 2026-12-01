@@ -3,6 +3,7 @@ import { Check, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { QueuedInstructionRowProps } from "@/components/app/types/nativePanels.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function QueuedInstructionRow({ run, position, conversationId, busy, execute, steerTarget }: QueuedInstructionRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function QueuedInstructionRow({ run, position, conversationId, busy, exec
       await execute(kind === "edit-queued" ? { ...command, kind, instruction: draft ?? run.instruction }
         : kind === "steer-queued" && steerTarget ? { ...command, kind, targetRunId: steerTarget } : { ...command, kind: "remove-queued" });
       if (kind === "edit-queued") closeEditor();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The queued message could not be updated."); }
+    } catch (cause) { setError(readIpcErrorMessage(cause, "The queued message could not be updated.")); }
     finally { setSubmitting(false); }
   };
   return <li className="group/queued px-3 py-1" aria-label={`Queued message ${position}`}>

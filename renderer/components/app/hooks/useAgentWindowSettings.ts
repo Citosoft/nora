@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { applyWindowSettings, readWindowSettings } from "@/components/app/logic/windowSettings";
 import type { WindowSettingsSetters } from "@/components/app/types/agentSettings.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useAgentWindowSettings(setters: WindowSettingsSetters): void {
   const latest = useRef(setters);
@@ -11,7 +12,7 @@ export function useAgentWindowSettings(setters: WindowSettingsSetters): void {
       applyWindowSettings(patch, latest.current);
       void noraSystemClient.replyWindowSettings({ id, status: "success", settings: readWindowSettings() }).catch(() => undefined);
     } catch (error) {
-      void noraSystemClient.replyWindowSettings({ id, status: "error", message: error instanceof Error ? error.message : "Could not update window settings." }).catch(() => undefined);
+      void noraSystemClient.replyWindowSettings({ id, status: "error", message: readIpcErrorMessage(error, "Could not update window settings.") }).catch(() => undefined);
     }
   }), []);
 }

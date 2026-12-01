@@ -12,6 +12,7 @@ import type { UseWorkspaceContentControllerArgs, UseWorkspaceContentControllerRe
 import type { TaskCenterTaskReference } from "@/components/app/types/component.types";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useWorkspaceContentController({
   workspaceTasks,
@@ -334,7 +335,7 @@ export function useWorkspaceContentController({
           ? {
               ...current,
               isCreating: false,
-              errorMessage: error instanceof Error ? error.message : "Unable to duplicate task."
+              errorMessage: readIpcErrorMessage(error, "Unable to duplicate task.")
             }
           : current
       );
@@ -381,7 +382,7 @@ export function useWorkspaceContentController({
       );
       await reloadWorkspaceTasksForProject(taskEditorState.projectId);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Unable to save task.";
+      const message = readIpcErrorMessage(error, "Unable to save task.");
       setTaskEditorState((current) =>
         current
           ? {
@@ -412,6 +413,22 @@ export function useWorkspaceContentController({
             }
           : current
       );
+      setFileEditorState((current) => {
+        if (!current) {
+          return current;
+        }
+        const hasMatch = current.tabs.some((tab) => tab.projectId === projectId && tab.path === fromPath);
+        if (!hasMatch) {
+          return current;
+        }
+        return {
+          ...current,
+          activePath: current.activePath === fromPath ? toPath : current.activePath,
+          tabs: current.tabs.map((tab) =>
+            tab.projectId === projectId && tab.path === fromPath ? { ...tab, path: toPath } : tab
+          )
+        };
+      });
       await reloadWorkspaceTasksForProject(projectId);
     } catch (error: unknown) {
       captureError(error);
@@ -521,7 +538,7 @@ export function useWorkspaceContentController({
         [projectId]: previousProjectSpecs ?? {
           specs: [],
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to delete spec."
+          errorMessage: readIpcErrorMessage(error, "Unable to delete spec.")
         }
       }));
       setFileEditorState(previousFileEditorState);
@@ -583,7 +600,7 @@ export function useWorkspaceContentController({
         [projectId]: previousProjectNotes ?? {
           notes: [],
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to delete note."
+          errorMessage: readIpcErrorMessage(error, "Unable to delete note.")
         }
       }));
       setFileEditorState(previousFileEditorState);

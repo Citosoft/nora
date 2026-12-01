@@ -1,8 +1,7 @@
 import { unreadThreadIds } from "@shared/inbox/projection";
 import type { InboxSnapshot } from "@shared/types/inbox/inbox.types";
 import type { InboxState, InboxStore, InboxStoreDeps } from "@/components/app/types/inbox.types";
-
-const describe = (cause: unknown, fallback: string): string => cause instanceof Error ? cause.message : fallback;
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** The window's copy of main's inbox: one listener on pushed snapshots, shared by every inbox surface and the thread list. */
 export function createInboxStore(deps: InboxStoreDeps): InboxStore {
@@ -29,7 +28,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
         const current = ++generation;
         const unsubscribe = deps.client.onChanged((snapshot) => { if (current === generation) accept(snapshot); });
         void deps.client.list().then((snapshot) => { if (current === generation) accept(snapshot); },
-          (cause: unknown) => { if (current === generation) publish({ ...state, loading: false, error: describe(cause, "The inbox could not be loaded.") }); });
+          (cause: unknown) => { if (current === generation) publish({ ...state, loading: false, error: readIpcErrorMessage(cause, "The inbox could not be loaded.") }); });
         stop = () => { generation++; unsubscribe(); };
       }
       let closed = false;
@@ -37,7 +36,7 @@ export function createInboxStore(deps: InboxStoreDeps): InboxStore {
     },
     async execute(command) {
       try { accept(await deps.client.execute(command)); }
-      catch (cause) { const message = describe(cause, "The inbox could not be updated."); publish({ ...state, error: message }); throw new Error(message); }
+      catch (cause) { const message = readIpcErrorMessage(cause, "The inbox could not be updated."); publish({ ...state, error: message }); throw new Error(message); }
     },
     markThreadRead(conversationId) {
       if (!unread.includes(conversationId) || reading.has(conversationId)) return;

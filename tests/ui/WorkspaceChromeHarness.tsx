@@ -80,7 +80,7 @@ export function WorkspaceChromeHarness() {
   const status = useMemo(() => ({ entries: [{ id: 1, message: "Checking workspace", loading: true }], tools: [tool], activeWorkspaceBranch: "feat/workspace-chrome", activeWorkspaceWorktreeName: "nora",
     onInstallTool: async () => { record("install"); }, onSwitchToolAccount: async () => { record("account"); } }), [record]);
   return <AppRootStateProvider initialUiState={appRootInitialUiState}>
-    <AppMainChromeShell titleBar={<TitleBar {...title} />} topBanners={null} mainScrollChildren={<div className="flex h-full min-h-0">
+    <AppMainChromeShell titleBar={<TitleBar {...title} />} topBanners={null} mainContent={<div className="flex h-full min-h-0">
       <aside aria-label="Projects sidebar" style={{ width: collapsed ? 64 : 240 }} className="flex min-h-0 shrink-0 flex-col border-r bg-card">
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 text-xs text-muted-foreground">{!collapsed && "Projects and threads"}</div>
         <WorkspaceUtilitiesView collapsed={collapsed} status={status} appTools={appTools} updates={noUpdates} />

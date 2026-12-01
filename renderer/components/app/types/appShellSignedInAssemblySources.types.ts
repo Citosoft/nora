@@ -6,7 +6,6 @@ import type { UseWorkspaceContentControllerResult } from "@/components/app/types
 import type { AppModalDialogsBuildDeps } from "@/components/app/types/appModalDialogsBuild.types";
 import type { ChangesPanelSectionBuildDeps } from "@/components/app/types/changesPanelSectionBuild.types";
 import type { SettingsGroup } from "@/components/app/types/settings.types";
-import type { BuildSettingsRuntimeValueDeps } from "@/components/app/types/settingsRuntimeBuild.types";
 import type { WorkspaceQuickSearchPick, WorkspaceQuickSearchSource } from "@/components/app/types/titlebarWorkspaceSearch.types";
 import type { ShortcutActionMap } from "@/components/app/types/workflow.types";
 import type { WorkspaceSidebarBuildDeps } from "@/components/app/types/workspaceSidebarBuild.types";
@@ -65,7 +64,7 @@ export type AppShellSignedInForgeSources = Pick<
   | "handleSpawnForgeReviewAgent"
   | "focusedForgeViewerTab"
 > &
-  Pick<ChangesPanelSectionBuildDeps, "forgeBranchPullRequestStatus" | "isLoadingForgeOverview"> & {
+  Pick<ChangesPanelSectionBuildDeps, "connectForgeAccount" | "forgeBranchPullRequestStatus" | "isLoadingForgeOverview"> & {
     handleCreateForgePullRequest: AppModalDialogsBuildDeps["handleCreateForgePullRequest"];
   };
 
@@ -109,7 +108,6 @@ export type AppShellSignedInSessionSurfaceSources = Pick<
   | "activeWorkspaceContentTab"
   | "fileEditorState"
   | "focusedAgent"
-  | "focusedAiChatTab"
   | "focusedBrowserTab"
   | "focusedForgeViewerTab"
   | "focusedTerminal"
@@ -131,31 +129,18 @@ export type AppShellSignedInSessionSurfaceSources = Pick<
 
 export type AppShellSignedInCenterTabsSources = Pick<
   AppCenterContentValueArgs,
-  | "closeAiChatTab"
   | "closeBrowserTab"
   | "closeForgeViewerTab"
-  | "focusAiChatTab"
   | "focusBrowserTab"
   | "focusForgeViewerTab"
   | "handleOpenWorkspaceBrowser"
-  | "openAiChat"
   | "openForgeViewer"
-  | "updateAiChatTabMessages"
-  | "updateAiChatTabReasoningMode"
-  | "updateAiChatTabTitle"
   | "updateBrowserTab"
   | "saveFileEditor"
 >;
 
-export type AppShellSignedInAiModelSources = Pick<
-  AppCenterContentValueArgs,
-  "aiModelLoading" | "aiModelOptions" | "handleSelectAiChatProviderModel"
-> &
-  Pick<BuildSettingsRuntimeValueDeps, "aiModelError" | "refreshAiModels">;
-
 export type AppShellSignedInModalExtrasSources = Pick<
   AppModalDialogsBuildDeps,
-  | "agentPendingDestroy"
   | "setForgeOAuthDevicePrompt"
   | "setIsBrowserCookieImportPromptOpen"
   | "setSelectedChromeCookieProfileId"
@@ -271,7 +256,6 @@ export type AppShellSignedInAssemblySources = {
   gitBranches: AppShellSignedInGitBranchSources;
   sessionSurface: AppShellSignedInSessionSurfaceSources;
   centerTabs: AppShellSignedInCenterTabsSources;
-  aiModels: AppShellSignedInAiModelSources;
   modalExtras: AppShellSignedInModalExtrasSources;
   workspaceSidebarRest: AppShellSignedInWorkspaceSidebarRestSources;
   changesFileHandlers: AppShellSignedInChangesFileHandlersSources;

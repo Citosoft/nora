@@ -4,7 +4,6 @@ export type WorkspaceSessionTabCloseHandlers = {
   closeTerminal: (sessionId: string) => void;
   closeBrowser: (browserTabId: string) => void;
   closeForge: (forgeTabId: string) => void;
-  closeAiChat: (aiChatTabId: string) => void;
   deleteSplitView: (viewId: string) => void;
   closeFileEditorAtPath: (path: string) => void;
   closeDiff: () => void;

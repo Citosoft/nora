@@ -1,6 +1,10 @@
 import type {
   ArchiveExternalHarnessThreadPayload,
   AppState,
+  ChooseCloneParentDirectoryResult,
+  CloneGitHubWorkspacePayload,
+  CloneGitHubWorkspaceResult,
+  CloneWorkspaceProgressPayload,
   CommitChangesPayload,
   CreateProjectWorkspacePayload,
   CreateProjectWorkspaceResult,
@@ -9,6 +13,8 @@ import type {
   GenerateCommitMessagePayload,
   GenerateCommitMessageResult,
   ImportBrowserImagePayload,
+  ListGitHubRepositoriesPayload,
+  ListGitHubRepositoriesResult,
   NoraDetectableContextBundleSummary,
   TerminalPreset,
   WorkspaceSetupScript,
@@ -40,6 +46,12 @@ export interface WorkspaceBridge {
   chooseProject: () => Promise<AppState>;
   chooseProjectAtPath: (defaultPath: string, title?: string) => Promise<AppState>;
   createProjectWorkspace: (payload: CreateProjectWorkspacePayload) => Promise<CreateProjectWorkspaceResult>;
+  getDefaultCloneParentDirectory: () => Promise<string>;
+  chooseCloneParentDirectory: (defaultPath?: string) => Promise<ChooseCloneParentDirectoryResult>;
+  listGitHubRepositories: (payload: ListGitHubRepositoriesPayload) => Promise<ListGitHubRepositoriesResult>;
+  cloneGitHubWorkspace: (payload: CloneGitHubWorkspacePayload) => Promise<CloneGitHubWorkspaceResult>;
+  cancelCloneGitHubWorkspace: () => Promise<void>;
+  onCloneWorkspaceProgress: (listener: (payload: CloneWorkspaceProgressPayload) => void) => () => void;
   openSshProject: (payload: ConnectRemoteProjectPayload) => Promise<AppState>;
   mountRemoteProject: (payload: ConnectRemoteProjectPayload) => Promise<{ mountPoint: string; mountedUnc: string }>;
   connectRemoteProject: (mountPoint: string, host: string) => Promise<AppState>;

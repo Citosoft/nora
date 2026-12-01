@@ -10,6 +10,7 @@ import { RoleSwitcherPanel } from "@/components/app/chrome/role-switcher/RoleSwi
 import type { RoleSwitcherChoice, TitleBarRoleMenuProps, TitleBarRoleSwitcherProps } from "@/components/app/types/windowChrome.types";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const PRESET_CHOICES: readonly RoleSwitcherChoice[] = presetRoleSchema.options.map((id) =>
   ({ selection: { id }, label: roleProfile({ id }).label, presentation: rolePresentation[id] }));
@@ -37,7 +38,7 @@ function RoleMenu({ compact, iconToneClass, native: { boot, request }, focusedWo
     if (next.id === role?.id) return;
     setError(null);
     void request({ kind: "set-role", workspaceId: null, role: next })
-      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Your role could not be saved."));
+      .catch((cause: unknown) => setError(readIpcErrorMessage(cause, "Your role could not be saved.")));
   };
   const note = error ? { text: error, tone: "error" as const }
     : override && workspace ? { text: `${workspace.name} keeps ${roleSelectionLabel(override)}`, tone: "info" as const } : null;

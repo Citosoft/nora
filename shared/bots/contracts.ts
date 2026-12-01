@@ -1,17 +1,15 @@
 import { z } from "zod";
+import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "./avatarOptions";
 import { botAccountConnectorsSchema, botConnectorIdsSchema } from "./connectorSelection";
 import { providerKindSchema } from "@shared/providers/providerKinds";
 
-export const BOT_AVATAR_SHAPES = ["circle", "squircle", "pill", "pebble", "egg", "drop", "cloud", "flower", "clover", "sparkle",
-  "star", "heart", "ghost", "shield", "leaf", "triangle", "pentagon", "hexagon"] as const;
-export const BOT_AVATAR_PALETTES = ["violet", "teal", "coral", "pink", "blue", "green", "amber", "indigo", "lime", "slate"] as const;
+export { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES };
 /** Names saved before the Line avatar palette, read as the colours they now draw. */
 const LEGACY_BOT_AVATAR_PALETTES: Readonly<Record<string, (typeof BOT_AVATAR_PALETTES)[number]>> = { lilac: "indigo", mint: "lime", peach: "slate" };
 const botAvatarPaletteSchema = z.preprocess(
   (value) => typeof value === "string" ? LEGACY_BOT_AVATAR_PALETTES[value] ?? value : value,
   z.enum(BOT_AVATAR_PALETTES)
 );
-export const BOT_AVATAR_EYES = ["dot", "oval", "pupil"] as const;
 export const BOT_NAME_MAX = 40;
 export const BOT_ROLE_MAX = 80;
 export const BOT_INSTRUCTIONS_MAX = 8000;

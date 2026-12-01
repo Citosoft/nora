@@ -20,6 +20,7 @@ import type { FavoriteModelsPort } from "@/components/app/types/modelPicker.type
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
 import { FavoriteModelsContext } from "@/components/app/context/favoriteModelsContext";
 import { InboxContext } from "@/components/app/context/inboxContext";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const NO_FAVORITES: readonly ThreadModelDefault[] = [];
 
@@ -31,7 +32,7 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
   const request = useCallback(async (input: PersonalizationRequest): Promise<NativeBoot> => {
     const next = await nativePersonalizationClient.request(input); setBoot(next); return next;
   }, []);
-  const reload = useCallback(() => { setError(null); void request({ kind: "boot" }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Nora could not connect to its execution host.")); }, [request]);
+  const reload = useCallback(() => { setError(null); void request({ kind: "boot" }).catch((cause: unknown) => setError(readIpcErrorMessage(cause, "Nora could not connect to its execution host."))); }, [request]);
   useEffect(reload, [reload]);
   // Changes made outside this window, such as a bot created by a thread, arrive as pushed state.
   useEffect(() => nativePersonalizationClient.onChanged(setBoot), []);
@@ -64,7 +65,7 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
   if (!boot.personalization.defaultRole) return <SetupWindowShell backdrop={<DotTerrain className="size-full" clearing />}><RoleOnboarding busy={busy} error={error} onComplete={async (role) => {
     if (busy) return; setBusy(true); setError(null);
     try { await request({ kind: "onboard", role }); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Setup could not be saved. Try again."); }
+    catch (cause) { setError(readIpcErrorMessage(cause, "Setup could not be saved. Try again.")); }
     finally { setBusy(false); }
   }} /></SetupWindowShell>;
   return <NativeRuntimeContext.Provider value={ports}><InboxContext.Provider value={inbox}><FavoriteModelsContext.Provider value={favoriteModels}>

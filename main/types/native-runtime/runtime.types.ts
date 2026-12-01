@@ -17,7 +17,9 @@ import type { ConnectorAuthPrompt } from "@shared/types/connectors/authPrompt.ty
 import type { SecretService } from "@main/types/secrets/secrets.types";
 import type { SecretPrompt, VaultSecret } from "@shared/types/secrets/secrets.types";
 import type { AppService } from "@main/types/apps/apps.types";
+import type { TaskImportSourceService } from "@main/types/tasks/importSources.types";
 import type { AppBuildStep, AppRenderData, AppSummary } from "@shared/types/apps/apps.types";
+import type { TaskImportSource } from "@shared/types/tasks/importSources.types";
 
 export interface NativeRuntimeOptions extends NoraSettingsOptions {
   workerWorkspaces?: NoraWorkerWorkspaces;
@@ -56,6 +58,8 @@ export interface NativeRuntimeOptions extends NoraSettingsOptions {
   onAppBuildStep(step: AppBuildStep): void;
   /** Called whenever an app alert starts or stops firing. */
   onAppAlertsChanged(): void;
+  /** Called whenever repeatable connector task import sources change. */
+  onTaskImportSourcesChanged?: (sources: TaskImportSource[]) => void;
 }
 export interface NativeRuntime {
   host: ExecutionHost;
@@ -72,6 +76,8 @@ export interface NativeRuntime {
   secrets: SecretService;
   /** Apps built by agents over the user's connectors. */
   apps: AppService;
+  /** Direct-MCP repeatable connector task import sources. */
+  taskImportSources: TaskImportSourceService;
   /** Starts a side chat off a bot or group chat; see `startChatBranch`. */
   startBranch(request: ChatBranchRequest): Promise<string>;
   /** Names a branch from a message with the simple AI tasks model. */

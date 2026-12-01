@@ -8,8 +8,7 @@ import { useCallback } from "react";
 const DEFAULT_RESET_OPTIONS: Required<ResetWorkspaceMainSurfaceOptions> = {
   setMainView: true,
   clearFocusedBrowserTab: true,
-  clearFocusedForgeViewerTab: true,
-  clearFocusedAiChatTab: true
+  clearFocusedForgeViewerTab: true
 };
 
 export function useAppMainViewReset({
@@ -40,19 +39,16 @@ export function useAppMainViewReset({
     setUiState((current) => {
       const nextFocusedBrowserTabId = resolvedOptions.clearFocusedBrowserTab ? null : current.focusedBrowserTabId;
       const nextFocusedForgeViewerTabId = resolvedOptions.clearFocusedForgeViewerTab ? null : current.focusedForgeViewerTabId;
-      const nextFocusedAiChatTabId = resolvedOptions.clearFocusedAiChatTab ? null : current.focusedAiChatTabId;
       if (
         nextFocusedBrowserTabId === current.focusedBrowserTabId
         && nextFocusedForgeViewerTabId === current.focusedForgeViewerTabId
-        && nextFocusedAiChatTabId === current.focusedAiChatTabId
       ) {
         return current;
       }
       return {
         ...current,
         focusedBrowserTabId: nextFocusedBrowserTabId,
-        focusedForgeViewerTabId: nextFocusedForgeViewerTabId,
-        focusedAiChatTabId: nextFocusedAiChatTabId
+        focusedForgeViewerTabId: nextFocusedForgeViewerTabId
       };
     });
   }, [

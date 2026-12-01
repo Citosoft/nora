@@ -7,7 +7,7 @@ import type { ForgeOverview, ForgeRequestOptions } from "@shared/appTypes";
 const overview: ForgeOverview = {
   repo: { provider: "github", host: "github.com", owner: "team", name: "repo", fullName: "team/repo", webUrl: "https://github.com/team/repo" },
   issues: [{ id: "42", number: 42, title: "Fix login", state: "open", author: "Dan", sourceBranch: null, targetBranch: null, sourceRepository: "team/repo", webUrl: "https://github.com/team/repo/issues/42", updatedAt: "2026-11-13T12:00:00Z" }],
-  pullRequests: [], workflowRuns: [], gitlabUserMergeRequests: [], gitlabUserMergeRequestsErrorMessage: null, errorMessage: null
+  pullRequests: [], workflowRuns: [], gitlabUserMergeRequests: [], gitlabUserMergeRequestsErrorMessage: null, errorMessage: null, reconnectProvider: null
 };
 
 test("issue suggestions read the requested workspace using the credential-bound forge client", async (context) => {

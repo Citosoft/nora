@@ -1,4 +1,5 @@
 import { defaultNativeProvider, defaultNativeModelId } from "@shared/conversations/modelDefaults";
+import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ProviderModel } from "@shared/types/provider/catalog.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
@@ -11,19 +12,75 @@ export function selectedNativeModel(catalog: ModelCatalogState, modelId: string 
   return catalog.status === "idle" || catalog.status === "loading" ? null : selectedCatalogModel(catalog, modelId);
 }
 
-/** A new thread's provider before one is chosen: the configured default while it is installed, otherwise the first provider. */
-export function inheritedNativeProvider(providers: readonly NativeProvider[], preferred: ThreadModelDefault | null): NativeProvider | null {
+/** A new thread's provider before one is chosen: the previous thread's provider while installed, otherwise the configured default, otherwise the first provider. */
+export function inheritedNativeProvider(
+  providers: readonly NativeProvider[],
+  preferred: ThreadModelDefault | null,
+  previous: ProviderBinding | null = null
+): NativeProvider | null {
+  if (previous) {
+    const matched = providers.find((entry) => entry.kind === previous.kind && entry.instanceId === previous.instanceId);
+    if (matched) return matched;
+  }
   return defaultNativeProvider(providers, preferred);
 }
 
-/** The configured default model while it belongs to this provider and is still offered; null inherits the catalog's first model. */
-export function inheritedModelId(catalog: ModelCatalogState, provider: NativeProvider | null, preferred: ThreadModelDefault | null): string | null {
-  if (!preferred || !provider || catalog.status !== "available" || nativeProviderKey(provider) !== nativeProviderKey(preferred)) return null;
+/** The previous thread's model or configured default while it belongs to this provider and is still offered; null inherits the catalog's first model. */
+export function inheritedModelId(
+  catalog: ModelCatalogState,
+  provider: NativeProvider | null,
+  preferred: ThreadModelDefault | null,
+  previous: ProviderBinding | null = null
+): string | null {
+  if (!provider || catalog.status !== "available") return null;
+  if (previous && nativeProviderKey(provider) === nativeProviderKey(previous)) {
+    const matched = defaultNativeModelId(catalog.catalog, previous);
+    if (matched) return matched;
+  }
+  if (!preferred || nativeProviderKey(provider) !== nativeProviderKey(preferred)) return null;
   return defaultNativeModelId(catalog.catalog, preferred);
 }
 
-export function inheritedSubagentModel(catalog: ModelCatalogState, provider: NativeProvider | null, preferred: ThreadModelDefault | null): string | null {
-  return catalog.status === "available" && catalog.catalog.capabilities.subagentModel ? inheritedModelId(catalog, provider, preferred) : null;
+/** The previous thread's permission policy while it belongs to this provider and is still offered; otherwise the catalog's first policy. */
+export function inheritedPolicyId(
+  catalog: ModelCatalogState,
+  provider: NativeProvider | null,
+  previous: ProviderBinding | null = null
+): string {
+  if (catalog.status !== "available") return "";
+  if (previous && provider && nativeProviderKey(provider) === nativeProviderKey(previous)) {
+    if (catalog.catalog.policies.some((entry) => entry.id === previous.permissionPolicy)) return previous.permissionPolicy;
+  }
+  return catalog.catalog.policies[0]?.id ?? "";
+}
+
+/** The previous thread's reasoning effort while this provider and model still offer it; otherwise the provider's default (null). */
+export function inheritedReasoning(
+  catalog: ModelCatalogState,
+  provider: NativeProvider | null,
+  model: ProviderModel | null,
+  previous: ProviderBinding | null = null
+): string | null {
+  if (catalog.status !== "available" || !catalog.catalog.capabilities.reasoning || !model) return null;
+  if (previous && provider && nativeProviderKey(provider) === nativeProviderKey(previous) && previous.reasoning !== null) {
+    return model.reasoningEfforts.includes(previous.reasoning) ? previous.reasoning : null;
+  }
+  return null;
+}
+
+export function inheritedSubagentModel(
+  catalog: ModelCatalogState,
+  provider: NativeProvider | null,
+  preferred: ThreadModelDefault | null,
+  previous: ProviderBinding | null = null
+): string | null {
+  if (catalog.status !== "available" || !catalog.catalog.capabilities.subagentModel || !provider) return null;
+  if (previous && nativeProviderKey(provider) === nativeProviderKey(previous)) {
+    return previous.subagentModel && catalog.catalog.models.some((entry) => entry.id === previous.subagentModel)
+      ? previous.subagentModel
+      : null;
+  }
+  return inheritedModelId(catalog, provider, preferred);
 }
 
 /** Waits while the catalog loads, then resolves exactly as the host-side importers do. */

@@ -12,7 +12,7 @@ export function AppMainView() {
     <AppMainChromeShell
       titleBar={titleBar}
       topBanners={topBanners}
-      mainScrollChildren={signedInWorkspaceView}
+      mainContent={signedInWorkspaceView}
     />
   );
 }

@@ -8,6 +8,7 @@ import { AcpAdapter } from "@main/providers/acp/adapter";
 import { EffectWorker } from "@main/execution/effectWorker";
 import { ProviderRegistry } from "@main/execution/providerRegistry";
 import type { ConversationEngine } from "@main/execution/engine";
+import type { AcpContinuationTiming } from "@main/types/execution/acp.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import { timelineItemSchema } from "@shared/conversations/contracts";
 import { fixture } from "./fixture";
@@ -17,12 +18,12 @@ const now = () => "2026-10-21T10:00:00.000Z";
 const binding: ProviderBinding = { kind: "opencode", instanceId: "local", model: "m2", reasoning: "high", permissionPolicy: "code" };
 const workspace = { environmentId: "local", projectId: "p", checkoutId: "c", path: "/tmp", branch: "main", access: "read" as const };
 
-function harness(t: TestContext, mode: string) {
+function harness(t: TestContext, mode: string, continuation?: AcpContinuationTiming) {
   const directory = mkdtempSync(join(tmpdir(), "nora-acp-"));
   const log = join(directory, "calls.log");
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const adapter = new AcpAdapter({ kind: "opencode", instanceId: "local", label: "OpenCode", executable: process.execPath, args: [agent],
-    environment: { NORA_ACP_FIXTURE_MODE: mode, NORA_ACP_FIXTURE_LOG: log }, now, setupTimeoutMs: 5000 });
+    environment: { NORA_ACP_FIXTURE_MODE: mode, NORA_ACP_FIXTURE_LOG: log }, now, setupTimeoutMs: 5000, ...(continuation ? { continuation } : {}) });
   const calls = (): string[] => { try { return readFileSync(log, "utf8").trim().split("\n").filter(Boolean); } catch { return []; } };
   return { adapter, calls };
 }
@@ -206,5 +207,65 @@ test("ACP does not silently run a read-only worker through an agent whose tools 
     assert.equal(f.snapshot().runs[0].failure?.code, "unsupported");
     assert.match(f.snapshot().runs[0].failure?.message ?? "", /cannot enforce read-only execution/);
     assert.equal(calls().includes("session/prompt"), false);
+  } finally { await registry.close(); }
+});
+
+test("ACP waits for backgrounded tools after an early end_turn and streams the continuation into the same turn", async (t) => {
+  const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
+  const { adapter, calls } = harness(t, "bg-early-end", { pollIntervalMs: 15, messageSettleMs: 30, thinkingSettleMs: 200, runningToolTimeoutMs: 1000 });
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const done = waitFor(f.engine, "completed");
+    await worker.runNext(["start"]); await done;
+    const snapshot = f.snapshot();
+    for (const item of snapshot.items) timelineItemSchema.parse(item);
+    const tools = snapshot.items.filter((item) => item.kind === "tool");
+    assert.equal(tools.length, 2);
+    assert.equal(tools[0].state, "completed");
+    assert.match(tools[0].output, /Command exited with code 0/);
+    assert.equal(tools[1].state, "completed");
+    assert.equal(tools[1].output, "lint clean");
+    const messages = snapshot.items.filter((item) => item.kind === "message" && item.role === "assistant");
+    assert.deepEqual(messages.map((item) => item.kind === "message" && item.text), ["Running tests...", "All tests passed."]);
+    assert.ok(messages.every((item) => item.kind === "message" && item.complete));
+    assert.ok(calls().includes("session/load"));
+  } finally { await registry.close(); }
+});
+
+test("ACP does not hold a turn open for an explicit daemon tool", async (t) => {
+  const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
+  const { adapter, calls } = harness(t, "bg-daemon", { pollIntervalMs: 15, messageSettleMs: 30 });
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const done = waitFor(f.engine, "completed");
+    await worker.runNext(["start"]); await done;
+    assert.equal(calls().includes("session/load"), false);
+    const messages = f.snapshot().items.filter((item) => item.kind === "message" && item.role === "assistant");
+    assert.deepEqual(messages.map((item) => item.kind === "message" && item.text), ["Dev server started."]);
+  } finally { await registry.close(); }
+});
+
+test("ACP interrupt cancels waiting on background continuation and sends session/cancel", async (t) => {
+  const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
+  const { adapter, calls } = harness(t, "bg-cancel", { pollIntervalMs: 25, runningToolTimeoutMs: 10_000 });
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const running = waitFor(f.engine, "running");
+    const turn = worker.runNext(["start"]);
+    await running;
+    // Wait briefly until the turn has entered session/load polling after end_turn.
+    const deadline = Date.now() + 2000;
+    while (!calls().includes("session/load") && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 15));
+    assert.ok(calls().includes("session/load"));
+    const interrupted = waitFor(f.engine, "interrupted");
+    f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId: "run" });
+    await worker.runNext(["interrupt"]); await turn; await interrupted;
+    assert.equal(f.snapshot().runs[0].state, "interrupted");
+    assert.ok(calls().includes("session/cancel"));
+    const tool = f.snapshot().items.find((item) => item.kind === "tool");
+    assert.equal(tool?.kind === "tool" && tool.state, "interrupted");
   } finally { await registry.close(); }
 });

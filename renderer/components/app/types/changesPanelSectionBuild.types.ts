@@ -12,6 +12,7 @@ AiSettings,
 AppState,
 ChangeEntry,
 ForgeAddCommentPayload,
+ForgeProvider,
 ForgeWorkItemDetail,
 ForgeWorkItemKind,
 ForgeWorkItemSummary,
@@ -25,6 +26,7 @@ export type ChangesPanelSectionBuildDeps = {
   addForgeWorkItemComment: (payload: ForgeAddCommentPayload) => Promise<void>;
   appSettingsAi: AiSettings;
   captureError: (error: unknown) => void;
+  connectForgeAccount: (provider: ForgeProvider) => Promise<void>;
   fileEditorActivePath: string | null;
   fileHandlers: ChangesPanelSectionFileHandlers;
   forgeBranchPullRequestStatus: ChangesPanelForgeSlice["branchPullRequestStatus"];

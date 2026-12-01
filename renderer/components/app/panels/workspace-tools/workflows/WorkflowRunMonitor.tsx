@@ -14,6 +14,7 @@ import { WorkflowSurface } from "./WorkflowSurface";
 import { GitPullRequest, LoaderCircle, Pause, Play, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LoopOutputEvent } from "@shared/appTypes";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function WorkflowRunMonitor({ run, onBack, onRunChanged, onCreateChangeRequest }: WorkflowRunMonitorProps) {
   const { store } = useNativeRuntimePorts();
@@ -80,7 +81,7 @@ export function WorkflowRunMonitor({ run, onBack, onRunChanged, onCreateChangeRe
       setLiveLog(next.outputLog);
       setLiveOutputEvents(next.outputEvents);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : `Unable to ${action} workflow.`);
+      setActionError(readIpcErrorMessage(error, `Unable to ${action} workflow.`));
     } finally {
       setPendingAction(null);
     }
@@ -93,7 +94,7 @@ export function WorkflowRunMonitor({ run, onBack, onRunChanged, onCreateChangeRe
     setIsOpeningChangeRequest(true);
     setActionError(null);
     void onCreateChangeRequest(run).then(onBack).catch((error: unknown) => {
-      setActionError(error instanceof Error ? error.message : "Unable to open the pull or merge request dialog.");
+      setActionError(readIpcErrorMessage(error, "Unable to open the pull or merge request dialog."));
     }).finally(() => setIsOpeningChangeRequest(false));
   }
 

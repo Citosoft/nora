@@ -10,6 +10,22 @@ export function isChat(conversation: Pick<Conversation, "direct" | "group">): bo
   return !!conversation.direct || !!conversation.group;
 }
 
+/** Whether an open thread document (draft or saved) is a bot chat (direct or group). */
+export function isBotChatDocument(
+  state: Pick<ThreadWorkspaceSnapshot, "summaries">,
+  document: Pick<ThreadDocument, "target" | "direct" | "group">
+): boolean {
+  if (document.direct || document.group) {
+    return true;
+  }
+  if (document.target.kind !== "thread") {
+    return false;
+  }
+  const { conversationId } = document.target;
+  const conversation = state.summaries.find((entry) => entry.conversation.id === conversationId)?.conversation;
+  return Boolean(conversation && isChat(conversation));
+}
+
 /** The create details for a direct-chat draft, or null for other drafts; it throws when the bot or the chat's home is gone. */
 export function directDraft(state: Pick<ThreadWorkspaceSnapshot, "boot">, document: ThreadDocument, openedFrom: NativeWorkspace): Pick<NativeDraftInput, "direct"> | null {
   if (!document.direct) return null;

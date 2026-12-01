@@ -8,6 +8,7 @@ import type { LucideIcon } from "lucide-react";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
 import { SidebarIconButton } from "@/components/app/sidebar/SidebarIconButton";
+import { navigationShortcutCommand } from "@/components/app/logic/workspace-navigation/shortcuts";
 import { SidebarWorkspaceTools } from "@/components/app/sidebar/SidebarWorkspaceTools";
 import { SidebarUserAvatar } from "@/components/app/sidebar/SidebarUserAvatar";
 import { ModelUsage } from "@/components/app/sidebar/model-usage/ModelUsage";
@@ -34,6 +35,7 @@ export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
     className={`workspace-shell-surface workspace-chrome-surface flex h-full min-h-0 shrink-0 flex-col items-center gap-1 border-border/70 py-3 ${edge === "left" ? "border-r" : "border-l"}`}>
     <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
       {MODES.map(({ mode: entry, label, icon }) => <SidebarIconButton key={entry} label={label} icon={icon}
+        commandId={navigationShortcutCommand({ kind: "sidebar-mode", mode: entry })}
         active={entry === mode && !navigation.route} badge={entry === "inbox" ? waiting : 0} onSelect={() => navigation.selectSidebarMode(entry)} />)}
       <SidebarWorkspaceTools edge={edge} />
     </div>

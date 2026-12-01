@@ -1,12 +1,17 @@
 import type { AgentDetectionInfo } from "./session.types";
 import type { TerminalPreset } from "./system.types";
 import type { WorkspaceSetupScript } from "./workspaceSetupScript.types";
+import type { TaskSource } from "./tasks/taskSource.types";
 
 export interface WorkspaceTaskSummary {
   path: string;
   title: string;
   updatedAt: string | null;
   completed: boolean;
+  /** External origin from the task file's frontmatter; null for tasks created in Nora. */
+  source: TaskSource | null;
+  /** Due date (`YYYY-MM-DD`) from the task file's frontmatter. */
+  dueDate: string | null;
 }
 
 export interface WorkspaceSpecSummary {

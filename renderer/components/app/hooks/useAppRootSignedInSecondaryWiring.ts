@@ -10,7 +10,6 @@ import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainStat
 import { useMemo } from "react";
 
 export const useAppRootSignedInSecondaryWiring = ({
-  uiStateDestroyAgentId,
   isRemoteMountedWorkspace,
   workspaceTasks,
   workspaceSpecs,
@@ -33,7 +32,6 @@ export const useAppRootSignedInSecondaryWiring = ({
     snapshot?.project?.baseBranch ||
     snapshot?.projectBranches[0] ||
     "";
-  const agentPendingDestroy = snapshot?.agents.find((agent) => agent.id === uiStateDestroyAgentId) ?? null;
   const fileChangeCounts = Object.fromEntries(
     (snapshot?.changes ?? []).map((change) => [
       change.path,
@@ -85,7 +83,6 @@ export const useAppRootSignedInSecondaryWiring = ({
   return {
     activeBranch,
     parentRepoBranch,
-    agentPendingDestroy,
     fileChangeCounts,
     canOpenProjectInIde,
     preferredIde,

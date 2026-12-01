@@ -25,11 +25,15 @@ export function WorkspaceWorkflowsTool({ workspace, agentCatalog, onCreateChange
   const [selection, setSelection] = useState<WorkflowSelection>({ kind: "overview" });
   const back = () => setSelection({ kind: "overview" });
   const { request, settleRequest } = useWorkflowLaunch();
-  // A request waits for saved workflows and runs to load, then opens run setup for a task or the monitor of a run.
+  // A request waits for saved workflows and runs to load, then opens the designer, run setup, or the monitor of a run.
   useEffect(() => {
     if (!request || request.projectId !== workspace.project.id || loops.isLoading) return;
-    if (request.kind === "monitor") setSelection({ kind: "monitor", runId: request.runId });
-    else {
+    if (request.kind === "design") {
+      const definition = request.definitionId ? loops.definitions.find((entry) => entry.id === request.definitionId) ?? null : null;
+      setSelection({ kind: "design", definition });
+    } else if (request.kind === "monitor") {
+      setSelection({ kind: "monitor", runId: request.runId });
+    } else {
       const definition = loops.definitions.find((entry) => entry.id === request.definitionId);
       if (definition) setSelection({ kind: "run", definition, task: request.task });
     }

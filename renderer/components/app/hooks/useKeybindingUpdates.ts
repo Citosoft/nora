@@ -1,8 +1,7 @@
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { updateKeybinding } from "@/components/app/logic/keybindings/keybindingsStore";
 import type { KeybindingUpdateRequest } from "@shared/types/keybindings/keybindings.types";
 import { useCallback, useState } from "react";
-
-const IPC_ERROR_PREFIX = /^Error invoking remote method '[^']+':\s*(Error:\s*)?/;
 
 /** Saves keybinding edits from settings, tracking one in-flight save and the last failure. */
 export function useKeybindingUpdates(): {
@@ -18,7 +17,7 @@ export function useKeybindingUpdates(): {
     setError(null);
     void updateKeybinding(request)
       .catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message.replace(IPC_ERROR_PREFIX, "") : "Could not save the shortcut.");
+        setError(readIpcErrorMessage(cause, "Could not save the shortcut."));
       })
       .finally(() => setSaving(false));
   }, []);

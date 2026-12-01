@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inheritedModelId, inheritedSubagentModel, inheritedNativeProvider, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
+import { inheritedModelId, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, inheritedNativeProvider, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
 import type { ModelBindingInput } from "@/components/app/types/modelPicker.types";
 import { codexProvider, claudeProvider, pickerCatalog } from "./modelPickerFixtures";
 
@@ -76,4 +76,25 @@ test("new choices carry the catalog's connection while existing thread bindings 
   const saved = { ...fresh.binding, connection: "subscription" as const };
   const locked = resolveModelBinding({ ...input, catalog, locked: saved });
   assert.equal(locked.status === "ready" ? locked.binding.connection : null, "subscription");
+});
+
+test("new threads inherit the previous workspace thread's provider, model, permissions and reasoning with graceful fallback", () => {
+  const preferred = { kind: "codex" as const, instanceId: "account", model: "second" };
+  const previous = { kind: "claude" as const, instanceId: "account", model: "first", permissionPolicy: "write", reasoning: "high", subagentModel: "second" };
+  assert.equal(inheritedNativeProvider([codexProvider, claudeProvider], preferred, previous), claudeProvider);
+  assert.equal(inheritedNativeProvider([codexProvider], preferred, previous), codexProvider, "falls back to default when previous provider is uninstalled");
+
+  const claudeCatalog = pickerCatalog(claudeProvider);
+  claudeCatalog.catalog.capabilities.subagentModel = true;
+  assert.equal(inheritedModelId(claudeCatalog, claudeProvider, preferred, previous), "first");
+  assert.equal(inheritedPolicyId(claudeCatalog, claudeProvider, previous), "write");
+  assert.equal(inheritedReasoning(claudeCatalog, claudeProvider, selectedNativeModel(claudeCatalog, "first"), previous), "high");
+  assert.equal(inheritedSubagentModel(claudeCatalog, claudeProvider, preferred, previous), "second");
+
+  const stale = { ...previous, model: "removed", permissionPolicy: "removed", reasoning: "ultra", subagentModel: "removed" };
+  assert.equal(inheritedModelId(claudeCatalog, claudeProvider, preferred, stale), null, "removed model falls back to default");
+  assert.equal(inheritedPolicyId(claudeCatalog, claudeProvider, stale), "read", "removed policy falls back to first policy");
+  assert.equal(inheritedReasoning(claudeCatalog, claudeProvider, selectedNativeModel(claudeCatalog, "first"), stale), null, "unsupported reasoning falls back to default");
+  assert.equal(inheritedReasoning(claudeCatalog, claudeProvider, selectedNativeModel(claudeCatalog, "second"), previous), null, "reasoning unsupported by model falls back to null");
+  assert.equal(inheritedSubagentModel(claudeCatalog, claudeProvider, preferred, stale), null);
 });

@@ -18,6 +18,7 @@ export type AppShellLayoutSlice = {
   isLocalTerminalDockCollapsed: boolean;
   isCreatingLocalTerminal: boolean;
   localTerminalDockFocusVersion: number;
+  ensureLocalTerminalOpen: () => Promise<void>;
   setLocalTerminalDockHeight: Dispatch<SetStateAction<number>>;
   setIsLocalTerminalDockCollapsed: Dispatch<SetStateAction<boolean>>;
   workspaceLoading: WorkspaceLoadingState | null;

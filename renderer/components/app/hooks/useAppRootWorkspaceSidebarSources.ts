@@ -8,7 +8,6 @@ import { useMemo } from "react";
 export function useAppRootWorkspaceSidebarSources({
   agentsNeedingAttention,
   collapsedWorkspaceIds,
-  focusWorkspaceAiChatTab,
   focusWorkspaceWithRecovery,
   focusedAgent,
   focusedTerminal,
@@ -26,7 +25,6 @@ export function useAppRootWorkspaceSidebarSources({
   isTaskBoardOpen,
   isWorkspaceSidebarCollapsed,
   launchTerminalInWorkspace,
-  openAiChatFromSidebar,
   openSettingsPage,
   openAddWorkspaceModal,
   removingWorkspaceRoots,
@@ -58,7 +56,6 @@ export function useAppRootWorkspaceSidebarSources({
     return {
       agentsNeedingAttention,
       collapsedWorkspaceIds,
-      focusWorkspaceAiChatTab,
       focusWorkspaceWithRecovery,
       focusedAgent,
       focusedTerminal,
@@ -76,7 +73,6 @@ export function useAppRootWorkspaceSidebarSources({
       isTaskBoardOpen,
       isWorkspaceSidebarCollapsed,
       launchTerminalInWorkspace,
-      openAiChatFromSidebar,
       openSettingsPage,
       openAddWorkspaceModal,
       removingWorkspaceRoots,
@@ -102,13 +98,10 @@ export function useAppRootWorkspaceSidebarSources({
         openCreateTerminalDialog: uiCommands.openCreateTerminalDialog,
         openResetWorkspacesDialog: uiCommands.openResetWorkspacesDialog,
         openWorkspaceTerminalPresetsDialog: uiCommands.openWorkspaceTerminalPresetsDialog,
-        setDestroyAgentId: uiCommands.setDestroyAgentId,
         setInstallCommandDraft: uiCommands.setInstallCommandDraft
       },
       workspaceNotes,
       workspaceSidebarUiState: {
-        aiChatTabs: uiState.aiChatTabs,
-        focusedAiChatTabId: uiState.focusedAiChatTabId,
         focusedBrowserTabId: uiState.focusedBrowserTabId,
         focusedForgeViewerTabId: uiState.focusedForgeViewerTabId,
         installCommandDrafts: uiState.installCommandDrafts
@@ -119,7 +112,6 @@ export function useAppRootWorkspaceSidebarSources({
   }, [
     agentsNeedingAttention,
     collapsedWorkspaceIds,
-    focusWorkspaceAiChatTab,
     focusWorkspaceWithRecovery,
     focusedAgent,
     focusedTerminal,
@@ -137,7 +129,6 @@ export function useAppRootWorkspaceSidebarSources({
     isTaskBoardOpen,
     isWorkspaceSidebarCollapsed,
     launchTerminalInWorkspace,
-    openAiChatFromSidebar,
     openSettingsPage,
     openAddWorkspaceModal,
     removingWorkspaceRoots,
@@ -156,8 +147,6 @@ export function useAppRootWorkspaceSidebarSources({
     terminalQuickLaunchDefaults,
     preferredAgentToolId,
     uiCommands,
-    uiState.aiChatTabs,
-    uiState.focusedAiChatTabId,
     uiState.focusedBrowserTabId,
     uiState.focusedForgeViewerTabId,
     uiState.installCommandDrafts,

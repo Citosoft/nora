@@ -32,7 +32,6 @@ export type WorkspaceSidebarBuildDeps = Pick<
 > & {
   agentsNeedingAttention: WorkspaceSidebarProps["agentsNeedingAttention"];
   collapsedWorkspaceIds: WorkspaceSidebarProps["collapsedWorkspaceIds"];
-  focusWorkspaceAiChatTab: (projectId: string, tabId: string) => void;
   focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;
   focusedAgent: WorkspaceSidebarProps["focusedAgent"];
   focusedTerminal: WorkspaceSidebarProps["focusedTerminal"];
@@ -48,7 +47,6 @@ export type WorkspaceSidebarBuildDeps = Pick<
   launchTerminalInWorkspace: (projectId: string, payload: CreateTerminalPayload) => Promise<void>;
   setIsCreatePullRequestDialogOpen: Dispatch<SetStateAction<boolean>>;
   openAddWorkspaceModal: () => Promise<AppState | null>;
-  openAiChatFromSidebar: (projectId: string) => void;
   openSettingsPage: (group?: SettingsGroup) => void;
   removingWorkspaceRoots: WorkspaceSidebarProps["removingWorkspaceRoots"];
   resolveInstallCommand: (toolId: string, installTemplate: string) => string;
@@ -74,11 +72,10 @@ export type WorkspaceSidebarBuildDeps = Pick<
     | "openCreateTerminalDialog"
     | "openResetWorkspacesDialog"
     | "openWorkspaceTerminalPresetsDialog"
-    | "setDestroyAgentId"
     | "setInstallCommandDraft"
   >;
   workspaceNotes: WorkspaceSidebarProps["workspaceNotes"];
-  workspaceSidebarUiState: Pick<UiState, "aiChatTabs" | "focusedAiChatTabId" | "focusedBrowserTabId" | "focusedForgeViewerTabId" | "installCommandDrafts">;
+  workspaceSidebarUiState: Pick<UiState, "focusedBrowserTabId" | "focusedForgeViewerTabId" | "installCommandDrafts">;
   workspaceSpecs: WorkspaceSidebarProps["workspaceSpecs"];
   workspaceTasks: WorkspaceSidebarProps["workspaceTasks"];
 };

@@ -1,11 +1,8 @@
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import type { LocalVoiceSetupControl } from "@/components/app/types/localVoiceSetup.types";
 import type { LocalVoiceModelId, LocalVoiceSetupStatus } from "@shared/appTypes";
 import { useCallback, useEffect, useState } from "react";
-
-function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : fallback;
-}
 
 /** Install state for one local voice model and its engine runtime. */
 export function useLocalVoiceSetup(modelId: LocalVoiceModelId): LocalVoiceSetupControl {
@@ -21,7 +18,7 @@ export function useLocalVoiceSetup(modelId: LocalVoiceModelId): LocalVoiceSetupC
       const next = await noraSystemClient.getLocalVoiceSetupStatus(modelId);
       if (isCurrent()) setStatus(next);
     } catch (failure) {
-      if (isCurrent()) { setStatus(null); setError(errorMessage(failure, "Unable to check the local model.")); }
+      if (isCurrent()) { setStatus(null); setError(readIpcErrorMessage(failure, "Unable to check the local model.")); }
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -38,7 +35,7 @@ export function useLocalVoiceSetup(modelId: LocalVoiceModelId): LocalVoiceSetupC
     setInstalling(true);
     setError(null);
     void noraSystemClient.installLocalVoiceModel(modelId).then(setStatus, (failure: unknown) => {
-      setError(errorMessage(failure, "Unable to install the local model."));
+      setError(readIpcErrorMessage(failure, "Unable to install the local model."));
     }).finally(() => setInstalling(false));
   }, [modelId]);
 

@@ -3,6 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import type { ChatResetDialogProps } from "@/components/app/types/chatPanels.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Confirms resetting a direct chat, which settles it and starts a fresh one; a refusal (for example queued messages) is shown here. */
 export function ChatResetDialog({ open, name, onCancel, onConfirm }: ChatResetDialogProps) {
@@ -11,7 +12,7 @@ export function ChatResetDialog({ open, name, onCancel, onConfirm }: ChatResetDi
   useEffect(() => { if (open) { setResetting(false); setError(null); } }, [open]);
   const confirm = (): void => {
     setResetting(true); setError(null);
-    void onConfirm().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "This chat could not be reset."))
+    void onConfirm().catch((cause: unknown) => setError(readIpcErrorMessage(cause, "This chat could not be reset.")))
       .finally(() => setResetting(false));
   };
   return <Dialog open={open} onOpenChange={(next) => { if (!next && !resetting) onCancel(); }}>

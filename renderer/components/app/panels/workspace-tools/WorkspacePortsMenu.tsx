@@ -15,7 +15,7 @@ export function WorkspacePortsMenu({ projectId, terminalId }: WorkspacePortsMenu
   const [open, setOpen] = useState(false);
   const ports = model?.ports.filter((port) => port.projectId === projectId && (!terminalId || port.terminalId === terminalId)) ?? [];
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><Button variant="ghost" size="sm" className="h-8 gap-1.5 text-xs" aria-label="Workspace development servers">
+    <PopoverTrigger asChild><Button variant="ghost" size="sm" className="app-no-drag h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground" aria-label="Workspace development servers">
       <MonitorPlay className="size-3.5" aria-hidden="true" />Servers{ports.length > 0 && <span className="text-muted-foreground">{ports.length}</span>}
     </Button></PopoverTrigger>
     <PopoverContent align="end" className="w-80 space-y-2 p-3" aria-label="Workspace development servers">

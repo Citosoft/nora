@@ -25,7 +25,6 @@ import { useForgeActionHandlers } from "@/components/app/hooks/useForgeActionHan
 import { useForgeIntegration } from "@/components/app/hooks/useForgeIntegration";
 import { useKeyboardShortcuts } from "@/components/app/hooks/useKeyboardShortcuts";
 import { useVercelIntegration } from "@/components/app/hooks/useVercelIntegration";
-import { useWorkspaceSessionFocusCommands } from "@/components/app/hooks/useWorkspaceSessionFocusCommands";
 import { getWorkspacePresenceSignature } from "@/components/app/logic/appPresenceSignatures";
 import { buildAppRootSignedInProviderSlicesWiringInput } from "@/components/app/logic/buildAppRootSignedInProviderSlicesWiringInput";
 import { buildKeyboardShortcutActions } from "@/components/app/logic/buildKeyboardShortcutActions";
@@ -56,7 +55,6 @@ export function SignedInAppRoot(props: SignedInAppRootProps): ReactElement | nul
       updateSnapshotState={props.snapshotCommands.updateSnapshotState}
       focusWorkspaceWithRecovery={props.workspaceLoading.focusWorkspaceWithRecovery}
       captureError={props.captureError}
-      openAiChat={props.centerTabs.openAiChat}
       uiCommands={props.uiCommands}
       normalizeSnapshot={props.normalizeSnapshot}
       setDefaultTerminalShellId={props.setDefaultTerminalShellId}
@@ -114,11 +112,11 @@ function SignedInAppRootContent({
     isCreatingLocalTerminal,
     localTerminalState,
     localTerminalDockFocusVersion,
+    ensureLocalTerminalOpen,
     focusLocalTerminalDock,
     setLocalTerminalState,
     setIsCenterDiffExpanded,
     setIsCenterFullDiffExpanded,
-    isCenterDiffExpanded,
     isCenterFullDiffExpanded
   } = useAppRootShellState();
   const dialogs = useAppRootDialogs();
@@ -142,37 +140,18 @@ function SignedInAppRootContent({
   const useMacTitleBarChrome =
     props.bootstrap.windowUiState.platform === "darwin" ||
     (canPreviewMacTitleBarChrome && props.preferences.forceMacTitleBarPreview);
-  const sessionFocusCommands = useWorkspaceSessionFocusCommands({
-    setUiState,
-    normalizeSnapshot: props.normalizeSnapshot
-  });
   const keyboardShortcutActions = useMemo(
     () =>
       buildKeyboardShortcutActions({
-        activeWorkspaceContentTab,
         appSettingsTerminalQuickLaunchDefaults: props.preferences.appSettings.terminalQuickLaunchDefaults,
-        closeAiChatTab: props.centerTabs.closeAiChatTab,
-        closeBrowserTab: props.browserTabs.closeBrowserTab,
-        closeForgeViewerTab: props.centerTabs.closeForgeViewerTab,
         createTerminalWithStatus: sessionActions.createTerminalWithStatus,
         defaultTerminalShellId: props.defaultTerminalShellId,
-        deleteWorkspaceSplitViewById: layout.workspaceSessionViews.deleteViewById,
-        fileEditorState: sessionActions.fileEditorState,
         focusLocalTerminalDock,
         handleOpenWorkspaceBrowser: props.centerTabs.handleOpenWorkspaceBrowser,
-        isCenterDiffExpanded,
-        isCenterFullDiffExpanded,
         openSettingsPage: props.navigation.openSettingsPage,
         openStartupDependenciesDialog: dialogs.openStartupDependenciesDialog,
-        sessionFocusCommands,
-        sessionSurfaceSplitViews: layout.activeSplitViewCollection.views,
         safely: props.safely,
-        selectedChange: layout.selectedChange,
         setActiveView,
-        setActiveWorkspaceContentTab,
-        setFileEditorState: sessionActions.setFileEditorState,
-        setIsCenterDiffExpanded,
-        setIsCenterFullDiffExpanded,
         setIsChangesSidebarCollapsed,
         setIsLocalTerminalDockCollapsed,
         setIsWorkspaceSidebarCollapsed,
@@ -183,44 +162,19 @@ function SignedInAppRootContent({
           openNewThread: props.uiCommands.openNewThread,
           openCreateTerminalDialog: props.uiCommands.openCreateTerminalDialog,
           openKeyboardShortcutsDialog: props.uiCommands.openKeyboardShortcutsDialog,
-          openWorkspaceSwitcherDialog: props.uiCommands.openWorkspaceSwitcherDialog,
-          setDestroyAgentId: props.uiCommands.setDestroyAgentId
-        },
-        uiState: {
-          aiChatTabs: uiState.aiChatTabs,
-          browserTabs: uiState.browserTabs,
-          focusedAiChatTabId: uiState.focusedAiChatTabId,
-          focusedBrowserTabId: uiState.focusedBrowserTabId,
-          focusedForgeViewerTabId: uiState.focusedForgeViewerTabId,
-          forgeViewerTabs: uiState.forgeViewerTabs
-        },
-        workspaceSessionActiveViewId: layout.workspaceSessionViews.activeViewId
+          openWorkspaceSwitcherDialog: props.uiCommands.openWorkspaceSwitcherDialog
+        }
       }),
     [
-      activeWorkspaceContentTab,
       props.preferences.appSettings.terminalQuickLaunchDefaults,
-      props.centerTabs.closeAiChatTab,
-      props.browserTabs.closeBrowserTab,
-      props.centerTabs.closeForgeViewerTab,
       sessionActions.createTerminalWithStatus,
       props.defaultTerminalShellId,
-      layout.workspaceSessionViews.deleteViewById,
-      sessionActions.fileEditorState,
       focusLocalTerminalDock,
       props.centerTabs.handleOpenWorkspaceBrowser,
-      isCenterDiffExpanded,
-      isCenterFullDiffExpanded,
       props.navigation.openSettingsPage,
       dialogs.openStartupDependenciesDialog,
-      sessionFocusCommands,
-      layout.activeSplitViewCollection.views,
       props.safely,
-      layout.selectedChange,
       setActiveView,
-      setActiveWorkspaceContentTab,
-      sessionActions.setFileEditorState,
-      setIsCenterDiffExpanded,
-      setIsCenterFullDiffExpanded,
       setIsChangesSidebarCollapsed,
       setIsLocalTerminalDockCollapsed,
       setIsWorkspaceSidebarCollapsed,
@@ -230,15 +184,7 @@ function SignedInAppRootContent({
       props.uiCommands.openCreateTerminalDialog,
       props.uiCommands.openKeyboardShortcutsDialog,
       props.uiCommands.openWorkspaceSwitcherDialog,
-      props.uiCommands.setDestroyAgentId,
-      snapshot,
-      uiState.aiChatTabs,
-      uiState.browserTabs,
-      uiState.focusedAiChatTabId,
-      uiState.focusedBrowserTabId,
-      uiState.focusedForgeViewerTabId,
-      uiState.forgeViewerTabs,
-      layout.workspaceSessionViews.activeViewId
+      snapshot
     ]
   );
 
@@ -566,7 +512,6 @@ function SignedInAppRootContent({
     searchToolSkills: (toolId: string, query: string) => noraToolingClient.searchToolSkills(toolId, query)
   });
   const modalExtrasSources = useAppRootModalExtrasSources({
-    agentPendingDestroy: derived.agentPendingDestroy,
     setForgeOAuthDevicePrompt: props.autoUpdate.setForgeOAuthDevicePrompt,
     setIsBrowserCookieImportPromptOpen: dialogs.setIsBrowserCookieImportPromptOpen,
     setSelectedChromeCookieProfileId: dialogs.setSelectedChromeCookieProfileId,
@@ -617,7 +562,6 @@ function SignedInAppRootContent({
   const workspaceSidebarSources = useAppRootWorkspaceSidebarSources({
     agentsNeedingAttention,
     collapsedWorkspaceIds,
-    focusWorkspaceAiChatTab: mainSurface.focusWorkspaceAiChatTab,
     focusWorkspaceWithRecovery: props.workspaceLoading.focusWorkspaceWithRecovery,
     focusedAgent: layout.focusedAgent,
     focusedTerminal: layout.focusedTerminal,
@@ -635,7 +579,6 @@ function SignedInAppRootContent({
     isTaskBoardOpen: content.isTaskBoardOpen,
     isWorkspaceSidebarCollapsed,
     launchTerminalInWorkspace: sessionActions.launchTerminalInWorkspace,
-    openAiChatFromSidebar: layout.openAiChatFromSidebar,
     openSettingsPage: props.navigation.openSettingsPage,
     openAddWorkspaceModal: props.workspaceLifecycle.openAddWorkspaceModal,
     removingWorkspaceRoots,
@@ -747,7 +690,6 @@ function SignedInAppRootContent({
           activeWorkspaceContentTab,
           fileEditorState: sessionActions.fileEditorState,
           focusedAgent: layout.focusedAgent,
-          focusedAiChatTab: layout.focusedAiChatTab,
           focusedBrowserTab: layout.focusedBrowserTab,
           focusedForgeViewerTab: layout.focusedForgeViewerTab,
           focusedTerminal: layout.focusedTerminal,
@@ -766,27 +708,14 @@ function SignedInAppRootContent({
           terminalThemeId: props.preferences.terminalThemeId
         },
         centerTabsSliceInput: {
-          closeAiChatTab: props.centerTabs.closeAiChatTab,
           closeBrowserTab: props.browserTabs.closeBrowserTab,
           closeForgeViewerTab: props.centerTabs.closeForgeViewerTab,
-          focusAiChatTab: props.centerTabs.focusAiChatTab,
           focusBrowserTab: props.browserTabs.focusBrowserTab,
           focusForgeViewerTab: props.centerTabs.focusForgeViewerTab,
           handleOpenWorkspaceBrowser: props.centerTabs.handleOpenWorkspaceBrowser,
-          openAiChat: props.centerTabs.openAiChat,
           openForgeViewer: props.centerTabs.openForgeViewer,
-          updateAiChatTabMessages: props.centerTabs.updateAiChatTabMessages,
-          updateAiChatTabReasoningMode: props.centerTabs.updateAiChatTabReasoningMode,
-          updateAiChatTabTitle: props.centerTabs.updateAiChatTabTitle,
           updateBrowserTab: props.browserTabs.updateBrowserTab,
           saveFileEditor: sessionActions.saveFileEditor
-        },
-        aiModelsSliceInput: {
-          aiModelOptions: props.aiModels.aiModelOptions,
-          aiModelLoading: props.aiModels.aiModelLoading,
-          handleSelectAiChatProviderModel: props.aiModels.handleSelectAiChatProviderModel,
-          aiModelError: props.aiModels.aiModelError,
-          refreshAiModels: props.aiModels.refreshAiModels
         },
         modalExtras: modalExtrasSources,
         workspaceSidebarRest: workspaceSidebarSources,
@@ -819,6 +748,7 @@ function SignedInAppRootContent({
         isLocalTerminalDockCollapsed,
         isCreatingLocalTerminal,
         localTerminalDockFocusVersion,
+        ensureLocalTerminalOpen,
         setLocalTerminalDockHeight,
         setIsLocalTerminalDockCollapsed,
         workspaceLoading: props.workspaceLoading.workspaceLoading,
@@ -873,7 +803,6 @@ function SignedInAppRootContent({
     activeWorkspaceContentTab,
     sessionActions.fileEditorState,
     layout.focusedAgent,
-    layout.focusedAiChatTab,
     layout.focusedBrowserTab,
     layout.focusedForgeViewerTab,
     layout.focusedTerminal,
@@ -888,25 +817,14 @@ function SignedInAppRootContent({
     layout.shouldShowProjectSelectorScreen,
     props.preferences.terminalFontId,
     props.preferences.terminalThemeId,
-    props.centerTabs.closeAiChatTab,
     props.browserTabs.closeBrowserTab,
     props.centerTabs.closeForgeViewerTab,
-    props.centerTabs.focusAiChatTab,
     props.browserTabs.focusBrowserTab,
     props.centerTabs.focusForgeViewerTab,
     props.centerTabs.handleOpenWorkspaceBrowser,
-    props.centerTabs.openAiChat,
     props.centerTabs.openForgeViewer,
-    props.centerTabs.updateAiChatTabMessages,
-    props.centerTabs.updateAiChatTabReasoningMode,
-    props.centerTabs.updateAiChatTabTitle,
     props.browserTabs.updateBrowserTab,
     sessionActions.saveFileEditor,
-    props.aiModels.aiModelOptions,
-    props.aiModels.aiModelLoading,
-    props.aiModels.handleSelectAiChatProviderModel,
-    props.aiModels.aiModelError,
-    props.aiModels.refreshAiModels,
     modalExtrasSources,
     fileMutations.handleCreateWorkspaceFile,
     fileMutations.handleCreateWorkspaceDirectory,
@@ -926,6 +844,7 @@ function SignedInAppRootContent({
     isLocalTerminalDockCollapsed,
     isCreatingLocalTerminal,
     localTerminalDockFocusVersion,
+    ensureLocalTerminalOpen,
     setLocalTerminalDockHeight,
     setIsLocalTerminalDockCollapsed,
     props.workspaceLoading.workspaceLoading,

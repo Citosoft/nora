@@ -1,9 +1,7 @@
 import type { WorkflowRunTask } from "@/components/app/types/workflowLaunch.types";
 import type { ActiveTaskThreads } from "@/components/app/types/taskThreads.types";
+import type { TaskImportLaunchPayload, WorkspaceTaskSyncState } from "@/components/app/types/tasks/importDialog.types";
 import type {
-AiChatMessage,
-AiChatReasoningLevel,
-AiChatTabState,
 BrowserTabState,
 CreateTerminalDialogDefaults,
 FileEditorState,
@@ -28,15 +26,11 @@ ForgeReviewCommentSelection
 import type { ThreadLaunchInput } from "@/components/app/types/thread-workspace/runtime.types";
 import type {
 OpenWorkspaceFileEditorOptions,
-TaskCenterTaskReference,
-WorkspaceSessionTab
+TaskCenterTaskReference
 } from "@/components/app/types/workflow.types";
 import type {
 AgentCatalogEntry,
 AgentSession,
-AiModelCatalogEntry,
-AiProvider,
-AiSettings,
 AppSettings,
 AppState,
 ChangeEntry,
@@ -44,6 +38,7 @@ CheckoutWorkspaceBranchPayload,
 CreateTerminalPayload,
 ForgeAddCommentPayload,
 ForgeOverview,
+ForgeProvider,
 ForgeWorkflowRunSummary,
 ForgeWorkItemAction,
 ForgeWorkItemDetail,
@@ -155,6 +150,7 @@ export type ForgePanelProps = {
   commentLoading: boolean;
   tools: AgentCatalogEntry[];
   onRefresh: () => void;
+  onReconnect: (provider: ForgeProvider) => void;
   onOpenUrl: (url: string) => void;
   onOpenInViewer?: (() => void) | null;
   onOpenItem: (kind: ForgeWorkItemKind, item: ForgeWorkItemSummary) => void;
@@ -169,6 +165,18 @@ export type ForgePanelProps = {
     selections: ForgeReviewCommentSelection[],
     targetMode: ForgeReviewAgentTargetMode
   ) => Promise<void>;
+};
+
+export type ForgeOverviewErrorProps = {
+  message: string;
+  reconnectProvider: ForgeProvider | null;
+  isLoading: boolean;
+  /** `sidebar` is the compact right-sidebar notice; `page` is the full-width workspace tool notice. */
+  layout: "sidebar" | "page";
+  onRetry: () => void;
+  onReconnect: (provider: ForgeProvider) => void;
+  /** Offered instead of Reconnect when the failing provider is unknown. */
+  onOpenIntegrations?: () => void;
 };
 
 export type ForgeDetailPanelProps = Pick<
@@ -191,6 +199,7 @@ export type ForgeDetailPanelProps = Pick<
 > & {
   repoFullName?: string | null;
   repoProvider?: "github" | "gitlab";
+  expectedKind?: ForgeWorkItemKind;
 };
 
 export type LocalTerminalDockProps = {
@@ -202,6 +211,7 @@ export type LocalTerminalDockProps = {
   isCollapsed: boolean;
   isCreating: boolean;
   focusVersion: number;
+  onEnsureOpen: () => void;
   onHeightChange: (height: number) => void;
   onToggleCollapsed: () => void;
 };
@@ -265,12 +275,14 @@ export type TaskBoardWorkspaceEntry = {
   tasksErrorMessage: string | null;
   isBoardLoading: boolean;
   boardErrorMessage: string | null;
+  isGitWorkspace?: boolean;
 };
 
 export type TaskBoardPanelProps = {
   workspaces: TaskBoardWorkspaceEntry[];
   activeWorkspaceId: string | null;
   viewMode: TaskBoardViewMode;
+  openTaskTabs: readonly { path: string; title: string }[];
   selectedTaskKeys: string[];
   isStartingThreads: boolean;
   onViewModeChange: (nextMode: TaskBoardViewMode) => void;
@@ -282,7 +294,14 @@ export type TaskBoardPanelProps = {
   /** Opens the Workflows tool on run setup for this workflow with the task as its goal. */
   onRunTaskWorkflow: (projectId: string, definitionId: string, task: WorkflowRunTask) => void;
   onOpenWorkflows: (projectId: string) => void;
+  onOpenDocuments: (projectId: string) => void;
+  onOpenIssues: (projectId: string) => void;
+  onOpenConnectorSettings: () => void;
+  onLaunchTaskImport: (payload: TaskImportLaunchPayload) => Promise<void>;
+  availableConnectorCount: number;
+  taskSyncs: WorkspaceTaskSyncState;
   onOpenTask: (projectId: string, taskPath: string) => void;
+  onFocusTaskTab: (taskPath: string) => void;
   activeTaskThreads: ActiveTaskThreads;
   onOpenTaskThread: (conversationId: string) => void;
   onCreateTask: (projectId: string) => void;
@@ -294,6 +313,7 @@ export type TaskBoardPanelProps = {
   onRenameSection: (projectId: string, sectionId: string, title: string) => Promise<void>;
   onDeleteSection: (projectId: string, sectionId: string) => Promise<void>;
   generateTasksRequest: { projectId: string; specPath: string; nonce: number } | null;
+  showCloseButton?: boolean;
   onClose: () => void;
 };
 
@@ -317,7 +337,6 @@ export type TaskPanelProps = {
   isLoading: boolean;
   isSaving: boolean;
   errorMessage: string | null;
-  resolvedTheme: ResolvedTheme;
   onChange: (value: string) => void;
   onSave: () => void;
   onRevert: () => void;
@@ -374,14 +393,6 @@ export type WorkspaceSessionPanelProps = {
   terminal: TerminalSession | null;
   browserTab: BrowserTabState | null;
   browserTabs: BrowserTabState[];
-  aiChatTab: AiChatTabState | null;
-  aiChatTabs: AiChatTabState[];
-  aiSettings: AiSettings;
-  aiModelOptions: Record<AiProvider, AiModelCatalogEntry[]>;
-  aiModelLoading: Record<AiProvider, boolean>;
-  onSelectAiChatProviderModel: (provider: AiProvider, model: string) => void;
-  onOpenAiSettings: () => void;
-  onUpdateAiChatTabTitle: (tabId: string, title: string) => void;
   forgeViewerTab: ForgeViewerTabState | null;
   forgeViewerTabs: ForgeViewerTabState[];
   fileEditorState: FileEditorState | null;
@@ -430,11 +441,6 @@ export type WorkspaceSessionPanelProps = {
   onFocusBrowserTab: (tabId: string) => void;
   onCloseBrowserTab: (tabId: string) => void;
   onUpdateBrowserTab: (tabId: string, updater: (current: BrowserTabState) => BrowserTabState) => void;
-  onOpenAiChat: (projectId: string) => void;
-  onFocusAiChatTab: (tabId: string) => void;
-  onCloseAiChatTab: (tabId: string) => void;
-  onUpdateAiChatTabMessages: (tabId: string, updater: (current: AiChatMessage[]) => AiChatMessage[]) => void;
-  onUpdateAiChatTabReasoningMode: (tabId: string, mode: AiChatReasoningLevel) => void;
   onFocusForgeViewerTab: (tabId: string) => void;
   onCloseForgeViewerTab: (tabId: string) => void;
   onOpenFileEditor: (path: string, options?: OpenWorkspaceFileEditorOptions) => Promise<void>;
@@ -453,7 +459,6 @@ export type WorkspaceSessionPanelProps = {
   onRestartTerminal: (sessionId: string) => Promise<AppState | null>;
   onClearTerminal: (sessionId: string) => Promise<AppState | null>;
   onCheckoutSessionBranch: (payload: CheckoutWorkspaceBranchPayload) => Promise<AppState | null>;
-  onDestroyRequest: (agentId: string) => void;
   onDestroyAgent: (agentId: string) => Promise<AppState | null>;
   onDestroyTerminal: (sessionId: string) => Promise<AppState | null>;
   onDeleteViewById: (viewId: string) => Promise<boolean>;
@@ -482,19 +487,6 @@ export type WorkspaceSessionPanelProps = {
   onMoveTileToPosition: (tileId: string, column: number, row: number) => void;
   onSwapTiles: (sourceTileId: string, targetTileId: string) => void;
   onRemoveTile: (tileId: string) => void;
-};
-
-export type WorkspaceSessionTabsProps = {
-  tabs: WorkspaceSessionTab[];
-  activeTabId: string | null;
-  tools: AgentCatalogEntry[];
-  onSelect: (tab: WorkspaceSessionTab) => void;
-  onClose: (tab: WorkspaceSessionTab) => void;
-  onCloseMany: (tabs: WorkspaceSessionTab[]) => void;
-  onCreateThread: () => void;
-  onCreateTerminalFromDefaults: () => void;
-  onCreateTerminal: () => void;
-  onCreateBrowser: () => void;
 };
 
 export type WorkspaceSessionToolbarProps = {

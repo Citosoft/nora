@@ -23,7 +23,7 @@ import { getBranchCheckoutBlockedReason, getCheckoutableBranches } from "@/compo
 import { FileTreePanel } from "@/components/app/panels/FileTreePanel";
 import { ForgePanel } from "@/components/app/panels/ForgePanel";
 import { DiffReviewCountBadge, DiffReviewTray } from "@/components/app/panels/diff-annotation/DiffReviewTray";
-import { VercelPanel } from "@/components/app/panels/VercelPanel";
+import { VercelMark, VercelPanel } from "@/components/app/panels/VercelPanel";
 import { BranchCheckoutMenu } from "@/components/app/shared/BranchCheckoutMenu";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -52,14 +52,6 @@ import {
   Undo2
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-function VercelMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor">
-      <path d="M12 4 20 18H4L12 4Z" />
-    </svg>
-  );
-}
 
 function getPullRequestStatusDotClass(state: GithubBranchPullRequestState | null): string {
   if (state === "open") {
@@ -111,6 +103,7 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
     actionLoading: forgeActionLoading,
     commentLoading: forgeCommentLoading,
     onRefresh: onRefreshForge,
+    onReconnect: onReconnectForge,
     onOpenUrl: onOpenForgeUrl,
     onOpenForgeViewer,
     onOpenForgeItem,
@@ -282,7 +275,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
 
   const selectedCommit = snapshot.selectedCommit;
   const isInspectingCommit = !!selectedCommit;
-  const forgeProvider = forgeOverview?.repo?.provider ?? null;
   const changeCount = snapshot.changes.length;
   const checkoutableBranches = useMemo(
     () => getCheckoutableBranches(snapshot.projectBranches, activeBranch),
@@ -311,29 +303,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
         : requiresPublishedBranchForPullRequest && !hasPublishedBranchForPullRequest
           ? "Push this branch to the remote before creating a pull request."
           : null;
-  useEffect(() => {
-    if (forgeProvider !== "github") {
-      return;
-    }
-    console.info("[forge-pr-debug][renderer] create PR gating", {
-      activeBranch,
-      statusBranch: forgeBranchPullRequestStatus?.branch ?? null,
-      branchExistsOnRemote: forgeBranchPullRequestStatus?.branchExistsOnRemote ?? null,
-      state: forgeBranchPullRequestStatus?.state ?? null,
-      canCreatePullRequest,
-      createPullRequestDisabledReason,
-      isInspectingCommit,
-      hasRepo: !!forgeOverview?.repo
-    });
-  }, [
-    activeBranch,
-    canCreatePullRequest,
-    createPullRequestDisabledReason,
-    forgeBranchPullRequestStatus,
-    forgeOverview?.repo,
-    forgeProvider,
-    isInspectingCommit
-  ]);
   const selectedPaths = selectedCommitPaths ?? snapshot.changes.map((change) => change.path);
   const selectedPathSet = new Set(selectedPaths);
   const selectedChangeCount = selectedPaths.length;
@@ -867,6 +836,7 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
               commentLoading={forgeCommentLoading}
               tools={tools}
               onRefresh={onRefreshForge}
+              onReconnect={onReconnectForge}
               onOpenUrl={onOpenForgeUrl}
               onOpenInViewer={() => {
                 if (!forgeDetail) {

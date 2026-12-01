@@ -6,6 +6,7 @@ import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePo
 import { RolePicker } from "@/components/app/panels/personalization/RolePicker";
 import { SettingRow } from "@/components/app/panels/settings/settingsUi";
 import { Button } from "@/components/ui/button";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function WorkRoleSetting() {
   const { boot, request } = useNativeRuntimePorts();
@@ -26,7 +27,7 @@ export function WorkRoleSetting() {
       await request({ kind: "set-role", workspaceId: null, role });
       setOpen(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Your work role could not be saved. Try again.");
+      setError(readIpcErrorMessage(cause, "Your work role could not be saved. Try again."));
     } finally { setBusy(false); }
   };
   return <Dialog.Root open={open} onOpenChange={changeOpen}>

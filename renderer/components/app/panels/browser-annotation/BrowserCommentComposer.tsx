@@ -1,3 +1,4 @@
+import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useKeybindingKeyDown } from "@/components/app/hooks/useKeybindings";
 import {
   reviewComposerSurfaceClass,
@@ -86,6 +87,7 @@ export function BrowserCommentComposer({ target, onSave, onCancel, disabled = fa
             variant="default"
             size="sm"
             disabled={!draft.trim() || disabled}
+          tooltip={<KeybindingTooltip label="Add comment" commandId="submit-form" />}
             onClick={() => {
               const next = draft.trim();
               if (next) {

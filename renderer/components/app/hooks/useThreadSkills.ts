@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { summarizeThreadSkills } from "@/components/app/logic/thread-workspace/skills";
 import type { ConversationClient } from "@/components/app/types/conversationClient.types";
 import type { ThreadSkillCatalog, ThreadSkillsInput, ThreadSkillsState } from "@/components/app/types/threadSkills.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /**
  * Lists the skills the thread's own runtime offers in its checkout and marks the ones the thread used.
@@ -22,7 +23,7 @@ export function useThreadSkills(client: Pick<ConversationClient, "skills">, inpu
     void client.skills({ ...selection, refresh: revision > 0 }).then((result) => {
       if (!cancelled) setCatalog(result.kind === "skills" ? { status: "ready", skills: result.skills } : { status: "unavailable", message: result.message });
     }).catch((cause: unknown) => {
-      if (!cancelled) setCatalog({ status: "unavailable", message: cause instanceof Error ? cause.message : "Skills could not be loaded." });
+      if (!cancelled) setCatalog({ status: "unavailable", message: readIpcErrorMessage(cause, "Skills could not be loaded.") });
     });
     return () => { cancelled = true; };
   }, [client, selection, revision]);

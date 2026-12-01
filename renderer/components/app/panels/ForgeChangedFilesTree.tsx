@@ -31,15 +31,15 @@ function ForgeChangedFilesTreeNode({
         <button
           type="button"
           className={cn(
-            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition hover:bg-accent/30",
+            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition hover:bg-muted/50",
             "text-muted-foreground hover:text-foreground"
           )}
           style={{ paddingLeft: `${8 + depth * 14}px` }}
           onClick={() => onToggleDirectory(node.path)}
           title={node.path || "root"}
         >
-          {isExpanded ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
-          {isExpanded ? <FolderOpen className="size-4 shrink-0 text-primary" /> : <Folder className="size-4 shrink-0 text-primary" />}
+          {isExpanded ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}
+          {isExpanded ? <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" /> : <Folder className="size-3.5 shrink-0 text-muted-foreground" />}
           <span className="min-w-0 truncate">{node.name || "Files"}</span>
         </button>
         {isExpanded ? (
@@ -65,15 +65,15 @@ function ForgeChangedFilesTreeNode({
     <button
       type="button"
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition hover:bg-accent/30",
-        isSelected ? "bg-primary/10 text-foreground" : "text-foreground/90"
+        "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition hover:bg-muted/50",
+        isSelected ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"
       )}
       style={{ paddingLeft: `${8 + depth * 14}px` }}
       onClick={() => onSelectChange(node.path)}
       title={node.path}
     >
-      <span className="size-4 shrink-0" />
-      <WorkspaceFileIcon path={node.path} className="size-4 shrink-0" isActive={isSelected} />
+      <span className="size-3.5 shrink-0" />
+      <WorkspaceFileIcon path={node.path} className="size-3.5 shrink-0" isActive={isSelected} />
       <span className="min-w-0 truncate">{node.name}</span>
     </button>
   );
@@ -126,16 +126,16 @@ export function ForgeChangedFilesTree({
   };
 
   return (
-    <aside className="flex max-h-[min(32rem,calc(100vh-8rem))] h-full w-full flex-col overflow-hidden rounded-[10px] border border-border/60 bg-card/80 shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-border/50 px-3 py-2">
+    <aside className="flex h-full max-h-[min(32rem,calc(100vh-8rem))] w-full flex-col overflow-hidden rounded-lg bg-popover">
+      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2">
         <div className="flex items-center gap-2">
-          <ListTree className="size-4 text-primary" />
+          <ListTree className="size-3.5 text-muted-foreground" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-xs font-medium text-muted-foreground">Files</div>
-            <div className="text-[10px] text-muted-foreground">{changes.length} changed file{changes.length === 1 ? "" : "s"}</div>
+            <div className="text-xs font-medium text-foreground">Changed files</div>
+            <div className="text-[11px] tabular-nums text-muted-foreground">{changes.length} {changes.length === 1 ? "file" : "files"}</div>
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="size-7 rounded-md" onClick={onClose} aria-label="Close file tree">
+        <Button variant="ghost" size="icon" className="size-7 rounded-md text-muted-foreground hover:text-foreground" onClick={onClose} aria-label="Close file tree">
           <X className="size-3.5" />
         </Button>
       </div>

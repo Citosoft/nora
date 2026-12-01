@@ -8,7 +8,6 @@ export function useAppRootModalExtrasSources(
   sources: UseAppRootModalExtrasSourcesArgs
 ): UseAppRootModalExtrasSourcesResult {
   const {
-    agentPendingDestroy,
     setForgeOAuthDevicePrompt,
     setIsBrowserCookieImportPromptOpen,
     setSelectedChromeCookieProfileId,
@@ -53,7 +52,6 @@ export function useAppRootModalExtrasSources(
   } = sources;
 
   return useMemo(() => sources, [
-    agentPendingDestroy,
     setForgeOAuthDevicePrompt,
     setIsBrowserCookieImportPromptOpen,
     setSelectedChromeCookieProfileId,

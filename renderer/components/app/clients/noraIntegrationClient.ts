@@ -3,6 +3,7 @@ import type {
   ForgeAddCommentPayload,
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOAuthProviderConfig,
   ForgeRequestOptions,
@@ -31,6 +32,8 @@ export const noraIntegrationClient: IntegrationGateway = {
     baseIntegrationClient.getForgeWorkItemDetail(projectId, kind, number, options),
   getForgeWorkflowRunDetail: (projectId: string, runId: number, options: ForgeRequestOptions) =>
     baseIntegrationClient.getForgeWorkflowRunDetail(projectId, runId, options),
+  getForgeWorkflowJobLog: (projectId: string, jobId: string, options: ForgeRequestOptions) =>
+    baseIntegrationClient.getForgeWorkflowJobLog(projectId, jobId, options),
   performForgeWorkItemAction: (
     projectId: string,
     kind: ForgeWorkItemKind,
@@ -47,6 +50,8 @@ export const noraIntegrationClient: IntegrationGateway = {
   ) => baseIntegrationClient.addForgeWorkItemComment(projectId, kind, number, payload, options),
   createForgePullRequest: (projectId: string, payload: ForgeCreatePullRequestPayload, options: ForgeRequestOptions) =>
     baseIntegrationClient.createForgePullRequest(projectId, payload, options),
+  createForgeIssue: (projectId: string, payload: ForgeCreateIssuePayload, options: ForgeRequestOptions) =>
+    baseIntegrationClient.createForgeIssue(projectId, payload, options),
   listVercelProjects: (token: string) => baseIntegrationClient.listVercelProjects(token),
   listVercelDeployments: (token: string, projectId: string, teamId?: string | null) =>
     baseIntegrationClient.listVercelDeployments(token, projectId, teamId),

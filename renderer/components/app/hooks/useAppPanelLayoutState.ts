@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { AppPanelMove } from "@shared/types/apps/panelLayout.types";
 import type { AppRuntime } from "@/components/app/types/apps.types";
 import type { AppPanelLayoutState } from "@/components/app/types/appPanelLayout.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useAppPanelLayoutState(runtime: AppRuntime): AppPanelLayoutState {
   const [dragging, setDragging] = useState<string | null>(null);
@@ -17,7 +18,7 @@ export function useAppPanelLayoutState(runtime: AppRuntime): AppPanelLayoutState
     setSaving(true); setError(null); setMessage("Saving layout…");
     void movePanel(input).then(() => setMessage("Layout saved."), (cause: unknown) => {
       setMessage(null);
-      setError(cause instanceof Error ? cause.message : "The layout could not be saved. Try moving the panel again.");
+      setError(readIpcErrorMessage(cause, "The layout could not be saved. Try moving the panel again."));
     }).finally(() => { savingRef.current = false; setSaving(false); });
   }, [movePanel]);
   return useMemo(() => ({ ui: runtime.app?.spec.ui ?? null, dragging, saving, message, error, setDragging, move }),

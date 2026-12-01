@@ -16,6 +16,7 @@ import type {
 } from "@shared/appTypes";
 import { ScrollText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 function SkillSearchTranscript({ result }: { result: AgentSkillSearchResult }) {
   const [open, setOpen] = useState(false);
@@ -181,7 +182,7 @@ export function SkillsSettingsSection() {
       .catch((error: unknown) => {
         setInstallStatus({
           kind: "error",
-          message: error instanceof Error ? error.message : "Unable to install skill."
+          message: readIpcErrorMessage(error, "Unable to install skill.")
         });
       })
       .finally(() => {

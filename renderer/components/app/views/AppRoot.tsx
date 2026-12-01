@@ -23,8 +23,6 @@ export function AppRoot(): ReactElement {
     ...appRootInitialUiState,
     browserTabs: storedBrowserTabsState.tabs,
     focusedBrowserTabId: storedBrowserTabsState.focusedTabId,
-    aiChatTabs: [],
-    focusedAiChatTabId: null,
     activeErrorMessage: legacyChatsArchived ? null : "Previous chat history could not be archived. Its original storage is preserved. Free storage and restart Nora to retry.",
     forgeViewerTabs: storedForgeViewerTabsState.tabs,
     focusedForgeViewerTabId: storedForgeViewerTabsState.focusedTabId

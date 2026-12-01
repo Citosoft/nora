@@ -23,6 +23,7 @@ import type {
   ProjectScaffoldFrameworkCategory,
   ProjectScaffoldWizardStep,
 } from "@/components/app/types/projectScaffoldWizard.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 function recommendedOptionIds(
   framework: ProjectScaffoldFramework,
@@ -314,9 +315,7 @@ export function useProjectScaffold({
       }
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to create the project.",
+        readIpcErrorMessage(cause, "Unable to create the project."),
       );
     } finally {
       setIsCreatingProject(false);

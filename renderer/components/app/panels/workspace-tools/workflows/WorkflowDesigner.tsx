@@ -20,6 +20,7 @@ import { WorkflowLimitsFields } from "./WorkflowLimitsFields";
 import { WorkflowStageEditor } from "./WorkflowStageEditor";
 import { WorkflowStepHeader } from "./WorkflowStepHeader";
 import { WorkflowSurface } from "./WorkflowSurface";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const STEPS: LoopDesignerStep[] = ["basics", "stages", "limits"];
 const COPY = {
@@ -72,7 +73,7 @@ export function WorkflowDesigner({ projectId, agentCatalog, definition, onBack, 
         stages: draft.stages.map((stage) => ({ ...stage, name: stage.name.trim(), instructions: stage.instructions.trim() })),
         limits: buildLoopLimitsFromDraft(draft), ...(draft.createdAt ? { createdAt: draft.createdAt } : {})
       } }));
-    } catch (error) { setErrorMessage(error instanceof Error ? error.message : "Unable to save workflow."); }
+    } catch (error) { setErrorMessage(readIpcErrorMessage(error, "Unable to save workflow.")); }
     finally { setIsSaving(false); }
   };
   return <WorkflowSurface title={definition ? `Edit ${definition.name}` : "New workflow"} onBack={onBack} footer={<>

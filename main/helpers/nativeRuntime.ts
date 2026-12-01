@@ -25,6 +25,8 @@ import { createConnectorService } from "@main/connectors/service";
 import { openConnectorStore } from "@main/connectors/store";
 import { openAppStore } from "@main/apps/appStore";
 import { createAppService } from "@main/apps/appService";
+import { openTaskImportSourceStore } from "@main/tasks/taskImportSourceStore";
+import { createTaskImportSourceService } from "@main/tasks/taskImportSourceService";
 import { createKeychainOnlyCodec, safeStorageSecretCodec } from "@main/helpers/secretEncryption";
 import { openSecretStore } from "@main/secrets/store";
 import { createSecretPrompts } from "@main/secrets/prompts";
@@ -117,13 +119,24 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const appStore = openAppStore(join(options.stateDirectory, "apps.sqlite"));
   const apps = createAppService({ store: appStore, connectors: connectors.tools, files: createFileSourceReader(), nextId: randomUUID, now, onChanged: options.onAppsChanged, onData: options.onAppData, onBuildStep: options.onAppBuildStep, onAlertsChanged: options.onAppAlertsChanged });
   apps.start();
+  const taskImportSourceStore = openTaskImportSourceStore(join(options.stateDirectory, "task-import-sources.json"));
+  const taskImportSources = createTaskImportSourceService({
+    store: taskImportSourceStore,
+    connectors: connectors.tools,
+    ...(options.tasks ? { tasks: options.tasks } : {}),
+    nextId: randomUUID,
+    now,
+    onTasksChanged: options.onTasksChanged,
+    onChanged: (sources) => options.onTaskImportSourcesChanged?.(sources)
+  });
+  taskImportSources.start();
   const routineStore = openRoutineStore(join(options.stateDirectory, "bot-routines.sqlite"));
   const routines = createRoutineScheduler({ store: routineStore, host: lazyHost, bot: botIn, nextId: randomUUID,
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })),
     onChanged: options.onRoutinesChanged, onError: (error) => console.error("Bot routine failed", error) });
   const noraTools = createNoraToolServer(createNoraToolOperations({
     workerWorkspaces: options.workerWorkspaces,
-    host: lazyHost, nextId: randomUUID, memory, secrets, apps, connectorTools: connectors.tools,
+    host: lazyHost, nextId: randomUUID, memory, secrets, apps, taskImportSources, connectorTools: connectors.tools,
     readSettings: options.readSettings, updateSettings: options.updateSettings,
     windowSettings: options.windowSettings, settingsSync: options.settingsSync,
     onSettingsChanged: (settings) => { started(personalization).publish(); options.onSettingsChanged(settings); },
@@ -192,6 +205,6 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const previewContext = (request: DirectContextRequest) => previewDirectContext({ host: lazyHost, bot: botIn, noraModel, workspaces: chatWorkspaces, now,
     runContext: runContextSource.preview, routerModel: () => simpleTaskModelLabel(options.readSettings().ai) }, request);
   const openedHost = host;
-  return { host: openedHost, personalization, catalog, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, startBranch, nameBranch, previewDirectContext: previewContext,
-    async shutdown() { memoryReview.stop(); routines.stop(); apps.close(); await openedHost.shutdown(); await noraTools.close(); await connectors.close(); memory.close(); memoryReviewLog.close(); routineStore.close(); appStore.close(); } };
+  return { host: openedHost, personalization, catalog, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, taskImportSources, startBranch, nameBranch, previewDirectContext: previewContext,
+    async shutdown() { memoryReview.stop(); routines.stop(); taskImportSources.stop(); apps.close(); await openedHost.shutdown(); await noraTools.close(); await connectors.close(); memory.close(); memoryReviewLog.close(); routineStore.close(); appStore.close(); } };
 }

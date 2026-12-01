@@ -10,6 +10,7 @@ import type { UseWorkspaceResourcesResult } from "@/components/app/types/appHook
 import type { AppState, WorkspaceNoteSummary, WorkspaceSpecSummary } from "@shared/appTypes";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useCallback, useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const EMPTY_FILE_TREE_STATE: WorkspaceFileTreeState = {
   rootPath: null,
@@ -66,7 +67,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
         [projectId]: {
           tasks: current[projectId]?.tasks ?? [],
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to load project tasks."
+          errorMessage: readIpcErrorMessage(error, "Unable to load project tasks.")
         }
       }));
     }
@@ -98,7 +99,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
         [projectId]: {
           specs: current[projectId]?.specs ?? [],
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to load project specs."
+          errorMessage: readIpcErrorMessage(error, "Unable to load project specs.")
         }
       }));
     }
@@ -130,7 +131,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
         [projectId]: {
           notes: current[projectId]?.notes ?? [],
           isLoading: false,
-          errorMessage: error instanceof Error ? error.message : "Unable to load project notes."
+          errorMessage: readIpcErrorMessage(error, "Unable to load project notes.")
         }
       }));
     }
@@ -182,7 +183,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
         paths: [],
         directoryPaths: [],
         isLoading: false,
-        errorMessage: error instanceof Error ? error.message : "Unable to load project files."
+        errorMessage: readIpcErrorMessage(error, "Unable to load project files.")
       });
     });
 
@@ -229,7 +230,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
           return {
             projectId: project.id,
             tasks: [],
-            errorMessage: error instanceof Error ? error.message : "Unable to load project tasks."
+            errorMessage: readIpcErrorMessage(error, "Unable to load project tasks.")
           };
         }
       })
@@ -295,7 +296,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
           return {
             projectId: project.id,
             specs: [] as WorkspaceSpecSummary[],
-            errorMessage: error instanceof Error ? error.message : "Unable to load project specs."
+            errorMessage: readIpcErrorMessage(error, "Unable to load project specs.")
           };
         }
       })
@@ -361,7 +362,7 @@ export function useWorkspaceResources(): UseWorkspaceResourcesResult {
           return {
             projectId: project.id,
             notes: [] as WorkspaceNoteSummary[],
-            errorMessage: error instanceof Error ? error.message : "Unable to load project notes."
+            errorMessage: readIpcErrorMessage(error, "Unable to load project notes.")
           };
         }
       })

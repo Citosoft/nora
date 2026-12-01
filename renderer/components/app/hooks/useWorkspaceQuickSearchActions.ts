@@ -18,7 +18,6 @@ export function useWorkspaceQuickSearchActions({
   safely: (action: () => Promise<AppState>) => Promise<AppState | null>;
   resetWorkspaceMainSurface: (options?: {
     setMainView?: boolean;
-    clearFocusedAiChatTab?: boolean;
   }) => void;
   openTaskEditor: (projectId: string, path: string) => Promise<void>;
   focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;

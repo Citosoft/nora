@@ -6,6 +6,7 @@ import { IdeBadge } from "@/components/app/shared/IdeBadge";
 import type { ThreadIdePickerProps } from "@/components/app/types/threadInsights.types";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function ThreadIdePicker({ workspace }: ThreadIdePickerProps) {
   const chrome = useOptionalChromeShellPorts();
@@ -24,7 +25,7 @@ export function ThreadIdePicker({ workspace }: ThreadIdePickerProps) {
     try {
       await noraSystemClient.openProjectInIde(ideId, workspace.path);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not open this thread in the IDE.");
+      setError(readIpcErrorMessage(cause, "Could not open this thread in the IDE."));
     } finally {
       setOpening(false);
     }

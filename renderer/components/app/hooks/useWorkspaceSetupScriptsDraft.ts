@@ -5,6 +5,7 @@ import type {
 } from "@/components/app/types/workspaceSetupScripts.types";
 import type { WorkspaceSetupScript } from "@shared/appTypes";
 import { useCallback, useEffect, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const NO_SCRIPTS: WorkspaceSetupScript[] = [];
 
@@ -32,7 +33,7 @@ export function useWorkspaceSetupScriptsDraft({ open, project }: UseWorkspaceSet
       setSaveError(null);
       return true;
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Setup scripts could not be saved.");
+      setSaveError(readIpcErrorMessage(error, "Setup scripts could not be saved."));
       return false;
     }
   }, [project, saved, scripts]);

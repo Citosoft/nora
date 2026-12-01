@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useToolImage } from "@/components/app/hooks/useToolImage";
 import { outputFileName } from "@/components/app/logic/thread-workspace/outputs";
 import type { ToolImageFigureProps } from "@/components/app/types/toolImage.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const IMAGE_CLASS = "h-auto max-h-[512px] w-auto max-w-full rounded-lg border border-border bg-muted/30 object-contain";
 
@@ -16,7 +17,7 @@ export function ToolImageFigure({ tool, path, host, onOpen }: ToolImageFigurePro
   const open = (): void => {
     if (!onOpen) return;
     setOpenError(null);
-    onOpen({ source: "tool", itemId: tool.id, path }).catch((error: unknown) => setOpenError(error instanceof Error ? error.message : `${name} could not be opened.`));
+    onOpen({ source: "tool", itemId: tool.id, path }).catch((error: unknown) => setOpenError(readIpcErrorMessage(error, `${name} could not be opened.`)));
   };
   return <figure className="min-w-0 space-y-2" aria-label={name}>
     {state.status === "loading" && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">

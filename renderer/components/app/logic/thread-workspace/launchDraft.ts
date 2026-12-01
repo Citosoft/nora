@@ -1,29 +1,36 @@
 import { readCheckoutModelCatalog } from "../modelCatalogStore";
-import { inheritedModelId, inheritedNativeProvider, inheritedSubagentModel, resolveModelBinding } from "@/components/app/logic/modelBinding";
+import { inheritedModelId, inheritedNativeProvider, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
 import type { OpenThreadDraft, ThreadWorkspaceStore } from "@/components/app/types/thread-workspace/state.types";
 import { threadPreferences } from "@shared/personalization/threads";
+import { previousWorkspaceProvider } from "./previousProvider";
 
 /** Explicit starts resolve their model without waiting for the composer to mount. */
 export async function launchThreadDraft(store: ThreadWorkspaceStore, input: OpenThreadDraft, submit = false): Promise<string | null> {
   const id = store.openDraft(input);
   if (!id || !submit) return id;
 
-  const { boot } = store.snapshot();
+  const snapshot = store.snapshot();
+  const { boot } = snapshot;
   const workspace = boot.workspaces.find((entry) => entry.id === input.workspaceId);
   if (!workspace) throw new Error("The task workspace is unavailable. Your draft has been retained.");
+  const previous = input.provider || input.direct || input.group || input.source?.kind === "app"
+    ? null
+    : previousWorkspaceProvider(snapshot, input.workspaceId);
   const provider = input.provider
     ? boot.providers.find((entry) => entry.kind === input.provider?.kind && entry.instanceId === input.provider.instanceId)
-    : inheritedNativeProvider(boot.providers, boot.personalization.threadModel ?? null);
+    : inheritedNativeProvider(boot.providers, boot.personalization.threadModel ?? null, previous);
   if (!provider) throw new Error("Choose a configured provider before starting. Your draft has been retained.");
   const catalog = await readCheckoutModelCatalog({ client: store.client, workspace: workspace.workspace }, provider);
+  const modelId = inheritedModelId(catalog, provider, boot.personalization.threadModel ?? null, previous);
+  const model = selectedNativeModel(catalog, modelId);
   const resolution = resolveModelBinding({
     provider,
     catalog,
     locked: input.provider ?? null,
-    modelId: inheritedModelId(catalog, provider, boot.personalization.threadModel ?? null),
-    policyId: catalog.status === "available" ? catalog.catalog.policies[0]?.id ?? null : null,
-    reasoning: null,
-    subagentModel: inheritedSubagentModel(catalog, provider, threadPreferences(boot.personalization).subagentModel)
+    modelId,
+    policyId: inheritedPolicyId(catalog, provider, previous) || null,
+    reasoning: inheritedReasoning(catalog, provider, model, previous),
+    subagentModel: inheritedSubagentModel(catalog, provider, threadPreferences(boot.personalization).subagentModel, previous)
   });
   if (resolution.status !== "ready") throw new Error(resolution.message ?? "Choose a ready model before starting. Your draft has been retained.");
   store.setBinding(id, resolution.binding, input.provider ? "chosen" : "inherited");

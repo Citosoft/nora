@@ -112,7 +112,8 @@ export class ExecutionHost {
       });
       this.unsubscribe = this.engine.subscribe({ after: this.deps.store.cursor(), onEvent: ({ payload }) => {
         if (payload.kind === "run" && payload.run.state !== "starting") this.startingAttempts.delete(payload.run.attemptId);
-        this.schedule();
+        // Streamed timeline items and background-task updates never enqueue or unblock effects.
+        if (payload.kind !== "item" && payload.kind !== "background-tasks") this.schedule();
       }, onError: () => this.fault() });
       this.schedule();
       this.idleCompaction.start();
@@ -375,15 +376,22 @@ export class ExecutionHost {
     queueMicrotask(() => {
       this.scheduled = false;
       try {
+        this.engine.expireRequests();
+        const pendingKinds = new Set<string>();
+        for (const effect of this.deps.store.unfinishedEffects()) {
+          if (effect.status === "pending") pendingKinds.add(effect.action.kind);
+        }
+        if (!pendingKinds.size) return;
         for (const group of this.groups) {
           if (this.lifecycle !== "running" && !(this.lifecycle === "stopping" && group.controls)) continue;
+          if (!group.kinds.some((kind) => pendingKinds.has(kind))) continue;
           const starting = group.kinds.includes("start");
           while ((starting ? this.startingAttempts.size : group.operations.size) < this.concurrency) {
             let attemptId: string | undefined;
             const work = this.worker.beginNextEffect(group.kinds, starting ? (effect) => {
               attemptId = effect.attemptId;
               this.startingAttempts.add(effect.attemptId);
-            } : undefined);
+            } : undefined, { expireRequests: false });
             if (!work) break;
             const operation = work.catch(() => this.fault()).finally(() => {
               if (attemptId) this.startingAttempts.delete(attemptId);

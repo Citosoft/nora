@@ -1,3 +1,4 @@
+import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useWorkspaceWorkflowActivity } from "@/components/app/hooks/useWorkspaceWorkflowActivity";
 import { workspaceActivity } from "@/components/app/logic/workspace-navigation/activity";
 import { useMemo, useState } from "react";
@@ -30,7 +31,7 @@ export function WorkspaceSwitcher({ workspaces, activeId, collapsed, recentWorks
   const choose = (action: () => void) => { setOpen(false); setQuery(""); action(); };
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-9" : "h-11 min-w-0 flex-1 justify-start px-2 text-sm"} aria-label="Switch workspace" tooltip={collapsed ? active?.project.name ?? "Workspaces" : undefined}>
-      {active ? <WorkspaceAvatar workspace={active.project} /> : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+      {active ? <WorkspaceAvatar workspace={active.project} logoStyle="plain" /> : <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
       {!collapsed && <><span className="min-w-0 flex-1 truncate text-left">{active?.project.name ?? "Choose workspace"}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /></>}
     </Button></PopoverTrigger>
     <PopoverContent side={collapsed ? "right" : "bottom"} align="start" className="w-80 p-2" aria-label="Workspaces">
@@ -53,10 +54,10 @@ export function WorkspaceSwitcher({ workspaces, activeId, collapsed, recentWorks
           <span className="min-w-0 flex-1 truncate px-2 py-2 text-sm">{entry.name}</span>
         </div>)}
         {!!recent.length && <p className="px-2 pb-1 pt-3 text-[10px] text-muted-foreground">Recent workspaces</p>}
-        {recent.map((entry) => <button type="button" key={entry.rootPath} onClick={() => choose(() => onOpenRecent(entry.rootPath, entry.name))} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><WorkspaceAvatar workspace={{ id: entry.rootPath, name: entry.name }} /><span className="min-w-0 flex-1"><span className="block truncate text-sm">{entry.name}</span><span className="block truncate text-[10px] text-muted-foreground">{entry.rootPath}</span></span></button>)}
+        {recent.map((entry) => <button type="button" key={entry.rootPath} onClick={() => choose(() => onOpenRecent(entry.rootPath, entry.name))} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><WorkspaceAvatar workspace={{ id: entry.rootPath, name: entry.name }} logoStyle="plain" /><span className="min-w-0 flex-1"><span className="block truncate text-sm">{entry.name}</span><span className="block truncate text-[10px] text-muted-foreground">{entry.rootPath}</span></span></button>)}
         {!visible.length && !recent.length && !additionalWorkspaces.length && <p className="px-2 py-4 text-xs text-muted-foreground">No matching workspaces.</p>}
       </div>
-      <Button variant="ghost" className="mt-2 h-9 w-full justify-start text-xs" onClick={() => choose(onAdd)}><Plus className="size-4" aria-hidden="true" />Add workspace</Button>
+      <Button variant="ghost" className="mt-2 h-9 w-full justify-start text-xs" tooltip={<KeybindingTooltip label="Add workspace" commandId="open-add-workspace" />} onClick={() => choose(onAdd)}><Plus className="size-4" aria-hidden="true" />Add workspace</Button>
     </PopoverContent>
   </Popover>;
 }

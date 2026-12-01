@@ -13,6 +13,7 @@ ChangeEntry,
 ForgeAddCommentPayload,
 ForgeBranchPullRequestStatus,
 ForgeOverview,
+ForgeProvider,
 ForgeWorkflowRunSummary,
 ForgeWorkItemAction,
 ForgeWorkItemDetail,
@@ -55,6 +56,8 @@ export type ChangesPanelForgeSlice = {
   actionLoading: boolean;
   commentLoading: boolean;
   onRefresh: () => void;
+  /** Restarts the account connection flow for the provider whose request failed. */
+  onReconnect: (provider: ForgeProvider) => void;
   onOpenUrl: (url: string) => void;
   onOpenForgeViewer: (kind: ForgeWorkItemKind, item: ForgeWorkItemSummary) => void;
   onOpenForgeItem: (kind: ForgeWorkItemKind, item: ForgeWorkItemSummary) => void;

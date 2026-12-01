@@ -14,6 +14,7 @@ export interface WorkspaceAvatarIdentity {
 export interface WorkspaceAvatarProps {
   workspace: WorkspaceAvatarIdentity;
   size?: "small" | "default" | "large";
+  logoStyle?: "tile" | "plain";
 }
 
 export interface WorkspaceColorPickerProps {

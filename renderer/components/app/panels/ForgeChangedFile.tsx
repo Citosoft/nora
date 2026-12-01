@@ -36,25 +36,28 @@ export function ForgeChangedFile({
   };
 
   return (
-    <div id={`forge-change-${change.id}`} className="overflow-hidden rounded-lg border border-border/50 bg-background">
+    <div id={`forge-change-${change.id}`} className="overflow-hidden rounded-lg border border-border/60 bg-background">
       <button
         type="button"
-        className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs text-muted-foreground transition hover:bg-accent/30"
+        className={cn(
+          "flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs text-muted-foreground transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          expanded && "bg-muted/20"
+        )}
         onClick={onToggle}
         aria-expanded={expanded}
       >
-        {expanded ? <ChevronDown className="mt-0.5 size-3.5 shrink-0" /> : <ChevronRight className="mt-0.5 size-3.5 shrink-0" />}
-        <span className="min-w-0 flex-1 break-all text-foreground/90">{change.path}</span>
-        <span className="shrink-0 text-emerald-600 dark:text-emerald-300">+{change.additions}</span>
-        <span className="shrink-0 text-red-600 dark:text-red-300">-{change.deletions}</span>
+        {expanded ? <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /> : <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 flex-1 break-all font-mono text-foreground">{change.path}</span>
+        <span className="shrink-0 tabular-nums text-emerald-600 dark:text-emerald-400">+{change.additions}</span>
+        <span className="shrink-0 tabular-nums text-rose-600 dark:text-rose-400">-{change.deletions}</span>
       </button>
       {change.previousPath ? (
-        <div className="border-t border-border/40 px-8 py-1.5 text-[10px] text-muted-foreground">
-          Renamed from {change.previousPath}
+        <div className="border-t border-border/50 bg-muted/15 px-8 py-1.5 text-[11px] text-muted-foreground">
+          Renamed from <span className="font-mono">{change.previousPath}</span>
         </div>
       ) : null}
       {expanded ? (
-        <div className="terminal-text overflow-x-auto whitespace-pre border-t border-border/50 bg-background p-2 text-[10px] leading-5">
+        <div className="terminal-text overflow-x-auto whitespace-pre border-t border-border/60 bg-background p-2 text-xs leading-5">
           {lines.map((line) => {
             const inlineKey = getInlineCommentKey(change.path, line.oldLine, line.newLine);
             const inlineComments = commentsByLine.get(inlineKey) ?? [];
@@ -62,17 +65,17 @@ export function ForgeChangedFile({
             return (
               <div key={`${change.id}-${line.key}`} className="space-y-1">
                 <div className="group flex items-start gap-2">
-                  <div className="mt-[1px] w-16 shrink-0 text-[9px] text-muted-foreground/80">
-                    {line.oldLine ?? " "} | {line.newLine ?? " "}
+                  <div className="w-16 shrink-0 select-none text-right text-[11px] tabular-nums text-muted-foreground/75">
+                    {line.oldLine ?? " "} · {line.newLine ?? " "}
                   </div>
-                  <div className={cn("min-w-0 flex-1 whitespace-pre-wrap break-words px-1", diffRowClass(line.tone))}>
+                  <div className={cn("min-w-0 flex-1 whitespace-pre-wrap break-words rounded-sm px-1.5", diffRowClass(line.tone))}>
                     <ForgeDiffCodeLine text={line.text} tone={line.tone} languageId={languageId} resolvedTheme={resolvedTheme} />
                   </div>
                   {canCommentInline ? (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="mt-0.5 size-6 rounded-md border border-transparent bg-background/80 opacity-0 shadow-sm transition hover:border-border hover:bg-accent group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                      className="size-6 shrink-0 rounded-md text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
                       onClick={() => {
                         setInlineComposerTarget({
                           key: inlineKey,
@@ -89,18 +92,18 @@ export function ForgeChangedFile({
                   ) : null}
                 </div>
                 {inlineComments.length ? (
-                  <div className="ml-[4.5rem] mt-2 space-y-3 border-l border-border/60 pl-3">
+                  <div className="ml-[4.5rem] my-2 space-y-2.5 border-l border-border/60 pl-3">
                     {inlineComments.map((comment) => (
                       <div key={comment.id} className={cn("whitespace-normal p-3 font-sans text-xs", reviewCommentSurfaceClass)}>
                         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                          <MessageSquare className="size-3.5 text-primary" aria-hidden />
+                          <MessageSquare className="size-3.5 text-muted-foreground" aria-hidden="true" />
                           <span className="font-medium text-foreground">{comment.author || "Unknown"}</span>
-                          <span>{new Date(comment.createdAt).toLocaleString()}</span>
+                          <span>{new Date(comment.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
                         </div>
                         {comment.body.trim() ? (
-                          <MarkdownRenderer allowHtml className="space-y-2 text-[12px] leading-5 text-foreground/90">{comment.body}</MarkdownRenderer>
+                          <MarkdownRenderer allowHtml className="space-y-2 text-xs leading-5 text-foreground/90">{comment.body}</MarkdownRenderer>
                         ) : (
-                          <div className="text-sm text-muted-foreground">No comment body provided.</div>
+                          <div className="text-xs text-muted-foreground">No comment body provided.</div>
                         )}
                       </div>
                     ))}

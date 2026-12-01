@@ -1,3 +1,4 @@
+import { TitleBarSidebarToggle } from "@/components/app/chrome/TitleBarSidebarToggle";
 import { TitleBarControls } from "@/components/app/chrome/TitleBarControls";
 import { TitleBarRoleSwitcher } from "@/components/app/chrome/TitleBarRoleSwitcher";
 import { TitleBarWorkspaceQuickSearch } from "@/components/app/chrome/TitleBarWorkspaceQuickSearch";
@@ -8,7 +9,7 @@ import type { TitleBarProps } from "@/components/app/types/component.types";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub } from "@/components/ui/dropdown-menu";
 import { menuItemDescriptionClass } from "@/components/ui/menu-styles";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronLeft, ChevronRight, Code2, FolderGit2, Globe, History, MessageSquarePlus, PanelBottom, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, TerminalSquare, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Code2, FolderGit2, Globe, History, MessageSquarePlus, PanelBottom, PanelLeftClose, PanelRightClose, Plus, RefreshCcw, TerminalSquare, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export function TitleBar({
@@ -91,41 +92,9 @@ export function TitleBar({
         <div className="flex items-center gap-2 px-1 py-0.5">
           <NoraGlyph className="size-4" />
         </div>
-        <button
-          type="button"
-          className={`app-no-drag grid h-8 w-8 place-items-center rounded-md ${titleBarIconToneClass} transition hover:bg-accent/60 hover:text-foreground`}
-          onClick={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar}
-          aria-label={
-            sidebarsSwapped
-              ? isChangesSidebarCollapsed
-                ? "Expand changes sidebar"
-                : "Collapse changes sidebar"
-              : isWorkspaceSidebarCollapsed
-                ? "Expand projects sidebar"
-                : "Collapse projects sidebar"
-          }
-          title={
-            sidebarsSwapped
-              ? isChangesSidebarCollapsed
-                ? "Expand changes sidebar"
-                : "Collapse changes sidebar"
-              : isWorkspaceSidebarCollapsed
-                ? "Expand projects sidebar"
-                : "Collapse projects sidebar"
-          }
-        >
-          {sidebarsSwapped ? (
-            isChangesSidebarCollapsed ? (
-              <PanelLeftOpen className="size-3.5" />
-            ) : (
-              <PanelLeftClose className="size-3.5" />
-            )
-          ) : isWorkspaceSidebarCollapsed ? (
-            <PanelLeftOpen className="size-3.5" />
-          ) : (
-            <PanelLeftClose className="size-3.5" />
-          )}
-        </button>
+        <TitleBarSidebarToggle side="left" target={sidebarsSwapped ? "changes" : "workspace"}
+          collapsed={sidebarsSwapped ? isChangesSidebarCollapsed : isWorkspaceSidebarCollapsed}
+          iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar} />
         {showCustomTitleMenus ? (
           <>
             <DropdownMenu
@@ -251,7 +220,7 @@ export function TitleBar({
             <div className="h-full w-px bg-border/70" />
           </div>
         ) : null}
-        {/* The session panel portals the workspace tab row here; empty space around the tabs still drags the window. */}
+        {/* The active workspace surface portals its mode-specific tab row here; empty space around the tabs still drags the window. */}
         <div ref={titleBarLayout?.setTabSlot} className="flex h-full min-w-0 flex-1 items-center" style={{ marginLeft: contentInset }} />
       </div>
       <div className="app-no-drag ml-auto flex shrink-0 items-center justify-end gap-0">
@@ -259,41 +228,9 @@ export function TitleBar({
           <TitleBarWorkspaceQuickSearch {...workspaceQuickSearch} iconToneClass={titleBarIconToneClass} />
         ) : null}
         <TitleBarRoleSwitcher compact={isNarrowTitleBar} iconToneClass={titleBarIconToneClass} />
-        <button
-          type="button"
-          className={`grid h-8 w-11 shrink-0 place-items-center ${titleBarIconToneClass} transition hover:bg-accent hover:text-foreground`}
-          onClick={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar}
-          aria-label={
-            sidebarsSwapped
-              ? isWorkspaceSidebarCollapsed
-                ? "Expand projects sidebar"
-                : "Collapse projects sidebar"
-              : isChangesSidebarCollapsed
-                ? "Expand changes sidebar"
-                : "Collapse changes sidebar"
-          }
-          title={
-            sidebarsSwapped
-              ? isWorkspaceSidebarCollapsed
-                ? "Expand projects sidebar"
-                : "Collapse projects sidebar"
-              : isChangesSidebarCollapsed
-                ? "Expand changes sidebar"
-                : "Collapse changes sidebar"
-          }
-        >
-          {sidebarsSwapped ? (
-            isWorkspaceSidebarCollapsed ? (
-              <PanelRightOpen className="size-3.5" />
-            ) : (
-              <PanelRightClose className="size-3.5" />
-            )
-          ) : isChangesSidebarCollapsed ? (
-            <PanelRightOpen className="size-3.5" />
-          ) : (
-            <PanelRightClose className="size-3.5" />
-          )}
-        </button>
+        <TitleBarSidebarToggle side="right" target={sidebarsSwapped ? "workspace" : "changes"}
+          collapsed={sidebarsSwapped ? isWorkspaceSidebarCollapsed : isChangesSidebarCollapsed}
+          iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar} />
         {!useMacTitleBarChrome ? (
           <TitleBarControls useMacTitleBarChrome={false} isMaximized={windowUiState.isMaximized} iconToneClass={titleBarIconToneClass} />
         ) : null}

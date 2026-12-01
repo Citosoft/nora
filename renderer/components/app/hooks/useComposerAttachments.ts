@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { COMPOSER_ATTACHMENT_MAX_BYTES, COMPOSER_ATTACHMENT_MAX_COUNT } from "@shared/composerAttachments";
 import type { ComposerAttachmentsInput } from "@/components/app/types/composerAttachments.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useComposerAttachments({ attachments, disabled, onAdd }: ComposerAttachmentsInput) {
   const [saving, setSaving] = useState(false);
@@ -26,7 +27,7 @@ export function useComposerAttachments({ attachments, disabled, onAdd }: Compose
         onAdd([attachment]);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The attachment could not be saved. Try choosing the file again.");
+      setError(readIpcErrorMessage(cause, "The attachment could not be saved. Try choosing the file again."));
     } finally { inFlight.current = false; setSaving(false); }
   };
   return { saving, error, addFiles };

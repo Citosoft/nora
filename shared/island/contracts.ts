@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { ISLAND_SIZES } from "./sizes";
+
+export { ISLAND_SIZES };
 
 const id = z.string().min(1).max(512);
 
@@ -13,8 +16,6 @@ export const islandDemoResultSchema = z.enum(["shown", "unsupported", "no-notch"
 /** What a preview shows: work under way with nothing waiting, or a thread that needs the user leading the island. */
 export const islandDemoScenarioSchema = z.enum(["running", "needs-you"]);
 
-/** Island sizes, smallest first; the smallest matches the notch, so the island is never smaller than it. */
-export const ISLAND_SIZES = ["notch", "medium", "large"] as const;
 export const islandSizeSchema = z.enum(ISLAND_SIZES);
 export const notchIslandSettingsSchema = z.object({
   enabled: z.boolean().describe("macOS: show threads and terminal agents around the MacBook notch."),

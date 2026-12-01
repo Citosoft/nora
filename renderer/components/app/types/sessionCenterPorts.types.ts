@@ -1,6 +1,5 @@
 import type { AppCenterContentValueArgs } from "@/components/app/types/appCenterContentValue.types";
 import type {
-  AppShellSignedInAiModelSources,
   AppShellSignedInCenterTabsSources,
   AppShellSignedInSessionSurfaceSources
 } from "@/components/app/types/appShellSignedInAssemblySources.types";
@@ -18,7 +17,6 @@ export type SessionCenterPorts = {
   providerSetup: ProviderSetupPorts;
   sessionSurface: AppShellSignedInSessionSurfaceSources;
   centerTabs: AppShellSignedInCenterTabsSources;
-  aiModels: AppShellSignedInAiModelSources;
   resolvedTheme: ResolvedTheme;
   terminalThemeId: TerminalThemeId;
   terminalFontId: TerminalFontId;

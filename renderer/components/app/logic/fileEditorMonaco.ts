@@ -1,3 +1,4 @@
+import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import { joinWorkspacePath } from "@/components/app/logic/appUtils";
 import type { ResolvedTheme } from "@/components/app/types";
 import type { FileEditorThemeId } from "@shared/appTypes";
@@ -102,9 +103,10 @@ const MONACO_LANGUAGE_SUFFIXES: ReadonlyArray<{ suffix: string; languageId: stri
 
 const MONACO_WORKSPACE_SUPPORT_FILE_PATTERN = /\.(d\.ts|tsx|ts|jsx|js|mjs|cjs|json)$/i;
 const FILE_EDITOR_MONACO_THEME_MAP: Record<FileEditorThemeId, Record<ResolvedTheme, string>> = {
+  // The app theme follows light/dark mode itself, so both modes share one name.
   default: {
-    light: "vs",
-    dark: "vs-dark"
+    light: APP_MONACO_THEME,
+    dark: APP_MONACO_THEME
   },
   "high-contrast": {
     light: "hc-light",

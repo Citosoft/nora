@@ -1,4 +1,4 @@
-import { ISLAND_SIZES } from "@shared/island/contracts";
+import { ISLAND_SIZES } from "@shared/island/sizes";
 import { DEFAULT_APP_SETTINGS } from "@shared/types/system.types";
 import type { IslandSize, NotchIslandSettings } from "@shared/types/island/island.types";
 

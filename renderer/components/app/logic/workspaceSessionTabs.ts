@@ -1,4 +1,4 @@
-import type { AiChatTabState, BrowserTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
+import type { BrowserTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
 import type { WorkspaceSessionTab } from "@/components/app/types/component.types";
 import type { WorkspaceSplitView, WorkspaceSummary } from "@shared/appTypes";
 
@@ -46,7 +46,6 @@ export function getActiveWorkspaceSessionTabId({
   expandedDiffPath,
   activeForgeViewerTabId,
   activeBrowserTabId,
-  activeAiChatTabId,
   activeAgentId,
   activeTerminalId
 }: {
@@ -56,7 +55,6 @@ export function getActiveWorkspaceSessionTabId({
   expandedDiffPath: string | null;
   activeForgeViewerTabId: string | null;
   activeBrowserTabId: string | null;
-  activeAiChatTabId: string | null;
   activeAgentId: string | null;
   activeTerminalId: string | null;
 }): string | null {
@@ -71,7 +69,6 @@ export function getActiveWorkspaceSessionTabId({
     activeViewId
     || activeContentTabId
     || activeForgeViewerTabId
-    || activeAiChatTabId
     || activeBrowserTabId
     || activeAgentId
     || activeTerminalId
@@ -112,7 +109,6 @@ export function getWorkspaceSessionTabToFocusAfterClose(
 export function getWorkspaceSessionTabs(
   workspace: WorkspaceSummary | null,
   browserTabs: BrowserTabState[],
-  aiChatTabs: AiChatTabState[],
   forgeViewerTabs: ForgeViewerTabState[],
   splitViews: WorkspaceSplitView[],
   fileEditorTabs: FileEditorTab[],
@@ -149,14 +145,6 @@ export function getWorkspaceSessionTabs(
         status: item.status,
         faviconUrl: item.faviconUrl
     })),
-    ...aiChatTabs
-      .filter((item) => item.projectId === workspace.project.id)
-      .map((item) => ({
-        id: item.id,
-        kind: "ai-chat" as const,
-        name: item.title,
-        status: "running" as const
-      })),
     ...forgeViewerTabs
       .filter((item) => item.projectId === workspace.project.id)
       .map((item) => ({

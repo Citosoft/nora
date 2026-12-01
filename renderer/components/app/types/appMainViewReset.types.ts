@@ -5,7 +5,6 @@ export type ResetWorkspaceMainSurfaceOptions = {
   setMainView?: boolean;
   clearFocusedBrowserTab?: boolean;
   clearFocusedForgeViewerTab?: boolean;
-  clearFocusedAiChatTab?: boolean;
 };
 
 export type UseAppMainViewResetArgs = {

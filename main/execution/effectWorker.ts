@@ -38,8 +38,8 @@ export class EffectWorker {
     return true;
   }
 
-  beginNextEffect(allowed?: readonly ExecutionEffect["action"]["kind"][], onClaim?: (effect: ExecutionEffect) => void): Promise<void> | null {
-    this.engine.expireRequests();
+  beginNextEffect(allowed?: readonly ExecutionEffect["action"]["kind"][], onClaim?: (effect: ExecutionEffect) => void, options?: { expireRequests?: boolean }): Promise<void> | null {
+    if (options?.expireRequests !== false) this.engine.expireRequests();
     const effect = this.engine.claimEffect(allowed);
     if (!effect) return null;
     onClaim?.(effect);

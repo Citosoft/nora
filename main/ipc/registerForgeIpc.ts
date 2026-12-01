@@ -2,6 +2,7 @@ import { getForgeOAuthProviderConfigs, startForgeOAuth } from "@main/forgeOAuth"
 import type { MainServices } from "@main/services/mainServices";
 import type {
   ForgeAddCommentPayload,
+  ForgeCreateIssuePayload,
   ForgeCreatePullRequestPayload,
   ForgeOAuthDevicePrompt,
   ForgeRequestOptions,
@@ -43,6 +44,11 @@ export function registerForgeIpc({
       services.forge.getForgeWorkflowRunDetail(projectId, runId, options)
   );
   ipcMain.handle(
+    "app:get-forge-workflow-job-log",
+    (_event, projectId: string, jobId: string, options: ForgeRequestOptions) =>
+      services.forge.getForgeWorkflowJobLog(projectId, jobId, options)
+  );
+  ipcMain.handle(
     "app:add-forge-work-item-comment",
     (_event, projectId: string, kind: ForgeWorkItemKind, number: number, payload: ForgeAddCommentPayload, options: ForgeRequestOptions) =>
       services.forge.addForgeWorkItemComment(projectId, kind, number, payload, options)
@@ -51,6 +57,11 @@ export function registerForgeIpc({
     "app:create-forge-pull-request",
     (_event, projectId: string, payload: ForgeCreatePullRequestPayload, options: ForgeRequestOptions) =>
       services.forge.createForgePullRequest(projectId, payload, options)
+  );
+  ipcMain.handle(
+    "app:create-forge-issue",
+    (_event, projectId: string, payload: ForgeCreateIssuePayload, options: ForgeRequestOptions) =>
+      services.forge.createForgeIssue(projectId, payload, options)
   );
   ipcMain.handle(
     "app:perform-forge-work-item-action",

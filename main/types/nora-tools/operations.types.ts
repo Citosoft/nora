@@ -11,6 +11,7 @@ import type { AppSettings, WorkspaceTaskBoard, WorkspaceTaskSummary } from "@sha
 import type { SecretService } from "@main/types/secrets/secrets.types";
 import type { LoopRunner } from "@main/types/loopRunner.types";
 import type { AppService } from "@main/types/apps/apps.types";
+import type { TaskImportSourceService } from "@main/types/tasks/importSources.types";
 import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { Routine, RoutineInput, RoutineList } from "@shared/types/bots/routines.types";
 
@@ -23,6 +24,8 @@ export interface NoraTaskStore {
   saveBoard(projectId: string, board: WorkspaceTaskBoard): Promise<WorkspaceTaskBoard>;
   /** Writes a new task file and places it on the board; returns its workspace-relative path. */
   create(projectId: string, title: string, content: string): Promise<string>;
+  /** Replaces an existing task file's content. */
+  write(projectId: string, path: string, content: string): Promise<void>;
 }
 /** The window's project for a native workspace, which owns its task board and workflows. */
 export interface NoraShellProject { id: string; name: string; }
@@ -44,6 +47,8 @@ export interface NoraToolOperationOptions {
   secrets: Pick<SecretService, "request" | "list" | "remove" | "run">;
   /** Absent when the task board is unavailable in this environment. */
   tasks?: NoraTaskStore;
+  /** Direct-MCP repeatable task import sources; absent when unavailable in this environment. */
+  taskImportSources?: TaskImportSourceService;
   onTasksChanged?: (projectId: string) => void;
   /** Absent when workflows are unavailable in this environment. */
   workflows?: NoraWorkflowStore;

@@ -9,11 +9,13 @@ const NO_PINS: readonly PinnedMessage[] = [];
 /** A thread's pinned messages: pinning and unpinning through thread commands, and jumping to one in the transcript. */
 export function useMessagePins({ conversation, items, execute, scrollRef, hasOlderHistory, loadOlder, onNavigate }: MessagePinsInput): MessagePins {
   const pins = conversation?.pinnedMessages ?? NO_PINS;
+  const pinsKey = pins.length ? pins.map((pin) => pin.itemId).join("\n") : "";
   const conversationId = conversation?.id ?? null;
   const [seeking, setSeeking] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => { setSeeking(null); setNotice(null); }, [conversationId]);
-  const pinnedIds = useMemo(() => new Set(pins.map((pin) => pin.itemId)), [pins]);
+  // Keyed on pinned ids so unrelated header updates (e.g. updatedAt ticks) keep pin callbacks stable for memoized messages.
+  const pinnedIds = useMemo(() => new Set(pinsKey ? pinsKey.split("\n") : []), [pinsKey]);
   const toggle = useCallback((itemId: string): void => {
     if (!conversationId) return;
     void execute({ kind: "set-message-pin", commandId: crypto.randomUUID(), conversationId, itemId, pinned: !pinnedIds.has(itemId) });

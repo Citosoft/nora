@@ -12,6 +12,7 @@ import type {
 } from "@/components/app/types/appHooks.types";
 import type { StartupDependency, StartupDependencyId, StartupDependencyReport } from "@shared/types/startupDependency.types";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useStartupDependencies({
   setUiState
@@ -32,7 +33,7 @@ export function useStartupDependencies({
       const nextReport = await noraSystemClient.getStartupDependencyReport();
       setStartupDependencyReport(nextReport);
     } catch (error) {
-      setStartupDependencyInstallErrorMessage(error instanceof Error ? error.message : "Unable to check startup dependencies.");
+      setStartupDependencyInstallErrorMessage(readIpcErrorMessage(error, "Unable to check startup dependencies."));
       setStartupDependencyReport(null);
     } finally {
       setIsLoadingStartupDependencies(false);
@@ -51,7 +52,7 @@ export function useStartupDependencies({
       const nextReport = await noraSystemClient.installStartupDependency(dependencyId);
       setStartupDependencyReport(nextReport);
     } catch (error) {
-      setStartupDependencyInstallErrorMessage(error instanceof Error ? error.message : "Unable to install the selected dependency.");
+      setStartupDependencyInstallErrorMessage(readIpcErrorMessage(error, "Unable to install the selected dependency."));
     } finally {
       setStartupDependencyInstallTargetId(null);
     }
@@ -102,7 +103,7 @@ export function useStartupDependencies({
     try {
       await noraSystemClient.copyText(content);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Unable to copy the dependency instructions.";
+      const message = readIpcErrorMessage(error, "Unable to copy the dependency instructions.");
       setUiState((current) => ({
         ...current,
         activeErrorMessage: message

@@ -1,3 +1,4 @@
+import { TASK_IMPORT_ITEM_SHAPE } from "@shared/tasks/importSources";
 import { memoryOwnerOf } from "@main/bots/memory/owner";
 import { createMemoryDelivery } from "@main/bots/memory/delivery";
 import type { BotMemoryStore } from "@main/types/bots/memory.types";
@@ -40,6 +41,16 @@ const appBuilderGuidance = (appId: string | null): string => appId
   ? `This thread changes the user's existing app (id ${appId}), which is on screen beside this chat. Every message asks for a change to it, made with update_app and that id. ${APP_CHANGE_GUIDANCE} Never call create_app here. Keep replies short.`
   : APP_BUILDER_GUIDANCE;
 
+/** Guides interactive task-import threads: discover & sample connector tools, ask clarifying questions, then save a repeatable direct-MCP import source. */
+const TASK_IMPORT_GUIDANCE = "This thread imports tasks from the user's selected connectors into this workspace's task board and configures a repeatable, direct-MCP sync (no LLM on repeat runs). "
+  + "Start with read-only discovery: inspect the chosen connector(s) with list_connector_tools and sample_connector_tool (so you see the exact JSON shape returned to JSONata), and call list_tasks + list_task_import_sources to see existing tasks, board columns, and any existing sources. "
+  + "Only import items that belong to this workspace: work out how the source ties items to it (a project, team, repository, component or label matching this workspace; check the workspace name, its git remote and README), confirm that mapping with the user, and build it into the tool args or select so every repeat sync stays scoped. Never import items you cannot tie to this workspace. "
+  + "Whenever that scope, other filters (assignee, status, labels), the target column or the mapping are not obvious, ask concise clarifying questions before importing. "
+  + `Once the tool, arguments, and mapping are clear, prefer saving a repeatable source with save_task_import_source (passing connector_id, tool, args, a JSONata select returning ${TASK_IMPORT_ITEM_SHAPE}, optional column, interval_minutes, and sync_now: true) so Nora performs the import and every future sync by calling the connector MCP tool directly without an LLM. `
+  + "Map due when the system has due dates, and completed for closed items; have the query include recently closed items (for example updated in the last 30 days) so closing an item completes its task. "
+  + "Each sync updates existing tasks' title, due date and link from the source and completes tasks whose item closed. "
+  + "If you import any items manually with create_task, pass source_system (the connector's name), external_id, source_url and due_date so Nora records their origin and the direct sync takes them over instead of duplicating them.";
+
 /** Tool guidance for a thread that has Nora's tools: Nora's own, or a bot's, plus how continuity works. */
 function toolGuidance(conversation: RunContextSubject): string {
   if (conversation.source?.kind === "workflow" && conversation.workspace.access === "read") {
@@ -48,20 +59,21 @@ function toolGuidance(conversation: RunContextSubject): string {
   // An app's builder has only the app tools and its connectors, so it carries the full guide (stable across turns) and none of the guidance about tools it lacks.
   if (guidanceCarriesAppBuilderGuide(conversation)) return [appBuilderGuidance(conversation.source.appId), SECRETS_GUIDANCE, appBuilderGuide()].join("\n\n");
   const worker = conversation.source?.kind === "worker";
+  const taskImport = conversation.source?.kind === "task-import";
   const workerAccess = worker && conversation.workspace.access === "read"
     ? "You have read-only access. You may inspect files and run commands that do not change the checkout, including read-only checks and waits. "
       + "Commands run in a read-only sandbox; do not disable or escape it. Commands that need to write into the checkout require a write worker instead."
     : null;
-  return [workerAccess, ...(worker ? [WORKER_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, SECRETS_GUIDANCE]
+  return [workerAccess, ...(worker ? [WORKER_GUIDANCE] : []), ...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, SECRETS_GUIDANCE]
     .filter((part): part is string => !!part).join("\n\n");
 }
 /**
- * App builders get only the connectors chosen for the app. Plain workers (no bot) get none — each connector's tool catalogue
+ * App builders and task-import threads get only the connectors chosen for the job. Plain workers (no bot) get none — each connector's tool catalogue
  * is expensive and workers should inherit tools from a bot that opted in, or use none. Bot threads rely on `connectorIdsForBot`
  * (undefined here). Nora's own working threads keep every usable connector.
  */
 export const connectorsChosenBy = (conversation: RunContextSubject): readonly string[] | undefined => {
-  if (conversation.source?.kind === "app") return conversation.source.connectorIds;
+  if (conversation.source?.kind === "app" || conversation.source?.kind === "task-import") return conversation.source.connectorIds;
   if (conversation.source?.kind === "worker" && !conversation.bot) return [];
   return undefined;
 };

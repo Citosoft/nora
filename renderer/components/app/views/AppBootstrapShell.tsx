@@ -11,13 +11,13 @@ export function AppBootstrapShell({
 }: AppBootstrapShellProps) {
   return (
     <StatusBarContext.Provider value={statusBar}>
-      <div className="flex h-screen flex-col">
+      <div className="flex h-screen flex-col overflow-hidden">
         {titleBar}
         {topBanners}
         {activity}
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           <aside aria-label="App utilities" className="flex w-12 shrink-0 flex-col justify-end border-r border-border/50 p-1 pb-3">{appTools}</aside>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{mainContent}</div>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{mainContent}</div>
         </div>
       </div>
     </StatusBarContext.Provider>

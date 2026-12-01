@@ -5,9 +5,6 @@ import type {
   ForgeReviewCommentSelection
 } from "@/components/app/types/forgeReviewHandoff.types";
 import type {
-  AiChatMessage,
-  AiChatReasoningLevel,
-  AiChatTabState,
   BrowserTabState,
   FileEditorState,
   ForgeViewerTabState,
@@ -20,7 +17,7 @@ import type {
   WorkspaceNotesState,
   WorkspaceSpecsState
 } from "@/components/app/types";
-import type { UseAiModelCatalogResult, UseWorkspaceContentControllerResult, UseWorkspaceResourcesResult } from "@/components/app/types/appHooks.types";
+import type { UseWorkspaceContentControllerResult, UseWorkspaceResourcesResult } from "@/components/app/types/appHooks.types";
 import type { AppMainCenterContentValue } from "@/components/app/types/appMainCenterContent.types";
 import type { SettingsGroup } from "@/components/app/types/settings.types";
 import type { OpenWorkspaceFileEditorOptions, TaskCenterTaskReference } from "@/components/app/types/workflow.types";
@@ -90,7 +87,6 @@ export type AppCenterContentValueArgs = {
     | "openCreateTerminalDialog"
     | "openWorkspaceSwitcherDialog"
     | "openWorkspaceTerminalPresetsDialog"
-    | "setDestroyAgentId"
     | "setInstallCommandDraft"
   >;
   openAddWorkspaceModal: () => Promise<AppState | null>;
@@ -103,17 +99,12 @@ export type AppCenterContentValueArgs = {
   activeWorkspaceContentTab: "file" | "diff" | null;
   addForgeWorkItemComment: (payload: ForgeAddCommentPayload) => Promise<void>;
   focusedAgent: AgentSession | null;
-  focusedAiChatTab: AiChatTabState | null;
-  aiModelLoading: UseAiModelCatalogResult["aiModelLoading"];
-  aiModelOptions: UseAiModelCatalogResult["aiModelOptions"];
   appSettings: AppSettings;
   focusedBrowserTab: BrowserTabState | null;
-  closeAiChatTab: (tabId: string) => void;
   closeBrowserTab: (tabId: string) => void;
   closeForgeViewerTab: (tabId: string) => void;
   createTerminalWithStatus: (payload: CreateTerminalPayload) => Promise<AppState | null>;
   fileEditorState: FileEditorState | null;
-  focusAiChatTab: (tabId: string) => void;
   focusBrowserTab: (tabId: string) => void;
   focusForgeViewerTab: (tabId: string) => void;
   isPerformingForgeWorkItemAction: boolean;
@@ -124,7 +115,6 @@ export type AppCenterContentValueArgs = {
   forgeOverview: ForgeOverview | null;
   focusedForgeViewerTab: ForgeViewerTabState | null;
   handleOpenWorkspaceBrowser: (projectId: string, url?: string) => void;
-  handleSelectAiChatProviderModel: UseAiModelCatalogResult["handleSelectAiChatProviderModel"];
   handleStartForgeIssueThread: () => Promise<void>;
   handleSpawnForgeReviewAgent: (
     toolId: string,
@@ -134,7 +124,6 @@ export type AppCenterContentValueArgs = {
   isCenterDiffExpanded: boolean;
   isCenterFullDiffExpanded: boolean;
   loadForgeWorkItemDetail: (kind: ForgeWorkItemKind, number: number, repoOverride?: { host: string; fullName: string } | null) => Promise<void>;
-  openAiChat: (projectId: string) => void;
   openFileEditor: (pathName: string, options?: OpenWorkspaceFileEditorOptions) => Promise<void>;
   openForgeViewer: (projectId: string, kind: ForgeWorkItemKind | "workflow_run", number: number, title: string, repoOverride?: { host: string; fullName: string } | null) => void;
   openSettingsPage: (group?: SettingsGroup) => void;
@@ -153,9 +142,6 @@ export type AppCenterContentValueArgs = {
   terminalFontId: TerminalFontId;
   terminalThemeId: TerminalThemeId;
   focusedTerminal: TerminalSession | null;
-  updateAiChatTabMessages: (tabId: string, updater: (current: AiChatMessage[]) => AiChatMessage[]) => void;
-  updateAiChatTabReasoningMode: (tabId: string, mode: AiChatReasoningLevel) => void;
-  updateAiChatTabTitle: (tabId: string, title: string) => void;
   updateBrowserTab: (tabId: string, updater: (current: BrowserTabState) => BrowserTabState) => void;
   focusedWorkspace: WorkspaceSummary | null;
   workspaceSessionViews: WorkspaceSessionViewsApi;

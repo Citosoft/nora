@@ -15,6 +15,8 @@ export interface StoreReader {
   snapshots(): ConversationSnapshot[];
   state(conversationId: string, runId?: string): ConversationState | null;
   activeStates(): ConversationState[];
+  /** Active conversations that currently hold a pending or responding runtime request. */
+  pendingRequestStates(): ConversationState[];
   /** Pending tool or subagent activity across every saved turn, including work outliving its root turn. */
   hasBackgroundActivity(conversationId: string): boolean;
   execution(conversationId: string, runId: string): ExecutionState | null;

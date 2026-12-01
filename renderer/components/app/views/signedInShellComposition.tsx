@@ -23,10 +23,11 @@ import {
   buildWorkspaceSidebarPortsFromAssembly
 } from "@/components/app/logic/buildSignedInRegionPortsFromAssembly";
 import type { SignedInShellCompositionProps } from "@/components/app/types/signedInShellComposition.types";
-import { useMemo, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { createThreadForgeClient } from "@/components/app/logic/createThreadForgeClient";
 import { CenterDiffProvider } from "@/components/app/context/centerDiffContext";
 import { useCenterDiffController } from "@/components/app/hooks/useCenterDiffController";
+import { CreateIssueDialog } from "@/components/app/dialogs/CreateIssueDialog";
 
 /**
  * Signed-in shell: settings + region port providers (memoized assembly slices), layout + frame.
@@ -46,9 +47,12 @@ export const SignedInShellComposition = ({
     gitlabHost: a.workspaceSidebarRest.gitlabHost
   }), [a.workspaceSidebarRest.githubToken, a.workspaceSidebarRest.gitlabToken, a.workspaceSidebarRest.gitlabHost]);
 
+  const [createIssueOpen, setCreateIssueOpen] = useState(false);
+  const openCreateIssue = useCallback(() => setCreateIssueOpen(true), []);
+
   const sessionCenterPorts = useMemo(
-    () => buildSessionCenterPortsFromAssembly(a),
-    [a.core, a.workspaceCatalog, a.workspaceContent, a.chromeShell, a.sessionSurface, a.centerTabs, a.forge, a.aiModels]
+    () => buildSessionCenterPortsFromAssembly(a, openCreateIssue),
+    [a.core, a.workspaceCatalog, a.workspaceContent, a.chromeShell, a.sessionSurface, a.centerTabs, a.forge, a.forgeWorkItemMutators, a.modalExtras, openCreateIssue]
   );
   const centerDiff = useCenterDiffController({
     fullDiffOpen: a.sessionSurface.isCenterFullDiffExpanded,
@@ -98,6 +102,17 @@ export const SignedInShellComposition = ({
                   <AppChromeShellComposeProvider value={chromeShellCompose}>
                     <AppShellLayoutProvider value={shellLayout}>
                       <AppRootShellFrameProvider value={shellFrameValue}><WorkspaceNavigationProvider><WorkflowLaunchProvider><InboxOpenProvider><BotInfoProvider>{children}</BotInfoProvider></InboxOpenProvider></WorkflowLaunchProvider></WorkspaceNavigationProvider></AppRootShellFrameProvider>
+                      <CreateIssueDialog
+                        open={createIssueOpen}
+                        provider={a.forge.forgeOverview?.repo?.provider ?? "github"}
+                        repoFullName={a.forge.forgeOverview?.repo?.fullName ?? null}
+                        onOpenChange={setCreateIssueOpen}
+                        onCreate={async (payload) => {
+                          const projectId = a.core.snapshot.project?.id;
+                          if (!projectId) throw new Error("Choose a workspace before creating an issue.");
+                          await sessionCenterPorts.forgeItems.createIssue(projectId, payload);
+                        }}
+                      />
                     </AppShellLayoutProvider>
                   </AppChromeShellComposeProvider>
                 </ChromeShellPortsProvider>

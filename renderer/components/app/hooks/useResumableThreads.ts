@@ -4,6 +4,7 @@ import { useExternalSessions } from "./useExternalSessions";
 import { buildExternalSessionList } from "@/components/app/logic/thread-workspace/externalSessionList";
 import { buildResumableThreadRows, resumableThreadKey } from "@/components/app/logic/thread-workspace/listRows";
 import type { ExternalSessionEntry, ResumableThreadsInput, ExternalThreadControlsState } from "@/components/app/types/externalSessions.types";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useResumableThreads({ ports, workspaceId, query, sourceFilter, sort, enabled = true }: ResumableThreadsInput) {
   const discovery = useExternalSessions({ ports, workspaceId, enabled });
@@ -15,7 +16,7 @@ export function useResumableThreads({ ports, workspaceId, query, sourceFilter, s
     if (busy) return false;
     setBusy({ key, action }); setError(null);
     try { await work(); return true; }
-    catch (cause) { setError(cause instanceof Error ? cause.message : failure); return false; }
+    catch (cause) { setError(readIpcErrorMessage(cause, failure)); return false; }
     finally { setBusy(null); }
   };
   const open = (entry: ExternalSessionEntry): Promise<boolean> =>

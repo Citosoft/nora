@@ -16,6 +16,7 @@ import type {
 } from "@shared/appTypes";
 import { BarChart3, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 const formatTokens = (n: number): string => n.toLocaleString();
 
@@ -176,7 +177,7 @@ export function AgentUsageStatsSection() {
       const next = await noraSystemClient.scanLocalAgentUsage({ worktrees });
       setReport(next);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to load usage";
+      const message = readIpcErrorMessage(err, "Failed to load usage");
       setError(message);
     } finally {
       setLoading(false);

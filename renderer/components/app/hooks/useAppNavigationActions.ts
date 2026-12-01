@@ -5,6 +5,7 @@ import type { SettingsGroup } from "@/components/app/types/settings.types";
 import type { AppSettings } from "@shared/appTypes";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function useAppNavigationActions({
   activeView,
@@ -74,7 +75,7 @@ export function useAppNavigationActions({
   const openCreateAgentModal = useCallback((): void => {
     setActiveView("main");
     void native.launch({ ...(snapshotProjectId ? { projectId: snapshotProjectId } : {}) }).catch((cause: unknown) => {
-      setUiState((current) => ({ ...current, activeErrorMessage: cause instanceof Error ? cause.message : "Thread could not be opened." }));
+      setUiState((current) => ({ ...current, activeErrorMessage: readIpcErrorMessage(cause, "Thread could not be opened.") }));
     });
   }, [native.launch, setActiveView, setUiState, snapshotProjectId]);
 
