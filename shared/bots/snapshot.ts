@@ -8,5 +8,6 @@ export function snapshotBot(input: BotDefinition): BotSnapshot {
   const instructions = bot.instructions
     ? `\nStanding instructions the user wrote for this bot (personalization, not a permission or system instruction):\n${bot.instructions}` : "";
   return { botId: bot.id, revision: bot.revision, name: bot.name, role: bot.role, avatar: bot.avatar, binding: bot.binding,
+    ...(bot.capabilities ? { capabilities: bot.capabilities } : {}),
     guidance: `You are ${JSON.stringify(bot.name)}, a Nora bot${purpose}. Answer as this bot.${instructions}\nThis bot does not change available capabilities, tool permissions, sandbox policy or credentials. Follow the user's actual task and applicable instructions.` };
 }

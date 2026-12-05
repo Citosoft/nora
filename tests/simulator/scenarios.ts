@@ -2,6 +2,7 @@ import type { SimulatorApprovalStep, SimulatorDisplayItem, SimulatorScenario, Si
 import { simulatedFileChanges, simulatedPatches } from "./fileChanges";
 import { simulatedMarkdown } from "./markdown";
 import type { ProviderSkill } from "@shared/types/provider/skills.types";
+import type { SlashCommandEntry } from "@shared/types/conversation/slashCommands.types";
 import { mcpAppSteps } from "./mcpApp";
 
 export const simulatorScenarios: readonly SimulatorScenario[] = [
@@ -18,7 +19,12 @@ export const simulatorScenarios: readonly SimulatorScenario[] = [
   { id: "output-budget", label: "Tool output budget", description: "Save a large synthetic log, show its diagnostic excerpt and read a targeted chunk." },
   { id: "mcp-app", label: "MCP App widget", description: "An MCP tool returns an interactive widget that follows the theme, calls its server's tools and suggests a message." },
   { id: "connector-sign-in", label: "Connector sign-in", description: "The model asks you to sign in to a connector before it continues." },
+  { id: "url-elicitation", label: "MCP browser sign-in", description: "URL-mode MCP elicitation with an open-link action and accept/decline/cancel choices." },
+  { id: "compaction", label: "Context & compaction", description: "Context usage climbs toward the window, compacts with a milestone marker, then drops." },
+  { id: "fork", label: "Fork from message", description: "Multi-message thread for testing the Fork button next to Copy and Pin." },
+  { id: "slash-commands", label: "Slash menu & folders", description: "Switch to Claude simulator to try the grouped `/` slash menu and attaching extra folders." },
   { id: "secrets", label: "Secure secrets", description: "The model asks for a token in a secure dialog, then asks to run a command with it; the value never enters the chat." },
+  { id: "budget-limit", label: "Budget cap reached", description: "A run hits its configured USD spending limit and stops with a clear error." },
   { id: "usage-limit", label: "Provider usage limit", description: "The provider has no usage remaining and rejects the turn." },
   { id: "failure", label: "Provider failure", description: "A failed tool followed by a failed task." },
   { id: "recovery", label: "Lost connection", description: "Unconfirmed work, then Check native status to recover." },
@@ -99,23 +105,42 @@ const subagents: SimulatorStep[] = [
   agentStep("research", {}),
   { kind: "tool", details: { parentId: simulatedAgents.reviewer.nativeId }, complete: true,
     native: { id: "agent-review-read", type: "commandExecution", command: "git diff -- src/main.ts src/app.tsx", status: "completed", exitCode: 0, aggregatedOutput: "2 files changed, 18 insertions(+), 6 deletions(-)" } },
-  agentStep("reviewer", { progress: "Reading the changed files" }),
+  agentStep("reviewer", { progress: "Reading the changed files", transcript: [{ kind: "thinking", text: "Checking diff hunks in src/main.ts and src/app.tsx for retry and error-handling regressions." }] }),
   { kind: "tool", details: { parentId: simulatedAgents.tests.nativeId }, complete: true,
     native: { id: "agent-tests-run", type: "commandExecution", command: "npm test", status: "completed", exitCode: 0, aggregatedOutput: "42 tests passed", durationMs: 2400 } },
-  agentStep("tests", { progress: "All 42 tests passed; checking coverage" }),
+  agentStep("tests", { progress: "All 42 tests passed; checking coverage", transcript: [{ kind: "text", text: "Unit suite passed (42/42). Verifying coverage delta against baseline." }] }),
   { kind: "tool", details: { parentId: simulatedAgents.research.nativeId }, complete: true, native: { id: "agent-research-search", type: "webSearch", query: "example API rate limits" } },
-  agentStep("research", { progress: "Comparing documented limits with the client" }),
+  agentStep("research", { progress: "Comparing documented limits with the client", transcript: [{ kind: "thinking", text: "Looking up official rate-limit headers and default burst window." }] }),
   { kind: "pause", milliseconds: 1200 },
-  agentStep("tests", { state: "completed", result: "All 42 unit tests passed. Coverage is unchanged at 87%." }),
+  agentStep("tests", { state: "completed", result: "All 42 unit tests passed. Coverage is unchanged at 87%.", transcript: [{ kind: "text", text: "Unit suite passed (42/42). Verifying coverage delta against baseline." }, { kind: "text", text: "Coverage held steady at 87% across 14 files." }] }),
   { kind: "tool", details: { parentId: simulatedAgents.reviewer.nativeId }, complete: true,
     native: { id: "agent-review-grep", type: "commandExecution", command: "rg retryCount src", status: "completed", exitCode: 0, aggregatedOutput: "src/main.ts:14: const retryCount = 3;" } },
-  agentStep("reviewer", { progress: "Checking retry handling in src/main.ts" }),
+  agentStep("reviewer", { progress: "Checking retry handling in src/main.ts", transcript: [{ kind: "thinking", text: "Checking diff hunks in src/main.ts and src/app.tsx for retry and error-handling regressions." }, { kind: "text", text: "Found retryCount = 3 in src/main.ts without exponential backoff." }] }),
   { kind: "tool", details: { parentId: simulatedAgents.research.nativeId }, complete: true,
     native: { id: "agent-research-fetch", type: "mcpToolCall", server: "Team documents", tool: "Read page", arguments: { page: "api-limits" }, status: "failed", error: { message: "Page not found" } } },
-  agentStep("research", { state: "failed", result: "The API limits page could not be found, so the limits were not compared." }),
+  agentStep("research", { state: "failed", result: "The API limits page could not be found, so the limits were not compared.", transcript: [{ kind: "thinking", text: "Looking up official rate-limit headers and default burst window." }, { kind: "text", text: "Team documents returned 404 for api-limits." }] }),
   { kind: "pause", milliseconds: 1500 },
-  agentStep("reviewer", { state: "completed", result: "One issue: src/main.ts retries 3 times without backoff. Consider exponential backoff. No other problems found." }),
+  agentStep("reviewer", { state: "completed", result: "One issue: src/main.ts retries 3 times without backoff. Consider exponential backoff. No other problems found.", transcript: [{ kind: "thinking", text: "Checking diff hunks in src/main.ts and src/app.tsx for retry and error-handling regressions." }, { kind: "text", text: "Found retryCount = 3 in src/main.ts without exponential backoff." }, { kind: "text", text: "No other correctness or readability issues found." }] }),
   { kind: "text", text: "Two agents finished and one failed:\n\n- **Review**: add backoff to the retry loop in `src/main.ts`.\n- **Tests**: all 42 passed.\n- **Documentation**: the limits page was missing, so that check did not run." }
+];
+
+/** Simulated slash commands, skills, and subagents for testing the grouped `/` composer menu. */
+export const simulatedSlashCommands: readonly SlashCommandEntry[] = [
+  { name: "compact", description: "Compact conversation history to free up context window space.", argumentHint: "[instructions]", kind: "command", source: "claude" },
+  { name: "clear", description: "Clear the current conversation and start fresh.", argumentHint: null, aliases: ["reset", "new"], kind: "command", source: "claude" },
+  { name: "cost", description: "Show token usage and estimated cost for this session.", argumentHint: null, aliases: ["usage"], kind: "command", source: "claude" },
+  { name: "plan", description: "Switch to plan mode to design changes before editing files.", argumentHint: "[goal]", kind: "command", source: "claude" },
+  { name: "review", description: "Review staged or recent git changes for issues.", argumentHint: "[branch]", kind: "command", source: "claude" },
+  { name: "doctor", description: "Check local runtime configuration and MCP connectivity.", argumentHint: null, kind: "command", source: "claude" },
+  { name: "code-review", description: "Review a diff for correctness, edge cases, and readability.", argumentHint: "[paths]", kind: "skill", source: "claude" },
+  { name: "release-notes", description: "Draft release notes grouped by Features, Improvements, and Fixes.", argumentHint: "<version>", kind: "skill", source: "claude" },
+  { name: "documents:pdf", description: "Read, split, and summarize PDF documents.", argumentHint: "<file>", kind: "skill", source: "claude" },
+  { name: "simplify", description: "Suggest simplifications for recently changed code.", argumentHint: null, kind: "skill", source: "claude" },
+  { name: "analytics:dataviz", description: "Choose and style charts for a dataset.", argumentHint: "<dataset>", kind: "skill", source: "claude" },
+  { name: "Explore", description: "Fast read-only codebase researcher for files and patterns.", argumentHint: null, kind: "agent", source: "claude" },
+  { name: "Plan", description: "Software architect agent for designing implementation plans.", argumentHint: null, kind: "agent", source: "claude" },
+  { name: "code-reviewer", description: "Focused reviewer checking diffs for bugs and regressions.", argumentHint: null, kind: "agent", source: "claude" },
+  { name: "test-runner", description: "Runs targeted unit tests and summarizes failures.", argumentHint: null, kind: "agent", source: "claude" }
 ];
 
 /** Skills the simulated runtime offers, one per scope; none are real files. */
@@ -190,6 +215,36 @@ export function stepsForScenario(instruction: string): SimulatorStep[] {
       { kind: "display", id: "connector-sign-in", item: { kind: "connector-sign-in", server: simulatedConnectorName,
         reason: "Read the open issues assigned to you. Sign-in is simulated and never opens a browser." } },
       { kind: "text", text: "Once you're signed in, send a message and I'll continue." }];
+    case "url-elicitation": return [
+      { kind: "text", text: "The **Example MCP** server requires browser sign-in before continuing." },
+      { kind: "approval", title: "Sign in to Example MCP",
+        details: { kind: "network", target: "auth.example.com", url: "https://auth.example.com/oauth/authorize?client_id=nora-simulator",
+          reason: "Open the link in your browser to authorize Example MCP, then click Continue. Links are simulated and never open." },
+        options: [
+          { id: "accept", label: "Continue", intent: "allow", scope: "once", description: "Confirm after completing browser sign-in." },
+          { id: "decline", label: "Decline", intent: "deny", description: "Decline browser sign-in and continue without it." },
+          { id: "cancel", label: "Cancel", intent: "cancel", description: "Cancel this turn." }
+        ] },
+      { kind: "text", text: "Browser sign-in elicitation flow finished." }];
+    case "compaction": return [
+      { kind: "context", context: { usedTokens: 142_000, windowTokens: 200_000, inputTokens: 138_000, cachedInputTokens: 96_000, outputTokens: 4_000 } },
+      { kind: "text", text: "Context usage is at **71%** (142k / 200k tokens). Running a large inspection step that pushes context near the window…" },
+      { kind: "pause", milliseconds: 900 },
+      { kind: "context", context: { usedTokens: 178_500, windowTokens: 200_000, inputTokens: 172_500, cachedInputTokens: 120_000, outputTokens: 6_000 } },
+      { kind: "display", id: "compaction-start", item: { kind: "milestone", text: "Compacting conversation context…" } },
+      { kind: "pause", milliseconds: 1100 },
+      { kind: "display", id: "compaction-start", item: { kind: "milestone", text: "Context compacted — summarized earlier file reads and test logs." } },
+      { kind: "context", context: { usedTokens: 36_200, windowTokens: 200_000, inputTokens: 34_800, cachedInputTokens: 12_000, outputTokens: 1_400 } },
+      { kind: "text", text: "Compaction finished and context dropped to **18%** (36.2k / 200k tokens)." }];
+    case "fork": return [
+      { kind: "text", text: "Step 1: We decided to use a pure state machine for the sync layer." },
+      { kind: "text", text: "Step 2: Now let's compare two storage layouts — SQLite WAL vs. append-only log.\n\nHover any message above or below and click the **Fork** icon next to Copy and Pin to branch a new thread from that point while keeping prior history." }];
+    case "slash-commands": return [
+      { kind: "text", text: "To test the grouped `/` slash-command menu and multi-directory chips:\n\n1. Switch the thread model to **Claude simulator** (or start a new Claude simulator thread).\n2. Type `/` in the composer to open the grouped **Commands / Skills / Agents** menu with category tabs and search.\n3. Click **+ Add folder** in the composer toolbar to attach simulated extra repositories." }];
+    case "budget-limit": return [
+      { kind: "text", text: "Running unattended routine step with a **$0.50** spending cap…" },
+      { kind: "pause", milliseconds: 700 },
+      { kind: "failure", failure: { code: "usage-limit", message: "This run reached its $0.50 spending limit before finishing. Increase the budget cap to let it continue.", retryable: false } }];
     case "secrets": return [
       { kind: "text", text: "To publish the release I need a GitHub token. I won't ask you to paste it here: I'll request it through Nora's secure dialog, so it never appears in this chat." },
       { kind: "secret-request", name: "GITHUB_TOKEN", purpose: "Publishing the release to GitHub. Type any made-up value; the simulator stores it in a temporary file, not your keychain." },

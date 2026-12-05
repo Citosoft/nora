@@ -22,6 +22,10 @@
         root.dataset.colorTheme = colorTheme && /^[a-z-]+$/.test(colorTheme) ? colorTheme : "nora";
         root.style.colorScheme = resolved;
         root.classList.toggle("dark", resolved === "dark");
+        const storedGlass = Number(localStorage.getItem("nora-glass-intensity"));
+        if (Number.isFinite(storedGlass) && storedGlass > 0) {
+          root.dataset.glass = "true";
+        }
       })();
     </script>
     <link rel="stylesheet" href="./styles.css">

@@ -47,12 +47,12 @@ export function NativeRequestStack({ requests, busy, visible, onRespond }: Nativ
         <div className={cn("relative isolate", requests.length > 1 && "pt-3")}>
           {requests.length > 2 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-0 h-10 rounded-lg border bg-muted" />}
           {requests.length > 1 && <div aria-hidden="true" className="pointer-events-none absolute inset-x-2 top-1.5 h-10 rounded-lg border bg-card" />}
-          <div className="relative flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden rounded-lg border bg-card shadow-panel">
+          <div className="relative flex max-h-[min(36rem,calc(100dvh-3rem))] flex-col overflow-hidden rounded-lg border bg-card shadow-panel">
             <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2">
               <Dialog.Description asChild><p role="status" className="text-xs text-muted-foreground">{count}{requests.length > 1 && " · Respond one at a time"}</p></Dialog.Description>
               <Dialog.Close asChild><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" aria-label="Review approval later"><X className="size-4" aria-hidden="true" /></Button></Dialog.Close>
             </div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <NativeRequest key={request.id} request={request} busy={busy} presentation="dialog" onRespond={(response) => onRespond(request.id, response)} />
             </div>
           </div>

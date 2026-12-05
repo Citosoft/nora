@@ -1,5 +1,6 @@
 import type { ConversationRun, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ChatThreadTurnOutcome, ChatThreadTurnSummary } from "@/components/app/types/chatThreadDetail.types";
+import { describeMessage, hasMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const REQUEST_LIMIT = 280;
 const FINISHED: ReadonlySet<ChatThreadTurnOutcome["kind"]> = new Set(["done", "stopped", "failed"]);
@@ -40,7 +41,8 @@ export function buildChatThreadSummaries(runs: readonly ConversationRun[], items
     return {
       runId: run.id,
       at: run.startedAt ?? run.createdAt,
-      request: run.chatText ? { from: "you", text: clipSummaryText(run.chatText, REQUEST_LIMIT) } : { from: "chat", text: clipSummaryText(run.instruction, REQUEST_LIMIT) },
+      request: run.chatText || hasMessageAttachments(run) ? { from: "you", text: clipSummaryText(describeMessage(run.chatText ?? "", run), REQUEST_LIMIT) }
+        : { from: "chat", text: clipSummaryText(run.instruction, REQUEST_LIMIT) },
       outcome,
       endedAt: FINISHED.has(outcome.kind) ? run.updatedAt : null,
       reply: reply?.kind === "message" ? { text: reply.text.trim(), at: reply.createdAt } : null,

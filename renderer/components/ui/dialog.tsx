@@ -11,7 +11,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[30000] grid place-items-center bg-background/80 p-6 backdrop-blur-sm"
+      className="glass-modal-overlay fixed inset-0 z-[30000] grid place-items-center bg-background/80 p-6 backdrop-blur-sm"
       onClick={() => onOpenChange(false)}
     >
       <div onClick={(event) => event.stopPropagation()}>{children}</div>
@@ -28,7 +28,7 @@ export function DialogContent({
   return (
     <div
       className={cn(
-        "flex max-h-[calc(100vh-3rem)] w-[min(720px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-panel",
+        "glass-modal-surface flex max-h-[calc(100vh-3rem)] w-[min(720px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-card shadow-panel",
         className
       )}
     >

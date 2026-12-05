@@ -4,6 +4,7 @@ import type { WindowSettingsPort } from "@shared/types/nora-tools/settings.types
 import type { SettingsSyncService } from "@main/types/settings-sync/service.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { BotConversationHost } from "@main/types/bots/conversations.types";
+import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { BotMemoryStore } from "@main/types/bots/memory.types";
 import type { NativeBoot } from "@shared/ipc/types/personalizationGateway.types";
 import type { BotDefinition, BotScope } from "@shared/types/bots/bots.types";
@@ -14,6 +15,8 @@ import type { AppService } from "@main/types/apps/apps.types";
 import type { TaskImportSourceService } from "@main/types/tasks/importSources.types";
 import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { Routine, RoutineInput, RoutineList } from "@shared/types/bots/routines.types";
+import type { BrowserControlService } from "@main/types/browser/browserCdp.types";
+import type { ComputerUseService } from "@main/types/computer-use/driver.types";
 
 /** Task board access for a shell project, backed by the workspace service. */
 export interface NoraTaskStore {
@@ -44,7 +47,9 @@ export interface NoraToolOperationOptions {
   /** Persists through the same path as Settings, so bots are validated and broadcast to the window. */
   saveBot(bot: BotDefinition, previousScope: BotScope | null): Promise<void>;
   memory: BotMemoryStore;
-  secrets: Pick<SecretService, "request" | "list" | "remove" | "run">;
+  /** File-backed bot home (`SOUL.md`, `USER.md`, `MEMORY.md`, `TOOLS.md`, `HEARTBEAT.md`, `BOOTSTRAP.md`, `skills/`, `memory/`). */
+  botHome?: BotHomeStore;
+  secrets: Pick<SecretService, "request" | "list" | "remove" | "run" | "waitJob" | "stopJob">;
   /** Absent when the task board is unavailable in this environment. */
   tasks?: NoraTaskStore;
   /** Direct-MCP repeatable task import sources; absent when unavailable in this environment. */
@@ -59,6 +64,10 @@ export interface NoraToolOperationOptions {
   terminals?: NoraTerminalStore;
   /** Bot routines; absent when the scheduler is unavailable in this environment. */
   routines?: NoraRoutineStore;
+  /** Electron CDP browser control service; absent when running outside Electron. */
+  browser?: BrowserControlService;
+  /** Opt-in OS desktop computer-use service; absent when unavailable. */
+  computerUse?: ComputerUseService;
 }
 
 /** Routine access for Nora's tools, backed by the bot routine scheduler. */

@@ -1,4 +1,5 @@
 import { useWorkspaceSessionContext } from "@/components/app/context/workspaceSessionContext";
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import {
   dataTransferDeclaresWorkspaceSplitViewItem,
   readWorkspaceSplitViewItemFromDataTransfer
@@ -60,6 +61,7 @@ export function WorkspaceSplitViewPanel({ view }: WorkspaceSplitViewPanelProps) 
   const {
     workspace
   } = useWorkspaceSessionContext();
+  const { openTool } = useWorkspaceNavigation();
   const {
     browserTabs,
     fileEditorState,
@@ -370,6 +372,7 @@ export function WorkspaceSplitViewPanel({ view }: WorkspaceSplitViewPanelProps) 
               onExitSplitView();
               onSetActiveWorkspaceContentTab("file");
               onFocusFileEditorTab(fileTab.path);
+              if (workspace) openTool(workspace.project.id, "files");
               return;
             }
             if (item.kind === "file") {

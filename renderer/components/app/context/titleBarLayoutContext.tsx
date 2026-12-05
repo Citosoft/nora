@@ -9,11 +9,12 @@ import type { TitleBarLayoutProviderProps, TitleBarLayoutValue } from "@/compone
 export const TitleBarLayoutContext = createContext<TitleBarLayoutValue | null>(null);
 
 export function TitleBarLayoutProvider({ children }: TitleBarLayoutProviderProps) {
+  const [leadingSlot, setLeadingSlot] = useState<HTMLElement | null>(null);
   const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null);
   const [contentColumn, setContentColumn] = useState<HTMLElement | null>(null);
   const value = useMemo<TitleBarLayoutValue>(
-    () => ({ tabSlot, setTabSlot, contentColumn, setContentColumn }),
-    [tabSlot, contentColumn]
+    () => ({ leadingSlot, setLeadingSlot, tabSlot, setTabSlot, contentColumn, setContentColumn }),
+    [leadingSlot, tabSlot, contentColumn]
   );
   return <TitleBarLayoutContext.Provider value={value}>{children}</TitleBarLayoutContext.Provider>;
 }

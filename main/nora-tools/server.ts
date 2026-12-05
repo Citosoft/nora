@@ -57,7 +57,7 @@ export function createNoraToolServer(deps: NoraToolDeps, onStarted?: () => void)
     const server = new McpServer({ name: "nora", version: "1.0.0" });
     const lifetime = new AbortController();
     registerNoraTools(server, context, deps, lifetime.signal);
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: false });
     response.on("close", () => { lifetime.abort(); void transport.close(); void server.close(); });
     await server.connect(transport);
     await transport.handleRequest(request, response, await readJson(request));

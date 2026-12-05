@@ -1,5 +1,6 @@
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { COMPOSER_ATTACHMENT_MAX_COUNT } from "@shared/composerAttachments";
+import { normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
 import { resetDirectChat, setThreadSettlement } from "./settlement";
 import { createThreadReferences } from "./references";
 import { importExternalSession, pinExternalSession } from "./externalSessions";
@@ -11,7 +12,7 @@ import { emptyThreadLayout } from "./persistence";
 import { closeThreadDocument, createThreadDraft, focusThreadDocument, isEmptyDraft, openThreadDocument } from "./changes";
 import type { ThreadWorkspaceDeps, ThreadWorkspaceStore, ThreadWorkspaceSnapshot, ThreadLayout, ThreadDocumentRuntime } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
-import { createThreadSubmission } from "./submission";
+import { createThreadSubmission, reconcilePendingDocuments } from "./submission";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Shared presentation owner. It holds drafts/views, never provider execution or transcript copies. */
@@ -78,7 +79,14 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
           reading = true;
           try {
             const summaries = await deps.client.summaries();
-            if (generation === epoch && !dirty) publish({ ...state, summaries, loading: false, error: null });
+            if (generation === epoch && !dirty) {
+              const reconciled = reconcilePendingDocuments(state.layout, summaries, state.runtime, deps.now());
+              const nextRuntime = reconciled
+                ? { ...state.runtime, ...Object.fromEntries(reconciled.clearedIds.map((id) => [id, { ...runtime(id), error: null }])) }
+                : state.runtime;
+              publish({ ...state, summaries, runtime: nextRuntime, loading: false, error: null });
+              if (reconciled) save(reconciled.layout);
+            }
           } catch (cause) {
             if (generation === epoch && !dirty) publish({ ...state, loading: false, error: readIpcErrorMessage(cause, "Threads could not be loaded from their execution host.") });
           }
@@ -254,6 +262,17 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
         if (entry.id !== id) return entry;
         const { checkoutId: _previousCheckout, ...rest } = entry;
         return checkoutId ? { ...rest, checkoutId } : rest;
+      }) });
+    },
+    setAdditionalDirectories(id, directories) {
+      const document = state.layout.documents.find((entry) => entry.id === id);
+      const workspace = document && state.boot.workspaces.find((entry) => entry.id === document.workspaceId);
+      if (!document || !workspace || document.target.kind !== "draft" || document.pending || runtime(id).busy) return;
+      const normalized = normalizeAdditionalDirectories(directories, workspace.workspace.path);
+      save({ ...state.layout, documents: state.layout.documents.map((entry) => {
+        if (entry.id !== id) return entry;
+        const { additionalDirectories: _previous, ...rest } = entry;
+        return normalized.length ? { ...rest, additionalDirectories: normalized, updatedAt: deps.now() } : { ...rest, updatedAt: deps.now() };
       }) });
     },
     setPinned(conversationId, pinned) {

@@ -1,4 +1,5 @@
 import { normalizeUiFontSize } from "@shared/appearance/fontSize";
+import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "@shared/appTypes";
 import { parseDesktopLifecycleSettings } from "@shared/desktop-lifecycle/settings";
 import { parseNotchIslandSettings } from "@shared/island/settings";
@@ -17,6 +18,7 @@ export function normalizeAppSettings(candidate: AppSettings): AppSettings {
     ...DEFAULT_APP_SETTINGS,
     ...candidate,
     uiFontSize: normalizeUiFontSize(candidate.uiFontSize),
+    glassIntensity: normalizeGlassIntensity(candidate.glassIntensity),
     lifecycle: parseDesktopLifecycleSettings(candidate.lifecycle),
     notchIsland: parseNotchIslandSettings(candidate.notchIsland),
     terminalQuickLaunchDefaults: {

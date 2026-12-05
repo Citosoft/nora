@@ -7,6 +7,7 @@ import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useBrowserAnnotationsState } from "@/components/app/hooks/useBrowserAnnotationsState";
+import { useBrowserAutomationActivity } from "@/components/app/hooks/useBrowserAutomationActivity";
 import { handoffPromptToAgent } from "@/components/app/logic/agentHandoff";
 import { getBrowserAnnotationsForUrl } from "@/components/app/logic/browserAnnotation";
 import {
@@ -86,6 +87,7 @@ export function BrowserTabPanel(props: BrowserTabPanelProps) {
   const [reloadNonce, setReloadNonce] = useState(0);
   const [selectionMenu, setSelectionMenu] = useState<SelectionContextMenuState | null>(null);
   const webviewRef = useRef<HTMLWebViewElement | null>(null);
+  const automationActivity = useBrowserAutomationActivity(webviewRef);
   const selectionMenuTriggerRef = useRef<HTMLSpanElement | null>(null);
   const addressInputRef = useRef<HTMLInputElement | null>(null);
   const canGoBack = tab.historyIndex > 0;
@@ -714,7 +716,7 @@ export function BrowserTabPanel(props: BrowserTabPanelProps) {
             </div>
           </div>
         </div>
-        {currentUrl === "about:blank" ? (
+        {currentUrl === "about:blank" && !tab.agentControlled ? (
           <div className="flex items-center justify-center bg-background/30 p-8 text-center">
             <div className="max-w-md space-y-3">
               <Globe className="mx-auto size-10 text-primary" />
@@ -735,6 +737,30 @@ export function BrowserTabPanel(props: BrowserTabPanelProps) {
               partition="persist:nora-browser"
               className="h-full w-full border-0 bg-white"
             />
+            {automationActivity && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-20 ring-4 ring-inset ring-sky-500 shadow-[inset_0_0_0_4px_#0ea5e9,inset_0_0_36px_rgba(14,165,233,0.45)]"
+                />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="pointer-events-none absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-sky-400 bg-slate-950/95 px-4 py-1.5 text-xs font-semibold text-white shadow-xl shadow-sky-500/30 backdrop-blur-md"
+                >
+                  <span className="relative flex size-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-85" />
+                    <span className="relative inline-flex size-2.5 rounded-full bg-sky-400" />
+                  </span>
+                  <span className="text-sky-300">Controlled by agent</span>
+                  {automationActivity.action && (
+                    <span className="max-w-[260px] truncate font-normal text-slate-200">
+                      · {automationActivity.action}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
             {tab.status === "error" ? (
               <div className="absolute inset-0 grid place-items-center bg-background/85 p-8 text-center">
                 <div className="max-w-md space-y-3">

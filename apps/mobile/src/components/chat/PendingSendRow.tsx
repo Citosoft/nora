@@ -21,7 +21,7 @@ export function PendingSendRow({ command, sending, onRetry, onDiscard }: Pending
   const { colors } = useTheme();
   const failed = !sending && Boolean(command.lastError);
   return (
-    <UserBubble text={command.instruction} delivery={failed ? "failed" : "pending"}>
+    <UserBubble text={command.instruction} attachments={command} delivery={failed ? "failed" : "pending"}>
       <View style={styles.statusLine} accessibilityLiveRegion="polite">
         {failed ? <Icon name="alert-circle" size={14} color={colors.danger} /> : null}
         <Text style={[styles.status, failed && styles.failedText]}>{sending ? "Sending…" : command.lastError ? `Not delivered. ${command.lastError}` : "Waiting to send…"}</Text>

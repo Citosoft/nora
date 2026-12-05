@@ -2,6 +2,7 @@ import type { StoreTransaction, ExecutionEffect } from "@main/types/execution/st
 import type { SteeringResult } from "@main/types/execution/steering.types";
 import type { EventPayload } from "@shared/types/conversation/contracts.types";
 import { decideCommand } from "./decideCommand";
+import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 /** Retire delivery and consume the queue entry together; uncertain input never auto-runs again. */
 export function finalizeSteering(transaction: StoreTransaction, effect: ExecutionEffect, result: SteeringResult, now: string, nextId: () => string): void {
@@ -14,7 +15,7 @@ export function finalizeSteering(transaction: StoreTransaction, effect: Executio
   if (!state || !queued || queued.steering !== "pending") return;
   if (result.status === "accepted") {
     append({ kind: "remove-run", runId: queued.id });
-    append({ kind: "item", item: { id: JSON.stringify([effect.id, "instruction"]), runId: effect.runId, kind: "message", role: "user", text: effect.action.instruction, createdAt: now, complete: true } });
+    append({ kind: "item", item: { id: JSON.stringify([effect.id, "instruction"]), runId: effect.runId, kind: "message", role: "user", text: action.instruction, createdAt: now, complete: true, ...pickMessageAttachments(action) } });
   } else {
     append({ kind: "run", run: { ...queued, steering: result.status === "unconfirmed" ? "unconfirmed" : undefined,
       failure: { code: result.status === "unconfirmed" ? "uncertain" : "provider", message: result.message, retryable: false }, updatedAt: now } });

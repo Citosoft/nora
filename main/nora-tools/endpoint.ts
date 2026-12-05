@@ -8,7 +8,7 @@ export const NORA_MCP_SERVER_NAME = NORA_MCP_SERVER;
 const NORA_TOOL_NAMES: readonly string[] = Object.keys(NORA_TOOLS) as NoraToolName[];
 /** ask_bot with wait=reply blocks on another bot's turn, so runtimes must allow long tool calls. */
 export const NORA_TOOL_TIMEOUT_SECONDS = 16 * 60;
-const EMPTY: NoraRunContext = { tools: null, connectors: [], guidance: null, turnNotes: null };
+const EMPTY: NoraRunContext = { tools: null, connectors: [], toolGuidance: null, guidance: null, turnNotes: null };
 
 /** Run additions are an enhancement: if they cannot be prepared, the turn still runs without them. */
 export async function optionalRunContext(resolve: NoraRunContextResolver | undefined, conversation: Conversation): Promise<NoraRunContext> {
@@ -20,6 +20,20 @@ export async function optionalRunContext(resolve: NoraRunContextResolver | undef
 export function joinGuidance(...parts: readonly (string | null | undefined)[]): string | undefined {
   const text = parts.filter((part): part is string => !!part?.trim()).join("\n\n");
   return text || undefined;
+}
+
+/**
+ * A run's session guidance: the conversation's own, then how to use Nora's tools only if `mounted` (the MCP servers the
+ * provider actually attaches) includes Nora's server, then the context that holds either way (bot home, saved notes).
+ */
+export function runSessionGuidance(conversationGuidance: string | null | undefined, context: Pick<NoraRunContext, "toolGuidance" | "guidance">,
+  mounted: readonly { name: string }[]): string | undefined {
+  return joinGuidance(conversationGuidance, hasNoraToolServer(mounted) ? context.toolGuidance : null, context.guidance);
+}
+
+/** Whether a runtime's MCP server list (in any provider's shape) includes Nora's own tools. */
+export function hasNoraToolServer(servers: readonly { name: string }[]): boolean {
+  return servers.some((server) => server.name === NORA_MCP_SERVER_NAME);
 }
 
 /** The instruction a provider receives: this turn's note changes, if any, then the user's own words. */

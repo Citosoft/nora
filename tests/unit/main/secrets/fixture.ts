@@ -45,5 +45,5 @@ export function secretsFixture(options: { timeoutMs?: number } = {}) {
     }
     throw new Error("No secret prompt opened");
   };
-  return { service, store, reopen: open, path, codec, changes, vaultChanges, commands, state, nextPrompt };
+  return { service, store, prompts, reopen: open, path, codec, changes, vaultChanges, commands, state, nextPrompt };
 }

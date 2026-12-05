@@ -7,7 +7,7 @@ export type DotTerrainFrame = {
   color: string;
 };
 
-/** How strongly the terrain draws; the cursor glow is unaffected so it stays visible everywhere. */
+/** How strongly the terrain draws. */
 export interface DotTerrainLook {
   /** Multiplier for terrain cell opacity, 0–1. */
   intensity: number;
@@ -16,6 +16,8 @@ export interface DotTerrainLook {
 }
 
 export interface DotTerrainCanvasOptions extends DotTerrainLook {
+  /** Multiplier for cursor glow opacity, 0–1. */
+  glowIntensity: number;
   /** Whether the landscape drifts; when false it holds still where it stopped while the cursor glow keeps working. */
   drifting: boolean;
 }
@@ -26,6 +28,8 @@ export interface DotTerrainProps extends Partial<DotTerrainCanvasOptions> {
 
 /** `greeting` clears the middle for a new thread's centred copy; `conversation` dims the terrain behind messages. */
 export type ThreadBackdropVariant = "greeting" | "conversation";
+
+export type ThreadBackdropLook = Omit<DotTerrainCanvasOptions, "drifting">;
 
 export interface ThreadBackdropProps {
   variant: ThreadBackdropVariant;

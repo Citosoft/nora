@@ -1,9 +1,15 @@
 import { flushSync } from "react-dom";
 import { useComposerDraft } from "@/components/app/hooks/useComposerDraft";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { insertComposerToken } from "@/components/app/logic/composerTokens";
 import { ComposerSuggestionList } from "./ComposerSuggestionList";
+import { ComposerSlashMenu } from "./ComposerSlashMenu";
 import { useComposerSuggestions } from "@/components/app/hooks/useComposerSuggestions";
+import { useComposerSlashCommands } from "@/components/app/hooks/useComposerSlashCommands";
+import { formatSlashCommandInsertion } from "@/components/app/logic/slashCommands";
+import type { SlashCommandFilterKind } from "@/components/app/types/composerSlashCommands.types";
+import type { SlashCommandEntry } from "@shared/types/conversation/slashCommands.types";
 import type { ComposerSuggestionOption } from "@/components/app/types/composerInput.types";
 import { ComposerEditor } from "./ComposerEditor";
 import { composerKeyAction, visiblePromptSuggestion } from "@/components/app/logic/promptSuggestion";
@@ -15,7 +21,7 @@ import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybi
 import { usePromptStash } from "@/components/app/hooks/usePromptStash";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 
-export function NativeComposerInput({ inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, issueSource }: NativeComposerInputProps) {
+export function NativeComposerInput({ inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, issueSource, slashCommandSource }: NativeComposerInputProps) {
   const draft = useComposerDraft(savedValue, publishChange);
   const stashBinding = useKeybinding("stash-composer-prompt");
   const stashShortcutLabel = useKeybindingLabel("stash-composer-prompt");
@@ -29,14 +35,30 @@ export function NativeComposerInput({ inputRef, value: savedValue, disabled, pla
   const ghost = visiblePromptSuggestion(suggestion, value, disabled, dismissedRunId);
   const [caret, setCaret] = useState(value.length);
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
+  const [dismissedSlash, setDismissedSlash] = useState(false);
+  const [slashKindFilter, setSlashKindFilter] = useState<SlashCommandFilterKind>("all");
+  const [slashSearchQuery, setSlashSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [slashActiveIndex, setSlashActiveIndex] = useState(0);
   const pendingCaret = useRef<number | null>(null);
+  const slash = useComposerSlashCommands({ value, caret, disabled, source: slashCommandSource, searchQuery: slashSearchQuery, kindFilter: slashKindFilter });
+  const slashOpen = !!slash.token && !dismissedSlash;
+  const slashMatches = slashOpen ? slash.entries : [];
   const suggestions = useComposerSuggestions({ value, caret, disabled, mentions, issueSource });
-  const mention = suggestions.token;
+  const mention = slashOpen ? null : suggestions.token;
   const open = !!mention && dismissedMention !== `${mention.trigger}:${mention.start}`;
   const matches = open ? suggestions.options : [];
   const listId = `${id}-mentions`;
+  const slashListId = `${id}-slash-commands`;
   useEffect(() => { setActiveIndex(0); }, [mention?.trigger, mention?.start, mention?.query]);
+  useEffect(() => { setSlashActiveIndex(0); }, [slash.token?.query, slashSearchQuery, slashKindFilter]);
+  useEffect(() => {
+    if (!slash.token) {
+      setDismissedSlash(false);
+      setSlashKindFilter("all");
+      setSlashSearchQuery("");
+    }
+  }, [slash.token]);
   useLayoutEffect(() => {
     if (acceptedText.current === value) inputRef.current?.setSelectionRange(value.length, value.length);
     acceptedText.current = null;
@@ -48,12 +70,36 @@ export function NativeComposerInput({ inputRef, value: savedValue, disabled, pla
     dismiss(); setDismissedMention(`${mention.trigger}:${mention.start}`);
     pendingCaret.current = next.caret; setCaret(next.caret); onChange(next.text); inputRef.current?.focus();
   };
+  const pickSlash = (entry: SlashCommandEntry): void => {
+    if (!slash.token) return;
+    const next = insertComposerToken(value, slash.token, caret, formatSlashCommandInsertion(entry));
+    dismiss(); setDismissedSlash(true); setSlashKindFilter("all"); setSlashSearchQuery("");
+    pendingCaret.current = next.caret; setCaret(next.caret); onChange(next.text); inputRef.current?.focus();
+  };
+  const handleSlashSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) return;
+    if (slashMatches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      setSlashActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : slashMatches.length - 1)) % slashMatches.length);
+      return;
+    }
+    if (slashMatches.length && (event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+      event.preventDefault();
+      pickSlash(slashMatches[Math.min(slashActiveIndex, slashMatches.length - 1)]);
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setDismissedSlash(true);
+      inputRef.current?.focus();
+    }
+  };
   const dismiss = (): void => { if (suggestion) setDismissedRunId(suggestion.runId); };
   const stash = usePromptStash();
   const recall = useRef<PromptRecall>(IDLE_PROMPT_RECALL);
   /** Swaps in a whole prompt (recalled or unstashed) with the caret at its end. */
   const replace = (text: string): void => {
-    dismiss(); setDismissedMention(null);
+    dismiss(); setDismissedMention(null); setDismissedSlash(false);
     pendingCaret.current = text.length; setCaret(text.length); onChange(text); inputRef.current?.focus();
   };
   return <div className="relative" onBlur={() => draft.flush()}>
@@ -62,12 +108,29 @@ export function NativeComposerInput({ inputRef, value: savedValue, disabled, pla
     <ComposerEditor mentions={mentions} inputRef={inputRef} id={id} className={`min-h-24 max-h-72 resize-y px-2 ${trailingAction ? "pr-10" : ""}`} value={value} disabled={disabled}
       aria-labelledby={`${id}-label`}
       aria-describedby={ghost ? `${id}-suggestion` : undefined} placeholder={ghost ? "" : placeholder}
-      aria-autocomplete={mentions?.length || issueSource ? "list" : undefined} aria-expanded={mentions?.length || issueSource ? open : undefined}
-      aria-controls={open ? listId : undefined} aria-activedescendant={matches.length ? `${listId}-${Math.min(activeIndex, matches.length - 1)}` : undefined}
+      aria-autocomplete={mentions?.length || issueSource || slashCommandSource ? "list" : undefined}
+      aria-expanded={mentions?.length || issueSource || slashCommandSource ? (slashOpen || open) : undefined}
+      aria-controls={slashOpen ? slashListId : open ? listId : undefined}
+      aria-activedescendant={slashOpen && slashMatches.length ? `${slashListId}-${Math.min(slashActiveIndex, slashMatches.length - 1)}` : matches.length ? `${listId}-${Math.min(activeIndex, matches.length - 1)}` : undefined}
       onCaretChange={setCaret}
       onFiles={onFiles ? (files) => { dismiss(); onFiles(files); } : undefined}
-      onValueChange={(text, position) => { acceptedText.current = null; dismiss(); setCaret(position); setDismissedMention(null); onChange(text); }}
+      onValueChange={(text, position) => { acceptedText.current = null; dismiss(); setCaret(position); setDismissedMention(null); setDismissedSlash(false); onChange(text); }}
       onKeyDown={(event) => {
+        // While the slash-command menu is open, navigation and choosing keys belong to it rather than sending.
+        if (slashOpen && !event.nativeEvent.isComposing) {
+          if (slash.loading && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); return; }
+          if (slashMatches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+            event.preventDefault();
+            setSlashActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : slashMatches.length - 1)) % slashMatches.length);
+            return;
+          }
+          if (slashMatches.length && (event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+            event.preventDefault();
+            pickSlash(slashMatches[Math.min(slashActiveIndex, slashMatches.length - 1)]);
+            return;
+          }
+          if (event.key === "Escape") { event.preventDefault(); setDismissedSlash(true); return; }
+        }
         // While suggestions are open, navigation and choosing keys belong to them rather than sending.
         if (open && !event.nativeEvent.isComposing) {
           if (suggestions.loading && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); return; }
@@ -104,6 +167,24 @@ export function NativeComposerInput({ inputRef, value: savedValue, disabled, pla
       }} />
     <ComposerStashMenu entries={stash.entries} disabled={disabled} shortcut={stashShortcutLabel}
       onRestore={(entryId) => { const next = stash.restore(entryId, value); if (next !== null) replace(next); }} onRemove={stash.remove} />
+    {slashOpen && (
+      <ComposerSlashMenu
+        id={slashListId}
+        groups={slash.groups}
+        counts={slash.counts}
+        activeIndex={Math.min(slashActiveIndex, Math.max(0, slashMatches.length - 1))}
+        kindFilter={slashKindFilter}
+        searchQuery={slashSearchQuery}
+        loading={slash.loading}
+        message={slash.message}
+        onRetry={slash.retry}
+        onKindFilterChange={setSlashKindFilter}
+        onSearchQueryChange={setSlashSearchQuery}
+        onSearchKeyDown={handleSlashSearchKeyDown}
+        onPick={pickSlash}
+        onHover={setSlashActiveIndex}
+      />
+    )}
     {open && <ComposerSuggestionList label={suggestions.label} message={suggestions.message} loading={suggestions.loading} onRetry={suggestions.retry} id={listId} options={matches} activeIndex={Math.min(activeIndex, matches.length - 1)} onPick={pick} onHover={setActiveIndex} />}
     {ghost && <>
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-2 py-2 text-sm text-muted-foreground/60 ${trailingAction ? "pr-10" : ""}`}>

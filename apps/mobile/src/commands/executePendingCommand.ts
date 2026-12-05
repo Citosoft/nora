@@ -2,6 +2,7 @@ import type { CommandReceipt } from "@shared/types/conversation/contracts.types"
 import type { CommandOutcome, PendingCommand, PendingCommandStore } from "@/types/pendingCommand.types";
 import type { RuntimeClient } from "@/types/runtimeClient.types";
 import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import type { OutgoingMessage } from "@/types/composer.types";
 
 /** Codes after which resending the same command can succeed (auth refreshed, rate limit or pause lifted). */
 const retryableCodes: ReadonlySet<string> = new Set(["unauthenticated", "rate-limited", "unavailable"]);
@@ -36,10 +37,15 @@ export async function executePendingCommand(client: RuntimeClient, store: Pendin
   }
 }
 
+/** Older runtimes reject unknown fields, so attachments are sent only when the message has some. */
+function attachmentsOf(message: OutgoingMessage): Pick<OutgoingMessage, "attachments"> {
+  return message.attachments?.length ? { attachments: message.attachments } : {};
+}
+
 async function send(client: RuntimeClient, store: PendingCommandStore, command: PendingCommand): Promise<CommandReceipt> {
   switch (command.kind) {
     case "send-message":
-      return client.sendMessage(command.conversationId, { commandId: command.commandId, runId: command.runId, instruction: command.instruction, ...(command.providerChange ? { providerChange: command.providerChange } : {}) });
+      return client.sendMessage(command.conversationId, { commandId: command.commandId, runId: command.runId, instruction: command.instruction, ...attachmentsOf(command), ...(command.providerChange ? { providerChange: command.providerChange } : {}) });
     case "create-conversation": {
       const saved = store.get(command.key);
       if (!(saved?.kind === "create-conversation" && saved.created)) {
@@ -48,7 +54,7 @@ async function send(client: RuntimeClient, store: PendingCommandStore, command: 
         await store.put({ ...command, created: true });
       }
       return client.sendMessage(command.conversationId, { commandId: command.message.commandId, runId: command.message.runId,
-        instruction: command.message.instruction });
+        instruction: command.message.instruction, ...attachmentsOf(command.message) });
     }
     case "create-bot-chat": {
       const saved = store.get(command.key);
@@ -57,7 +63,7 @@ async function send(client: RuntimeClient, store: PendingCommandStore, command: 
         await store.put({ ...command, created: true });
       }
       return client.sendMessage(command.conversationId, { commandId: command.message.commandId, runId: command.message.runId,
-        instruction: command.message.instruction });
+        instruction: command.message.instruction, ...attachmentsOf(command.message) });
     }
     case "decide-action":
       return client.decideAction(command.requestId, { commandId: command.commandId, conversationId: command.conversationId, response: command.response });

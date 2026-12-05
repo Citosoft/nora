@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useForgeWorkflowRunDetail } from "@/components/app/hooks/useForgeWorkflowRunDetail";
-import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { pickDefaultForgeWorkflowJobId } from "@/components/app/logic/forgeWorkflowRunUi";
 import { ForgeDetailHeader } from "@/components/app/panels/forge-detail/ForgeDetailHeader";
 import type { WorkflowRunPanelProps } from "@/components/app/types/forge-items/workflowRun.types";
@@ -11,9 +10,8 @@ import { WorkflowRunJobList } from "./WorkflowRunJobList";
 import { WorkflowRunJobSteps } from "./WorkflowRunJobSteps";
 
 /** v2 CI run page (GitHub Actions run or GitLab pipeline): detail chrome, document header, jobs beside the selected job's steps. */
-export function WorkflowRunPanel({ projectId, runId, repoFullName, provider, onOpenUrl }: WorkflowRunPanelProps) {
+export function WorkflowRunPanel({ projectId, runId, repoFullName, provider, onBack, onOpenUrl }: WorkflowRunPanelProps) {
   const { detail, loading, errorMessage, nowMs, reload } = useForgeWorkflowRunDetail(projectId, runId);
-  const { openTool } = useWorkspaceNavigation();
   const [chosenJobId, setChosenJobId] = useState<string | null>(null);
 
   const jobs = detail?.jobs ?? [];
@@ -28,7 +26,7 @@ export function WorkflowRunPanel({ projectId, runId, repoFullName, provider, onO
         provider={provider}
         webUrl={detail?.webUrl ?? null}
         loading={loading}
-        onBack={() => openTool(projectId, "merge-requests")}
+        onBack={onBack}
         onRefresh={reload}
         onOpenUrl={onOpenUrl}
       />

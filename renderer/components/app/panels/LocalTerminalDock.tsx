@@ -1,7 +1,7 @@
 import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
 import { useLocalTerminalDock } from "@/components/app/context/localTerminalDockContext";
 import {
-  clampFloatingTerminalHeight,
+  clampFloatingTerminalWidth,
   FLOATING_TERMINAL_CLOSE_DELAY_MS,
   isFloatingTerminalBusy,
   isFloatingTerminalOpen,
@@ -31,12 +31,12 @@ export function LocalTerminalDock() {
     resolvedTheme,
     terminalThemeId,
     terminalFontId,
-    height,
+    width,
     isCollapsed,
     isCreating,
     focusVersion,
     onEnsureOpen,
-    onHeightChange,
+    onWidthChange,
     onToggleCollapsed
   } = useLocalTerminalDock();
 
@@ -88,7 +88,7 @@ export function LocalTerminalDock() {
     status: terminal?.status ?? null,
     hasRecentOutput
   });
-  const clampedHeight = clampFloatingTerminalHeight(height);
+  const clampedWidth = clampFloatingTerminalWidth(width);
 
   useEffect(() => {
     if (!terminal || terminal.status !== "running") {
@@ -248,11 +248,11 @@ export function LocalTerminalDock() {
     event.preventDefault();
     clearCloseTimer();
     setIsResizing(true);
-    const startY = event.clientY;
-    const startHeight = clampedHeight;
+    const startX = event.clientX;
+    const startWidth = clampedWidth;
 
     const handlePointerMove = (moveEvent: PointerEvent) => {
-      onHeightChange(clampFloatingTerminalHeight(startHeight - (moveEvent.clientY - startY)));
+      onWidthChange(clampFloatingTerminalWidth(startWidth - (moveEvent.clientX - startX)));
     };
 
     const stopResize = () => {
@@ -269,8 +269,8 @@ export function LocalTerminalDock() {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-end overflow-hidden">
-      {/* Hover-reveal notch docked flush to the bottom edge when the floating terminal is hidden. */}
+    <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-end overflow-hidden">
+      {/* Hover-reveal notch docked flush to the right edge so it stays clear of bottom OS docks. */}
       <button
         type="button"
         aria-label={isBusy ? "Open local terminal (busy)" : "Open local terminal"}
@@ -280,31 +280,31 @@ export function LocalTerminalDock() {
         onPointerLeave={handleNotchPointerLeave}
         onClick={handleNotchClick}
         className={[
-          "group flex h-6 items-center gap-1.5 rounded-t-xl border border-b-0 border-border/70 bg-card/90 px-3.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:bg-card hover:text-foreground",
+          "group flex w-7 flex-col items-center justify-center gap-1.5 rounded-l-xl border border-r-0 border-border/70 bg-card/90 py-3.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur-md transition-all duration-200 hover:border-primary/40 hover:bg-card hover:text-foreground",
           isOpen
-            ? "pointer-events-none translate-y-2 opacity-0"
-            : "pointer-events-auto translate-y-0 opacity-90 hover:opacity-100"
+            ? "pointer-events-none translate-x-2 opacity-0"
+            : "pointer-events-auto translate-x-0 opacity-90 hover:opacity-100"
         ].join(" ")}
       >
         <TerminalSquare className="size-3 shrink-0 text-primary/80 group-hover:text-primary" aria-hidden="true" />
-        <span>Terminal</span>
+        <span className="[writing-mode:vertical-rl] leading-none">Terminal</span>
         {isBusy ? (
           <LoaderCircle className="size-3 shrink-0 animate-spin text-primary" aria-hidden="true" />
         ) : null}
       </button>
 
-      {/* Bottom hover cushion bridges the gap between the bottom edge and the floating card without blocking the sidebars. */}
+      {/* Right hover cushion bridges the gap between the right edge and the floating card without blocking the workspace. */}
       <div
         className={[
-          "pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-4 transition-all duration-200 ease-out",
+          "pointer-events-none absolute inset-y-0 right-0 flex max-w-full items-center py-4 transition-all duration-200 ease-out",
           isOpen
-            ? "translate-y-0 opacity-100"
-            : "translate-y-[calc(100%+1rem)] opacity-0"
+            ? "translate-x-0 opacity-100"
+            : "translate-x-[calc(100%+1rem)] opacity-0"
         ].join(" ")}
       >
         <div
           className={[
-            "w-full max-w-4xl pb-3",
+            "flex h-full max-w-full items-center pr-3",
             isOpen ? "pointer-events-auto" : "pointer-events-none"
           ].join(" ")}
           onPointerEnter={handlePanelPointerEnter}
@@ -321,30 +321,31 @@ export function LocalTerminalDock() {
           onKeyDownCapture={() => setHasInteracted(true)}
           onFocusCapture={handlePanelFocusCapture}
           onBlurCapture={handlePanelBlurCapture}
-          className="flex w-full flex-col overflow-hidden rounded-xl border border-border/75 bg-card/95 shadow-2xl backdrop-blur-md"
-          style={{ height: clampedHeight, maxHeight: "calc(100vh - 5rem)" }}
+          className="relative flex h-full flex-row overflow-hidden rounded-xl border border-border/75 bg-card/95 shadow-2xl backdrop-blur-md"
+          style={{ width: clampedWidth, maxWidth: "calc(100vw - 5rem)" }}
         >
+          {/* Overlays the content's left padding so the terminal sits flush on both sides of the card. */}
           <div
-            className="workspace-shell-surface group grid h-2.5 shrink-0 cursor-row-resize place-items-center"
+            className="group absolute inset-y-0 left-0 z-10 grid w-2.5 cursor-col-resize place-items-center"
             onPointerDown={startResize}
             role="separator"
             aria-label="Resize local terminal"
-            aria-orientation="horizontal"
+            aria-orientation="vertical"
           >
-            <div className="h-0.5 w-14 rounded-full bg-border/70 transition-colors group-hover:bg-primary/60" />
+            <div className="h-14 w-0.5 rounded-full bg-border/70 transition-colors group-hover:bg-primary/60" />
           </div>
           {terminal ? (
-            <div className="flex min-h-0 flex-1 flex-col bg-card">
-              <div className="workspace-shell-surface flex items-center justify-between border-b border-border/60 px-4 py-2">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+              <div className="workspace-shell-surface flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
                   <TerminalSquare className="size-4 shrink-0 text-primary" />
                   <span className="truncate">Local Terminal</span>
-                  <Badge variant="outline">{terminal.shellLabel}</Badge>
+                  <Badge variant="outline" className="shrink-0">{terminal.shellLabel}</Badge>
                   <span className="truncate text-xs font-normal text-muted-foreground">
                     Updated {formatTimestamp(terminal.lastEventAt)}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {terminal.pid ? (
                     <SessionPidBadge pid={terminal.pid} />
                   ) : (
@@ -394,7 +395,7 @@ export function LocalTerminalDock() {
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 items-center justify-center px-6">
+            <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center px-6">
               <div className="flex max-w-md flex-col items-center gap-3 text-center">
                 <div className="grid size-11 place-items-center rounded-lg border border-border/70 bg-background text-primary">
                   <LoaderCircle className="size-5 animate-spin" />

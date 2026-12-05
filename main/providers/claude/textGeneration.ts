@@ -17,20 +17,32 @@ export async function generateClaudeText(input: RuntimeTextInput): Promise<Gener
   const abort = (): void => controller.abort();
   input.request.signal?.throwIfAborted();
   input.request.signal?.addEventListener("abort", abort, { once: true });
+  const outputFormat = input.request.outputSchema
+    ? { type: "json_schema" as const, schema: input.request.outputSchema }
+    : undefined;
   const session = query({ prompt: input.request.user, options: {
     cwd: input.cwd, pathToClaudeCodeExecutable: input.executable, env: input.environment, ...(input.model ? { model: input.model } : {}),
     systemPrompt: input.request.system, tools: [], mcpServers: {}, strictMcpConfig: true,
-    settingSources: [], plugins: [], persistSession: false, maxTurns: 1,
+    settingSources: [], plugins: [], persistSession: false, maxTurns: outputFormat ? 3 : 1,
+    ...(outputFormat ? { outputFormat } : {}),
     abortController: controller,
-    canUseTool: async () => ({ behavior: "deny", message: "Tools are unavailable for text generation." })
+    canUseTool: async (toolName) => outputFormat && toolName === "StructuredOutput"
+      ? { behavior: "allow" }
+      : { behavior: "deny", message: "Tools are unavailable for text generation." }
   } });
   const timeout = setTimeout(abort, 90_000);
   try {
     for await (const message of session) {
       if (message.type === "result") {
-        if (message.subtype === "success" && !message.is_error && message.result.trim()) {
+        if (message.subtype === "success" && !message.is_error) {
           const { model, usage } = claudeUsage(message.modelUsage);
-          return { text: message.result.trim(), model: model ?? input.model, usage };
+          if (outputFormat && message.structured_output !== undefined) {
+            const text = message.result.trim() || JSON.stringify(message.structured_output);
+            return { text, structuredOutput: message.structured_output, model: model ?? input.model, usage };
+          }
+          if (message.result.trim()) {
+            return { text: message.result.trim(), model: model ?? input.model, usage };
+          }
         }
         throw new Error("Claude did not produce text");
       }

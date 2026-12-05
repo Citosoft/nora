@@ -6,13 +6,17 @@ import {
   ROUTINE_INSTRUCTION_MAX,
   ROUTINE_NAME_MAX,
   routineIdSchema,
-  routineScheduleSchema
+  routineScheduleSchema,
+  routineTriggerSchema
 } from "@shared/bots/routines/contracts";
 import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
 import { formatRoutineList } from "../operations/routines";
 import { runTool } from "./result";
 
 const botIdField = botIdSchema.describe("Bot id from list_bots");
+const triggerField = routineTriggerSchema.describe("Optional event trigger instead of the schedule: connector-poll calls a connector tool "
+  + "directly (no model use) every pollMinutes and wakes the bot only when items are new or changed; after-routine runs when another routine "
+  + "(sourceRoutineId from list_routines) finishes. The schedule is kept but unused while an event trigger is set; pass {kind:\"schedule\"} to go back.");
 
 export function registerRoutineListTool(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
   server.registerTool("list_routines", { ...NORA_TOOLS.list_routines,
@@ -26,7 +30,7 @@ export function registerRoutineListTool(server: McpServer, context: NoraToolCont
 export function registerRoutineTools(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
   server.registerTool("create_routine", { ...NORA_TOOLS.create_routine,
     inputSchema: {
-      bot_id: botIdField,
+      bot_id: botIdField.optional().describe("Bot id from list_bots; bots omit this to schedule on themselves"),
       name: z.string().trim().min(1).max(ROUTINE_NAME_MAX).describe("Short routine name, e.g. Morning briefing"),
       instruction: z.string().trim().min(1).max(ROUTINE_INSTRUCTION_MAX)
         .describe("What the bot should do on each run, written in the second person"),
@@ -37,12 +41,17 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
         .describe("Workspace id for global bots; defaults to this thread's workspace. Workspace bots always use their own."),
       run_in: z.enum(["chat", "thread"]).optional().describe("chat posts to the bot's direct chat; thread (default) uses a dedicated routine thread"),
       missed_policy: z.enum(["skip", "run-once"]).optional()
-        .describe("What to do with occurrences missed while Nora was closed (default skip)")
+        .describe("What to do with occurrences missed while Nora was closed (default skip)"),
+      quiet_when_ok: z.boolean().optional()
+        .describe("When true, replying HEARTBEAT_OK suppresses chat posts when nothing needs attention"),
+      use_heartbeat_file: z.boolean().optional()
+        .describe("When true, includes the bot's HEARTBEAT.md checklist in each run"),
+      trigger: triggerField.optional()
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, (input) => runTool(() => {
     const routine = deps.routines.create({
-      botId: input.bot_id,
+      ...(input.bot_id ? { botId: input.bot_id } : {}),
       name: input.name,
       instruction: input.instruction,
       schedule: input.schedule,
@@ -50,7 +59,10 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
       ...(input.timezone ? { timezone: input.timezone } : {}),
       ...(input.workspace_id ? { workspaceId: input.workspace_id } : {}),
       ...(input.run_in ? { runIn: input.run_in } : {}),
-      ...(input.missed_policy ? { missedPolicy: input.missed_policy } : {})
+      ...(input.missed_policy ? { missedPolicy: input.missed_policy } : {}),
+      ...(input.quiet_when_ok === undefined ? {} : { quietWhenOk: input.quiet_when_ok }),
+      ...(input.use_heartbeat_file === undefined ? {} : { useHeartbeatFile: input.use_heartbeat_file }),
+      ...(input.trigger ? { trigger: input.trigger } : {})
     }, context);
     return `Created routine ${routine.name} (id ${routine.id}) on bot ${routine.botId}: ${routine.schedule}, `
       + `${routine.active ? "active" : "paused"}, run in ${routine.runIn}`
@@ -59,7 +71,7 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
   server.registerTool("update_routine", { ...NORA_TOOLS.update_routine,
     inputSchema: {
       id: routineIdSchema.describe("Routine id from list_routines"),
-      bot_id: botIdField,
+      bot_id: botIdField.optional().describe("Bot id from list_bots; bots omit this to update their own"),
       name: z.string().trim().min(1).max(ROUTINE_NAME_MAX).optional(),
       instruction: z.string().trim().min(1).max(ROUTINE_INSTRUCTION_MAX).optional()
         .describe("Replaces the run instruction entirely when passed"),
@@ -70,13 +82,16 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
       workspace_id: z.string().trim().min(1).max(512).optional()
         .describe("For global bots only; workspace bots keep their own workspace"),
       run_in: z.enum(["chat", "thread"]).optional(),
-      missed_policy: z.enum(["skip", "run-once"]).optional()
+      missed_policy: z.enum(["skip", "run-once"]).optional(),
+      quiet_when_ok: z.boolean().optional(),
+      use_heartbeat_file: z.boolean().optional(),
+      trigger: triggerField.optional()
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }, (input) => runTool(() => {
     const routine = deps.routines.update({
       id: input.id,
-      botId: input.bot_id,
+      ...(input.bot_id ? { botId: input.bot_id } : {}),
       ...(input.name === undefined ? {} : { name: input.name }),
       ...(input.instruction === undefined ? {} : { instruction: input.instruction }),
       ...(input.schedule === undefined ? {} : { schedule: input.schedule }),
@@ -84,7 +99,10 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
       ...(input.timezone ? { timezone: input.timezone } : {}),
       ...(input.workspace_id ? { workspaceId: input.workspace_id } : {}),
       ...(input.run_in ? { runIn: input.run_in } : {}),
-      ...(input.missed_policy ? { missedPolicy: input.missed_policy } : {})
+      ...(input.missed_policy ? { missedPolicy: input.missed_policy } : {}),
+      ...(input.quiet_when_ok === undefined ? {} : { quietWhenOk: input.quiet_when_ok }),
+      ...(input.use_heartbeat_file === undefined ? {} : { useHeartbeatFile: input.use_heartbeat_file }),
+      ...(input.trigger ? { trigger: input.trigger } : {})
     }, context);
     return `Updated routine ${routine.name} (id ${routine.id}): ${routine.schedule}, `
       + `${routine.active ? "active" : "paused"}, run in ${routine.runIn}`
@@ -93,7 +111,7 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
   server.registerTool("remove_routine", { ...NORA_TOOLS.remove_routine,
     inputSchema: {
       id: routineIdSchema.describe("Routine id from list_routines"),
-      bot_id: botIdField.describe("Bot that owns the routine, from list_bots")
+      bot_id: botIdField.optional().describe("Bot that owns the routine; bots omit this to remove their own")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   }, (input) => runTool(() => {

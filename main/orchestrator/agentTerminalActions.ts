@@ -24,6 +24,29 @@ type AgentTerminalActionsDependencies = {
 const previousTerminalWorkspaces = new WeakMap<Pick<RuntimeSession, "write">, string>();
 const terminalInputBuffers = new WeakMap<Pick<RuntimeSession, "write">, string>();
 
+const IGNORED_ACTIVE_COMMANDS = new Set(["cd", "clear", "cls", "pwd", "ls", "ll", "la", "history"]);
+
+function extractActiveCommandFromSubmitted(commands: string[]): { shouldUpdate: boolean; activeCommand: string | null } {
+  let result: { shouldUpdate: boolean; activeCommand: string | null } = {
+    shouldUpdate: false,
+    activeCommand: null
+  };
+  for (const rawCommand of commands) {
+    const trimmed = rawCommand.trim();
+    if (!trimmed) continue;
+    const firstToken = trimmed.split(/\s+/)[0]?.toLowerCase() ?? "";
+    if (firstToken === "exit" || firstToken === "logout") {
+      result = { shouldUpdate: true, activeCommand: null };
+      continue;
+    }
+    if (IGNORED_ACTIVE_COMMANDS.has(firstToken)) {
+      continue;
+    }
+    result = { shouldUpdate: true, activeCommand: trimmed };
+  }
+  return result;
+}
+
 export async function clearAgentContext(
   deps: AgentTerminalActionsDependencies,
   agentId: string
@@ -147,9 +170,11 @@ export async function sendTerminalInput(
       }
       nextWorkspace = workspaceCursor !== (terminal.currentWorkingDirectory || terminal.workspace) ? workspaceCursor : null;
     }
+    const activeCommandUpdate = extractActiveCommandFromSubmitted(commands);
     deps.updateTerminal(sessionId, {
       isBusy: true,
       ...(nextWorkspace && nextWorkspace !== terminal?.currentWorkingDirectory ? { currentWorkingDirectory: nextWorkspace } : {}),
+      ...(activeCommandUpdate.shouldUpdate ? { activeCommand: activeCommandUpdate.activeCommand } : {}),
       lastEventAt: deps.nowIso()
     });
   }

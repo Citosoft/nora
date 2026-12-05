@@ -1,6 +1,9 @@
 import { TASK_IMPORT_ITEM_SHAPE } from "@shared/tasks/importSources";
 import { memoryOwnerOf } from "@main/bots/memory/owner";
 import { createMemoryDelivery } from "@main/bots/memory/delivery";
+import { buildBotHomeContext } from "@main/bots/home/context";
+import { createBotHomeDelivery } from "@main/bots/home/delivery";
+import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { BotMemoryStore } from "@main/types/bots/memory.types";
 import { joinGuidance } from "@main/nora-tools/endpoint";
 import { connectorSubjectOf } from "@shared/connectors/access";
@@ -21,15 +24,26 @@ const NORA_GUIDANCE = "You are Nora, the user's assistant inside the Nora app. N
 const WORKER_GUIDANCE = "You are a worker thread that another thread started to do one part of a larger job; your first message is your brief, and that thread reads your "
   + "final message as your report. Do the part in full and stay within it, then end with a concise report: what you did, the files you changed, "
   + "and anything left undone or uncertain.";
-const BOT_TOOLS_GUIDANCE = "Ask other bots with ask_bot (list_bots); wait=notify (default) keeps you moving, wait=reply when you need the answer first.";
+const READ_WORKER_GUIDANCE = "You have read-only access. You may inspect files and run commands that do not change the checkout, including read-only checks and waits. "
+  + "Commands run in a read-only sandbox; do not disable or escape it. Commands that need to write into the checkout require a write worker instead.";
+const BOT_TOOLS_GUIDANCE = "Ask other bots with ask_bot (list_bots); wait=notify (default) keeps you moving, wait=reply when you need the answer first. "
+  + "Your home files (SOUL.md, USER.md, MEMORY.md, TOOLS.md, HEARTBEAT.md, BOOTSTRAP.md) are readable/editable with read_bot_file and write_bot_file; "
+  + "load your installed skills with read_bot_skill, append episodic updates to memory/YYYY-MM-DD.md with append_daily_log, "
+  + "and manage your own scheduled routines with list_routines / create_routine / update_routine / remove_routine.";
 const BOT_WORK_GUIDANCE = "Delegate with start_thread (self-contained brief; default runs as you), keep file edits apart, "
   + "then wait_for_threads / message_thread / read_thread. Tell the user what you started and link its thread.";
 /** Each thread starts without the others' history, so continuity depends on saving what matters and looking back when work continues. */
-const CONTINUITY_GUIDANCE = "Threads start fresh; lasting facts go in remember (short notes, never secrets; merge via memory_id). "
+const CONTINUITY_GUIDANCE = "Threads start fresh; lasting facts go in remember (short notes, never secrets; merge via memory_id) or your curated MEMORY.md / memory/YYYY-MM-DD.md. "
   + "For earlier work use recall, list_threads / read_thread, or chat_history when answering in a chat.";
 
 /** Secrets pasted into chat end up in provider logs, so threads are steered to the dialog that keeps them out of the transcript. */
 const SECRETS_GUIDANCE = "Never ask for secrets in chat. Use request_secret, then run_with_secrets; check list_secrets first.";
+
+/** Guides agents on when to use browser_* vs desktop_* and how to pause safely for user input or takeover. */
+const BROWSER_GUIDANCE = "For web pages use Nora's browser_* tools (browser_open, browser_snapshot for @eN refs, browser_click/browser_fill/browser_press, browser_close). "
+  + "When a page needs the user to enter a password, 2FA code or field value, call browser_pause_for_user with mode=\"input\", the target ref/selector and secret=true (Nora injects it straight into the browser without showing it to you); "
+  + "when the user needs to click, sign in or solve a CAPTCHA directly, call browser_pause_for_user with mode=\"control\". "
+  + "For native desktop apps (when enabled in Settings → Computer Use), use desktop_list_windows then desktop_window_state / desktop_click / desktop_type (each window requires per-window user approval).";
 
 /** The thread's own create_app or update_app already holds the current spec, so read_app is only for a spec the thread has not seen. */
 const APP_CHANGE_GUIDANCE = "Change only what was asked, then save with update_app, passing the version you last saw as base_version. "
@@ -60,12 +74,15 @@ function toolGuidance(conversation: RunContextSubject): string {
   if (guidanceCarriesAppBuilderGuide(conversation)) return [appBuilderGuidance(conversation.source.appId), SECRETS_GUIDANCE, appBuilderGuide()].join("\n\n");
   const worker = conversation.source?.kind === "worker";
   const taskImport = conversation.source?.kind === "task-import";
-  const workerAccess = worker && conversation.workspace.access === "read"
-    ? "You have read-only access. You may inspect files and run commands that do not change the checkout, including read-only checks and waits. "
-      + "Commands run in a read-only sandbox; do not disable or escape it. Commands that need to write into the checkout require a write worker instead."
-    : null;
-  return [workerAccess, ...(worker ? [WORKER_GUIDANCE] : []), ...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, SECRETS_GUIDANCE]
+  const canUseBrowser = conversation.workspace.access !== "read";
+  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
     .filter((part): part is string => !!part).join("\n\n");
+}
+
+/** A worker's brief and sandbox, which hold whether or not the runtime mounts Nora's tools. */
+function workerGuidance(conversation: RunContextSubject): string | null {
+  if (conversation.source?.kind !== "worker") return null;
+  return joinGuidance(conversation.workspace.access === "read" ? READ_WORKER_GUIDANCE : null, WORKER_GUIDANCE) ?? null;
 }
 /**
  * App builders and task-import threads get only the connectors chosen for the job. Plain workers (no bot) get none — each connector's tool catalogue
@@ -94,20 +111,31 @@ export const conversationIdsFor = (conversation: Pick<Conversation, "id" | "pare
  * `preview` describes the next run's additions without resolving an endpoint or freezing notes, for the context inspector.
  */
 export function createRunContext(server: NoraToolServer, memory: BotMemoryStore, connectors: RunContextConnectors,
-  accountConnectors: RunContextAccountConnectors = () => [], parentOf?: RunContextParentLookup): NoraRunContextSource {
+  accountConnectors: RunContextAccountConnectors = () => [], parentOf?: RunContextParentLookup,
+  botHomeOptions?: { store: BotHomeStore; sharedWorkspacePath: (workspaceId: string, botId: string) => string | null }): NoraRunContextSource {
   const delivery = createMemoryDelivery();
+  const homeDelivery = createBotHomeDelivery();
   const digest = (conversation: RunContextSubject) => memory.digest(memoryOwnerOf(conversation), conversation.workspace.projectId, MEMORY_DIGEST_CHARS);
   return {
     async resolve(conversation) {
-      if (coordinated(conversation)) return { tools: null, connectors: [], guidance: null, turnNotes: null };
-      const [tools, endpoints] = await Promise.all([
+      if (coordinated(conversation)) return { tools: null, connectors: [], toolGuidance: null, guidance: null, turnNotes: null };
+      const sharedPath = conversation.bot && botHomeOptions
+        ? botHomeOptions.sharedWorkspacePath(conversation.workspace.projectId, conversation.bot.botId)
+        : null;
+      const [tools, endpoints, homeBundle] = await Promise.all([
         server.resolve(conversation).catch((error: unknown) => { console.error("Nora tools are unavailable for this turn", error); return null; }),
         connectors.endpoints(connectorSubjectOf(conversation), connectorsChosenBy(conversation), conversationIdsFor(conversation, parentOf))
-          .catch((error: unknown) => { console.error("Connectors are unavailable for this turn", error); return []; })
+          .catch((error: unknown) => { console.error("Connectors are unavailable for this turn", error); return []; }),
+        conversation.bot && botHomeOptions
+          ? buildBotHomeContext(botHomeOptions.store, conversation.bot.botId, sharedPath, conversation.bot.guidance)
+            .catch((error: unknown) => { console.error("Bot home context is unavailable for this turn", error); return null; })
+          : Promise.resolve(null)
       ]);
       const notes = delivery.forRun(conversation.id, digest(conversation));
+      const home = conversation.bot && botHomeOptions ? homeDelivery.forRun(conversation.id, homeBundle) : { guidance: null, turnUpdate: null };
+      const turnNotes = [home.turnUpdate, notes.turnNotes].filter((part): part is string => !!part).join("\n\n") || null;
       return { tools, connectors: endpoints, accountConnectors: accountConnectors(connectorSubjectOf(conversation)),
-        guidance: joinGuidance(tools ? toolGuidance(conversation) : null, notes.guidance) ?? null, turnNotes: notes.turnNotes };
+        toolGuidance: tools ? toolGuidance(conversation) : null, guidance: joinGuidance(workerGuidance(conversation), home.guidance, notes.guidance) ?? null, turnNotes };
     },
     preview(conversation) {
       if (coordinated(conversation)) return { tools: false, connectors: 0, toolGuidance: null, notesGuidance: null, turnNotes: null };

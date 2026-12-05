@@ -16,8 +16,26 @@ test("Codex gets every run server as config overrides, with a timeout only where
   });
 });
 
-test("ACP agents get run servers only when they support HTTP MCP", () => {
-  assert.deepEqual(acpMcpServers(servers, { mcpCapabilities: { http: true } }).map((server) => server.name), ["nora", "linear"]);
-  assert.deepEqual(acpMcpServers(servers, { mcpCapabilities: { http: false } }), []);
-  assert.deepEqual(acpMcpServers(servers, undefined), []);
+test("ACP agents that advertise HTTP MCP reach run servers directly with a bearer header", () => {
+  assert.deepEqual(acpMcpServers(servers, { mcpCapabilities: { http: true } }), [
+    { type: "http", name: "nora", url: "http://127.0.0.1:1/mcp", headers: [{ name: "Authorization", value: "Bearer n" }] },
+    { type: "http", name: "linear", url: "http://127.0.0.1:2/connectors/a", headers: [{ name: "Authorization", value: "Bearer g" }] }
+  ]);
+});
+
+test("other ACP agents get every run server as a stdio bridge that carries its target and token in env, never argv", () => {
+  const secret = servers.map((server, index) => ({ ...server, token: `run-token-${index}` }));
+  for (const capabilities of [{ mcpCapabilities: { http: false } }, {}, undefined]) {
+    const bridged = acpMcpServers(secret, capabilities);
+    assert.deepEqual(bridged.map((server) => server.name), ["nora", "linear"]);
+    bridged.forEach((server, index) => {
+      assert.ok(!("type" in server), "stdio servers carry no type");
+      if ("type" in server) return;
+      assert.equal(server.command, process.execPath);
+      assert.match(server.args[0] ?? "", /mcp-stdio-bridge[\\/]cli\.js$/);
+      assert.ok(!server.args.some((arg) => arg.includes(secret[index].token) || arg.includes(secret[index].url)));
+      assert.deepEqual(Object.fromEntries(server.env.map(({ name, value }) => [name, value])),
+        { ELECTRON_RUN_AS_NODE: "1", NORA_MCP_BRIDGE_URL: secret[index].url, NORA_MCP_BRIDGE_TOKEN: secret[index].token });
+    });
+  }
 });

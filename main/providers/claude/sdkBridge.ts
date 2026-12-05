@@ -1,7 +1,7 @@
 import { isReadOnlyToolScope } from "@main/execution/toolScope";
 import { claudeToolAllowed, claudeToolScopeOptions } from "./toolScope";
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { readClaudeStream } from "./readStream";
 import { questionGuidance } from "@main/execution/questionGuidance";
@@ -14,6 +14,7 @@ import { claudeSessionSettings } from "./sessionSettings";
 import { claudeAccountConnectorOptions } from "./accountConnectors";
 import { claudeMcpAppLookup } from "./mcpApps";
 import { CLAUDE_ALLOW_AND_AUTO } from "./permissionPolicies";
+import { handleClaudeElicitation } from "./elicitation";
 
 const questionInputSchema = z.object({ questions: z.array(z.object({ question: z.string(), header: z.string(), options: z.array(z.object({ label: z.string() })), multiSelect: z.boolean().optional() })) });
 
@@ -42,6 +43,32 @@ export function createClaudeInputQueue(): ClaudeInputQueue {
   };
 }
 
+/** Maps Nora's session open input to Claude SDK's session / resume / fork options. */
+export function claudeSessionResumeOptions(
+  input: Pick<ClaudeOpenInput, "sessionId" | "resume" | "forkFrom">
+): Pick<Options, "sessionId" | "resume" | "forkSession" | "resumeSessionAt"> {
+  if (input.forkFrom) {
+    return {
+      resume: input.forkFrom.sessionId,
+      forkSession: true,
+      sessionId: input.sessionId,
+      ...(input.forkFrom.resumeSessionAt ? { resumeSessionAt: input.forkFrom.resumeSessionAt } : {})
+    };
+  }
+  return input.resume ? { resume: input.sessionId } : { sessionId: input.sessionId };
+}
+
+/** Maps additional workspace roots and spending/token budgets to Claude SDK query options. */
+export function claudeSessionExtraOptions(
+  input: Pick<ClaudeOpenInput, "additionalDirectories" | "maxBudgetUsd" | "taskBudget">
+): Pick<Options, "additionalDirectories" | "maxBudgetUsd" | "taskBudget"> {
+  return {
+    ...(input.additionalDirectories?.length ? { additionalDirectories: [...input.additionalDirectories] } : {}),
+    ...(input.maxBudgetUsd !== undefined ? { maxBudgetUsd: input.maxBudgetUsd } : {}),
+    ...(input.taskBudget ? { taskBudget: { total: input.taskBudget.total } } : {})
+  };
+}
+
 function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions, toolOutput?: ClaudeToolOutputOptions): ClaudeSession {
   const prompts = createClaudeInputQueue();
   const { settings: outputSettings, ...outputOptions } = claudeOutputOptions(toolOutput);
@@ -61,14 +88,21 @@ function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions
     pathToClaudeCodeExecutable: runtime.executablePath,
     env: { ...process.env, ...runtime.environment, ...account.env, ...(input.subagentModel ? { CLAUDE_CODE_SUBAGENT_MODEL: input.subagentModel } : {}),
       ...(toolTimeoutSeconds ? { MCP_TOOL_TIMEOUT: String(toolTimeoutSeconds * 1000) } : {}) },
-    ...(input.resume ? { resume: input.sessionId } : { sessionId: input.sessionId }),
+    ...claudeSessionResumeOptions(input),
+    ...claudeSessionExtraOptions(input),
     ...scope, ...(Object.keys(mcpServers).length ? { mcpServers } : {}),
     includePartialMessages: true,
+    agentProgressSummaries: true,
+    forwardSubagentText: true,
     promptSuggestions: input.promptSuggestions,
+    ...(input.planModeInstructions ? { planModeInstructions: input.planModeInstructions } : {}),
+    onElicitation: (request, { signal }) => handleClaudeElicitation(request, signal, input.onRequest),
     canUseTool: async (name, toolInput, options) => {
-      if (!claudeToolAllowed(input.toolScope, name)) return { behavior: "deny", message: isReadOnlyToolScope(input.toolScope)
+      if (!claudeToolAllowed(input.toolScope, name, input.botCapabilities)) return { behavior: "deny", message: isReadOnlyToolScope(input.toolScope)
         ? "This thread has read-only access. File edits and unsandboxed actions are unavailable."
-        : "This thread builds an app: it has Nora's app tools and the app's connectors, nothing else." };
+        : input.toolScope === "apps"
+          ? "This thread builds an app: it has Nora's app tools and the app's connectors, nothing else."
+          : `The tool "${name}" is disabled by this bot's capability profile.` };
       if (isReadOnlyToolScope(input.toolScope) && name !== "AskUserQuestion") return { behavior: "allow", updatedInput: toolInput };
       if (name === "AskUserQuestion") {
         const parsed = questionInputSchema.parse(toolInput);
@@ -95,7 +129,7 @@ function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions
   return createClaudeLiveSession({
     sessionId: input.sessionId, input: prompts, onFollowUp: input.onFollowUp,
     onBackgroundTasksChanged: input.onBackgroundTasksChanged,
-    opening: { nativeTurnId: input.nativeTurnId, instruction: input.instruction, model: input.model, permissionMode: input.permissionMode },
+    opening: { nativeTurnId: input.nativeTurnId, instruction: input.instruction, images: input.images, model: input.model, permissionMode: input.permissionMode },
     native: {
       interrupt: () => native.interrupt(),
       close: () => { native.close(); void native.return(undefined).catch(() => undefined); },

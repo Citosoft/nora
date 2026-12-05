@@ -207,12 +207,12 @@ export type LocalTerminalDockProps = {
   resolvedTheme: ResolvedTheme;
   terminalThemeId: TerminalThemeId;
   terminalFontId: TerminalFontId;
-  height: number;
+  width: number;
   isCollapsed: boolean;
   isCreating: boolean;
   focusVersion: number;
   onEnsureOpen: () => void;
-  onHeightChange: (height: number) => void;
+  onWidthChange: (width: number) => void;
   onToggleCollapsed: () => void;
 };
 

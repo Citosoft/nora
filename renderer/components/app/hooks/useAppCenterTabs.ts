@@ -1,5 +1,6 @@
 import { writeStoredForgeViewerTabsState } from "@/components/app/logic/appPersistence";
-import { createForgeViewerTab } from "@/components/app/logic/forgeViewerTabs";
+import { createForgeViewerTab, getForgeViewerTabTool } from "@/components/app/logic/forgeViewerTabs";
+import { nextWorkspaceToolRequest } from "@/components/app/logic/workspace-navigation/toolRequests";
 import type {
   ForgeRepoOverride,
   UseAppCenterTabsArgs,
@@ -31,15 +32,8 @@ export function useAppCenterTabs({
     repoOverride?: ForgeRepoOverride | null
   ): void => {
     setUiState((current) => {
-      const nextTool: "issues" | "merge-requests" | null =
-        kind === "issue" ? "issues" : kind === "pull_request" ? "merge-requests" : null;
-      const workspaceToolRequest = nextTool
-        ? {
-            projectId,
-            tool: nextTool,
-            revision: (current.workspaceToolRequest?.revision ?? 0) + 1
-          }
-        : current.workspaceToolRequest;
+      const nextTool = getForgeViewerTabTool(kind);
+      const workspaceToolRequest = nextWorkspaceToolRequest(current.workspaceToolRequest, projectId, nextTool);
       const existingTab = current.forgeViewerTabs.find((tab) =>
         tab.projectId === projectId
         && tab.kind === kind
@@ -83,7 +77,10 @@ export function useAppCenterTabs({
       const closingFocusedTab = current.focusedForgeViewerTabId === tabId;
       const nextFocusedForgeViewerTabId = closingFocusedTab
         ? (closingTab
-            ? nextTabs.filter((tab) => tab.projectId === closingTab.projectId && tab.kind === closingTab.kind).at(-1)?.id ?? null
+            ? nextTabs.filter((tab) =>
+                tab.projectId === closingTab.projectId
+                && getForgeViewerTabTool(tab.kind) === getForgeViewerTabTool(closingTab.kind)
+              ).at(-1)?.id ?? null
             : null)
         : current.focusedForgeViewerTabId;
 

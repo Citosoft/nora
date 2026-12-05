@@ -12,23 +12,23 @@ import type { WorkspaceToolId } from "@/components/app/types/workspaceNavigation
 const project: ProjectSummary = { id: "a", name: "A", rootPath: "/a", versionControl: "git", gitCommonDir: "/a/.git", baseBranch: "main", framework: null, platform: "darwin", createdAt: "", updatedAt: "", lastOpenedAt: "" };
 
 test("workspace tools expose every tool and restrict worktrees to git projects", () => {
-  assert.deepEqual(availableWorkspaceTools(true), ["worktrees", "merge-requests", "issues", "documents", "library", "tasks", "terminals", "browser", "workflows"]);
-  assert.deepEqual(availableWorkspaceTools(false), ["documents", "library", "tasks", "terminals", "browser", "workflows"]);
+  assert.deepEqual(availableWorkspaceTools(true), ["worktrees", "merge-requests", "issues", "files", "documents", "library", "tasks", "terminals", "browser", "workflows"]);
+  assert.deepEqual(availableWorkspaceTools(false), ["files", "documents", "library", "tasks", "terminals", "browser", "workflows"]);
 });
 
 const NO_ROLE = defaultWorkspaceToolPins(null);
 
 test("tool pins default to the work role's tools, respect saved order and allow hiding every tool", () => {
   const available = availableWorkspaceTools(true);
-  assert.deepEqual(workspaceToolPins(available, undefined, NO_ROLE), ["terminals", "browser", "documents", "library"]);
-  assert.deepEqual(workspaceToolPins(available, undefined, defaultWorkspaceToolPins("developer")), ["terminals", "merge-requests", "issues", "browser"]);
+  assert.deepEqual(workspaceToolPins(available, undefined, NO_ROLE), ["files", "terminals", "browser", "documents", "library"]);
+  assert.deepEqual(workspaceToolPins(available, undefined, defaultWorkspaceToolPins("developer")), ["files", "terminals", "merge-requests", "issues", "browser"]);
   assert.deepEqual(workspaceToolPins(available, undefined, defaultWorkspaceToolPins("writing")), ["documents", "library"]);
   assert.deepEqual(workspaceToolPins(available, [], defaultWorkspaceToolPins("developer")), []);
   assert.deepEqual(workspaceToolPins(available, ["tasks", "browser", "tasks"], defaultWorkspaceToolPins("writing")), ["tasks", "browser"]);
 });
 
 test("role defaults drop tools a workspace lacks and name the tools they pin", () => {
-  assert.deepEqual(workspaceToolPins(availableWorkspaceTools(false), undefined, defaultWorkspaceToolPins("developer")), ["terminals", "browser"]);
+  assert.deepEqual(workspaceToolPins(availableWorkspaceTools(false), undefined, defaultWorkspaceToolPins("developer")), ["files", "terminals", "browser"]);
   assert.deepEqual(workspaceToolLabels(defaultWorkspaceToolPins("product")), ["Tasks", "Issues", "Documents", "Workflows"]);
 });
 
@@ -39,7 +39,7 @@ test("pinning is reversible and preserves unavailable pins without mutating save
   assert.deepEqual(updated, ["worktrees", "documents", "browser"]);
   assert.deepEqual(toggleWorkspaceToolPin(updated, "documents"), ["worktrees", "browser"]);
   assert.deepEqual(saved, ["worktrees", "documents"]);
-  assert.deepEqual(toggleWorkspaceToolPin(NO_ROLE, "browser"), ["terminals", "documents", "library"]);
+  assert.deepEqual(toggleWorkspaceToolPin(NO_ROLE, "browser"), ["files", "terminals", "documents", "library"]);
 });
 
 test("reordering tool pins moves items before or after targets, preserves unavailable pins, and ignores no-ops", () => {
@@ -129,7 +129,7 @@ test("workspace activity includes workflow runs without leaking unmapped or othe
   assert.deepEqual(workspaceActivity("a", undefined, threads, [], []), { running: 0, attention: 0 });
 });
 
-test("retired Files and Changes views cannot reopen and their pins are removed without losing preferences", () => {
+test("retired Changes views cannot reopen and their pins are removed without losing preferences, while Files carries over", () => {
   const saved = parseSidebarPreferences(JSON.stringify({
     pinnedWorkspaceIds: ["a"], threadGrouping: "activity",
     toolPins: { a: ["files", "documents", "changes", "development", "browser"] },
@@ -139,15 +139,15 @@ test("retired Files and Changes views cannot reopen and their pins are removed w
       c: { activeTool: "worktrees" }
     }
   }));
-  assert.deepEqual(saved.toolPins.a, ["documents", "browser"]);
+  assert.deepEqual(saved.toolPins.a, ["files", "documents", "browser"]);
   assert.deepEqual(saved.pinnedWorkspaceIds, ["a"]);
   assert.equal(saved.threadGrouping, "activity");
-  assert.equal(saved.workspaceViews.a?.activeTool, null);
+  assert.equal(saved.workspaceViews.a?.activeTool, "files");
   assert.equal(saved.workspaceViews.b?.activeTool, null);
   assert.equal(saved.workspaceViews.a?.documentPath, "notes/keep.md");
   assert.equal(saved.workspaceViews.c?.activeTool, "worktrees");
   assert.deepEqual(parseSidebarPreferences(JSON.stringify(saved)), saved);
-  assert.deepEqual(availableWorkspaceTools(true), ["worktrees", "merge-requests", "issues", "documents", "library", "tasks", "terminals", "browser", "workflows"]);
+  assert.deepEqual(availableWorkspaceTools(true), ["worktrees", "merge-requests", "issues", "files", "documents", "library", "tasks", "terminals", "browser", "workflows"]);
 });
 
 test("thread source filters persist and invalid or older preferences retain other saved choices", () => {

@@ -13,12 +13,11 @@ type SignedInChangesPanelAssemblySlice = Pick<
   | "changesFileHandlers"
   | "forgeWorkItemMutators"
   | "modalExtras"
-  | "workspaceContent"
 >;
 
 export const assembleSignedInChangesPanelSectionBuild = (
   s: SignedInChangesPanelAssemblySlice,
-  centerDiff: Pick<CenterDiffPorts, "openWorkspaceDiff">
+  centerDiff: Pick<CenterDiffPorts, "openWorkspaceDiff" | "openChangeDiff">
 ): ChangesPanelSectionBuildDeps => {
   const {
     core,
@@ -29,8 +28,7 @@ export const assembleSignedInChangesPanelSectionBuild = (
     chromeShell,
     changesFileHandlers,
     forgeWorkItemMutators,
-    modalExtras,
-    workspaceContent
+    modalExtras
   } = s;
 
   return {
@@ -63,14 +61,10 @@ export const assembleSignedInChangesPanelSectionBuild = (
     safely: core.safely,
     selectedChange: sessionSurface.selectedChange,
     setActiveChangesPanelTab: chromeShell.setActiveChangesPanelTab,
-    setActiveWorkspaceContentTab: sessionSurface.setActiveWorkspaceContentTab,
     ...forgeWorkItemMutators,
-    setIsCenterDiffExpanded: sessionSurface.setIsCenterDiffExpanded,
-    setIsCenterFullDiffExpanded: sessionSurface.setIsCenterFullDiffExpanded,
     openWorkspaceFullDiff: centerDiff.openWorkspaceDiff,
+    openChangeDiff: centerDiff.openChangeDiff,
     setIsCreatePullRequestDialogOpen: modalExtras.setIsCreatePullRequestDialogOpen,
-    setIsTaskBoardOpen: workspaceContent.setIsTaskBoardOpen,
-    setTaskEditorState: workspaceContent.setTaskEditorState,
     suggestedVercelProject: vercel.suggestedVercelProject,
     unlinkCurrentWorkspaceFromVercelProject: vercel.unlinkCurrentWorkspaceFromVercelProject,
     vercelAccountLabel: vercel.vercelAccountLabel,

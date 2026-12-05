@@ -1,6 +1,7 @@
 import { DocumentsSidebar } from "@/components/app/panels/documents/DocumentsSidebar";
 import type { WorkspaceToolSidebarProps } from "@/components/app/types/toolSidebars.types";
 import { BrowserSidebar } from "./BrowserSidebar";
+import { FilesSidebar } from "./FilesSidebar";
 import { ForgeItemsSidebar } from "./ForgeItemsSidebar";
 import { LibrarySidebar } from "./LibrarySidebar";
 import { TasksSidebar } from "./TasksSidebar";
@@ -11,6 +12,8 @@ import { WorktreesSidebar } from "./WorktreesSidebar";
 /** Renders the main-sidebar body for whichever workspace tool is active in the sidebar rail. */
 export function WorkspaceToolSidebar({ tool, workspace, query, collapsed }: WorkspaceToolSidebarProps) {
   switch (tool) {
+    case "files":
+      return <FilesSidebar collapsed={collapsed} />;
     case "documents":
       return <DocumentsSidebar projectId={workspace.project.id} query={query} collapsed={collapsed} />;
     case "terminals":

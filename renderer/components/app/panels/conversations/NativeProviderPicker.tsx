@@ -14,6 +14,9 @@ import { Button } from "@/components/ui/button";
 
 export function NativeProviderPicker({ state, workspace, client, locked: current, initial, inheritedBinding = null, onBinding, onCapabilities, allowChange, startEditing = false }: NativeProviderPickerProps) {
   const [editing, setEditing] = useState(startEditing);
+  useEffect(() => {
+    if (allowChange === false) setEditing(false);
+  }, [allowChange]);
   const locked = current && !(editing && allowChange) ? current : null;
   const saved = locked ?? initial;
   // An inherited choice follows the workspace's previous thread or configured default; an empty provider key and null model resolve it from the catalog.

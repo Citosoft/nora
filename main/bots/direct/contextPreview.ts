@@ -1,5 +1,6 @@
 import { snapshotBot } from "@shared/bots/snapshot";
 import { chatBotFor, isNoraChat } from "@shared/bots/noraChat";
+import { isAcpProviderKind } from "@shared/providers/providerKinds";
 import { questionGuidance, questionToolOf } from "@main/execution/questionGuidance";
 import { directPrompt } from "./prompt";
 import { directRouterPrompt, directRouterRecent } from "./router";
@@ -60,6 +61,7 @@ function section(id: string, label: string, placement: DirectContextSection["pla
 function workThreadRequest(deps: DirectContextPreviewDeps, direct: DirectDescriptor, thread: DirectPreviewThread, items: readonly TimelineItem[]): DirectContextModelRequest {
   const run = deps.runContext(thread.subject);
   const tool = thread.provider ? questionToolOf(thread.provider.kind) : null;
+  const hasNativeSystemPrompt = thread.provider ? !isAcpProviderKind(thread.provider.kind) && tool !== null : false;
   const runtime = thread.provider?.kind ?? "The runtime";
   const continuing = thread.id !== NEW_THREAD_ID;
   const sections = [
@@ -76,7 +78,7 @@ function workThreadRequest(deps: DirectContextPreviewDeps, direct: DirectDescrip
       directPrompt(direct, items, thread.id, thread.workspaceName))
   ];
   return { id: "work-thread", title: continuing ? "Work thread (continuing)" : "Work thread (new)",
-    purpose: `${thread.bot?.name ?? direct.name} does the work and writes the reply in ${thread.workspaceName}.${tool ? "" : " Runtimes without a system prompt option receive the system guidance at the start of the first message."}`,
+    purpose: `${thread.bot?.name ?? direct.name} does the work and writes the reply in ${thread.workspaceName}.${hasNativeSystemPrompt ? "" : " Runtimes without a system prompt option receive the system guidance at the start of the first message."}`,
     model: thread.provider ? `${thread.provider.kind} · ${thread.provider.model}` : "The first available provider and model", sections, lastRequest: thread.lastRequest };
 }
 

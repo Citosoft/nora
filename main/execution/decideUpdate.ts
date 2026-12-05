@@ -30,14 +30,14 @@ export function decideUpdate(snapshot: ConversationState, update: ProviderUpdate
       if (snapshot.conversation.nativeConversationId && snapshot.conversation.nativeConversationId !== update.nativeConversationId) {
         throw new ExecutionCommandError("conflict", "Native conversation binding cannot change");
       }
-      add({ kind: "conversation", conversation: { ...snapshot.conversation, nativeConversationId: update.nativeConversationId, updatedAt: context.now } });
+      add({ kind: "conversation", conversation: { ...snapshot.conversation, nativeConversationId: update.nativeConversationId, pendingFork: undefined, updatedAt: context.now } });
       break;
     case "started":
       if (run.nativeTurnId && run.nativeTurnId !== update.nativeTurnId) throw new ExecutionCommandError("conflict", "Native turn identity changed during execution");
       if (snapshot.conversation.nativeConversationId && snapshot.conversation.nativeConversationId !== update.nativeConversationId) {
         throw new ExecutionCommandError("conflict", "Native conversation identity changed during execution");
       }
-      add({ kind: "conversation", conversation: { ...snapshot.conversation, nativeConversationId: update.nativeConversationId, pendingHandoffRunId: undefined, updatedAt: context.now } });
+      add({ kind: "conversation", conversation: { ...snapshot.conversation, nativeConversationId: update.nativeConversationId, pendingHandoffRunId: undefined, pendingFork: undefined, updatedAt: context.now } });
       add({ kind: "run", run: { ...run, nativeTurnId: update.nativeTurnId,
         state: run.state === "stopping" ? "stopping" : "running", failure: null, updatedAt: run.state === "stopping" ? run.updatedAt : context.now } });
       break;
@@ -98,6 +98,30 @@ export function decideUpdate(snapshot: ConversationState, update: ProviderUpdate
     case "context":
       add({ kind: "conversation", conversation: { ...snapshot.conversation, context: update.context, updatedAt: context.now } });
       break;
+    case "controls": {
+      const current = snapshot.conversation.provider;
+      const next = {
+        ...current,
+        ...(update.model !== undefined ? { model: update.model } : {}),
+        ...(update.reasoning !== undefined ? { reasoning: update.reasoning } : {}),
+        ...(update.permissionPolicy !== undefined ? { permissionPolicy: update.permissionPolicy } : {})
+      };
+      if (next.model !== current.model || next.reasoning !== current.reasoning || next.permissionPolicy !== current.permissionPolicy) {
+        add({ kind: "conversation", conversation: { ...snapshot.conversation, provider: next, updatedAt: context.now } });
+      }
+      break;
+    }
+    case "title": {
+      if (snapshot.conversation.archivedAt || snapshot.conversation.direct) break;
+      const normalized = update.title.trim().slice(0, 60);
+      if (!normalized || snapshot.conversation.title === normalized) break;
+      // Only adopt an agent-suggested title while the thread still carries its initial prompt-derived title.
+      const firstRun = snapshot.runs[0];
+      const promptDerivedTitle = firstRun?.instruction.trim().slice(0, 100) ?? "";
+      if (snapshot.conversation.title !== promptDerivedTitle) break;
+      add({ kind: "conversation", conversation: { ...snapshot.conversation, title: normalized } });
+      break;
+    }
     case "disconnected":
       expireRequests();
       add({ kind: "run", run: { ...run, state: "recovering", failure: update.failure, updatedAt: context.now } });
@@ -105,11 +129,14 @@ export function decideUpdate(snapshot: ConversationState, update: ProviderUpdate
     case "finished": {
       expireRequests();
       add({ kind: "run", run: { ...run, state: update.status, failure: update.failure, usage: update.usage, updatedAt: context.now } });
+      const hasPriority = Boolean(snapshot.conversation.priorityRunId
+        && snapshot.runs.some((entry) => entry.id === snapshot.conversation.priorityRunId && entry.state === "queued" && !entry.steering));
+      const shouldPause = !hasPriority && (snapshot.conversation.queuePaused || update.status !== "completed");
       add({ kind: "conversation", conversation: { ...snapshot.conversation,
-        queuePaused: snapshot.conversation.queuePaused || update.status !== "completed", updatedAt: context.now } });
+        queuePaused: shouldPause, updatedAt: context.now } });
       decision.effects.push({ id: JSON.stringify([run.attemptId, "review"]), conversationId: snapshot.conversation.id,
         runId: run.id, attemptId: run.attemptId, status: "pending", action: { kind: "review" } });
-      if (update.status === "completed" && !snapshot.conversation.queuePaused) {
+      if (!shouldPause) {
         const nextSnapshot = decision.events.reduce(projectState, snapshot);
         const nextContext = { ...context, state: nextSnapshot };
         const next = decideCommand({ commandId: update.eventId, conversationId: snapshot.conversation.id, kind: "continue-queue" }, nextContext);

@@ -1,26 +1,33 @@
 import { getFileEditorLeafName } from "@/components/app/logic/fileEditorPath";
+import { matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
 import {
   isWorkspaceNoteMarkdownPath,
   isWorkspaceSpecMarkdownPath,
   isWorkspaceTaskMarkdownPath,
   normalizeWorkspaceRelativePath
 } from "@/components/app/logic/workspaceNoraPaths";
-import { getFileWorkspaceSessionTabId, getWorkspaceSessionTabId } from "@/components/app/logic/workspaceSessionTabs";
+import { buildDiffWorkspaceSessionTab, getFileWorkspaceSessionTabId, getWorkspaceSessionTabId } from "@/components/app/logic/workspaceSessionTabs";
 import type { BrowserTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
 import type {
   ResolveNaturalTabStripModeInput,
   ResolveSessionTabStripModeInput,
   SessionTabStripMode,
-  TitleBarTabMode
+  TabModeRecencyMap,
+  TitleBarTabMode,
+  TitleBarTabModeTarget
 } from "@/components/app/types/titleBarTabStrip.types";
 import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types";
+import type { WorkspaceToolId } from "@/components/app/types/workspaceNavigation.types";
 import type { ForgeWorkItemKind, TerminalSession, WorkspaceTaskSummary } from "@shared/appTypes";
+
+const DEFAULT_MAX_RECENT_TABS_PER_MODE = 50;
 
 export const TITLE_BAR_TAB_MODES: readonly TitleBarTabMode[] = [
   "threads",
   "bots",
   "terminals",
   "browser",
+  "files",
   "documents",
   "tasks",
   "issues",
@@ -60,6 +67,7 @@ export function resolveNaturalTabStripMode(input: ResolveNaturalTabStripModeInpu
   if (
     input.routeTool === "browser" ||
     input.routeTool === "terminals" ||
+    input.routeTool === "files" ||
     input.routeTool === "documents" ||
     input.routeTool === "tasks" ||
     input.routeTool === "issues" ||
@@ -79,22 +87,77 @@ export function resolveNaturalTabStripMode(input: ResolveNaturalTabStripModeInpu
 }
 
 /**
- * Computes the next manual tab-strip override when the user clicks a mode on the tab-strip toggle.
- * Selecting the natural mode returns to auto-following; re-clicking a previewed mode while in a
- * non-tabbed view collapses the preview back to empty.
+ * Returns the tab modes available for a workspace given its enabled workspace tools.
+ * Threads and Bots are always available; tool-backed modes require the corresponding tool.
  */
-export function toggleTabStripOverrideMode(
-  naturalMode: TitleBarTabMode | null,
-  currentOverride: TitleBarTabMode | null,
-  requested: TitleBarTabMode
-): TitleBarTabMode | null {
-  if (requested === naturalMode) {
+export function getAvailableTitleBarTabModes(availableTools: readonly WorkspaceToolId[]): TitleBarTabMode[] {
+  const toolSet = new Set<WorkspaceToolId>(availableTools);
+  return TITLE_BAR_TAB_MODES.filter(
+    (mode) => mode === "threads" || mode === "bots" || toolSet.has(mode)
+  );
+}
+
+/**
+ * Maps a title-bar tab mode to the app navigation surface (sidebar mode or workspace tool) it owns.
+ */
+export function resolveTitleBarTabModeTarget(mode: TitleBarTabMode): TitleBarTabModeTarget {
+  if (mode === "threads" || mode === "bots") {
+    return { kind: "sidebar-mode", sidebarMode: mode };
+  }
+  return { kind: "workspace-tool", tool: mode };
+}
+
+/**
+ * Records a tab ID as the most recently active tab for a mode, preserving prior recency order
+ * for fallback when the newest tab is later closed.
+ */
+export function recordTabModeRecency(
+  history: TabModeRecencyMap,
+  mode: TitleBarTabMode,
+  tabId: string,
+  maxEntries: number = DEFAULT_MAX_RECENT_TABS_PER_MODE
+): TabModeRecencyMap {
+  const existing = history[mode] ?? [];
+  if (existing[0] === tabId) {
+    return history;
+  }
+  const limit = Math.max(1, maxEntries);
+  const next = [tabId, ...existing.filter((id) => id !== tabId)].slice(0, limit);
+  return { ...history, [mode]: next };
+}
+
+/**
+ * Picks the most recent open tab for a mode when switching into it:
+ * 1. Most recently active tab from MRU history that is still open
+ * 2. The mode's current preferred/persisted active tab ID if still open
+ * 3. The last (most recently opened) tab in the mode's tab list
+ */
+export function resolveMostRecentTabForMode(
+  tabs: readonly WorkspaceSessionTab[],
+  recentTabIds: readonly string[] | undefined,
+  preferredTabId?: string | null
+): WorkspaceSessionTab | null {
+  if (!tabs.length) {
     return null;
   }
-  if (naturalMode === null && currentOverride === requested) {
-    return null;
+  const byId = new Map<string, WorkspaceSessionTab>(
+    tabs.map((tab) => [getWorkspaceSessionTabId(tab), tab])
+  );
+  if (recentTabIds) {
+    for (const id of recentTabIds) {
+      const match = byId.get(id);
+      if (match) {
+        return match;
+      }
+    }
   }
-  return requested;
+  if (preferredTabId) {
+    const preferred = byId.get(preferredTabId);
+    if (preferred) {
+      return preferred;
+    }
+  }
+  return tabs[tabs.length - 1] ?? null;
 }
 
 export function filterSessionTabsForMode(
@@ -137,6 +200,28 @@ export function buildTerminalModeTabs(
   }));
 }
 
+function isFileEditorTabDirty(tab: FileEditorTab): boolean {
+  return tab.kind === "text" && tab.isReadOnly !== true && tab.content !== tab.savedContent;
+}
+
+/** Files mode tabs: the project's open files (already scoped by `filterFilesModeEditorTabs`), then the open diff. */
+export function buildFilesModeTabs(
+  fileEditorTabs: readonly FileEditorTab[],
+  expandedDiffPath: string | null,
+  expandedDiffCount?: number
+): WorkspaceSessionTab[] {
+  return [
+    ...fileEditorTabs.map((tab) => ({
+      id: getFileWorkspaceSessionTabId(tab.path),
+      kind: "file" as const,
+      path: tab.path,
+      name: getFileEditorLeafName(tab.path),
+      status: isFileEditorTabDirty(tab) ? "starting" as const : "idle" as const
+    })),
+    ...(expandedDiffPath ? [buildDiffWorkspaceSessionTab(expandedDiffPath, expandedDiffCount)] : [])
+  ];
+}
+
 export function buildDocumentModeTabs(
   fileEditorTabs: readonly FileEditorTab[],
   projectId: string
@@ -148,7 +233,7 @@ export function buildDocumentModeTabs(
       kind: "file" as const,
       path: tab.path,
       name: getFileEditorLeafName(tab.path),
-      status: tab.kind === "text" && tab.isReadOnly !== true && tab.content !== tab.savedContent ? "starting" : "idle"
+      status: isFileEditorTabDirty(tab) ? "starting" : "idle"
     }));
 }
 
@@ -169,7 +254,7 @@ export function buildTaskModeTabs(
         kind: "file" as const,
         path: tab.path,
         name: taskTitle || getFileEditorLeafName(tab.path),
-        status: tab.kind === "text" && tab.isReadOnly !== true && tab.content !== tab.savedContent ? "starting" : "idle"
+        status: isFileEditorTabDirty(tab) ? "starting" : "idle"
       };
     });
 }
@@ -180,7 +265,7 @@ export function buildForgeItemModeTabs(
   kind: ForgeWorkItemKind
 ): WorkspaceSessionTab[] {
   return forgeViewerTabs
-    .filter((tab) => tab.projectId === projectId && tab.kind === kind)
+    .filter((tab) => tab.projectId === projectId && matchesForgeItemModeKind(tab.kind, kind))
     .map((tab) => ({
       id: tab.id,
       kind: "forge" as const,

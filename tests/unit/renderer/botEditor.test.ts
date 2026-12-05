@@ -58,3 +58,40 @@ test("bot editor preserves explicit connector assignments and treats omit as non
   const invalid = botFromEditorDraft({ ...draft, connectorIds: ["invalid-id"] }, existing, new Set());
   assert.equal(invalid.ok, false);
 });
+
+test("fallback and routine models round-trip, keep reasoning per tier and drop when cleared", () => {
+  const fallbackBinding = { kind: "codex" as const, instanceId: "codex", model: "gpt-6", reasoning: "low", permissionPolicy: "auto" };
+  const routineBinding = { ...model, model: "claude-haiku-5", reasoning: null, permissionPolicy: null };
+  const existing = bot("ada", { kind: "global" }, { binding: { ...model, reasoning: null, permissionPolicy: null }, fallbackBinding, routineBinding });
+  const draft = botEditorDraft(existing);
+  assert.deepEqual(draft.fallbackModel, { kind: "codex", instanceId: "codex", model: "gpt-6" });
+  assert.deepEqual(draft.routineModel, { ...model, model: "claude-haiku-5" });
+  const kept = botFromEditorDraft(draft, existing, new Set());
+  assert.ok(kept.ok);
+  assert.deepEqual(kept.bot.fallbackBinding, fallbackBinding, "reasoning and policy carry over while the fallback provider is unchanged");
+  assert.deepEqual(kept.bot.routineBinding, routineBinding);
+  const cleared = botFromEditorDraft({ ...draft, fallbackModel: null, routineModel: null }, existing, new Set());
+  assert.ok(cleared.ok);
+  assert.equal("fallbackBinding" in cleared.bot, false);
+  assert.equal("routineBinding" in cleared.bot, false);
+  const fresh = newBotEditorDraft({ kind: "global" }, model, 1);
+  assert.deepEqual([fresh.fallbackModel, fresh.routineModel], [null, null]);
+  const added = botFromEditorDraft({ ...fresh, name: "Bo", routineModel: { kind: "codex", instanceId: "codex", model: "gpt-6-mini" } }, null, new Set());
+  assert.ok(added.ok);
+  assert.deepEqual(added.bot.routineBinding, { kind: "codex", instanceId: "codex", model: "gpt-6-mini", reasoning: null, permissionPolicy: null });
+});
+
+test("guardrails round-trip through the editor and invalid guardrails block saving", () => {
+  const guardrails = { quietHours: { enabled: true, start: "22:00", end: "07:30", timezone: "Europe/London", policy: "skip" as const }, autoPauseAfterFailures: 0, maxRunsPerDay: 12 };
+  const existing = bot("ada", { kind: "global" }, { guardrails });
+  const draft = botEditorDraft(existing);
+  const saved = botFromEditorDraft(draft, existing, new Set());
+  assert.ok(saved.ok);
+  assert.deepEqual(saved.bot.guardrails, guardrails);
+  const defaults = botFromEditorDraft({ ...newBotEditorDraft({ kind: "global" }, model, 1), name: "Bo" }, null, new Set());
+  assert.ok(defaults.ok);
+  assert.equal("guardrails" in defaults.bot, false, "default guardrails are omitted");
+  const invalid = botFromEditorDraft({ ...draft, guardrails: { ...draft.guardrails, maxRunsPerDay: "0" } }, existing, new Set());
+  assert.equal(invalid.ok, false);
+  if (!invalid.ok) assert.match(invalid.message, /^Routine guardrails:/);
+});

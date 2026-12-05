@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeRoutineSchedule, formatRoutineList, toRoutineInfo } from "@main/nora-tools/operations/routines";
+import { formatRoutineList, toRoutineInfo } from "@main/nora-tools/operations/routines";
+import { describeRoutineWhen } from "@shared/bots/routines/describe";
 import type { NoraRoutineStore } from "@main/types/nora-tools/operations.types";
 import type { Routine, RoutineInput } from "@shared/types/bots/routines.types";
 import { snapshotBot } from "@shared/bots/snapshot";
@@ -25,15 +26,21 @@ function routine(partial: Partial<Routine> & Pick<Routine, "id" | "name">): Rout
   };
 }
 
-test("describeRoutineSchedule covers each schedule kind", () => {
-  assert.equal(describeRoutineSchedule({ kind: "daily", time: "09:00" }), "daily at 09:00");
-  assert.equal(describeRoutineSchedule({ kind: "weekdays", time: "08:30" }), "weekdays at 08:30");
-  assert.equal(describeRoutineSchedule({ kind: "weekly", weekday: 1, time: "10:00" }), "weekly on weekday 1 at 10:00");
-  assert.equal(describeRoutineSchedule({ kind: "custom", expression: "0 9 * * 1" }), "cron 0 9 * * 1");
+test("describeRoutineWhen prefers an event trigger over the schedule", () => {
+  const names = (id: string) => (id === "r0" ? "Morning brief" : null);
+  assert.equal(describeRoutineWhen({ schedule: { kind: "daily", time: "09:00" } }, names), "Every day at 09:00");
+  assert.equal(describeRoutineWhen({ schedule: { kind: "daily", time: "09:00" }, trigger: { kind: "schedule" } }, names), "Every day at 09:00");
+  assert.equal(describeRoutineWhen({ schedule: { kind: "daily", time: "09:00" },
+    trigger: { kind: "connector-poll", connectorId: "00000000-0000-4000-8000-000000000000", tool: "list_issues", args: {}, pollMinutes: 15 } }, names),
+  "When list_issues has new or changed items (checked every 15 minutes)");
+  assert.equal(describeRoutineWhen({ schedule: { kind: "daily", time: "09:00" }, trigger: { kind: "after-routine", sourceRoutineId: "r0", onStatus: "succeeded" } }, names),
+    "After \"Morning brief\" succeeds");
+  assert.equal(describeRoutineWhen({ schedule: { kind: "daily", time: "09:00" }, trigger: { kind: "after-routine", sourceRoutineId: "gone", onStatus: "any" } }, names),
+    "After another routine finishes");
 });
 
 test("formatRoutineList summarises routines for the model", () => {
-  assert.match(formatRoutineList([toRoutineInfo(routine({ id: "r1", name: "Morning" }))]), /Morning \(id r1; active; daily at 09:00/);
+  assert.match(formatRoutineList([toRoutineInfo(routine({ id: "r1", name: "Morning" }))]), /Morning \(id r1; active; Every day at 09:00/);
   assert.equal(formatRoutineList([]), "This bot has no routines yet.");
 });
 
@@ -47,7 +54,8 @@ test("routine operations create, update, list and remove through the store", () 
     create(input: RoutineInput) {
       const created = routine({ id: `r${++sequence}`, name: input.name, botId: input.botId, instruction: input.instruction,
         active: input.active, timezone: input.timezone, schedule: input.schedule, workspaceId: input.workspaceId,
-        runIn: input.runIn, missedPolicy: input.missedPolicy, nextRunAt: input.active ? "2026-11-26T09:00:00.000Z" : null });
+        runIn: input.runIn, missedPolicy: input.missedPolicy, nextRunAt: input.active ? "2026-11-26T09:00:00.000Z" : null,
+        ...(input.trigger ? { trigger: input.trigger } : {}) });
       rows.push(created);
       return created;
     },
@@ -80,9 +88,19 @@ test("routine operations create, update, list and remove through the store", () 
     schedule: { kind: "weekdays", time: "08:30" },
     active: false
   }, context);
-  assert.equal(updated.schedule, "weekdays at 08:30");
+  assert.equal(updated.schedule, "Weekdays at 08:30");
   assert.equal(updated.active, false);
   assert.equal(f.deps.routines.list("ada", context).length, 1);
+
+  const chained = f.deps.routines.create({ botId: "ada", name: "Follow up", instruction: "Act on the brief.", schedule: { kind: "daily", time: "09:00" },
+    trigger: { kind: "after-routine", sourceRoutineId: "r1", onStatus: "succeeded" } }, context);
+  assert.equal(chained.schedule, "After \"Morning\" succeeds");
+  const renamed = f.deps.routines.update({ id: chained.id, botId: "ada", name: "Follow-up" }, context);
+  assert.equal(renamed.schedule, "After \"Morning\" succeeds", "an update without a trigger keeps the current one");
+  const rescheduled = f.deps.routines.update({ id: chained.id, botId: "ada", trigger: { kind: "schedule" } }, context);
+  assert.equal(rescheduled.schedule, "Every day at 09:00");
+  f.deps.routines.remove(chained.id, "ada", context);
+
   const removed = f.deps.routines.remove("r1", "ada", context);
   assert.equal(removed.name, "Morning");
   assert.equal(f.deps.routines.list("ada", context).length, 0);

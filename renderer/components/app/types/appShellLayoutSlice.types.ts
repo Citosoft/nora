@@ -14,12 +14,12 @@ export type AppShellLayoutSlice = {
   sidebarsSwapped: boolean;
   startSidebarResize: (side: "left" | "right", event: ReactPointerEvent<HTMLDivElement>) => void;
   localTerminalState: LocalTerminalState | null;
-  localTerminalDockHeight: number;
+  localTerminalDockWidth: number;
   isLocalTerminalDockCollapsed: boolean;
   isCreatingLocalTerminal: boolean;
   localTerminalDockFocusVersion: number;
   ensureLocalTerminalOpen: () => Promise<void>;
-  setLocalTerminalDockHeight: Dispatch<SetStateAction<number>>;
+  setLocalTerminalDockWidth: Dispatch<SetStateAction<number>>;
   setIsLocalTerminalDockCollapsed: Dispatch<SetStateAction<boolean>>;
   workspaceLoading: WorkspaceLoadingState | null;
   isAddingWorkspace: boolean;

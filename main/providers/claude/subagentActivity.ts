@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ClaudeSubagentFrame } from "@main/types/execution/claude.types";
-import type { ToolState } from "@shared/types/conversation/contracts.types";
+import type { SubagentTranscriptEntry, ToolState } from "@shared/types/conversation/contracts.types";
 import { claudeToolCallSchema, claudeToolResultSchema } from "./toolSchemas";
 import { formatToolContent } from "../toolPresentation";
 
@@ -12,12 +12,16 @@ const agentInputSchema = z.object({ description: z.string().optional(), prompt: 
 
 type TaskMessage = Extract<SDKMessage, { type: "system"; subtype: "task_started" | "task_progress" | "task_notification" | "task_updated" }>;
 
+/** Maximum forwarded text/thinking blocks retained per subagent to match the shared timeline contract. */
+const MAX_TRANSCRIPT_ENTRIES = 200;
+
 /**
  * Tracks Claude subagents by the id of the tool call that spawned them, which is also the
  * `parent_tool_use_id` of everything the subagent does, so its tools link back to it.
  */
 export class ClaudeSubagentActivity {
   private readonly agents = new Map<string, ClaudeSubagentFrame>();
+  private readonly transcripts = new Map<string, Map<string, SubagentTranscriptEntry>>();
   private readonly taskAgents = new Map<string, string>();
   /** Background agents return a placeholder tool result immediately; their outcome arrives as a task notification. */
   private readonly backgrounded = new Set<string>();
@@ -33,28 +37,73 @@ export class ClaudeSubagentActivity {
     if (message.type === "system" && message.subtype === "permission_denied" && this.agents.has(message.tool_use_id)) {
       return this.put(message.tool_use_id, message.uuid, { state: "declined", result: message.decision_reason ?? "Permission was declined." });
     }
+    const frames: ClaudeSubagentFrame[] = [];
     if (message.type === "assistant" && message.parent_tool_use_id && this.agents.has(message.parent_tool_use_id)) {
-      const text = message.message.content.flatMap((block) => block.type === "text" && block.text.trim() ? [block.text.trim()] : []).at(-1);
+      const parentId = message.parent_tool_use_id;
+      const messageKey = message.message.id || message.uuid;
+      const entries = this.transcripts.get(parentId) ?? new Map<string, SubagentTranscriptEntry>();
+      let transcriptChanged = false;
+      let latestText: string | undefined;
+      for (const [blockIndex, block] of message.message.content.entries()) {
+        if (block.type === "text") {
+          const text = block.text.trim();
+          if (!text) continue;
+          latestText = text;
+          const entryKey = `${messageKey}:text:${blockIndex}`;
+          const existing = entries.get(entryKey);
+          if (!existing || existing.text !== text) {
+            entries.set(entryKey, { kind: "text", text });
+            transcriptChanged = true;
+          }
+        } else if (block.type === "thinking") {
+          const thinking = block.thinking.trim();
+          if (!thinking) continue;
+          const entryKey = `${messageKey}:thinking:${blockIndex}`;
+          const existing = entries.get(entryKey);
+          if (!existing || existing.text !== thinking) {
+            entries.set(entryKey, { kind: "thinking", text: thinking });
+            transcriptChanged = true;
+          }
+        }
+      }
+      let transcript: SubagentTranscriptEntry[] | undefined;
+      if (transcriptChanged) {
+        while (entries.size > MAX_TRANSCRIPT_ENTRIES) {
+          const oldest = entries.keys().next().value;
+          if (oldest === undefined) break;
+          entries.delete(oldest);
+        }
+        this.transcripts.set(parentId, entries);
+        transcript = [...entries.values()];
+      }
       // The subagent's own responses name the model that actually ran, replacing any requested alias.
-      const model = message.message.model && message.message.model !== this.agents.get(message.parent_tool_use_id)?.model ? message.message.model : undefined;
-      if (text || model) return this.put(message.parent_tool_use_id, message.uuid, { ...(text ? { progress: text } : {}), ...(model ? { model } : {}) });
+      const model = message.message.model && message.message.model !== this.agents.get(parentId)?.model ? message.message.model : undefined;
+      if (latestText || model || transcript) {
+        frames.push(...this.put(parentId, message.uuid, {
+          ...(latestText ? { progress: latestText } : {}),
+          ...(model ? { model } : {}),
+          ...(transcript ? { transcript } : {})
+        }));
+      }
     }
     const blocks = message.type === "assistant" ? message.message.content
       : message.type === "user" && Array.isArray(message.message.content) ? message.message.content : [];
-    return blocks.flatMap((block) => {
+    for (const block of blocks) {
       const call = claudeToolCallSchema.safeParse(block);
       if (call.success && this.isAgentCall(call.data.name)) {
         const input = agentInputSchema.safeParse(call.data.input);
         const fields = input.success ? input.data : {};
-        return this.put(call.data.id, `${message.uuid}:${call.data.id}`, { label: fields.description ?? fields.subagent_type ?? "Agent", state: "running",
+        frames.push(...this.put(call.data.id, `${message.uuid}:${call.data.id}`, { label: fields.description ?? fields.subagent_type ?? "Agent", state: "running",
           ...(fields.subagent_type ? { agentType: fields.subagent_type } : {}), ...(fields.prompt ? { prompt: fields.prompt } : {}),
-          ...(fields.model ? { model: fields.model } : {}), ...(fields.effort ? { effort: fields.effort } : {}) });
+          ...(fields.model ? { model: fields.model } : {}), ...(fields.effort ? { effort: fields.effort } : {}) }));
+        continue;
       }
       const result = claudeToolResultSchema.safeParse(block);
-      if (!result.success || !this.agents.has(result.data.tool_use_id) || this.backgrounded.has(result.data.tool_use_id)) return [];
-      return this.put(result.data.tool_use_id, `${message.uuid}:${result.data.tool_use_id}`, { state: result.data.is_error ? "failed" : "completed",
-        ...(result.data.content === undefined ? {} : { result: formatToolContent(result.data.content) }) });
-    });
+      if (!result.success || !this.agents.has(result.data.tool_use_id) || this.backgrounded.has(result.data.tool_use_id)) continue;
+      frames.push(...this.put(result.data.tool_use_id, `${message.uuid}:${result.data.tool_use_id}`, { state: result.data.is_error ? "failed" : "completed",
+        ...(result.data.content === undefined ? {} : { result: formatToolContent(result.data.content) }) }));
+    }
+    return frames;
   }
 
   finish(state: ToolState, eventId: string): ClaudeSubagentFrame[] {

@@ -64,6 +64,7 @@ export interface ChatThreadSend {
   sending: boolean;
   error: string | null;
   send(): Promise<void>;
+  discard(): void;
   /** Stop replaces Send while a turn runs and nothing new is typed. */
   stop: { label: string; disabled: boolean; onStop(): void } | null;
 }

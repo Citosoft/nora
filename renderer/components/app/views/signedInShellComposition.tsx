@@ -62,11 +62,12 @@ export const SignedInShellComposition = ({
     setIsCenterDiffExpanded: a.sessionSurface.setIsCenterDiffExpanded,
     setActiveWorkspaceContentTab: a.sessionSurface.setActiveWorkspaceContentTab
   });
-  const { openWorkspaceDiff } = centerDiff;
+  const { openWorkspaceDiff, openChangeDiff } = centerDiff;
   const changesColumnPorts = useMemo(
-    () => buildChangesColumnPortsFromAssembly(a, { openWorkspaceDiff }, memoryWorkspace),
+    () => buildChangesColumnPortsFromAssembly(a, { openWorkspaceDiff, openChangeDiff }, memoryWorkspace),
     [
       openWorkspaceDiff,
+      openChangeDiff,
       memoryWorkspace,
       a.core,
       a.forge,

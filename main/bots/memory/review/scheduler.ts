@@ -1,9 +1,10 @@
 import { memoryOwnerOf } from "@main/bots/memory/owner";
+import { StructuredOutputError } from "@main/ai/structuredOutput";
 import type { Conversation, ConversationEvent } from "@shared/types/conversation/contracts.types";
-import type { MemoryReviewMessage, MemoryReviewScheduler, MemoryReviewSchedulerDeps } from "@main/types/bots/memoryReview.types";
-import type { TextGenerationResult } from "@main/types/ai/textGeneration.types";
+import type { MemoryReviewMessage, MemoryReviewOperation, MemoryReviewScheduler, MemoryReviewSchedulerDeps } from "@main/types/bots/memoryReview.types";
+import type { StructuredGenerationResult } from "@main/types/ai/textGeneration.types";
 import { applyMemoryReview } from "./apply";
-import { memoryReviewRequest, parseMemoryReview } from "./prompt";
+import { memoryReviewRequest } from "./prompt";
 
 /** Completed turns that trigger a review without waiting for the thread to go quiet. */
 export const REVIEW_AFTER_TURNS = 10;
@@ -70,18 +71,29 @@ export function createMemoryReviewScheduler(deps: MemoryReviewSchedulerDeps): Me
     const owner = conversation.bot ? { name: conversation.bot.name, role: conversation.bot.role } : NORA_OWNER;
     const started = clock();
     const entry = { conversationId, threadTitle: conversation.title, ownerName: owner.name, at: new Date(started).toISOString() };
-    let result: TextGenerationResult | null = null;
+    let result: StructuredGenerationResult<MemoryReviewOperation[]> | null = null;
     try {
       result = await deps.generate(memoryReviewRequest({ owner, notes: deps.memory.list(ownerId, workspaceId), messages }, controller.signal));
-      const outcome = applyMemoryReview(deps.memory, { ownerId, workspaceId, conversationId }, parseMemoryReview(result.text));
+      const operations = result.data;
+      const outcome = applyMemoryReview(deps.memory, { ownerId, workspaceId, conversationId }, operations);
+      if (deps.botHome && conversation.bot && (outcome.added > 0 || outcome.updated > 0)) {
+        const summaries = operations
+          .filter((op): op is Extract<typeof op, { type: "add" | "update" }> => op.type === "add" || op.type === "update")
+          .slice(0, 3)
+          .map((op) => op.text);
+        if (summaries.length) {
+          await deps.botHome.appendDailyLog(conversation.bot.botId, `From "${conversation.title}": ${summaries.join(" | ")}`).catch(() => undefined);
+        }
+      }
       deps.log.record({ ...entry, durationMs: clock() - started, provider: result.provider, model: result.model, status: "completed", outcome,
         usage: result.usage, error: null });
     } catch (error) {
       // Stopping the app aborts a review in flight; that is not a failure worth recording.
       if (!controller.signal.aborted) {
-        const source = result ?? deps.source();
+        const source = result ?? (error instanceof StructuredOutputError ? error : deps.source());
+        const usage = result?.usage ?? (error instanceof StructuredOutputError ? error.usage : null);
         deps.log.record({ ...entry, durationMs: clock() - started, provider: source.provider, model: source.model, status: "failed", outcome: null,
-          usage: result?.usage ?? null, error: error instanceof Error ? error.message : "The review failed." });
+          usage, error: error instanceof Error ? error.message : "The review failed." });
       }
       throw error;
     }

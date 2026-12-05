@@ -62,6 +62,7 @@ export const useAppRootFileEditorWorkspaceRestoreEffects = ({
         const storedTab = tabsForProject.find((tab) => tab.path === pathName) ?? null;
         await openFileEditor(pathName, {
           selectChange: false,
+          reveal: false,
           rootPath: storedTab?.rootPath ?? snapshot.project?.rootPath ?? null
         });
       }

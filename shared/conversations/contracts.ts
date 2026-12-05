@@ -6,8 +6,11 @@ import { conversationReviewSchema } from "./review";
 import { turnUndoModeSchema, turnUndoStateSchema } from "./turnUndo";
 import { roleSelectionSchema, roleSnapshotSchema } from "@shared/personalization/contracts";
 import { threadReferenceSchema } from "./references";
+import { messageAttachmentsShape } from "./messageAttachments";
 import { mcpAppCallSchema } from "./mcpApp";
 import { botAuthorSchema, botIdSchema, botSnapshotSchema, groupRequestSchema, groupSchema, directSchema, directRequestSchema } from "@shared/bots/contracts";
+import { additionalDirectoriesSchema } from "./additionalDirectories";
+import { runBudgetSchema } from "./budget";
 
 const id = z.string().min(1).max(512);
 const time = z.string().datetime();
@@ -98,6 +101,12 @@ export const pinnedMessageSchema = z.object({
   messageAt: time,
   pinnedAt: time
 }).strict();
+/** Deferred native session fork metadata: consumed by the provider on the forked thread's first turn, then cleared. */
+export const pendingForkSchema = z.object({
+  sourceNativeConversationId: id,
+  /** Provider-native message UUID to truncate/resume the forked session at (for example Claude's `resumeSessionAt`). */
+  resumeSessionAt: id.optional()
+}).strict();
 export const conversationSchema = z.object({
   id,
   origin: externalSessionOriginSchema.optional(),
@@ -115,9 +124,13 @@ export const conversationSchema = z.object({
   /** Set on a work thread started with completion criteria (a bot's worker, or a direct chat's task). */
   done: doneCriteriaSchema.optional(),
   workspace: workspaceRefSchema,
+  /** Additional absolute directory roots attached to this thread alongside the primary workspace. */
+  additionalDirectories: additionalDirectoriesSchema.optional(),
   provider: providerBindingSchema,
   parentId: id.nullable(),
   nativeConversationId: id.nullable(),
+  /** Set on a forked thread until its provider binds a new native session on the first turn. */
+  pendingFork: pendingForkSchema.optional(),
   /** Retain a transition handoff until a provider confirms accepting its first turn. */
   pendingHandoffRunId: id.optional(),
   // Settled threads retain the existing persisted archive field so their saved history needs no migration.
@@ -127,6 +140,8 @@ export const conversationSchema = z.object({
   createdAt: time,
   updatedAt: time,
   queuePaused: z.boolean(),
+  /** A queued run explicitly promoted to start next (e.g. via force-steer) once an active turn finishes stopping. */
+  priorityRunId: id.optional(),
   /** Messages the user pinned, oldest pin first; absent until the first pin. */
   pinnedMessages: z.array(pinnedMessageSchema).max(PINNED_MESSAGES_LIMIT).optional(),
   /** Latest native context occupancy; null once compaction leaves it unknown, absent when never reported. */
@@ -135,7 +150,9 @@ export const conversationSchema = z.object({
 export const runSchema = z.object({
   id,
   conversationId: id,
-  instruction: z.string().trim().min(1),
+  /** The user's words; empty only when the run carries attachments (checked when the command is decided). */
+  instruction: z.string().trim(),
+  ...messageAttachmentsShape,
   provider: providerBindingSchema.optional(),
   /** Saved once when continuing in a fresh provider session; never replay native tool state. */
   handoff: z.object({ previousProvider: providerBindingSchema, previousNativeConversationId: id.nullable(), reference: threadReferenceSchema, context: z.string().max(16_000) }).strict().optional(),
@@ -146,6 +163,8 @@ export const runSchema = z.object({
   chatText: z.string().trim().min(1).optional(),
   /** Automatic compaction must be skipped if provider submission misses this deadline. */
   compactionDeadline: time.optional(),
+  /** Optional spending / token budget caps applied to this run when the provider supports them. */
+  budget: runBudgetSchema.optional(),
   state: z.enum(["queued", "starting", "running", "awaiting-approval", "awaiting-input", "stopping", "completed", "failed", "interrupted", "recovering"]),
   attemptId: id,
   nativeTurnId: id.nullable(),
@@ -175,16 +194,27 @@ export const toolDetailsSchema = z.object({
 export const approvalDetailsSchema = z.object({
   kind: z.enum(["command", "files", "network", "tool"]),
   command: z.string().optional(), workingDirectory: z.string().optional(), reason: z.string().optional(),
-  paths: z.array(z.string()).optional(), target: z.string().optional(), input: z.string().optional()
+  paths: z.array(z.string()).optional(), target: z.string().optional(), input: z.string().optional(),
+  /** Safe http(s) URL the user can open in their browser for URL-mode MCP elicitation. */
+  url: z.string().optional()
+}).strict();
+/** One forwarded text or thinking block from a subagent's own conversation. */
+export const subagentTranscriptEntrySchema = z.object({
+  kind: z.enum(["text", "thinking"]),
+  text: z.string()
 }).strict();
 export const timelineItemSchema = z.discriminatedUnion("kind", [
   z.object({ ...itemBase, kind: z.literal("message"), role: z.enum(["user", "assistant"]), text: z.string(), complete: z.boolean(),
+    /** Provider-native message UUID (for example Claude's `SDKAssistantMessage.uuid`) for forking at this message. */
+    nativeMessageId: id.optional(),
     /** The bot that wrote an assistant message in a group or direct chat. */
     author: botAuthorSchema.optional(),
     /** The child thread that did the work behind a chat reply. */
     workThreadId: id.optional(),
     /** For a user message: the user's own words when the instruction wraps them; chat views show this instead of `text`. */
-    chatText: z.string().optional() }).strict(),
+    chatText: z.string().optional(),
+    /** For a user message: the files and referenced chats sent with it, shown beside the text. */
+    ...messageAttachmentsShape }).strict(),
   z.object({ ...itemBase, kind: z.literal("reasoning"), text: z.string(), complete: z.boolean() }).strict(),
   z.object({ ...itemBase, kind: z.literal("tool"), label: z.string(), output: z.string(), state: toolStateSchema, details: toolDetailsSchema.optional() }).strict(),
   z.object({ ...itemBase, kind: z.literal("milestone"), text: z.string() }).strict(),
@@ -193,7 +223,9 @@ export const timelineItemSchema = z.discriminatedUnion("kind", [
   z.object({ ...itemBase, kind: z.literal("subagent"), label: z.string(), nativeId: id, state: toolStateSchema,
     agentType: z.string().optional(), prompt: z.string().optional(), progress: z.string().optional(), result: z.string().optional(),
     /** The model the agent ran on, or the one requested until the runtime reports it. */
-    model: z.string().optional(), effort: z.string().optional() }).strict(),
+    model: z.string().optional(), effort: z.string().optional(),
+    /** Forwarded assistant text and thinking blocks from the subagent's own conversation. */
+    transcript: z.array(subagentTranscriptEntrySchema).max(200).optional() }).strict(),
   z.object({ ...itemBase, kind: z.literal("changes"), paths: z.array(z.string()), patches: z.record(z.string(), z.string().nullable()).optional(), attribution: z.enum(["turn", "workspace"]) }).strict(),
   /** `undo` is present once the user asks to undo this turn's file changes. */
   z.object({ ...itemBase, kind: z.literal("review"), result: conversationReviewSchema, undo: turnUndoStateSchema.optional() }).strict(),
@@ -237,8 +269,10 @@ export const snapshotSchema = z.object({
 
 const commandBase = { commandId: id, conversationId: id };
 export const initialInstructionSchema = z.object({ runId: id, instruction: z.string().trim().min(1) }).strict();
-export const createConversationCommandSchema = z.object({ initialInstruction: initialInstructionSchema.optional(), ...commandBase, kind: z.literal("create"), title: z.string().trim().min(1), done: doneCriteriaSchema.optional(), workspace: workspaceRefSchema, provider: providerBindingSchema, parentId: id.nullable(), role: roleSelectionSchema.optional(), botId: botIdSchema.optional(), chatBranch: chatBranchSchema.optional(), group: groupRequestSchema.optional(), direct: directRequestSchema.optional(), source: conversationSourceSchema.optional(), externalSessionId: id.optional() }).strict();
-export const submitConversationCommandSchema = z.object({ ...commandBase, kind: z.literal("submit"), runId: id, instruction: z.string().trim().min(1), action: submitActionSchema.optional(), compactionDeadline: time.optional(),
+export const createConversationCommandSchema = z.object({ initialInstruction: initialInstructionSchema.optional(), ...commandBase, kind: z.literal("create"), title: z.string().trim().min(1), done: doneCriteriaSchema.optional(), workspace: workspaceRefSchema, additionalDirectories: additionalDirectoriesSchema.optional(), provider: providerBindingSchema, parentId: id.nullable(), role: roleSelectionSchema.optional(), botId: botIdSchema.optional(), chatBranch: chatBranchSchema.optional(), group: groupRequestSchema.optional(), direct: directRequestSchema.optional(), source: conversationSourceSchema.optional(), externalSessionId: id.optional() }).strict();
+export const submitConversationCommandSchema = z.object({ ...commandBase, kind: z.literal("submit"), runId: id, instruction: z.string().trim(), ...messageAttachmentsShape, action: submitActionSchema.optional(), compactionDeadline: time.optional(),
+  /** Optional spending / token budget caps for this run. */
+  budget: runBudgetSchema.optional(),
   /** Pins a direct-chat message to one workspace for this run only, leaving the chat's working workspace unchanged. */
   workspaceId: id.optional(),
   /** The user's own words when `instruction` wraps them; see the run's `chatText`. */
@@ -247,9 +281,10 @@ export const submitConversationCommandSchema = z.object({ ...commandBase, kind: 
 export const conversationCommandSchema = z.discriminatedUnion("kind", [
   createConversationCommandSchema,
   submitConversationCommandSchema,
-  z.object({ ...commandBase, kind: z.literal("edit-queued"), runId: id, instruction: z.string().trim().min(1) }).strict(),
+  z.object({ ...commandBase, kind: z.literal("edit-queued"), runId: id, instruction: z.string().trim() }).strict(),
   z.object({ ...commandBase, kind: z.literal("remove-queued"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("steer-queued"), runId: id, targetRunId: id }).strict(),
+  z.object({ ...commandBase, kind: z.literal("force-steer-queued"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("continue-queue") }).strict(),
   z.object({ ...commandBase, kind: z.literal("interrupt"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("reconcile"), runId: id }).strict(),
@@ -260,6 +295,8 @@ export const conversationCommandSchema = z.discriminatedUnion("kind", [
   z.object({ ...commandBase, kind: z.literal("rename"), title: z.string().trim().min(1).max(200) }).strict(),
   /** Switches a thread between read-only and writable workspace access when it is idle. */
   z.object({ ...commandBase, kind: z.literal("set-access"), access: z.enum(["read", "write"]) }).strict(),
+  /** Updates the additional directory roots attached to a thread alongside its primary workspace. */
+  z.object({ ...commandBase, kind: z.literal("set-additional-directories"), additionalDirectories: additionalDirectoriesSchema }).strict(),
   /** Chooses where a direct chat starts new tasks. */
   z.object({ ...commandBase, kind: z.literal("set-direct-workspace"), workspaceId: id }).strict(),
   /** Settles a direct chat and retires it, so the bot's next message starts a fresh chat; refused while it has active or queued work. */
@@ -267,7 +304,9 @@ export const conversationCommandSchema = z.discriminatedUnion("kind", [
   /** Pins or unpins one of the thread's messages, settled or not. */
   z.object({ ...commandBase, kind: z.literal("set-message-pin"), itemId: id, pinned: z.boolean() }).strict(),
   /** Restores the files a reviewed turn changed to their pre-turn bytes; the transcript is kept. */
-  z.object({ ...commandBase, kind: z.literal("undo-turn"), runId: id, mode: turnUndoModeSchema }).strict()
+  z.object({ ...commandBase, kind: z.literal("undo-turn"), runId: id, mode: turnUndoModeSchema }).strict(),
+  /** Forks an existing thread from a specific message into a new conversation in the same workspace. */
+  z.object({ ...commandBase, kind: z.literal("fork"), sourceConversationId: id, itemId: id }).strict()
 ]);
 export const commandReceiptSchema = z.object({
   commandId: id,

@@ -1,4 +1,4 @@
-import type { ResolvedTheme,TaskEditorState } from "@/components/app/types";
+import type { ResolvedTheme } from "@/components/app/types";
 import type {
 ChangesPanelChromeSlice,
 ChangesPanelForgeSlice,
@@ -67,16 +67,13 @@ export type ChangesPanelSectionBuildDeps = {
   safely: (action: () => Promise<AppState>) => Promise<AppState | null>;
   selectedChange: ChangeEntry | null;
   setActiveChangesPanelTab: Dispatch<SetStateAction<ChangesPanelChromeSlice["activeTab"]>>;
-  setActiveWorkspaceContentTab: Dispatch<SetStateAction<"file" | "diff" | null>>;
   setForgeWorkItemDetail: Dispatch<SetStateAction<ForgeWorkItemDetail | null>>;
   setForgeWorkItemDetailErrorMessage: Dispatch<SetStateAction<string | null>>;
-  setIsCenterDiffExpanded: Dispatch<SetStateAction<boolean>>;
-  setIsCenterFullDiffExpanded: Dispatch<SetStateAction<boolean>>;
   /** Opens the center full-diff viewer on the active workspace's changes. */
   openWorkspaceFullDiff(): void;
+  /** Shows the selected change's diff in Files mode. */
+  openChangeDiff(): void;
   setIsCreatePullRequestDialogOpen: Dispatch<SetStateAction<boolean>>;
-  setIsTaskBoardOpen: Dispatch<SetStateAction<boolean>>;
-  setTaskEditorState: Dispatch<SetStateAction<TaskEditorState | null>>;
   suggestedVercelProject: ChangesPanelVercelSlice["suggestedVercelProject"];
   unlinkCurrentWorkspaceFromVercelProject: ChangesPanelVercelSlice["onUnlinkVercelProject"];
   vercelAccountLabel: ChangesPanelVercelSlice["vercelAccountLabel"];

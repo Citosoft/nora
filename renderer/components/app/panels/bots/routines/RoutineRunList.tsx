@@ -1,5 +1,5 @@
 import { formatRoutineInstant } from "@shared/bots/routines/describe";
-import { ROUTINE_RUN_STATUS_LABELS } from "@/components/app/constants/routineLabels";
+import { ROUTINE_RUN_KIND_NOTES, ROUTINE_RUN_STATUS_LABELS } from "@/components/app/constants/routineLabels";
 import type { RoutineRun } from "@shared/types/bots/routines.types";
 import type { RoutineRunListProps } from "@/components/app/types/botRoutines.types";
 
@@ -7,7 +7,7 @@ const RUNS_SHOWN = 8;
 
 function detail(run: RoutineRun): string | null {
   if (run.missed) return run.missed.count > 1 ? `${run.missed.count} runs missed while Nora was closed` : "Missed while Nora was closed";
-  return run.error;
+  return run.error ?? run.triggerSummary ?? null;
 }
 
 /** Recent runs across the bot's routines, newest first; a run that started work links to its thread. */
@@ -16,7 +16,7 @@ export function RoutineRunList({ runs, timezoneFor, openerFor }: RoutineRunListP
     {runs.slice(0, RUNS_SHOWN).map((run) => {
       const note = detail(run);
       const text = <>
-        <span className="block truncate">{run.routineName} · {ROUTINE_RUN_STATUS_LABELS[run.status]}{run.kind === "manual" ? " (run now)" : ""}</span>
+        <span className="block truncate">{run.routineName} · {ROUTINE_RUN_STATUS_LABELS[run.status]}{ROUTINE_RUN_KIND_NOTES[run.kind]}</span>
         <span className="block text-muted-foreground">{formatRoutineInstant(run.scheduledFor, timezoneFor(run.routineId))}{note ? ` · ${note}` : ""}</span>
       </>;
       const open = run.conversationId ? openerFor(run.conversationId) : null;

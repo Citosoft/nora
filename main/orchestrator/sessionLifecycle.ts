@@ -1,4 +1,11 @@
-import type { AgentSession, AppState, ProjectSummary, TerminalSession, WorktreeRecord } from "@shared/appTypes";
+import type {
+  AgentSession,
+  AppState,
+  ProjectSummary,
+  RestartTerminalOptions,
+  TerminalSession,
+  WorktreeRecord
+} from "@shared/appTypes";
 import { removeGitWorktreeIfRegistered } from "../helpers/gitWorktreeRemoval";
 import fs from "node:fs/promises";
 import type {
@@ -164,12 +171,37 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     return deps.refreshProjectState();
   }
 
-  async function restartTerminal(terminalId: string): Promise<AppState> {
+  function findTerminalAndLocation(state: AppState, terminalId: string): {
+    terminal: TerminalSession | null;
+    location: ProjectSummary["location"] | undefined;
+  } {
+    const activeTerminal = state.terminals.find((item) => item.id === terminalId);
+    if (activeTerminal) {
+      return { terminal: activeTerminal, location: state.project?.location };
+    }
+    for (const workspace of state.workspaces) {
+      const match = workspace.terminals.find((item) => item.id === terminalId);
+      if (match) {
+        return { terminal: match, location: workspace.project.location };
+      }
+    }
+    return { terminal: null, location: undefined };
+  }
+
+  async function restartTerminal(terminalId: string, options?: RestartTerminalOptions): Promise<AppState> {
     const state = deps.getSnapshot();
-    const terminal = state.terminals.find((item) => item.id === terminalId);
+    const { terminal, location } = findTerminalAndLocation(state, terminalId);
     if (!terminal) {
       throw new Error("Terminal session could not be found.");
     }
+
+    const commandToRerun =
+      !terminal.command.trim() && options?.rerunActiveCommand
+        ? (terminal.activeCommand?.trim() || "")
+        : "";
+    const spawnPath = commandToRerun
+      ? (terminal.currentWorkingDirectory || terminal.workspace)
+      : terminal.workspace;
 
     const runningSession = deps.getRuntimeSession(terminalId);
     if (runningSession) {
@@ -178,9 +210,9 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     }
     deps.deleteLiveTerminalSnapshot(terminalId);
 
-    if (state.project?.location?.kind !== "ssh") {
+    if (location?.kind !== "ssh") {
       try {
-        await fs.access(terminal.workspace);
+        await fs.access(spawnPath);
       } catch {
         throw new Error("Terminal workspace no longer exists on disk.");
       }
@@ -191,13 +223,68 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     deps.updateTerminal(terminalId, {
       status: "starting",
       pid: null,
+      isBusy: true,
+      detectedLocalUrl: null,
+      detectedLocalPort: null,
+      activeCommand: terminal.command.trim() || commandToRerun || null,
       lastEventAt: deps.nowIso()
     });
 
     await deps.spawnTerminalPty(terminalId, terminal.command, {
-      path: terminal.workspace,
-      location: state.project?.location
+      path: spawnPath,
+      location
     }, deps.resolveTerminalShell(terminal.shellId));
+
+    if (commandToRerun) {
+      const nextSession = deps.getRuntimeSession(terminalId);
+      if (nextSession) {
+        nextSession.write(`${commandToRerun}\r`);
+        deps.updateTerminal(terminalId, {
+          isBusy: true,
+          activeCommand: commandToRerun,
+          lastEventAt: deps.nowIso()
+        });
+      }
+    }
+    return deps.refreshProjectState();
+  }
+
+  async function stopTerminal(terminalId: string): Promise<AppState> {
+    const state = deps.getSnapshot();
+    const { terminal } = findTerminalAndLocation(state, terminalId);
+    if (!terminal) {
+      throw new Error("Terminal session could not be found.");
+    }
+
+    const runningSession = deps.getRuntimeSession(terminalId);
+    if (!terminal.command.trim()) {
+      if (runningSession) {
+        runningSession.write("\u0003");
+      }
+      deps.updateTerminal(terminalId, {
+        isBusy: false,
+        activeCommand: null,
+        detectedLocalUrl: null,
+        detectedLocalPort: null,
+        lastEventAt: deps.nowIso()
+      });
+      return deps.refreshProjectState();
+    }
+
+    if (runningSession) {
+      runningSession.kill();
+      deps.deleteRuntimeSession(terminalId);
+    }
+    deps.appendTerminalOutput(terminalId, "\r\n[stopped]\r\n");
+    deps.updateTerminal(terminalId, {
+      status: "stopped",
+      pid: null,
+      isBusy: false,
+      activeCommand: null,
+      detectedLocalUrl: null,
+      detectedLocalPort: null,
+      lastEventAt: deps.nowIso()
+    });
     return deps.refreshProjectState();
   }
 
@@ -442,6 +529,7 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     focusWorktree,
     restartAgent,
     restartTerminal,
+    stopTerminal,
     destroyAgent,
     destroyTerminal,
     removeWorktree,

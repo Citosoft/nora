@@ -166,6 +166,7 @@ export function useWorkspaceContentController({
     if (snapshot?.project?.id === projectId) {
       await openFileEditor(pathName, {
         selectChange: false,
+        reveal: false,
         rootPath: snapshot.project.rootPath
       });
       return;
@@ -178,6 +179,7 @@ export function useWorkspaceContentController({
 
     await openFileEditor(pathName, {
       selectChange: false,
+      reveal: false,
       rootPath: next.project.rootPath
     });
   };

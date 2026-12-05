@@ -11,10 +11,12 @@ import { useActiveTabStripCommands } from "@/components/app/hooks/useActiveTabSt
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
+import { useTabModeRecency } from "@/components/app/hooks/useTabModeRecency";
 import { useThreadWorkspaceSnapshot } from "@/components/app/hooks/useThreadWorkspaceSnapshot";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { isAgentBusyAt } from "@/components/app/logic/agentBusy";
+import { matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
 import { performWorkspaceSessionTabClose } from "@/components/app/logic/performWorkspaceSessionTabClose";
 import { isRunnableTerminalPreset } from "@/components/app/logic/terminalPresets";
 import { createQuickTerminalDialogDefaults, createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
@@ -23,23 +25,29 @@ import { buildThreadSessionTabs } from "@/components/app/logic/thread-workspace/
 import {
   buildBrowserModeTabs,
   buildDocumentModeTabs,
+  buildFilesModeTabs,
   buildForgeItemModeTabs,
   buildTaskModeTabs,
   buildTerminalModeTabs,
   filterSessionTabsForMode,
+  getAvailableTitleBarTabModes,
   getRemainingNeighborTab,
   isBotChatSessionTab,
+  resolveMostRecentTabForMode,
   resolveNaturalTabStripMode,
-  toggleTabStripOverrideMode
+  resolveTitleBarTabModeTarget
 } from "@/components/app/logic/titleBarTabStrip";
 import {
   isWorkspaceNoteMarkdownPath,
   isWorkspaceSpecMarkdownPath,
   isWorkspaceTaskMarkdownPath
 } from "@/components/app/logic/workspaceNoraPaths";
+import { filterFilesModeEditorTabs, resolveActiveFilesModeTab } from "@/components/app/logic/filesCenter";
 import { resolveWorkspaceDocumentKindForPath } from "@/components/app/logic/workspace-navigation/documents";
+import { availableWorkspaceTools } from "@/components/app/logic/workspace-navigation/tools";
 import {
   getActiveWorkspaceSessionTabId,
+  getDiffWorkspaceSessionTabId,
   getFileWorkspaceSessionTabId,
   getWorkspaceSessionTabId,
   getWorkspaceSessionTabToFocusAfterClose,
@@ -49,9 +57,11 @@ import { TerminalLaunchMenuItems } from "@/components/app/panels/workspace-tools
 import { TerminalRenameDialog } from "@/components/app/panels/workspace-tools/TerminalRenameDialog";
 import { WorkspacePortsMenu } from "@/components/app/panels/workspace-tools/WorkspacePortsMenu";
 import { WorkspaceScriptsMenu } from "@/components/app/panels/workspace-tools/WorkspaceScriptsMenu";
-import type { TitleBarTabMode, WorkspaceTitleBarTabsProps } from "@/components/app/types/titleBarTabStrip.types";
+import type { ActiveTabIdsByMode, TitleBarTabMode, WorkspaceTitleBarTabsProps } from "@/components/app/types/titleBarTabStrip.types";
 import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
+import { trackAnalyticsEvent } from "@/lib/analytics";
+import { isGitProject } from "@shared/projectVersionControl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 function getTabOrderKey(tab: WorkspaceSessionTab): string {
@@ -73,6 +83,7 @@ const MODE_ARIA_LABELS: Readonly<Record<TitleBarTabMode, string>> = {
   bots: "Bot chat tabs",
   terminals: "Workspace terminals",
   browser: "Workspace browser tabs",
+  files: "Workspace file tabs",
   documents: "Workspace document tabs",
   tasks: "Workspace task tabs",
   issues: "Workspace issue tabs",
@@ -81,10 +92,19 @@ const MODE_ARIA_LABELS: Readonly<Record<TitleBarTabMode, string>> = {
 
 /**
  * Single coordinator for the window title-bar tab strip across every workspace mode, with a
- * compact mode toggle so users can preview or jump to another mode's tabs without switching modes first.
+ * compact mode switcher that changes the active app mode (updating the sidebar) and brings
+ * that mode's most recent tab into view.
  */
 export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScreen }: WorkspaceTitleBarTabsProps) {
-  const { noteCenterProps, specCenterProps, taskCenterProps } = useAppMainCenterContent();
+  const {
+    taskPanelProps,
+    isTaskBoardOpen,
+    isSpecBrowserOpen,
+    isNoteBrowserOpen,
+    noteCenterProps,
+    specCenterProps,
+    taskCenterProps
+  } = useAppMainCenterContent();
   const { forgeItems } = useSessionCenterPorts();
   const data = useWorkspaceSessionPanelData();
   const actions = useWorkspaceSessionPanelActions();
@@ -93,12 +113,11 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const snapshot = useCanonicalAppSnapshot();
   const native = useNativeRuntimePorts();
   const threadState = useThreadWorkspaceSnapshot(native.store);
-  const { route, openTool, closeTool, preferences, setPreferences } = useWorkspaceNavigation();
+  const { route, openTool, closeTool, selectSidebarMode, preferences, setPreferences } = useWorkspaceNavigation();
   const workspace = data.workspace;
   const projectId = workspace?.project.id ?? null;
   const { view, updateView } = useWorkspaceView(projectId ?? "");
 
-  const [overrideMode, setOverrideMode] = useState<TitleBarTabMode | null>(null);
   const [closingTerminalIds, setClosingTerminalIds] = useState<string[]>([]);
   const [renamingTerminalId, setRenamingTerminalId] = useState<string | null>(null);
   const sessionTabOrderRef = useRef<string[]>([]);
@@ -107,7 +126,6 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     sessionTabOrderRef.current = [];
     setClosingTerminalIds([]);
     setRenamingTerminalId(null);
-    setOverrideMode(null);
   }, [projectId]);
 
   useEffect(() => {
@@ -118,14 +136,11 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     });
   }, [workspace?.terminals]);
 
-  const sessionFileEditorTabs = useMemo(
-    () => (data.fileEditorState?.tabs ?? []).filter((tab) => !isWorkspaceTaskMarkdownPath(tab.path)),
-    [data.fileEditorState?.tabs]
+  const filesModeEditorTabs = useMemo(
+    () => (projectId ? filterFilesModeEditorTabs(data.fileEditorState?.tabs ?? [], projectId) : []),
+    [data.fileEditorState?.tabs, projectId]
   );
-  const activeFileEditorTab =
-    sessionFileEditorTabs.find((tab) => tab.path === data.fileEditorState?.activePath) ??
-    sessionFileEditorTabs[0] ??
-    null;
+  const activeFilesModeTab = resolveActiveFilesModeTab(filesModeEditorTabs, data.fileEditorState?.activePath);
   const expandedDiffPath = data.isDiffExpanded
     ? (data.isFullDiffExpanded ? "__all_changes__" : (data.selectedDiffChange ? data.selectedDiffChange.path : null))
     : null;
@@ -135,25 +150,12 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     [nativeWorkspaceId, threadState.layout.documents, threadState.layout.openIds]
   );
 
-  const sessionForgeViewerTabs = useMemo(
-    () => data.forgeViewerTabs.filter((tab) => tab.kind === "workflow_run"),
-    [data.forgeViewerTabs]
-  );
-  const sessionForgeViewerTab = data.forgeViewerTab?.kind === "workflow_run" ? data.forgeViewerTab : null;
-
   const orderedSessionTabs = useMemo(() => {
-    const toolTabs = getWorkspaceSessionTabs(
-      workspace,
-      data.browserTabs,
-      sessionForgeViewerTabs,
-      data.splitViews,
-      sessionFileEditorTabs,
-      expandedDiffPath,
-      data.isFullDiffExpanded ? (snapshot?.changes.length ?? 0) : undefined
-    );
+    // Files, diffs, issues, PRs and CI runs have their own strips; the thread strip keeps threads and split views.
+    const toolTabs = getWorkspaceSessionTabs(workspace, data.browserTabs, [], data.splitViews, [], null);
     const combined: WorkspaceSessionTab[] = [
       ...buildThreadSessionTabs(threadState, openDocuments, nativeWorkspaceId ?? null),
-      ...toolTabs.filter((entry) => entry.kind !== "agent" && entry.kind !== "browser" && entry.kind !== "terminal")
+      ...toolTabs.filter((entry) => entry.kind === "view")
     ];
     if (!combined.length) {
       sessionTabOrderRef.current = [];
@@ -168,20 +170,25 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     return nextOrder.map((key) => byKey.get(key)).filter((tab): tab is WorkspaceSessionTab => Boolean(tab));
   }, [
     data.browserTabs,
-    sessionFileEditorTabs,
-    sessionForgeViewerTabs,
-    data.isFullDiffExpanded,
     data.splitViews,
-    expandedDiffPath,
     nativeWorkspaceId,
     openDocuments,
-    snapshot?.changes.length,
     threadState,
     workspace
   ]);
 
   const threadsTabs = useMemo(() => filterSessionTabsForMode(orderedSessionTabs, "threads"), [orderedSessionTabs]);
   const botsTabs = useMemo(() => filterSessionTabsForMode(orderedSessionTabs, "bots"), [orderedSessionTabs]);
+  const expandedDiffCount = data.isFullDiffExpanded ? (snapshot?.changes.length ?? 0) : undefined;
+  const filesTabs = useMemo(
+    () => buildFilesModeTabs(filesModeEditorTabs, expandedDiffPath, expandedDiffCount),
+    [expandedDiffCount, expandedDiffPath, filesModeEditorTabs]
+  );
+  // Mirrors resolveFilesCenterView: the diff shows while it is the active content or no file is open.
+  const filesShowDiff = Boolean(expandedDiffPath) && (data.activeWorkspaceContentTab === "diff" || !activeFilesModeTab);
+  const filesActiveTabId = filesShowDiff && expandedDiffPath
+    ? getDiffWorkspaceSessionTabId(expandedDiffPath)
+    : activeFilesModeTab ? getFileWorkspaceSessionTabId(activeFilesModeTab.path) : null;
   const visibleTerminals = useMemo(
     () => (workspace?.terminals ?? []).filter((terminal) => !closingTerminalIds.includes(terminal.id)),
     [closingTerminalIds, workspace?.terminals]
@@ -229,26 +236,23 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     [data.forgeViewerTabs, projectId]
   );
 
-  const sessionContentTab = data.activeWorkspaceContentTab === "file" && !activeFileEditorTab
-    ? null
-    : data.activeWorkspaceContentTab;
   const activeToolTabId = getActiveWorkspaceSessionTabId({
     activeViewId: data.activeView?.id ?? null,
-    activeWorkspaceContentTab: sessionContentTab,
-    activeFileEditorPath: activeFileEditorTab?.path ?? null,
-    expandedDiffPath,
-    activeForgeViewerTabId: sessionForgeViewerTab?.id ?? null,
+    activeWorkspaceContentTab: null,
+    activeFileEditorPath: null,
+    expandedDiffPath: null,
+    activeForgeViewerTabId: null,
     activeBrowserTabId: null,
     activeAgentId: data.agent?.id ?? null,
     activeTerminalId: null
   });
-  const showNativeThread = !!threadState.layout.activeId && !sessionContentTab && !sessionForgeViewerTab && !data.activeView;
+  const showNativeThread = !!threadState.layout.activeId && !data.activeView;
   const sessionActiveTabId = showNativeThread ? threadState.layout.activeId : activeToolTabId;
   const activeSessionTab = sessionActiveTabId
     ? orderedSessionTabs.find((tab) => getWorkspaceSessionTabId(tab) === sessionActiveTabId) ?? null
     : null;
   const hasActiveSessionItem = Boolean(
-    threadState.layout.activeId || sessionContentTab || sessionForgeViewerTab || data.activeView
+    threadState.layout.activeId || data.activeView
   );
 
   const routeTool = route && route.projectId === projectId ? route.tool : null;
@@ -261,18 +265,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     activeIsBotChat: activeSessionTab ? isBotChatSessionTab(activeSessionTab) : false
   });
 
-  // Reset manual tab-strip preview whenever the user actually navigates to a new mode or session item.
-  const navigationResetKey = `${routeTool ?? ""}|${preferences.sidebarMode}|${obscured ? "1" : "0"}|${sessionActiveTabId ?? ""}`;
-  const previousNavigationResetKeyRef = useRef(navigationResetKey);
-  useEffect(() => {
-    if (previousNavigationResetKeyRef.current !== navigationResetKey) {
-      previousNavigationResetKeyRef.current = navigationResetKey;
-      setOverrideMode(null);
-    }
-  }, [navigationResetKey]);
-
-  const displayMode: TitleBarTabMode | null = overrideMode ?? naturalMode;
-  const isPreviewingOtherMode = displayMode !== null && displayMode !== naturalMode;
+  const displayMode: TitleBarTabMode | null = naturalMode;
 
   const selectedTerminal = visibleTerminals.find((terminal) => terminal.id === view.terminalId) ?? visibleTerminals.at(-1) ?? null;
   const focusedBrowserTab = routeTool === "browser" && data.browserTab?.projectId === projectId ? data.browserTab : null;
@@ -282,9 +275,9 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const selectedTaskTab = view.taskPath
     ? projectTaskTabs.find((tab) => tab.path === view.taskPath) ?? null
     : null;
-  const activeIssueTab = data.forgeViewerTab?.projectId === projectId && data.forgeViewerTab.kind === "issue"
+  const activeIssueTab = data.forgeViewerTab?.projectId === projectId && matchesForgeItemModeKind(data.forgeViewerTab.kind, "issue")
     ? data.forgeViewerTab : null;
-  const activeMergeRequestTab = data.forgeViewerTab?.projectId === projectId && data.forgeViewerTab.kind === "pull_request"
+  const activeMergeRequestTab = data.forgeViewerTab?.projectId === projectId && matchesForgeItemModeKind(data.forgeViewerTab.kind, "pull_request")
     ? data.forgeViewerTab : null;
 
   const displayedTabs = useMemo(() => {
@@ -293,15 +286,16 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
       case "bots": return botsTabs;
       case "terminals": return terminalTabs;
       case "browser": return browserTabs;
+      case "files": return filesTabs;
       case "documents": return documentTabs;
       case "tasks": return taskTabs;
       case "issues": return issueTabs;
       case "merge-requests": return mergeRequestTabs;
       case null: return [];
     }
-  }, [botsTabs, browserTabs, displayMode, documentTabs, issueTabs, mergeRequestTabs, taskTabs, terminalTabs, threadsTabs]);
+  }, [botsTabs, browserTabs, displayMode, documentTabs, filesTabs, issueTabs, mergeRequestTabs, taskTabs, terminalTabs, threadsTabs]);
 
-  const naturalActiveTabId = useMemo(() => {
+  const displayedActiveTabId = useMemo(() => {
     switch (displayMode) {
       case "threads":
       case "bots":
@@ -310,6 +304,8 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         return selectedTerminal?.id ?? null;
       case "browser":
         return selectedBrowserTab?.id ?? null;
+      case "files":
+        return filesActiveTabId;
       case "documents":
         return selectedDocumentTab ? getFileWorkspaceSessionTabId(selectedDocumentTab.path) : null;
       case "tasks":
@@ -321,11 +317,70 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
       case null:
         return null;
     }
-  }, [activeIssueTab?.id, activeMergeRequestTab?.id, displayMode, selectedBrowserTab?.id, selectedDocumentTab, selectedTaskTab, selectedTerminal?.id, sessionActiveTabId]);
+  }, [activeIssueTab?.id, activeMergeRequestTab?.id, displayMode, filesActiveTabId, selectedBrowserTab?.id, selectedDocumentTab, selectedTaskTab, selectedTerminal?.id, sessionActiveTabId]);
 
-  const displayedActiveTabId = isPreviewingOtherMode ? null : naturalActiveTabId;
+  const activeTabIdsByMode = useMemo<ActiveTabIdsByMode>(() => ({
+    threads: naturalMode === "threads" ? sessionActiveTabId : null,
+    bots: naturalMode === "bots" ? sessionActiveTabId : null,
+    terminals: view.terminalId && visibleTerminals.some((terminal) => terminal.id === view.terminalId)
+      ? view.terminalId
+      : null,
+    browser: focusedBrowserTab?.id
+      ?? (view.browserTabId && projectBrowserTabs.some((tab) => tab.id === view.browserTabId) ? view.browserTabId : null),
+    files: filesActiveTabId,
+    documents: view.documentPath && projectDocumentTabs.some((tab) => tab.path === view.documentPath)
+      ? getFileWorkspaceSessionTabId(view.documentPath)
+      : null,
+    tasks: selectedTaskTab ? getFileWorkspaceSessionTabId(selectedTaskTab.path) : null,
+    issues: activeIssueTab?.id ?? null,
+    "merge-requests": activeMergeRequestTab?.id ?? null
+  }), [
+    activeIssueTab?.id,
+    activeMergeRequestTab?.id,
+    filesActiveTabId,
+    focusedBrowserTab?.id,
+    naturalMode,
+    projectBrowserTabs,
+    projectDocumentTabs,
+    selectedTaskTab,
+    sessionActiveTabId,
+    view.browserTabId,
+    view.documentPath,
+    view.terminalId,
+    visibleTerminals
+  ]);
+
+  const { getRecentTabIds, recordSelection } = useTabModeRecency({
+    projectId,
+    activeMode: displayMode,
+    activeTabId: displayedActiveTabId,
+    activeTabIdsByMode
+  });
+
+  const dismissCenterOverlay = useCallback((): void => {
+    if (taskPanelProps) taskPanelProps.onClose();
+    if (isTaskBoardOpen) taskCenterProps.onClose();
+    if (isSpecBrowserOpen) specCenterProps.onClose();
+    if (isNoteBrowserOpen) noteCenterProps.onClose();
+  }, [isNoteBrowserOpen, isSpecBrowserOpen, isTaskBoardOpen, noteCenterProps, specCenterProps, taskCenterProps, taskPanelProps]);
+
+  /** Shows a Files-mode tab in the Files center; callers decide whether to switch into Files mode. */
+  const showFilesTab = useCallback((tab: WorkspaceSessionTab): void => {
+    if (tab.kind === "file") {
+      actions.onExitSplitView();
+      actions.onFocusFileEditorTab(tab.path);
+    } else if (tab.kind === "diff") {
+      actions.onExitSplitView();
+      actions.onSetActiveWorkspaceContentTab("diff");
+    }
+  }, [actions]);
 
   const selectSessionTab = useCallback((tab: WorkspaceSessionTab): void => {
+    if (tab.kind === "file" || tab.kind === "diff") {
+      showFilesTab(tab);
+      if (routeTool !== "files" && projectId) openTool(projectId, "files");
+      return;
+    }
     if (route) {
       closeTool();
     }
@@ -373,23 +428,29 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         actions.onSetActiveWorkspaceContentTab(null);
         actions.onFocusView(tab.id);
         return;
-      case "file":
-        actions.onExitSplitView();
-        actions.onSetActiveWorkspaceContentTab("file");
-        actions.onFocusFileEditorTab(tab.path);
-        return;
-      case "diff":
-        actions.onExitSplitView();
-        actions.onSetActiveWorkspaceContentTab("diff");
-        return;
     }
-  }, [actions, closeTool, native.store, preferences.sidebarMode, route, setPreferences]);
+  }, [actions, closeTool, native.store, openTool, preferences.sidebarMode, projectId, route, routeTool, setPreferences, showFilesTab]);
 
-  const handleSelectTab = useCallback((tab: WorkspaceSessionTab): void => {
-    setOverrideMode(null);
-    switch (displayMode) {
+  const focusTabForMode = useCallback((
+    mode: TitleBarTabMode,
+    tab: WorkspaceSessionTab,
+    options?: { syncSidebarMode?: boolean }
+  ): void => {
+    recordSelection(mode, getWorkspaceSessionTabId(tab));
+    switch (mode) {
       case "threads":
+        if (options?.syncSidebarMode && preferences.sidebarMode !== "threads") {
+          setPreferences((current) => ({ ...current, sidebarMode: "threads" }));
+          trackAnalyticsEvent({ name: "view.opened", properties: { view: "sidebar:threads" } });
+        }
+        dismissCenterOverlay();
+        selectSessionTab(tab);
+        return;
       case "bots":
+        if (options?.syncSidebarMode && preferences.sidebarMode !== "bots") {
+          trackAnalyticsEvent({ name: "view.opened", properties: { view: "sidebar:bots" } });
+        }
+        dismissCenterOverlay();
         selectSessionTab(tab);
         return;
       case "terminals":
@@ -400,6 +461,10 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         updateView({ browserTabId: tab.id });
         actions.onFocusBrowserTab(tab.id);
         if (routeTool !== "browser" && projectId) openTool(projectId, "browser");
+        return;
+      case "files":
+        showFilesTab(tab);
+        if (routeTool !== "files" && projectId) openTool(projectId, "files");
         return;
       case "documents":
         if (tab.kind === "file") {
@@ -424,14 +489,127 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         actions.onFocusForgeViewerTab(tab.id);
         if (routeTool !== "merge-requests" && projectId) openTool(projectId, "merge-requests");
         return;
-      case null:
-        return;
     }
-  }, [actions, displayMode, openTool, projectId, routeTool, selectSessionTab, updateView]);
+  }, [
+    actions,
+    dismissCenterOverlay,
+    openTool,
+    preferences.sidebarMode,
+    projectId,
+    recordSelection,
+    routeTool,
+    selectSessionTab,
+    setPreferences,
+    showFilesTab,
+    updateView
+  ]);
+
+  const handleSelectTab = useCallback((tab: WorkspaceSessionTab): void => {
+    if (!displayMode) {
+      return;
+    }
+    focusTabForMode(displayMode, tab);
+  }, [displayMode, focusTabForMode]);
+
+  const handleSwitchTabMode = useCallback((mode: TitleBarTabMode): void => {
+    if (!projectId) {
+      return;
+    }
+    const target = resolveTitleBarTabModeTarget(mode);
+    const alreadyInTargetAppMode = target.kind === "sidebar-mode"
+      ? routeTool === null && preferences.sidebarMode === target.sidebarMode && !obscured
+      : routeTool === target.tool;
+    if (alreadyInTargetAppMode && displayedActiveTabId !== null) {
+      return;
+    }
+
+    const tabsByMode: Record<TitleBarTabMode, WorkspaceSessionTab[]> = {
+      threads: threadsTabs,
+      bots: botsTabs,
+      terminals: terminalTabs,
+      browser: browserTabs,
+      files: filesTabs,
+      documents: documentTabs,
+      tasks: taskTabs,
+      issues: issueTabs,
+      "merge-requests": mergeRequestTabs
+    };
+    const preferredTabIdByMode: Record<TitleBarTabMode, string | null> = {
+      threads:
+        threadState.layout.activeId && threadsTabs.some((tab) => getWorkspaceSessionTabId(tab) === threadState.layout.activeId)
+          ? threadState.layout.activeId
+          : activeSessionTab && !isBotChatSessionTab(activeSessionTab)
+            ? sessionActiveTabId
+            : null,
+      bots:
+        threadState.layout.activeId && botsTabs.some((tab) => getWorkspaceSessionTabId(tab) === threadState.layout.activeId)
+          ? threadState.layout.activeId
+          : null,
+      terminals: selectedTerminal?.id ?? null,
+      browser: selectedBrowserTab?.id ?? null,
+      files: filesActiveTabId,
+      documents: selectedDocumentTab ? getFileWorkspaceSessionTabId(selectedDocumentTab.path) : null,
+      tasks: selectedTaskTab ? getFileWorkspaceSessionTabId(selectedTaskTab.path) : null,
+      issues: activeIssueTab?.id ?? null,
+      "merge-requests": activeMergeRequestTab?.id ?? null
+    };
+
+    const mostRecentTab = resolveMostRecentTabForMode(
+      tabsByMode[mode],
+      getRecentTabIds(mode),
+      preferredTabIdByMode[mode]
+    );
+
+    if (mostRecentTab) {
+      focusTabForMode(mode, mostRecentTab, { syncSidebarMode: true });
+      return;
+    }
+
+    if (target.kind === "sidebar-mode") {
+      dismissCenterOverlay();
+      actions.onExitSplitView();
+      actions.onSetActiveWorkspaceContentTab(null);
+      selectSidebarMode(target.sidebarMode);
+      return;
+    }
+
+    openTool(projectId, target.tool);
+  }, [
+    actions,
+    activeIssueTab?.id,
+    activeMergeRequestTab?.id,
+    activeSessionTab,
+    botsTabs,
+    browserTabs,
+    dismissCenterOverlay,
+    displayedActiveTabId,
+    documentTabs,
+    filesActiveTabId,
+    filesTabs,
+    focusTabForMode,
+    getRecentTabIds,
+    issueTabs,
+    mergeRequestTabs,
+    obscured,
+    openTool,
+    preferences.sidebarMode,
+    projectId,
+    routeTool,
+    selectSidebarMode,
+    selectedBrowserTab?.id,
+    selectedDocumentTab,
+    selectedTaskTab,
+    selectedTerminal?.id,
+    sessionActiveTabId,
+    taskTabs,
+    terminalTabs,
+    threadState.layout.activeId,
+    threadsTabs
+  ]);
 
   const closeSessionTab = useCallback((tab: WorkspaceSessionTab): void => {
     const closedStableId = getWorkspaceSessionTabId(tab);
-    const closingActive = !isPreviewingOtherMode && closedStableId === sessionActiveTabId;
+    const closingActive = closedStableId === sessionActiveTabId;
     const tabToFocusAfter = closingActive
       ? getWorkspaceSessionTabToFocusAfterClose(displayedTabs, closedStableId)
       : null;
@@ -476,7 +654,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
       },
       closeFileEditorAtPath: (pathName) => actions.onCloseFileEditorTab(pathName),
       closeDiff: () => {
-        actions.onSetActiveWorkspaceContentTab(activeFileEditorTab ? "file" : null);
+        actions.onSetActiveWorkspaceContentTab(activeFilesModeTab ? "file" : null);
         if (data.isFullDiffExpanded) {
           actions.onCloseFullDiff();
         } else {
@@ -489,7 +667,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
       return;
     }
     refocusNeighborAfterClose();
-  }, [actions, activeFileEditorTab, data.isFullDiffExpanded, displayedTabs, isPreviewingOtherMode, native.store, selectSessionTab, sessionActiveTabId]);
+  }, [actions, activeFilesModeTab, data.isFullDiffExpanded, displayedTabs, native.store, selectSessionTab, sessionActiveTabId]);
 
   const handleCloseMany = useCallback((targets: WorkspaceSessionTab[]): void => {
     if (!targets.length) {
@@ -523,6 +701,20 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         updateView({ browserTabId: neighbor.id });
         actions.onFocusBrowserTab(neighbor.id);
       }
+      return;
+    }
+    if (displayMode === "files") {
+      const closingIds = new Set(targets.map(getWorkspaceSessionTabId));
+      const neighbor = getRemainingNeighborTab(filesTabs, closingIds, filesActiveTabId);
+      for (const target of targets) {
+        if (target.kind === "file") {
+          actions.onCloseFileEditorTab(target.path);
+        } else if (target.kind === "diff") {
+          if (data.isFullDiffExpanded) actions.onCloseFullDiff();
+          else actions.onCloseExpandedDiff();
+        }
+      }
+      if (neighbor) showFilesTab(neighbor);
       return;
     }
     if (displayMode === "documents") {
@@ -585,9 +777,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     }
     targets.filter((tab) => tab.kind !== "agent").forEach(closeSessionTab);
     if (!agentTargets.length) return;
-    const activeAgent = !isPreviewingOtherMode
-      ? agentTargets.find((tab) => getWorkspaceSessionTabId(tab) === sessionActiveTabId) ?? null
-      : null;
+    const activeAgent = agentTargets.find((tab) => getWorkspaceSessionTabId(tab) === sessionActiveTabId) ?? null;
     const neighbor = activeAgent
       ? getWorkspaceSessionTabToFocusAfterClose(displayedTabs, getWorkspaceSessionTabId(activeAgent))
       : null;
@@ -602,11 +792,13 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     activeMergeRequestTab,
     browserTabs,
     closeSessionTab,
+    data.isFullDiffExpanded,
     displayMode,
     displayedTabs,
     documentTabs,
+    filesActiveTabId,
+    filesTabs,
     forgeItems,
-    isPreviewingOtherMode,
     issueTabs,
     mergeRequestTabs,
     selectSessionTab,
@@ -615,6 +807,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     selectedTaskTab,
     selectedTerminal?.id,
     sessionActiveTabId,
+    showFilesTab,
     sidebarActions,
     taskTabs,
     terminalTabs,
@@ -629,6 +822,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const mustShowToolStrip =
     naturalMode === "browser" ||
     naturalMode === "terminals" ||
+    naturalMode === "files" ||
     naturalMode === "documents" ||
     naturalMode === "tasks" ||
     naturalMode === "issues" ||
@@ -647,11 +841,13 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     return null;
   }
 
+  const availableModes = getAvailableTitleBarTabModes(availableWorkspaceTools(isGitProject(workspace.project)));
   const counts: Record<TitleBarTabMode, number> = {
     threads: threadsTabs.length,
     bots: botsTabs.length,
     terminals: terminalTabs.length,
     browser: browserTabs.length,
+    files: filesTabs.length,
     documents: documentTabs.length,
     tasks: taskTabs.length,
     issues: issueTabs.length,
@@ -716,8 +912,9 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
         leadingAction={(
           <TitleBarTabModeToggle
             activeMode={displayMode}
+            availableModes={availableModes}
             counts={counts}
-            onSelect={(mode) => setOverrideMode((current) => toggleTabStripOverrideMode(naturalMode, current, mode))}
+            onSelect={handleSwitchTabMode}
           />
         )}
         renderTabContextMenuPrefix={renderTabContextMenuPrefix}

@@ -25,6 +25,10 @@ export interface LoopLimits {
   maxIterations: number;
   maxDurationMs: number;
   roleTimeoutMs: number;
+  /** Optional per-stage USD spending cap when the provider supports it. */
+  maxBudgetUsd?: number | null;
+  /** Optional per-stage API-side token task budget when the provider supports it. */
+  taskBudgetTokens?: number | null;
 }
 
 export interface LoopDefinition {

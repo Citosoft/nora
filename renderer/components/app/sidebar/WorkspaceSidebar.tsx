@@ -28,8 +28,10 @@ import { WorkspaceStatusIndicator } from "@/components/app/sidebar/workspace-nav
 import { BotNavigation } from "@/components/app/panels/bots/BotNavigation";
 import { InboxSidebar } from "@/components/app/panels/inbox/InboxSidebar";
 import { AppsSidebar } from "@/components/app/panels/apps/AppsSidebar";
+import { useOptionalWorkspaceFiles } from "@/components/app/context/workspaceFilesContext";
 import { WorkspaceToolSidebar } from "@/components/app/panels/workspace-tools/sidebars/WorkspaceToolSidebar";
 import { CreateWorktreeDialog } from "@/components/app/panels/workspace-tools/worktrees/CreateWorktreeDialog";
+import { NewFileDialog } from "@/components/app/panels/files/NewFileDialog";
 import { BotEditorDialog } from "@/components/app/panels/settings/bots/BotEditorDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,18 +45,20 @@ export function WorkspaceSidebar() {
   const snapshot = useCanonicalAppSnapshot();
   const native = useNativeRuntimePorts();
   const navigation = useWorkspaceNavigation();
+  const workspaceFiles = useOptionalWorkspaceFiles();
   const { showHome } = useThreadNavigationPorts();
   const { forgeItems } = useSessionCenterPorts();
   const { openDesigner } = useWorkflowLaunch();
   const { recentWorkspaces, onOpenRecentWorkspace } = useWorkspaceSidebarPorts();
   const { removingWorkspaceRoots, isCreatingNote, isCreatingSpec, isCreatingTask, terminalQuickLaunchDefaults } = useWorkspaceSidebarRuntime();
-  const { collapsed } = useWorkspaceSidebarUi();
+  const { collapsed, onToggleCollapsed } = useWorkspaceSidebarUi();
   const actions = useWorkspaceSidebarActions();
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [botEditor, setBotEditor] = useState(0);
   const [groupDialog, setGroupDialog] = useState(false);
   const [worktreeDialog, setWorktreeDialog] = useState(false);
+  const [newFileDialog, setNewFileDialog] = useState(false);
 
   const workspaces = useMemo(() => buildWorkspaceGroups(snapshot, new Set(removingWorkspaceRoots)), [snapshot, removingWorkspaceRoots]);
   const workspace = workspaces.find((entry) => entry.project.id === snapshot?.project?.id);
@@ -99,6 +103,8 @@ export function WorkspaceSidebar() {
   const primary = (() => {
     if (workspace) {
       switch (viewMode) {
+        case "files":
+          return { label: "New file", disabled: !workspaceFiles, run: () => setNewFileDialog(true) };
         case "documents":
           return documentKind === "specs"
             ? { label: "New spec", disabled: isCreatingSpec, run: () => actions.onCreateSpec(workspace.project.id) }
@@ -157,7 +163,7 @@ export function WorkspaceSidebar() {
     };
   })();
 
-  return <aside aria-label="Workspace navigation" className={`workspace-shell-surface flex h-full min-h-0 flex-col overflow-hidden ${collapsed ? "items-center" : ""}`}>
+  return <aside aria-label="Workspace navigation" className={`workspace-shell-surface workspace-sidebar-panel relative z-[1] flex h-full min-h-0 flex-col overflow-hidden border-border/70 ${collapsed ? "items-center" : ""}`}>
     <div className={`flex w-full shrink-0 items-center ${collapsed ? "flex-col gap-1 px-1 py-3" : "gap-1 px-3 pt-3"}`}>
       <WorkspaceSwitcher workspaces={workspaces} activeId={snapshot?.project?.id ?? null} collapsed={collapsed} recentWorkspaces={recentWorkspaces}
         onSelect={chooseWorkspace} onOpenRecent={(rootPath, name) => { navigation.closeTool(); onOpenRecentWorkspace(rootPath, name); }} onAdd={actions.onChooseProject} />
@@ -185,7 +191,7 @@ export function WorkspaceSidebar() {
       onStart={messageBot} onNavigate={navigation.closeTool}
       onShowThreads={() => navigation.setPreferences((current) => ({ ...current, sidebarMode: "threads" }))}
       onNewGroup={nativeWorkspace ? () => setGroupDialog(true) : undefined} />
-    : collapsed ? <div className="min-h-0 flex-1" /> : <ThreadNavigation workspaceId={nativeWorkspace?.id ?? (workspace ? `unregistered:${workspace.project.id}` : null)} query={query} unified onNavigate={navigation.closeTool}
+    : <ThreadNavigation workspaceId={nativeWorkspace?.id ?? (workspace ? `unregistered:${workspace.project.id}` : null)} query={query} unified collapsed={collapsed} onExpandSidebar={collapsed ? onToggleCollapsed : undefined} onNavigate={navigation.closeTool}
       sort={navigation.preferences.threadSort} onSortChange={(threadSort) => navigation.setPreferences((current) => ({ ...current, threadSort }))}
       sourceFilter={navigation.preferences.threadSourceFilter} onSourceFilterChange={(threadSourceFilter) => navigation.setPreferences((current) => ({ ...current, threadSourceFilter }))}
       grouping={navigation.preferences.threadGrouping} onGroupingChange={(threadGrouping) => navigation.setPreferences((current) => ({ ...current, threadGrouping }))} />}
@@ -196,5 +202,6 @@ export function WorkspaceSidebar() {
       defaultScope={{ kind: "global" }}
       takenIds={knownBotIds(native.boot.personalization.bots, nativeWorkspace?.id ?? null, native.boot.sharedBots)} onClose={() => setBotEditor(0)} />}
     {worktreeDialog && workspace && <CreateWorktreeDialog project={workspace.project} onClose={() => setWorktreeDialog(false)} />}
+    {newFileDialog && workspaceFiles && <NewFileDialog files={workspaceFiles.files} activePath={workspaceFiles.activePath} onClose={() => setNewFileDialog(false)} />}
   </aside>;
 }

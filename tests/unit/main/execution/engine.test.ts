@@ -59,6 +59,21 @@ test("root turns serialize, queued instructions edit/remove, independent convers
   assert.equal(f.snapshot().runs[1].instruction, "edited");
 });
 
+test("attachments ride on the run and its user message; empty messages and emptied text-only edits are refused", (t) => {
+  const f = fixture(t);
+  f.create();
+  const file = { id: "file", name: "plan.pdf", path: "/saved/plan.pdf", mimeType: "application/pdf", size: 4 };
+  assert.throws(() => f.command({ kind: "submit", commandId: "empty", conversationId: "conversation", runId: "empty", instruction: "  " }), /attach a file/);
+  f.command({ kind: "submit", commandId: "files", conversationId: "conversation", runId: "files", instruction: "", attachments: [file] });
+  f.submit("queued-text");
+  assert.deepEqual(f.snapshot().runs[0].attachments, [file]);
+  const message = f.snapshot().items.find((item) => item.kind === "message");
+  assert.ok(message?.kind === "message");
+  assert.equal(message.text, "");
+  assert.deepEqual(message.attachments, [file]);
+  assert.throws(() => f.command({ kind: "edit-queued", commandId: "blank", conversationId: "conversation", runId: "queued-text", instruction: "" }), /instruction or an attachment/);
+});
+
 test("writers can share a checkout while host mismatch rejects before admission", (t) => {
   const f = fixture(t);
   f.create("one", "checkout"); f.create("two", "checkout"); f.submit("work", "one");

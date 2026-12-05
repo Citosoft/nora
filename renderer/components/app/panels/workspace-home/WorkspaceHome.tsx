@@ -15,11 +15,8 @@ export function WorkspaceHome({ workspace, activity, requests, providerLabels, l
         <div className="relative flex flex-col gap-4 px-5 py-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
             <div className="flex min-w-0 items-center gap-3">
-              {workspace && <span className="pixel-pop-in"><WorkspaceAvatar workspace={{ id: projectId ?? workspace.id, name: workspace.name }} size="large" /></span>}
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{workspace?.kind === "personal" ? "Personal space" : "Workspace"}</p>
-                <h1 className="break-words text-2xl font-semibold tracking-tight">{workspace?.name ?? "Your workspace"}</h1>
-              </div>
+              {workspace && <span className="pixel-pop-in flex shrink-0"><WorkspaceAvatar workspace={{ id: projectId ?? workspace.id, name: workspace.name }} logoStyle="plain" /></span>}
+              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{workspace?.name ?? "Your workspace"}</h1>
             </div>
             {workspace && <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
               {branchStatus}

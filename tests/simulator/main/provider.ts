@@ -9,6 +9,7 @@ import { simulatedSkills, stepsForScenario } from "../scenarios";
 import type { SkillsResult } from "@shared/types/provider/skills.types";
 import { simulatorPacing } from "../pacing";
 import type { SteeringResult } from "@main/types/execution/steering.types";
+import type { UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 import type { McpAction, McpResult } from "@shared/types/provider/mcp.types";
 import { SimulatedConnectors } from "./connectors";
 import { providerTransitionSteps } from "../providerTransition";
@@ -33,7 +34,7 @@ export class SimulatorProvider implements ExecutionProvider {
     this.connectors = new SimulatedConnectors(speed);
     // Like the real adapters: Codex runs widgets' own tool calls, Claude's SDK has no public way to.
     this.capabilities = { ...nativeCapabilities, steering: true, promptSuggestions: true, subagentDetails: true, subagentModel: true,
-      mcpApps: { toolCalls: kind === "codex" } };
+      contextUsage: true, fork: true, additionalDirectories: true, mcpApps: { toolCalls: kind === "codex" } };
   }
 
   async skills(): Promise<SkillsResult> { return { kind: "skills", skills: [...simulatedSkills] }; }
@@ -41,6 +42,10 @@ export class SimulatorProvider implements ExecutionProvider {
   async mcp(_workspace: WorkspaceRef | null, action: McpAction): Promise<McpResult> { return this.connectors.handle(action); }
 
   async mcpApp(conversation: Conversation, action: ProviderMcpAppAction): Promise<ProviderMcpAppResult> { return runSimulatedMcpApp(conversation, action); }
+
+  async forkSession(conversation: Conversation): Promise<{ nativeConversationId: string }> {
+    return { nativeConversationId: `simulated-${this.kind}-fork-${conversation.id}` };
+  }
 
   async catalog(): Promise<ProviderCatalogResult> {
     return { status: "available" as const, catalog: { kind: this.kind, instanceId: this.instanceId, capabilities: this.capabilities,
@@ -66,6 +71,8 @@ export class SimulatorProvider implements ExecutionProvider {
         switch (step.kind) {
           case "output-budget": throw new Error("Output budget scenario was not expanded");
           case "pause": await this.pause(active, step.milliseconds); break;
+          case "context":
+            emit({ ...this.base(active), kind: "context", context: { ...step.context, updatedAt: new Date().toISOString() } }); break;
           case "text": await this.text(active, step.text); break;
           case "suggestion": active.promptSuggestion = step.text; break;
           case "display": {
@@ -166,7 +173,9 @@ export class SimulatorProvider implements ExecutionProvider {
     if (response?.kind === "question") await this.text(active, `You selected:\n${Object.entries(response.answers).map(([key, values]) => `- **${key}**: ${values.join(", ")}`).join("\n")}`);
     else if (response?.kind === "approval") {
       if (response.optionId === "cancel") this.finish(active, "interrupted");
-      else await this.text(active, response.optionId === "deny" ? "The simulated action was declined. Continuing without it." : `Approval received: **${response.optionId}**. Simulating the action.`);
+      else await this.text(active, response.optionId === "deny" || response.optionId === "decline"
+        ? "The simulated action was declined. Continuing without it."
+        : `Approval received: **${response.optionId}**. Simulating the action.`);
     }
   }
 
@@ -177,7 +186,7 @@ export class SimulatorProvider implements ExecutionProvider {
     active.emit({ ...this.base(active), kind: "request-resolved", requestId: request.id });
     active.responses.delete(request.id); resolve(response);
   }
-  async steer(execution: ProviderExecution, _instruction: string): Promise<SteeringResult> {
+  async steer(execution: ProviderExecution, _message: UserMessageInput): Promise<SteeringResult> {
     const active = this.active.get(execution.run.attemptId);
     return active && !active.done ? { status: "accepted" } : { status: "rejected", message: "The simulated turn has finished. The message remains queued." };
   }
@@ -206,7 +215,7 @@ export class SimulatorProvider implements ExecutionProvider {
     const createdAt = new Date().toISOString();
     const chunk = simulatorPacing.textChunkCharacters;
     for (let end = chunk; end < text.length + chunk && !active.done; end += chunk) {
-      this.item(active, { id, runId: active.run.id, createdAt, kind: "message", role: "assistant", text: text.slice(0, end), complete: end >= text.length });
+      this.item(active, { id, runId: active.run.id, createdAt, kind: "message", role: "assistant", nativeMessageId: `sim-${id}`, text: text.slice(0, end), complete: end >= text.length });
       await this.pause(active, simulatorPacing.textChunkMs);
     }
   }

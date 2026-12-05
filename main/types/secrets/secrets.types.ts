@@ -52,10 +52,15 @@ export interface SecretCommandInput {
   env: Readonly<Record<string, string>>;
   timeoutMs: number;
   signal: AbortSignal;
+  /** Live stdout/stderr chunks as the process produces them (unredacted; callers must redact before surfacing). */
+  onOutput?: (chunk: string) => void;
 }
 /** `output` is stdout and stderr in arrival order, unredacted; `exitCode` is null when the process was killed. */
 export interface SecretCommandResult { exitCode: number | null; output: string; timedOut: boolean; }
 export type SecretCommandRunner = (input: SecretCommandInput) => Promise<SecretCommandResult>;
+
+/** Redacted live feedback emitted while a secret command is waiting for approval or running. */
+export interface SecretRunProgress { message: string; elapsedMs: number; }
 
 /** The thread a tool call acts for, as the secret service needs it. */
 export interface SecretOrigin {
@@ -67,9 +72,42 @@ export interface SecretOrigin {
   workspaceName: string;
 }
 export interface SecretRequestInput { name: string; purpose: string; scope: SecretScope; multiline: boolean; }
-export interface SecretRunInput { command: string; secrets: readonly string[]; timeoutMs: number; cwd: string; }
-/** A finished command with its output already redacted, or the user's refusal to run it. */
-export type SecretRunOutcome = { kind: "ran"; exitCode: number | null; output: string; timedOut: boolean } | { kind: "declined" } | { kind: "unanswered" };
+export interface SecretRunInput {
+  command: string;
+  secrets: readonly string[];
+  timeoutMs: number;
+  /** Maximum time to wait inline before handing back a running `jobId`. Defaults to `timeoutMs`. */
+  waitMs?: number;
+  cwd: string;
+  onProgress?: (progress: SecretRunProgress) => void;
+}
+export interface SecretJobWaitInput {
+  jobId: string;
+  waitMs: number;
+  onProgress?: (progress: SecretRunProgress) => void;
+}
+export interface TrackedSecretJob {
+  id: string;
+  conversationId: string;
+  startedAt: number;
+  finishedAt: number | null;
+  controller: AbortController;
+  values: ReadonlyMap<string, string>;
+  rawOutput: string;
+  result: SecretCommandResult | null;
+  error: Error | null;
+  done: Promise<void>;
+  listeners: Set<() => void>;
+}
+/** A finished command (or an in-progress background job) with output already redacted, or the user's refusal to run it. */
+export type SecretRunOutcome =
+  | { kind: "ran"; exitCode: number | null; output: string; timedOut: boolean }
+  | { kind: "running"; jobId: string; output: string; elapsedMs: number }
+  | { kind: "declined" }
+  | { kind: "unanswered" };
+export type SecretJobWaitOutcome =
+  | { kind: "ran"; exitCode: number | null; output: string; timedOut: boolean }
+  | { kind: "running"; jobId: string; output: string; elapsedMs: number };
 export interface SecretServiceOptions {
   store: SecretStore;
   prompts: SecretPromptBroker;
@@ -85,6 +123,10 @@ export interface SecretService {
   remove(location: SecretLocation): boolean;
   /** Runs a command with secrets in its environment once the user allows it, and redacts them from what it printed. */
   run(input: SecretRunInput, origin: SecretOrigin, signal: AbortSignal): Promise<SecretRunOutcome>;
+  /** Waits for a background secret command started by the same conversation. */
+  waitJob(input: SecretJobWaitInput, conversationId: string, signal: AbortSignal): Promise<SecretJobWaitOutcome>;
+  /** Stops a running background secret command started by the same conversation and returns its redacted output. */
+  stopJob(jobId: string, conversationId: string): Promise<SecretCommandResult>;
   pending(): SecretPrompt[];
   /** The window's answer to a prompt. A save that cannot be stored throws and leaves the prompt open to retry. */
   answer(answer: SecretPromptAnswer): void;

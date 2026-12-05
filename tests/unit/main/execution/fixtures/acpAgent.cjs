@@ -31,6 +31,7 @@ const setup = {
 async function prompt(id, params) {
   const { sessionId } = params;
   activePrompt = { id, sessionId };
+  if (log) appendFileSync(log, `prompt-text:${JSON.stringify(params.prompt[0].text)}\n`);
   if (mode === "hold") return; // Answered by session/cancel.
   if (mode === "crash") { update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "partial" } }); setTimeout(() => process.exit(1), 20); return; }
   if (mode === "bg-early-end" || mode === "bg-cancel") {
@@ -45,7 +46,80 @@ async function prompt(id, params) {
     update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Dev server started." } });
     reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
   }
+  if (mode === "rich-updates") {
+    update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: [
+      { name: "review", description: "Review changes", input: { hint: "file" } },
+      { name: "compact", description: "Compact context" }
+    ] });
+    update(sessionId, { sessionUpdate: "usage_update", used: 4096, size: 128000 });
+    update(sessionId, { sessionUpdate: "current_mode_update", currentModeId: "ask" });
+    update(sessionId, { sessionUpdate: "config_option_update", configOptions: [
+      { id: "model", name: "Model", category: "model", type: "select", currentValue: "m1", options: [{ value: "m1", name: "M1" }, { value: "m2", name: "M2" }] },
+      { id: "effort", name: "Thinking", category: "thought_level", type: "select", currentValue: "low", options: [{ value: "low", name: "Low" }, { value: "high", name: "High" }] }
+    ] });
+    update(sessionId, { sessionUpdate: "session_info_update", title: "Agent Generated Title" });
+    update(sessionId, { sessionUpdate: "compaction_update", compactionId: "cmp-1", status: "in_progress" });
+    update(sessionId, { sessionUpdate: "compaction_summary_chunk", compactionId: "cmp-1", content: { type: "text", text: "Kept summary." } });
+    update(sessionId, { sessionUpdate: "compaction_update", compactionId: "cmp-1", status: "completed" });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } });
+    reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
+  }
+  if (mode === "fs-and-terminal") {
+    const workPath = process.env.NORA_ACP_FIXTURE_WORK_PATH;
+    const writeRes = await requestClient("fs/write_text_file", { sessionId, path: `${workPath}/note.txt`, content: "alpha\nbeta\ngamma" });
+    const readRes = await requestClient("fs/read_text_file", { sessionId, path: `${workPath}/note.txt`, line: 2, limit: 1 });
+    const term = await requestClient("terminal/create", { sessionId, command: process.execPath, args: ["-e", "process.stdout.write('hello-terminal')"], outputByteLimit: 100 });
+    update(sessionId, { sessionUpdate: "tool_call", toolCallId: "term-tool", title: "Run script", kind: "execute", status: "in_progress",
+      content: [{ type: "terminal", terminalId: term.terminalId }] });
+    await requestClient("terminal/wait_for_exit", { sessionId, terminalId: term.terminalId });
+    const termOut = await requestClient("terminal/output", { sessionId, terminalId: term.terminalId });
+    await requestClient("terminal/release", { sessionId, terminalId: term.terminalId });
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "term-tool", status: "completed",
+      content: [{ type: "terminal", terminalId: term.terminalId }] });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: JSON.stringify({ writeOk: !!writeRes, read: readRes.content, term: termOut.output }) } });
+    reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
+  }
   update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Thinking" } });
+  if (mode === "cursor-question") {
+    const response = await requestClient("cursor/ask_question", {
+      toolCallId: "question-tool", title: "Choose an approach", questions: [
+        { id: "approach", prompt: "Which approach?", options: [{ id: "simple", label: "Keep it simple" }] },
+        { id: "targets", prompt: "Which targets?", allowMultiple: true, options: [{ id: "cli", label: "CLI" }, { id: "web", label: "Web" }] }
+      ]
+    });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: JSON.stringify(response) } });
+    reply(id, { stopReason: response?.outcome?.outcome === "cancelled" ? "cancelled" : "end_turn" });
+    activePrompt = null;
+    return;
+  }
+  if (mode === "elicitation-question") {
+    // No sessionId: the client routes the form to the sole active prompt.
+    const response = await requestClient("elicitation/create", {
+      mode: "form",
+      requestId: "ask-1",
+      message: "Pick a plan",
+      requestedSchema: { type: "object", properties: {
+        plan: { type: "string", title: "Which plan?", oneOf: [{ const: "small", title: "Small" }, { const: "large", title: "Large" }] },
+        extras: { type: "array", title: "Extras", items: { type: "string", enum: ["tests", "docs"] } }
+      } }
+    });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: JSON.stringify(response) } });
+    reply(id, { stopReason: response?.action === "cancel" ? "cancelled" : "end_turn" });
+    activePrompt = null;
+    return;
+  }
+  if (mode === "elicitation-confirm") {
+    const response = await requestClient("elicitation/create", {
+      mode: "form",
+      sessionId,
+      message: "Send draft message to @rpage?",
+      requestedSchema: { type: "object", properties: {} }
+    });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: JSON.stringify(response) } });
+    reply(id, { stopReason: response?.action === "cancel" ? "cancelled" : "end_turn" });
+    activePrompt = null;
+    return;
+  }
   update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "List files", kind: "execute", status: "pending",
     rawInput: { command: "ls", apiToken: "secret-value" } });
   if (mode === "approval" || mode === "approval-hold") {
@@ -76,10 +150,39 @@ function handle(message) {
   const { id, method, params } = message;
   switch (method) {
     case "initialize":
-      return reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: mode.startsWith("bg-"), sessionCapabilities: { close: {} } },
+      return reply(id, { protocolVersion: 1, agentCapabilities: {
+        loadSession: mode.startsWith("bg-") || mode === "list-sessions",
+        sessionCapabilities: {
+          close: {},
+          ...(mode === "rich-updates" ? { setTitle: {} } : {}),
+          ...(mode === "list-sessions" ? { list: {} } : {}),
+          ...(mode === "fork" ? { fork: {}, resume: {} } : {})
+        }
+      },
         authMethods: [{ id: "browser", name: "Sign in with browser" }], agentInfo: { name: "fixture", title: "Fixture Agent", version: "1.0.0" } });
     case "authenticate": return mode === "auth-rejected" ? fail(id, -32000, "This account type is not supported") : reply(id, {});
-    case "session/new": return mode === "auth" || mode === "auth-rejected" ? fail(id, -32000, "Authentication required") : reply(id, { sessionId: "session-1", ...setup });
+    case "session/new":
+      if (log) appendFileSync(log, `mcp-servers:${JSON.stringify(params.mcpServers)}\n`);
+      if (mode === "hang-new") return; // Never replies; cancelled by $/cancel_request on timeout.
+      return mode === "auth" || mode === "auth-rejected" ? fail(id, -32000, "Authentication required") : reply(id, { sessionId: "session-1", ...setup });
+    case "session/list":
+      return reply(id, {
+        sessions: [
+          { sessionId: "ext-1", cwd: params.cwd, title: "External ACP Thread", updatedAt: "2026-10-21T09:00:00.000Z" }
+        ]
+      });
+    case "session/set_title":
+      if (log) appendFileSync(log, `set-title:${JSON.stringify(params)}\n`);
+      return reply(id, {});
+    case "session/fork":
+      if (log) appendFileSync(log, `fork:${JSON.stringify(params)}\n`);
+      return reply(id, { sessionId: `forked-from-${params.sessionId}`, ...setup });
+    case "session/resume":
+      if (log) appendFileSync(log, `resume:${JSON.stringify(params)}\n`);
+      return reply(id, { ...setup });
+    case "$/cancel_request":
+      if (log) appendFileSync(log, `cancel-request:${JSON.stringify(params)}\n`);
+      return;
     case "session/load": {
       loadCount += 1;
       const sessionId = params.sessionId;

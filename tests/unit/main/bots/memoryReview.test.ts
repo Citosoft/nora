@@ -5,7 +5,9 @@ import { applyMemoryReview } from "@main/bots/memory/review/apply";
 import { memoryReviewRequest, parseMemoryReview } from "@main/bots/memory/review/prompt";
 import { createMemoryReviewScheduler, REVIEW_AFTER_TURNS, REVIEW_IDLE_MS } from "@main/bots/memory/review/scheduler";
 import { snapshotBot } from "@shared/bots/snapshot";
-import type { TextGenerationRequest } from "@main/types/ai/textGeneration.types";
+import { parseStructuredText, StructuredOutputError } from "@main/ai/structuredOutput";
+import type { StructuredGenerationRequest } from "@main/types/ai/textGeneration.types";
+import type { MemoryReviewOperation } from "@main/types/bots/memoryReview.types";
 import type { Conversation, ConversationEvent, ConversationRun, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ConversationHeader } from "@shared/types/conversation/queries.types";
 import type { EventSubscription } from "@main/types/execution/engine.types";
@@ -110,7 +112,7 @@ const message = (id: string, role: "user" | "assistant", text: string, second: n
 function schedulerFixture(t: test.TestContext, answer = '{"operations":[{"type":"add","text":"The user prefers tabs.","scope":"bot"}]}') {
   const fixture = hostFixture();
   const memory = memoryStore(t);
-  const requests: TextGenerationRequest[] = [];
+  const requests: StructuredGenerationRequest<MemoryReviewOperation[]>[] = [];
   const timers = new Map<number, () => void>();
   let timerId = 0;
   let enabled = true;
@@ -118,7 +120,16 @@ function schedulerFixture(t: test.TestContext, answer = '{"operations":[{"type":
   const records: Omit<MemoryReviewRecord, "id">[] = [];
   let clock = 1_000;
   const scheduler = createMemoryReviewScheduler({ host: fixture.host, memory, enabled: () => enabled,
-    generate: async (request) => { requests.push(request); clock += 250; return { text: answer, provider: "claude", model: "claude-haiku-5-5", usage: { inputTokens: 900, outputTokens: 30 } }; },
+    generate: async (request) => {
+      requests.push(request);
+      clock += 250;
+      const meta = { provider: "claude" as const, model: "claude-haiku-5-5", usage: { inputTokens: 900, outputTokens: 30 } };
+      try {
+        return { data: parseStructuredText(answer, request.schema), ...meta };
+      } catch (error) {
+        throw new StructuredOutputError(error instanceof Error ? error.message : "Invalid structured output", meta, { cause: error });
+      }
+    },
     log: { record: (entry) => { records.push(entry); } }, clock: () => clock,
     source: () => ({ provider: "claude", model: "claude-haiku-5-5" }),
     schedule: (callback, delayMs) => { assert.equal(delayMs, REVIEW_IDLE_MS); const id = ++timerId; timers.set(id, callback); return () => timers.delete(id); },

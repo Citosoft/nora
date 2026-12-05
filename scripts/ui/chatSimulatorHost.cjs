@@ -30,11 +30,11 @@ function nativeModulesFromRoot(root) {
 async function createChatSimulator(options = {}) {
   const root = resolve(__dirname, '../..');
   const directory = await fs.mkdtemp(join(tmpdir(), 'nora-chat-simulator-'));
-  let runtime, fixture, unregister, unregisterSecrets, unhandle, allowedWindow;
+  let runtime, fixture, unregister, unregisterSecrets, unregisterSlashCommands, unhandle, allowedWindow;
   let closed = false;
   const close = async () => {
     if (closed) return; closed = true;
-    unregister?.(); unregisterSecrets?.(); unhandle?.(); ipcMain.removeHandler('simulator:boot');
+    unregister?.(); unregisterSecrets?.(); unregisterSlashCommands?.(); unhandle?.(); ipcMain.removeHandler('simulator:boot');
     await runtime?.host.shutdown(); await fixture?.close();
     await removeDirectory(directory);
   };
@@ -46,7 +46,7 @@ async function createChatSimulator(options = {}) {
     // The MCP App scenario's widget, read by the simulated provider from the simulator directory.
     await build({ entryPoints: [join(root, 'tests/simulator/widget/buildHealth.ts')], bundle: true, minify: true, platform: 'browser', format: 'iife',
       tsconfig: join(root, 'tsconfig.json'), outfile: join(directory, 'mcp-app-widget.js') });
-    const { createSimulatorHost, registerConversationIpc, registerSecretIpc, secretPromptsChangedChannel, secretVaultChangedChannel, SIMULATOR_APP_SCHEME } = require(join(directory, 'host.cjs'));
+    const { createSimulatorHost, registerConversationIpc, registerSecretIpc, registerSlashCommandsIpc, simulatedSlashCommands, secretPromptsChangedChannel, secretVaultChangedChannel, SIMULATOR_APP_SCHEME } = require(join(directory, 'host.cjs'));
     if (SIMULATOR_APP_SCHEME !== WIDGET_SCHEME) throw new Error(`Widget scheme mismatch: ${SIMULATOR_APP_SCHEME}`);
     const send = (channel, payload) => { if (allowedWindow && !allowedWindow.isDestroyed()) allowedWindow.webContents.send(channel, payload); };
     runtime = createSimulatorHost(directory, options.speed ?? 1, {
@@ -60,6 +60,7 @@ async function createChatSimulator(options = {}) {
     unregister = registerConversationIpc({ ipc: ipcMain, resolveHost: id => id === runtime.host.environmentId ? runtime.host : null, isAllowedSender: allowed,
       mcpAppFrames: runtime.mcpAppFrames });
     unregisterSecrets = registerSecretIpc({ ipc: ipcMain, isAllowedSender: allowed, secrets: runtime.secrets });
+    unregisterSlashCommands = registerSlashCommandsIpc({ ipc: ipcMain, isAllowedSender: allowed, list: async () => [...simulatedSlashCommands] });
     ipcMain.handle('simulator:boot', event => { if (!allowed(event)) throw new Error('Simulator window only'); return runtime.boot; });
     fixture = await createFixtureHost('tests/simulator/renderer/Simulator.tsx', {
       preload: join(directory, 'preload.cjs'), watch: options.watch ?? false, visible: options.visible ?? false, width: 1360, title: 'Nora · Developer chat simulator',

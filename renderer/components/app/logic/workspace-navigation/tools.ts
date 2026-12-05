@@ -4,7 +4,7 @@ import type { WorkspaceToolId, WorkspaceToolItem, WorkspaceToolPinPlacement } fr
 
 /** Tools pinned to the sidebar rail before you pin or unpin any yourself; tools a workspace lacks (such as MRs outside Git) drop out. */
 const ROLE_WORKSPACE_TOOL_PINS: Readonly<Record<RoleId, readonly WorkspaceToolId[]>> = {
-  developer: ["terminals", "merge-requests", "issues", "browser"],
+  developer: ["files", "terminals", "merge-requests", "issues", "browser"],
   designer: ["browser", "documents", "library"],
   product: ["tasks", "issues", "documents", "workflows"],
   writing: ["documents", "library"],
@@ -13,7 +13,7 @@ const ROLE_WORKSPACE_TOOL_PINS: Readonly<Record<RoleId, readonly WorkspaceToolId
   general: ["documents", "tasks", "browser"],
   custom: ["documents", "tasks", "browser"]
 };
-const UNSET_ROLE_PINS: readonly WorkspaceToolId[] = ["terminals", "browser", "documents", "library"];
+const UNSET_ROLE_PINS: readonly WorkspaceToolId[] = ["files", "terminals", "browser", "documents", "library"];
 
 export function defaultWorkspaceToolPins(role: RoleId | null): readonly WorkspaceToolId[] {
   return role ? ROLE_WORKSPACE_TOOL_PINS[role] : UNSET_ROLE_PINS;
@@ -28,7 +28,7 @@ export function workspaceToolLabels(tools: readonly WorkspaceToolId[]): string[]
 }
 
 export function availableWorkspaceTools(git: boolean): WorkspaceToolId[] {
-  return [...(git ? ["worktrees", "merge-requests", "issues"] as const : []), "documents", "library", "tasks", "terminals", "browser", "workflows"];
+  return [...(git ? ["worktrees", "merge-requests", "issues"] as const : []), "files", "documents", "library", "tasks", "terminals", "browser", "workflows"];
 }
 
 /** Saved pins win once you've pinned or unpinned anything in a workspace; until then the role's defaults apply. */

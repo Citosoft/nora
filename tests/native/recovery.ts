@@ -7,7 +7,7 @@ import type { AcceptanceCheck } from "./types/acceptance.types";
 export async function readNativeOutcome(options: LocalHostOptions, execution: ProviderExecution, checks: AcceptanceCheck[]): Promise<void> {
   const instance = options.instances.find((entry) => entry.kind === "codex");
   if (!instance || instance.kind !== "codex") return;
-  const adapter = new CodexAdapter({ ...instance.options, now: () => new Date().toISOString() });
+  const adapter = new CodexAdapter({ ...instance.options, attachments: options.attachments, now: () => new Date().toISOString() });
   const updates: ProviderUpdate[] = [];
   try {
     await adapter.reconcile(execution, (update) => updates.push(update));

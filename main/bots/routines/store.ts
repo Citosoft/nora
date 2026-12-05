@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { routineRunSchema, routineSchema } from "@shared/bots/routines/contracts";
 import type { Routine, RoutineRun } from "@shared/types/bots/routines.types";
-import type { RoutineStore } from "@main/types/bots/routines.types";
+import type { RoutinePollState, RoutineStore } from "@main/types/bots/routines.types";
 
 /** History kept per routine; older runs are dropped as new ones are written. */
 const RUNS_PER_ROUTINE = 50;
@@ -19,7 +19,8 @@ export function openRoutineStore(path: string): RoutineStore {
     CREATE TABLE IF NOT EXISTS routine_runs (id TEXT PRIMARY KEY, routine_id TEXT NOT NULL, bot_id TEXT NOT NULL, status TEXT NOT NULL,
       created_at TEXT NOT NULL, data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS routine_runs_routine ON routine_runs (routine_id, created_at);
-    CREATE INDEX IF NOT EXISTS routine_runs_bot ON routine_runs (bot_id, created_at);`);
+    CREATE INDEX IF NOT EXISTS routine_runs_bot ON routine_runs (bot_id, created_at);
+    CREATE TABLE IF NOT EXISTS routine_poll_state (routine_id TEXT PRIMARY KEY, data TEXT NOT NULL);`);
   const routines = (where: string, ...values: string[]): Routine[] =>
     database.prepare(`SELECT data FROM routines ${where} ORDER BY created_at, rowid`).all(...values).map(toRoutine);
   const runs = (where: string, ...values: (string | number)[]): RoutineRun[] =>
@@ -42,6 +43,7 @@ export function openRoutineStore(path: string): RoutineStore {
       } catch (error) { database.exec("ROLLBACK"); throw error; }
     },
     remove(id) {
+      database.prepare("DELETE FROM routine_poll_state WHERE routine_id = ?").run(id);
       database.prepare("DELETE FROM routine_runs WHERE routine_id = ?").run(id);
       database.prepare("DELETE FROM routines WHERE id = ?").run(id);
     },
@@ -59,6 +61,20 @@ export function openRoutineStore(path: string): RoutineStore {
     },
     unfinishedRuns: (routineId) => runs(`WHERE routine_id = ? AND status IN ${UNFINISHED} ORDER BY created_at`, routineId),
     allUnfinishedRuns: () => runs(`WHERE status IN ${UNFINISHED} ORDER BY created_at`),
+    getPollState(routineId) {
+      const row = database.prepare("SELECT data FROM routine_poll_state WHERE routine_id = ?").get(routineId) as { data: string } | undefined;
+      if (!row) return null;
+      try {
+        const parsed = JSON.parse(row.data) as RoutinePollState;
+        return parsed && typeof parsed === "object" && parsed.seen && typeof parsed.seen === "object" ? parsed : null;
+      } catch {
+        return null;
+      }
+    },
+    putPollState(routineId, state) {
+      database.prepare(`INSERT INTO routine_poll_state (routine_id, data) VALUES (?, ?)
+        ON CONFLICT(routine_id) DO UPDATE SET data = excluded.data`).run(routineId, JSON.stringify(state));
+    },
     close: () => database.close()
   };
 }

@@ -332,6 +332,7 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
     const terminalName = (payload.name || payload.launchConfig.label || "Terminal").trim();
     const { session, worktree } = await deps.resolveWorktreeForTerminal(project, payload.target);
     const shell = deps.resolveTerminalShell(payload.shellId);
+    const command = payload.launchConfig.kind === "blank" ? "" : payload.launchConfig.command.trim();
     const terminal: TerminalSession = {
       id: terminalId,
       projectId: project.id,
@@ -346,7 +347,8 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
       host: project.location?.kind === "ssh" ? project.location.host : "local",
       shellId: shell.id,
       shellLabel: shell.label,
-      command: payload.launchConfig.kind === "blank" ? "" : payload.launchConfig.command.trim(),
+      command,
+      activeCommand: command || null,
       pid: null,
       lastEventAt: deps.nowIso(),
       lastTerminalLine: payload.launchConfig.label,

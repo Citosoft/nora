@@ -36,7 +36,7 @@ export function AppMainCenterContent() {
         <SessionTabPane visible={sessionPaneActive}>
           <AppWorkspaceSessionPanel />
         </SessionTabPane>
-        {overlay && <SessionTabPane visible={!route} className="bg-background">{overlay}</SessionTabPane>}
+        {overlay && <SessionTabPane visible={!route} className="workspace-centers-content-surface bg-background">{overlay}</SessionTabPane>}
         <WorkspaceToolPanes />
       </SessionTabStack>
     </WorkspaceSessionPanelProvider>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { selectQuestionOption, setOtherQuestionAnswer } from "@/components/app/logic/nativeQuestionAnswers";
-import { areQuestionAnswersComplete } from "@shared/conversations/questionAnswers";
+import { areQuestionAnswersComplete, questionOffersOther } from "@shared/conversations/questionAnswers";
 import type { RequestQuestion } from "@/components/app/types/nativeQuestions.types";
 import { validateResponse } from "@main/execution/decideCommand";
 
@@ -43,6 +43,14 @@ test("Other answers require text and coexist with multiple selections", () => {
   assert.deepEqual(selectQuestionOption(multiple, answers, "C", true), ["B", "C", "Custom answer"]);
   assert.equal(areQuestionAnswersComplete([multiple], { targets: answers }), true);
   assert.deepEqual(setOtherQuestionAnswer(single, ["B"], "Custom"), ["Custom"]);
+});
+
+test("predefined-only questions hide Other and reject custom or repeated answers", () => {
+  const question = { ...multiple, allowOther: false };
+  assert.equal(questionOffersOther(question), false);
+  assert.equal(areQuestionAnswersComplete([question], { targets: ["A", "C"] }), true);
+  assert.equal(areQuestionAnswersComplete([question], { targets: ["A", "Custom"] }), false);
+  assert.equal(areQuestionAnswersComplete([question], { targets: ["A", "A"] }), false);
 });
 
 test("selected answers match the execution response contract for mixed question types", () => {

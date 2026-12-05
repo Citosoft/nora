@@ -31,6 +31,7 @@ export interface WorkflowRunPanelProps {
   runId: number;
   repoFullName: string | null;
   provider: ForgeProvider;
+  onBack(): void;
   onOpenUrl(url: string): void;
 }
 

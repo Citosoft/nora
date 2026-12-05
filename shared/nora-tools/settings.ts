@@ -20,11 +20,16 @@ const lifecycleSchema = z.object({
   keepRunningInBackground: z.boolean().describe("Keep Nora running in the tray when its window closes."),
   launchAtLogin: z.boolean().describe("Start Nora when the user signs in.")
 }).strict();
+const computerUseSettingsSchema = z.object({
+  enabled: z.boolean(),
+  allowBots: z.boolean(),
+  driverPath: z.string().trim().min(1).max(1024).nullable()
+}).strict().describe("Read-only: only the user can change OS computer use settings.");
 
 export const generalSettingsSchema = portableSettingsSchema.pick({
   defaultSplitViewGridColumns: true, defaultSplitViewGridRows: true, rememberLastSplitViewPerWorkspace: true,
   confirmSplitViewDelete: true, showWorkspaceSessionTabs: true, agentCompletionNotificationsEnabled: true,
-  phonePushNotificationsEnabled: true, openInternalBrowserOnNewPortDetection: true, fileEditorThemeId: true, uiFontSize: true, threadBackdrop: true
+  phonePushNotificationsEnabled: true, openInternalBrowserOnNewPortDetection: true, fileEditorThemeId: true, uiFontSize: true, glassIntensity: true, threadBackdrop: true
 }).extend({
   hardwareAccelerationEnabled: z.boolean().describe("Requires an app restart to take effect."),
   workspaceStateStorageMode: z.enum(["home", "repo"]),
@@ -35,7 +40,8 @@ export const generalSettingsSchema = portableSettingsSchema.pick({
   browserDataImportPromptSeen: z.boolean(), linuxAptSetupPromptDismissed: z.boolean(),
   terminalQuickLaunchDefaults: quickLaunchSchema,
   terminalPresets: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), shellId: z.string().nullable().optional(), workingDirectory: z.string(), commands: z.array(z.string()) }).strict()),
-  ai: aiSettingsSchema, voice: voiceSettingsSchema, lifecycle: lifecycleSchema, notchIsland: notchIslandSettingsSchema
+  ai: aiSettingsSchema, voice: voiceSettingsSchema, lifecycle: lifecycleSchema, notchIsland: notchIslandSettingsSchema,
+  computerUse: computerUseSettingsSchema
 }).strict();
 
 export const agentSettingsSchema = z.object({
@@ -45,8 +51,8 @@ export const agentSettingsSchema = z.object({
   threads: threadPreferencesSchema.extend({ idleCompaction: idleCompactionModeSchema, threadModel: threadModelDefaultSchema.nullable() })
 }).strict();
 export const agentSettingsPatchSchema = z.object({
-  // Consent must come from the person, so agents can read the privacy choices but never change them.
-  general: generalSettingsSchema.omit({ analyticsConsentStatus: true, usageStatisticsEnabled: true }).partial().extend({
+  // Consent and OS computer use opt-in must come from the person, so agents can read them but never change them.
+  general: generalSettingsSchema.omit({ analyticsConsentStatus: true, usageStatisticsEnabled: true, computerUse: true }).partial().extend({
     ai: aiSettingsSchema.partial().extend({ apiKeys: providerStrings.partial().optional(), modelByProvider: providerStrings.partial().optional() }).optional(),
     voice: voiceSettingsSchema.partial().optional(), terminalQuickLaunchDefaults: quickLaunchSchema.partial().optional(),
     lifecycle: lifecycleSchema.partial().optional(), notchIsland: notchIslandSettingsSchema.partial().optional()

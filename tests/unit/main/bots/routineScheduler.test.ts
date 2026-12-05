@@ -1,34 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openRoutineStore } from "@main/bots/routines/store";
-import { createRoutineScheduler } from "@main/bots/routines/scheduler";
-import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
-import type { RoutineInput } from "@shared/types/bots/routines.types";
-import type { RoutineStore } from "@main/types/bots/routines.types";
-import { bot } from "../../shared/bots/fixtures";
-import { fakeHost } from "./fakeHost";
-
-const ada = bot("ada");
-const ref: WorkspaceRef = { projectId: "app", environmentId: "local", checkoutId: "app", path: "/app", branch: "main", access: "read" };
-const daily = (overrides: Partial<RoutineInput> = {}): RoutineInput => ({ botId: "ada", name: "Morning", instruction: "Summarise the inbox.", active: true,
-  timezone: "UTC", schedule: { kind: "daily", time: "09:00" }, workspaceId: "app", runIn: "thread", missedPolicy: "skip", ...overrides });
-
-function setup(start: string, options: { store?: RoutineStore; reply?: (instruction: string) => string | null | Error } = {}) {
-  let now = Date.parse(start);
-  let sequence = 0;
-  const fake = fakeHost([ada], (_botId, instruction) => options.reply ? options.reply(instruction) : "Done.");
-  const store = options.store ?? openRoutineStore(":memory:");
-  const timers: { callback: () => void; at: number }[] = [];
-  const changed: string[] = [];
-  const errors: unknown[] = [];
-  const scheduler = createRoutineScheduler({ store, host: fake.host, nextId: () => `id${++sequence}`, clock: () => now,
-    bot: (workspaceId, botId) => workspaceId === "app" && botId === "ada" ? ada : null,
-    workspaces: () => [{ id: "app", name: "App", workspace: ref }],
-    schedule: (callback, delayMs) => { const timer = { callback, at: now + delayMs }; timers.push(timer); return () => { timers.splice(timers.indexOf(timer), 1); }; },
-    // Runs that never answer time out quickly so a pending run cannot keep the test process alive.
-    runTimeoutMs: 200, onChanged: (botId) => changed.push(botId), onError: (error) => errors.push(error) });
-  return { fake, store, scheduler, timers, changed, errors, advance(to: string) { now = Date.parse(to); }, get now() { return now; } };
-}
+import { daily, setup } from "./routineHarness";
 
 test("a new routine is scheduled for its next occurrence and runs in its own reusable thread", async () => {
   const env = setup("2026-11-15T08:00:00.000Z");
@@ -160,7 +133,8 @@ test("a failed run records the provider's message, and deleting a routine remove
   await env.scheduler.idle();
   assert.deepEqual([env.scheduler.list("ada").runs[0].status, env.scheduler.list("ada").runs[0].error], ["failed", "Usage limit reached"]);
   env.scheduler.remove(routine.id);
-  assert.deepEqual(env.scheduler.list("ada"), { routines: [], runs: [] });
+  const after = env.scheduler.list("ada");
+  assert.deepEqual([after.routines, after.runs], [[], []]);
 });
 
 test("a batch of paused routine presets stays idle until explicitly enabled", async () => {

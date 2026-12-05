@@ -3,7 +3,10 @@ import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraT
 import { threadToolScope } from "@main/execution/toolScope";
 import { registerAppTools, registerModelListTool } from "./app";
 import { registerAppBuilderTools } from "./apps";
+import { registerBrowserTools } from "./browser";
+import { registerComputerUseTools } from "./computerUse";
 import { registerBotTools, registerBotListTool } from "./bots";
+import { registerBotHomeTools } from "./botHome";
 import { registerAskBotTool, registerChatTools, registerMemoryTools } from "./conversation";
 import { registerSecretTools } from "./secrets";
 import { registerRoutineListTool, registerRoutineTools } from "./routines";
@@ -26,12 +29,15 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
     if (context.conversation.workspace.access === "read") return;
   }
   // An app's builder works through the app tools alone; secrets stay so a connector's key can be collected without passing through chat.
-  if (threadToolScope(context.conversation) === "apps") { registerAppBuilderTools(server, context, deps); registerSecretTools(server, context, deps); return; }
+  if (threadToolScope(context.conversation) === "apps") { registerAppBuilderTools(server, context, deps); registerSecretTools(server, context, deps, requestSignal); return; }
   if (context.audience === "worker") {
     registerMemoryTools(server, context, deps);
-    registerSecretTools(server, context, deps);
+    registerSecretTools(server, context, deps, requestSignal);
     registerThreadTools(server, context, deps);
     registerTaskTools(server, context, deps);
+    if (context.conversation.workspace.access !== "read") {
+      registerBrowserTools(server, context, deps, requestSignal);
+    }
     return;
   }
   registerAskBotTool(server, context, deps, requestSignal);
@@ -39,11 +45,20 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
   registerModelListTool(server, context, deps);
   registerTaskTools(server, context, deps);
   registerMemoryTools(server, context, deps);
-  registerSecretTools(server, context, deps);
+  registerSecretTools(server, context, deps, requestSignal);
   registerThreadTools(server, context, deps);
+  if (context.conversation.workspace.access !== "read") {
+    registerBrowserTools(server, context, deps, requestSignal);
+    registerComputerUseTools(server, context, deps, requestSignal);
+  }
   // Both Nora and bots can track work; worker threads cannot recursively delegate.
   if (context.conversation.source?.kind !== "worker") registerWorkerTools(server, context, deps);
   if (context.audience === "bot") {
+    registerBotHomeTools(server, context, deps);
+    registerRoutineListTool(server, context, deps);
+    if (context.conversation.bot?.capabilities?.canManageRoutines !== false) {
+      registerRoutineTools(server, context, deps);
+    }
     if (context.chat) registerChatTools(server, context, deps);
     return;
   }

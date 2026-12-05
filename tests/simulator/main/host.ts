@@ -12,6 +12,8 @@ import { createThreadReferenceWriter } from "@main/execution/thread-references/w
 import { createMcpAppFrames } from "@main/helpers/mcpAppFrames";
 export { registerConversationIpc } from "@main/ipc/registerConversationIpc";
 export { registerSecretIpc } from "@main/ipc/registerSecretIpc";
+export { registerSlashCommandsIpc } from "@main/ipc/registerSlashCommandsIpc";
+export { simulatedSlashCommands } from "../scenarios";
 export { secretPromptsChangedChannel, secretVaultChangedChannel } from "@shared/secrets/gateway";
 import { createSimulatedSecrets } from "./secrets";
 import type { SimulatedSecretEvents } from "../types/secrets.types";

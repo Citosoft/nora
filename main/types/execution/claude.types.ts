@@ -1,4 +1,6 @@
+import type { BotCapabilities } from "@shared/types/bots/bots.types";
 import type { ThreadToolScope } from "./toolScope.types";
+import type { ProviderImageData, TurnAttachmentReader } from "./turnInput.types";
 import type { NoraRunContextResolver, RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 import type { ExternalSessionReader } from "./externalSessions.types";
 import type { ProviderAccountAction, ProviderAccountResult, ProviderLoginMethod } from "@shared/types/provider/account.types";
@@ -6,7 +8,7 @@ import type { McpAction, McpResult } from "@shared/types/provider/mcp.types";
 import type { SkillsResult } from "@shared/types/provider/skills.types";
 import type { EffortLevel, McpClaudeAIProxyServerConfig, McpServerStatus, Options, PermissionMode, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { randomUUID } from "node:crypto";
-import type { ApprovalDetails, BackgroundTask, ContextReading, Conversation, ExecutionFailure, ExecutionUsage, RequestResponse, RuntimeRequest, ToolDetails, ToolState } from "@shared/types/conversation/contracts.types";
+import type { ApprovalDetails, ApprovalRequest, BackgroundTask, ContextReading, Conversation, ExecutionFailure, ExecutionUsage, QuestionRequest, RequestResponse, SubagentTranscriptEntry, ToolDetails, ToolState } from "@shared/types/conversation/contracts.types";
 import type { EmitProviderUpdate, ProviderExecution } from "./provider.types";
 import type { McpAppResource, McpAppToolUi } from "./mcpApp.types";
 import type { ProviderModel, ProviderCatalog } from "@shared/types/provider/catalog.types";
@@ -14,15 +16,16 @@ import type { ProviderModel, ProviderCatalog } from "@shared/types/provider/cata
 export type ClaudeFrame =
   | { kind: "prompt-suggestion"; eventId: string; suggestion: string }
   | { kind: "init"; eventId: string; sessionId: string }
-  | { kind: "text" | "reasoning"; eventId: string; nativeId: string; text: string; complete: boolean }
+  | { kind: "text"; eventId: string; nativeId: string; nativeMessageId?: string; text: string; complete: boolean }
+  | { kind: "reasoning"; eventId: string; nativeId: string; text: string; complete: boolean }
   | { kind: "tool"; eventId: string; nativeId: string; label: string; output: string; state: ToolState; details?: ToolDetails }
-  | { kind: "subagent"; eventId: string; nativeId: string; label: string; state: ToolState; agentType?: string; prompt?: string; progress?: string; result?: string; model?: string; effort?: string }
+  | { kind: "subagent"; eventId: string; nativeId: string; label: string; state: ToolState; agentType?: string; prompt?: string; progress?: string; result?: string; model?: string; effort?: string; transcript?: SubagentTranscriptEntry[] }
   | { kind: "context"; eventId: string; context: ContextReading | null }
   | { kind: "finished"; eventId: string; status: "completed" | "failed" | "interrupted"; failure: ExecutionFailure | null; usage: ExecutionUsage };
 export type ClaudePrompt =
-  /** `permissionMode` is the session's live mode when Claude asked, which an earlier answer may have changed. */
-  | { kind: "approval"; nativeId: string; title: string; details?: ApprovalDetails; permissionMode: PermissionMode; signal: AbortSignal }
-  | { kind: "question"; nativeId: string; title: string; questions: Extract<RuntimeRequest, { kind: "question" }>["questions"]; signal: AbortSignal };
+  /** `permissionMode` is the session's live mode when Claude asked, which an earlier answer may have changed; explicit `options` override tool-permission choices (e.g. MCP elicitation). */
+  | { kind: "approval"; nativeId: string; title: string; details?: ApprovalDetails; permissionMode?: PermissionMode; options?: ApprovalRequest["options"]; signal: AbortSignal }
+  | { kind: "question"; nativeId: string; title: string; questions: QuestionRequest["questions"]; signal: AbortSignal };
 /** One turn's frames. Closing it stops reading the turn; the native process carries on. */
 export interface ClaudeTurn extends AsyncIterable<ClaudeFrame> {
   close(): void;
@@ -31,6 +34,8 @@ export interface ClaudeTurn extends AsyncIterable<ClaudeFrame> {
 export interface ClaudeTurnInput {
   nativeTurnId: ReturnType<typeof randomUUID>;
   instruction: string;
+  /** Attached images, sent as image blocks ahead of the instruction. */
+  images: readonly ProviderImageData[];
   model: string;
   permissionMode: PermissionMode;
 }
@@ -86,17 +91,30 @@ export interface ClaudeOpenInput {
   autoCompactTokens?: number;
   sessionId: string;
   resume: boolean;
+  /** Source session to fork from on this thread's first turn; omitted for normal new or resumed sessions. */
+  forkFrom?: { sessionId: string; resumeSessionAt?: string };
   instruction: string;
+  images: readonly ProviderImageData[];
   guidance?: string;
   nativeTurnId: ReturnType<typeof randomUUID>;
   cwd: string;
+  /** Additional absolute directory roots attached to this thread alongside `cwd`. */
+  additionalDirectories?: readonly string[];
+  /** Optional per-query spending cap in USD. */
+  maxBudgetUsd?: number;
+  /** Optional API-side token task budget so the model can pace tool use before the limit. */
+  taskBudget?: { total: number };
   model: string;
   permissionMode: PermissionMode;
   toolScope: ThreadToolScope;
+  /** Optional per-bot built-in tool allow/deny restrictions. */
+  botCapabilities?: BotCapabilities;
   /** False leaves out claude.ai connectors and synced plugins and skills; see `threadLoadsAccountExtras`. */
   accountExtras: boolean;
   /** Whether the runtime predicts the user's next message after the turn. */
   promptSuggestions: boolean;
+  /** General-task workflow instructions for plan mode on non-coding threads; absent uses Claude Code's coding plan workflow. */
+  planModeInstructions?: string;
   /** claude.ai connectors added back by name when `accountExtras` is false: the ones a bot was given. */
   accountConnectors: ClaudeAccountConnectors;
   effort: EffortLevel | null;
@@ -124,6 +142,8 @@ export interface ClaudeOptions {
   accountConnectors?: Pick<ClaudeAccountConnectorDirectory, "resolve">;
   /** Nora's per-run additions: its tool server and run guidance such as a bot's notes. */
   runContext?: NoraRunContextResolver;
+  /** Reads files attached to user messages; images go to Claude as image blocks. */
+  attachments: TurnAttachmentReader;
   autoCompactTokens?: () => number | null;
   /** The user's suggested-replies preference, read per turn; absent means on. */
   promptSuggestions?: () => boolean;

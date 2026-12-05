@@ -22,6 +22,8 @@ import { UnsentConversationRow } from "@/components/conversations/UnsentConversa
 import { Composer } from "@/components/chat/Composer";
 import { ComputerPill } from "@/components/shell/ComputerPill";
 import { ConversationShell } from "@/components/shell/ConversationShell";
+import type { OutgoingMessage } from "@/types/composer.types";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 /** A computer's home, like ChatGPT's: an empty canvas with a prompt and the full composer; chats live in the sidebar. */
 export function NewConversationScreen({ runtimeId, initialProjectId }: { runtimeId: string; initialProjectId: string | null }) {
@@ -46,7 +48,7 @@ function NewConversationForm({ runtime, runtimeId, initialProjectId }: { runtime
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const createGate = capabilityGate(info, "conversations.create");
   const sendGate = capabilityGate(info, "messages.send");
-  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "attachments.upload"));
+  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "messages.attachments"));
   const projectList = projects.state.status === "ready" ? projects.state.value : [];
   const selectedProject = projectList.find((project) => project.id === projectChoice) ?? projectList[0] ?? null;
   const pickerEnabled = capabilityGate(info, "providers.configure").enabled;
@@ -55,9 +57,9 @@ function NewConversationForm({ runtime, runtimeId, initialProjectId }: { runtime
     : projects.state.status === "loading" ? "Loading projects…"
     : !selectedProject ? "Add a project in Nora Desktop to start chatting here." : picker.problem;
 
-  const submit = async (text: string): Promise<void> => {
+  const submit = async (message: OutgoingMessage): Promise<void> => {
     if (disabledReason || !selectedProject) return;
-    await start({ projectId: selectedProject.id, title: titleFromInstruction(instruction || attachments.files[0]?.file.name || text), instruction: text, ...(pickerEnabled && picker.value ? { provider: picker.value } : {}) });
+    await start({ projectId: selectedProject.id, title: titleFromInstruction(describeMessage(message.instruction, message)), message, ...(pickerEnabled && picker.value ? { provider: picker.value } : {}) });
   };
   return (
     <KeyboardAvoidingArea>

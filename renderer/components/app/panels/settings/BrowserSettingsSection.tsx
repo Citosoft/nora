@@ -21,7 +21,7 @@ export function BrowserSettingsSection() {
     <div className="max-w-4xl">
       <SettingsSectionHeader
         title="Browser"
-        description={`Control how the internal browser behaves inside ${APP_SHORT_NAME}.`}
+        description={`Control how the internal browser behaves inside ${APP_SHORT_NAME}. Agents can inspect and drive open tabs and offscreen pages via Electron CDP without OS permissions.`}
         icon={Globe}
       />
 

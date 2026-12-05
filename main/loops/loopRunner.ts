@@ -12,6 +12,7 @@ import { assertLoopReviewer, loopReworkResults } from "@shared/loopStages";
 import { createLoopPersistence } from "./runPersistence";
 import { normalizeLoopRunGoal, resolveLoopRunGoalAttachmentPath, type LoopRunGoal } from "@shared/loopRunGoal";
 import { resolveLoopRunLimits } from "@shared/loopLimits";
+import { buildRunBudget } from "@shared/conversations/budget";
 import { isLoopRunDeletable, LOOP_USER_STOP_REASONS } from "@shared/loopRunLifecycle";
 import type { LoopRunner, LoopRunnerDeps, LoopStageResult, ResolvedLoopStage, LoopStageReport } from "@main/types/loopRunner.types";
 import type { PrepareLoopRunWorktreeInput } from "@main/types/prepareLoopRunWorktree.types";
@@ -162,9 +163,12 @@ export function createLoopRunner(deps: LoopRunnerDeps): LoopRunner {
       if (disposed || controlRun?.status !== "running") throw new Error("Workflow execution was stopped.");
       const budget = deadline - Date.now();
       if (budget <= 0) throw new Error("The workflow reached its total duration limit.");
+      const stageBudget = buildRunBudget(run.limits);
       const result = await deps.runtime.execute({
         conversationId: role.conversationId, prompt: resolvedPrompt,
-        timeoutMs: Math.min(run.limits.roleTimeoutMs, budget), signal: controller.signal,
+        timeoutMs: Math.min(run.limits.roleTimeoutMs, budget),
+        ...(stageBudget ? { budget: stageBudget } : {}),
+        signal: controller.signal,
         onOutput: (chunk) => {
           streamedOutput = true;
           liveRun = emitOutput(liveRun, chunk, [outputEvent(role, turnId, iteration, { kind: "message", markdown: chunk })]);

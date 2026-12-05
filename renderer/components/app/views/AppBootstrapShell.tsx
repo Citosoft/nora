@@ -15,7 +15,7 @@ export function AppBootstrapShell({
         {titleBar}
         {topBanners}
         {activity}
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden border-t border-border/60">
           <aside aria-label="App utilities" className="flex w-12 shrink-0 flex-col justify-end border-r border-border/50 p-1 pb-3">{appTools}</aside>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{mainContent}</div>
         </div>

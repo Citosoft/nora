@@ -37,3 +37,7 @@ export interface SidebarSearchConfig {
   placeholder: string;
   ariaLabel: string;
 }
+
+export interface FilesSidebarProps {
+  collapsed: boolean;
+}

@@ -121,6 +121,7 @@ export function TitleBarTabAddAction({
         </Button>
       );
     case "bots":
+    case "files":
     case "issues":
     case "merge-requests":
     case null:

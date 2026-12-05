@@ -1,6 +1,7 @@
 import { applyAnalyticsPreferences } from "@shared/analytics/preferences";
 import type { AnalyticsPreferencesPatch } from "@shared/types/analytics.types";
 import { normalizeUiFontSize } from "@shared/appearance/fontSize";
+import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import { useAgentWindowSettings } from "@/components/app/hooks/useAgentWindowSettings";
 import { normalizeAppSettings } from "@/components/app/logic/normalizeAppSettings";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
@@ -9,6 +10,7 @@ import {
   readStoredColorTheme,
   readStoredDefaultIdeId,
   readStoredForceMacTitleBarPreview,
+  readStoredGlassIntensity,
   readStoredGithubAccountLabel,
   readStoredGithubToken,
   readStoredGitlabAccountLabel,
@@ -27,6 +29,7 @@ import {
   writeStoredColorTheme,
   writeStoredDefaultIdeId,
   writeStoredForceMacTitleBarPreview,
+  writeStoredGlassIntensity,
   writeStoredGithubToken,
   writeStoredGitlabHost,
   writeStoredGitlabToken,
@@ -37,7 +40,7 @@ import {
   writeStoredVercelToken,
   writeStoredVercelWorkspaceLinks
 } from "@/components/app/logic/appPersistence";
-import { applyTheme, applyUiFont } from "@/components/app/logic/appTheme";
+import { applyGlassIntensity, applyTheme, applyUiFont } from "@/components/app/logic/appTheme";
 import { DEFAULT_UI_FONT_ID } from "@/components/app/logic/appUiFonts";
 import { readUserDisplayName, writeUserDisplayName } from "@/components/app/logic/userDisplayName";
 import { useUserDisplayName } from "@/components/app/hooks/useUserDisplayName";
@@ -81,6 +84,7 @@ export function useAppPreferences(): AppPreferences {
   const [vercelWorkspaceLinks, setVercelWorkspaceLinks] = useState<StoredVercelWorkspaceLinks>({});
   const [appSettings, setAppSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
   const [isAppSettingsLoaded, setIsAppSettingsLoaded] = useState(false);
+  const [glassRestartRequired, setGlassRestartRequired] = useState(false);
   const appSettingsRef = useRef(appSettings);
   const appSettingsSaveChainRef = useRef<Promise<void>>(Promise.resolve());
   const appSettingsSaveVersionRef = useRef(0);
@@ -139,8 +143,10 @@ export function useAppPreferences(): AppPreferences {
     setGithubAccountLabel(storedGithubAccountLabel);
     setGitlabAccountLabel(storedGitlabAccountLabel);
     setVercelAccountLabel(storedVercelAccountLabel);
-    setResolvedTheme(applyTheme({ themeMode: storedMode, colorTheme: storedColorTheme, accentColor: storedAccentColor }));
+    const initialResolvedTheme = applyTheme({ themeMode: storedMode, colorTheme: storedColorTheme, accentColor: storedAccentColor });
+    setResolvedTheme(initialResolvedTheme);
     applyUiFont(storedUiFontId);
+    applyGlassIntensity(readStoredGlassIntensity(), initialResolvedTheme);
     setAppearanceLoaded(true);
 
     const handleSystemThemeChange = () => {
@@ -182,10 +188,29 @@ export function useAppPreferences(): AppPreferences {
     appSettingsRef.current = appSettings;
   }, [appSettings]);
 
+  const lastWindowGlassEnabledRef = useRef<boolean | null>(null);
+
   useEffect(() => {
     const size = normalizeUiFontSize(appSettings.uiFontSize);
     document.documentElement.style.setProperty("--app-ui-font-size", `${size / DEFAULT_APP_SETTINGS.uiFontSize * 100}%`);
   }, [appSettings.uiFontSize]);
+
+  useEffect(() => {
+    if (!isAppSettingsLoaded) {
+      return;
+    }
+    const intensity = normalizeGlassIntensity(appSettings.glassIntensity);
+    applyGlassIntensity(intensity, resolvedTheme);
+    writeStoredGlassIntensity(intensity);
+    lastWindowGlassEnabledRef.current = intensity > 0;
+    void noraSystemClient.setWindowAppearance({
+      glassIntensity: intensity,
+      themeMode,
+      resolvedTheme
+    }).then((result) => {
+      setGlassRestartRequired(result?.requiresRestart === true);
+    }).catch(() => undefined);
+  }, [isAppSettingsLoaded, appSettings.glassIntensity, themeMode, resolvedTheme]);
 
   const toggleTheme = () => {
     const nextMode: ThemeMode = resolvedTheme === "dark" ? "light" : "dark";
@@ -318,6 +343,25 @@ export function useAppPreferences(): AppPreferences {
 
   const updateUiFontSize = (uiFontSize: number) => saveAppSettings((current) => ({ ...current, uiFontSize: normalizeUiFontSize(uiFontSize) }));
 
+  const previewGlassIntensity = (intensity: number) => {
+    const normalized = normalizeGlassIntensity(intensity);
+    applyGlassIntensity(normalized, resolvedTheme);
+    const enabled = normalized > 0;
+    if (lastWindowGlassEnabledRef.current !== enabled) {
+      lastWindowGlassEnabledRef.current = enabled;
+      void noraSystemClient.setWindowAppearance({
+        glassIntensity: normalized,
+        themeMode,
+        resolvedTheme
+      }).then((result) => {
+        setGlassRestartRequired(result?.requiresRestart === true);
+      }).catch(() => undefined);
+    }
+  };
+
+  const updateGlassIntensity = (glassIntensity: number) =>
+    saveAppSettings((current) => ({ ...current, glassIntensity: normalizeGlassIntensity(glassIntensity) }));
+
   const updateThreadBackdrop = async (patch: Partial<AppSettings["threadBackdrop"]>) => {
     await saveAppSettings((current) => ({
       ...current,
@@ -327,6 +371,10 @@ export function useAppPreferences(): AppPreferences {
 
   const updateNotchIsland = async (patch: Partial<AppSettings["notchIsland"]>) => {
     await saveAppSettings((current) => ({ ...current, notchIsland: { ...current.notchIsland, ...patch } }));
+  };
+
+  const updateComputerUse = async (patch: Partial<AppSettings["computerUse"]>) => {
+    await saveAppSettings((current) => ({ ...current, computerUse: { ...current.computerUse, ...patch } }));
   };
 
   const updateWorkspaceStateStorageMode = async (workspaceStateStorageMode: AppSettings["workspaceStateStorageMode"]) => {
@@ -530,7 +578,11 @@ export function useAppPreferences(): AppPreferences {
     updateFileEditorThemeId,
     updateThreadBackdrop,
     updateNotchIsland,
+    updateComputerUse,
     updateUiFontSize,
+    glassRestartRequired,
+    previewGlassIntensity,
+    updateGlassIntensity,
     updateHardwareAccelerationEnabled,
     updateWorkspaceStateStorageMode,
     updateDefaultAgentLaunchTarget,

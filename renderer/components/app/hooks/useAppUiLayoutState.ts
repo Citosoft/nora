@@ -25,7 +25,7 @@ export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
   const [isLocalTerminalDockCollapsed, setIsLocalTerminalDockCollapsed] = useState(
     storedLayout.isLocalTerminalDockCollapsed
   );
-  const [localTerminalDockHeight, setLocalTerminalDockHeight] = useState(storedLayout.localTerminalDockHeight);
+  const [localTerminalDockWidth, setLocalTerminalDockWidth] = useState(storedLayout.localTerminalDockWidth);
 
   useEffect(() => {
     writeStoredUiLayout({
@@ -41,7 +41,7 @@ export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
       isSkillsSectionCollapsed,
       isSpecsSectionCollapsed,
       isLocalTerminalDockCollapsed,
-      localTerminalDockHeight
+      localTerminalDockWidth
     });
   }, [
     activeChangesPanelTab,
@@ -54,7 +54,7 @@ export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
     isSpecsSectionCollapsed,
     isTasksSectionCollapsed,
     isWorkspaceSidebarCollapsed,
-    localTerminalDockHeight,
+    localTerminalDockWidth,
     sidebarsSwapped,
     workspaceSidebarWidth
   ]);
@@ -82,8 +82,8 @@ export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
     setIsWorkspaceSidebarCollapsed,
     sidebarsSwapped,
     setSidebarsSwapped,
-    localTerminalDockHeight,
-    setLocalTerminalDockHeight,
+    localTerminalDockWidth,
+    setLocalTerminalDockWidth,
     workspaceSidebarWidth,
     setWorkspaceSidebarWidth
   };

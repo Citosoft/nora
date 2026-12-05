@@ -2,9 +2,11 @@ import type { ConnectorGalleryEntry } from "@shared/types/connectors/gallery.typ
 import type { Connector } from "@shared/types/connectors/connectors.types";
 import type { McpServerLogo } from "@shared/types/provider/mcp.types";
 import type { BotAvatarPart } from "./botAvatar.types";
-import type { BotAvatar, BotDefinition, BotScope, BotTemplate, EffectiveBot } from "@shared/types/bots/bots.types";
+import type { BotAvatar, BotCapabilities, BotDefinition, BotScope, BotTemplate, EffectiveBot } from "@shared/types/bots/bots.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
+import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { BotGuardrailsDraft } from "./botGuardrails.types";
 
 export interface BotEditorDraft {
   name: string;
@@ -12,7 +14,14 @@ export interface BotEditorDraft {
   instructions: string;
   connectorIds: string[] | undefined;
   accountConnectors: string[];
+  capabilities: BotCapabilities;
+  seedBootstrap: boolean;
   model: ThreadModelDefault | null;
+  /** Used automatically when the primary model is unavailable; null saves no fallback. */
+  fallbackModel: ThreadModelDefault | null;
+  /** Lighter model for scheduled routines and heartbeats; null runs them on the primary model. */
+  routineModel: ThreadModelDefault | null;
+  guardrails: BotGuardrailsDraft;
   avatar: BotAvatar;
   scope: BotScope;
 }
@@ -81,4 +90,13 @@ export interface BotAccountConnectorFieldsProps {
   state: BotAccountConnectorsState;
   disabled: boolean;
   onChange(names: string[]): void;
+}
+
+/** The optional fallback and routine model tiers beside a bot's primary model. */
+export interface BotModelTiersFieldsProps {
+  workspace: WorkspaceRef;
+  fallbackModel: ThreadModelDefault | null;
+  routineModel: ThreadModelDefault | null;
+  disabled: boolean;
+  onChange(patch: Pick<BotEditorDraft, "fallbackModel"> | Pick<BotEditorDraft, "routineModel">): void;
 }

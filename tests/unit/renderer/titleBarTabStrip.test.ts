@@ -3,17 +3,22 @@ import test from "node:test";
 import {
   buildBrowserModeTabs,
   buildDocumentModeTabs,
+  buildFilesModeTabs,
   buildForgeItemModeTabs,
   buildTaskModeTabs,
   buildTerminalModeTabs,
   filterSessionTabsForMode,
+  getAvailableTitleBarTabModes,
   getRemainingNeighborTab,
   isBotChatSessionTab,
+  recordTabModeRecency,
+  resolveMostRecentTabForMode,
   resolveNaturalTabStripMode,
   resolveSessionTabStripMode,
-  toggleTabStripOverrideMode
+  resolveTitleBarTabModeTarget
 } from "@/components/app/logic/titleBarTabStrip";
-import { getFileWorkspaceSessionTabId } from "@/components/app/logic/workspaceSessionTabs";
+import { getForgeViewerTabTool, matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
+import { getDiffWorkspaceSessionTabId, getFileWorkspaceSessionTabId } from "@/components/app/logic/workspaceSessionTabs";
 import type { BrowserTabState, FileEditorTab, ForgeViewerTabState } from "@/components/app/types";
 import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types";
 
@@ -133,6 +138,20 @@ test("buildDocumentModeTabs includes only workspace notes and specs and marks di
   ]);
 });
 
+test("buildFilesModeTabs lists open files in order, marks dirty writable files, and ends with the open diff", () => {
+  const tabs = buildFilesModeTabs(
+    [makeTextFileTab("p1", "src/app.ts", "changed", "saved"), makeTextFileTab("p1", ".nora/notes/idea.md", "same", "same")],
+    "__all_changes__",
+    3
+  );
+  assert.deepEqual(tabs.map((tab) => [tab.id, tab.name, tab.status]), [
+    [getFileWorkspaceSessionTabId("src/app.ts"), "app.ts", "starting"],
+    [getFileWorkspaceSessionTabId(".nora/notes/idea.md"), "idea.md", "idle"],
+    [getDiffWorkspaceSessionTabId("__all_changes__"), "Diff: All Changes (3)", "idle"]
+  ]);
+  assert.deepEqual(buildFilesModeTabs([], null), []);
+});
+
 test("getRemainingNeighborTab picks the nearest surviving neighbor when closing active tabs", () => {
   const tabs: WorkspaceSessionTab[] = [
     { id: "a", kind: "browser", name: "A", status: "running", faviconUrl: null },
@@ -152,6 +171,7 @@ test("resolveNaturalTabStripMode maps workspace tools and sidebar views to their
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: false, obscured: false, routeTool: null, sidebarMode: "threads", hasActiveSessionItem: false }), null);
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "browser", sidebarMode: "threads", hasActiveSessionItem: false }), "browser");
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "terminals", sidebarMode: "threads", hasActiveSessionItem: false }), "terminals");
+  assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "files", sidebarMode: "bots", hasActiveSessionItem: false }), "files");
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "documents", sidebarMode: "threads", hasActiveSessionItem: false }), "documents");
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "issues", sidebarMode: "threads", hasActiveSessionItem: false }), "issues");
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: "merge-requests", sidebarMode: "threads", hasActiveSessionItem: false }), "merge-requests");
@@ -162,15 +182,79 @@ test("resolveNaturalTabStripMode maps workspace tools and sidebar views to their
   assert.equal(resolveNaturalTabStripMode({ hasActiveWorkspace: true, obscured: false, routeTool: null, sidebarMode: "threads", hasActiveSessionItem: false }), "threads");
 });
 
-test("toggleTabStripOverrideMode lets users preview another mode and return to natural or collapsed state", () => {
-  assert.equal(toggleTabStripOverrideMode("threads", null, "browser"), "browser");
-  assert.equal(toggleTabStripOverrideMode("threads", "browser", "terminals"), "terminals");
-  assert.equal(toggleTabStripOverrideMode("threads", "browser", "threads"), null);
-  assert.equal(toggleTabStripOverrideMode(null, null, "terminals"), "terminals");
-  assert.equal(toggleTabStripOverrideMode(null, "terminals", "terminals"), null);
+test("getAvailableTitleBarTabModes keeps threads and bots and filters tool modes by available workspace tools", () => {
+  assert.deepEqual(
+    getAvailableTitleBarTabModes(["worktrees", "merge-requests", "issues", "files", "documents", "library", "tasks", "terminals", "browser", "workflows"]),
+    ["threads", "bots", "terminals", "browser", "files", "documents", "tasks", "issues", "merge-requests"]
+  );
+  assert.deepEqual(
+    getAvailableTitleBarTabModes(["documents", "library", "tasks", "terminals", "browser", "workflows"]),
+    ["threads", "bots", "terminals", "browser", "documents", "tasks"]
+  );
 });
 
-test("buildForgeItemModeTabs scopes issue and pull request tabs to the active project and kind", () => {
+test("resolveTitleBarTabModeTarget maps each tab mode to its sidebar view or workspace tool", () => {
+  assert.deepEqual(resolveTitleBarTabModeTarget("threads"), { kind: "sidebar-mode", sidebarMode: "threads" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("bots"), { kind: "sidebar-mode", sidebarMode: "bots" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("terminals"), { kind: "workspace-tool", tool: "terminals" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("browser"), { kind: "workspace-tool", tool: "browser" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("files"), { kind: "workspace-tool", tool: "files" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("documents"), { kind: "workspace-tool", tool: "documents" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("tasks"), { kind: "workspace-tool", tool: "tasks" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("issues"), { kind: "workspace-tool", tool: "issues" });
+  assert.deepEqual(resolveTitleBarTabModeTarget("merge-requests"), { kind: "workspace-tool", tool: "merge-requests" });
+});
+
+test("recordTabModeRecency maintains deduplicated MRU order per mode without unnecessary churn", () => {
+  const initial = {};
+  const first = recordTabModeRecency(initial, "terminals", "t1");
+  assert.deepEqual(first, { terminals: ["t1"] });
+  assert.equal(recordTabModeRecency(first, "terminals", "t1"), first);
+
+  const second = recordTabModeRecency(first, "terminals", "t2");
+  const third = recordTabModeRecency(second, "terminals", "t3");
+  const revisited = recordTabModeRecency(third, "terminals", "t1");
+  assert.deepEqual(revisited, { terminals: ["t1", "t3", "t2"] });
+
+  const capped = recordTabModeRecency(revisited, "terminals", "t4", 2);
+  assert.deepEqual(capped, { terminals: ["t4", "t1"] });
+
+  const withOtherMode = recordTabModeRecency(capped, "issues", "i7");
+  assert.deepEqual(withOtherMode, { terminals: ["t4", "t1"], issues: ["i7"] });
+});
+
+test("resolveMostRecentTabForMode prefers MRU history, falls back through closed tabs, then preferred tab, then last tab", () => {
+  const tabs: WorkspaceSessionTab[] = [
+    { id: getFileWorkspaceSessionTabId(".nora/tasks/a.md"), kind: "file", path: ".nora/tasks/a.md", name: "Task A", status: "idle" },
+    { id: getFileWorkspaceSessionTabId(".nora/tasks/b.md"), kind: "file", path: ".nora/tasks/b.md", name: "Task B", status: "idle" },
+    { id: getFileWorkspaceSessionTabId(".nora/tasks/c.md"), kind: "file", path: ".nora/tasks/c.md", name: "Task C", status: "idle" }
+  ];
+
+  // Picks the most recent open tab from MRU history.
+  assert.equal(
+    resolveMostRecentTabForMode(tabs, [getFileWorkspaceSessionTabId(".nora/tasks/a.md")], getFileWorkspaceSessionTabId(".nora/tasks/b.md"))?.id,
+    getFileWorkspaceSessionTabId(".nora/tasks/a.md")
+  );
+  // Skips closed tabs in MRU history to pick the next most recent open tab.
+  assert.equal(
+    resolveMostRecentTabForMode(tabs, [getFileWorkspaceSessionTabId(".nora/tasks/closed.md"), getFileWorkspaceSessionTabId(".nora/tasks/b.md")], null)?.id,
+    getFileWorkspaceSessionTabId(".nora/tasks/b.md")
+  );
+  // Falls back to preferredTabId when MRU history has no open matches.
+  assert.equal(
+    resolveMostRecentTabForMode(tabs, [getFileWorkspaceSessionTabId(".nora/tasks/closed.md")], getFileWorkspaceSessionTabId(".nora/tasks/a.md"))?.id,
+    getFileWorkspaceSessionTabId(".nora/tasks/a.md")
+  );
+  // Falls back to the last (most recently opened) tab when neither MRU nor preferred matches.
+  assert.equal(
+    resolveMostRecentTabForMode(tabs, undefined, null)?.id,
+    getFileWorkspaceSessionTabId(".nora/tasks/c.md")
+  );
+  // Returns null when the mode has no open tabs.
+  assert.equal(resolveMostRecentTabForMode([], [getFileWorkspaceSessionTabId(".nora/tasks/a.md")], null), null);
+});
+
+test("buildForgeItemModeTabs scopes issue, pull request, and CI workflow run tabs to the active project and mode", () => {
   const forgeTabs: ForgeViewerTabState[] = [
     { id: "i1", projectId: "p1", kind: "issue", number: 12, title: "#12 Fix crash", forgeRepoHostOverride: null, forgeRepoFullNameOverride: null },
     { id: "pr1", projectId: "p1", kind: "pull_request", number: 4, title: "#4 Add tabs", forgeRepoHostOverride: null, forgeRepoFullNameOverride: null },
@@ -182,8 +266,14 @@ test("buildForgeItemModeTabs scopes issue and pull request tabs to the active pr
     { id: "i1", kind: "forge", forgeKind: "issue", name: "#12 Fix crash", status: "running" }
   ]);
   assert.deepEqual(buildForgeItemModeTabs(forgeTabs, "p1", "pull_request"), [
-    { id: "pr1", kind: "forge", forgeKind: "pull_request", name: "#4 Add tabs", status: "running" }
+    { id: "pr1", kind: "forge", forgeKind: "pull_request", name: "#4 Add tabs", status: "running" },
+    { id: "run1", kind: "forge", forgeKind: "workflow_run", name: "CI", status: "running" }
   ]);
+  assert.equal(getForgeViewerTabTool("issue"), "issues");
+  assert.equal(getForgeViewerTabTool("pull_request"), "merge-requests");
+  assert.equal(getForgeViewerTabTool("workflow_run"), "merge-requests");
+  assert.equal(matchesForgeItemModeKind("workflow_run", "pull_request"), true);
+  assert.equal(matchesForgeItemModeKind("workflow_run", "issue"), false);
 });
 
 test("buildTaskModeTabs includes only workspace tasks, resolves task titles, and marks dirty tabs", () => {

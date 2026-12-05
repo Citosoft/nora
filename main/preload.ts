@@ -2,6 +2,7 @@ import type { NoraBridge } from "@shared/ipc/types/noraBridge.types";
 import { contextBridge } from "electron";
 import { createConversationBridge } from "./preload/createConversationBridge";
 import { createPersonalizationBridge } from "./preload/createPersonalizationBridge";
+import { createBotHomeBridge } from "./preload/createBotHomeBridge";
 import { createBotMemoryBridge } from "./preload/createBotMemoryBridge";
 import { createBotRoutineBridge } from "./preload/createBotRoutineBridge";
 import { createConnectorBridge } from "./preload/createConnectorBridge";
@@ -18,6 +19,8 @@ import { createKeybindingsBridge } from "./preload/createKeybindingsBridge";
 import { createIslandBridge } from "./preload/createIslandBridge";
 import { createAppImportBridge } from "./preload/createAppImportBridge";
 import { createTaskImportBridge } from "./preload/createTaskImportBridge";
+import { createSlashCommandsBridge } from "./preload/createSlashCommandsBridge";
+import { createComputerUseBridge } from "./preload/createComputerUseBridge";
 
 import { createAppBridge } from "./preload/createAppBridge";
 import { createIntegrationBridge } from "./preload/createIntegrationBridge";
@@ -32,6 +35,7 @@ const noraApi: NoraBridge = {
   account: createAccountBridge(),
   conversations: createConversationBridge(),
   personalization: createPersonalizationBridge(),
+  botHome: createBotHomeBridge(),
   botMemory: createBotMemoryBridge(),
   botRoutines: createBotRoutineBridge(),
   connectors: createConnectorBridge(),
@@ -45,6 +49,8 @@ const noraApi: NoraBridge = {
   island: createIslandBridge(),
   appImport: createAppImportBridge(),
   taskImports: createTaskImportBridge(),
+  slashCommands: createSlashCommandsBridge(),
+  computerUse: createComputerUseBridge(),
   ...createAppBridge(),
   ...createWorkspaceBridge(),
   ...createSessionBridge(),

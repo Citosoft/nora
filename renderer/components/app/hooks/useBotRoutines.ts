@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { botRoutineClient } from "@/components/app/clients/botRoutineClient";
 import type { BotRoutineRequest } from "@shared/ipc/types/botRoutineGateway.types";
-import type { Routine, RoutineRun } from "@shared/types/bots/routines.types";
+import type { Routine, RoutineActivityStats, RoutineRun } from "@shared/types/bots/routines.types";
 import type { BotRoutinesState } from "@/components/app/types/botRoutines.types";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
@@ -9,12 +9,13 @@ import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 export function useBotRoutines(botId: string): BotRoutinesState {
   const [routines, setRoutines] = useState<readonly Routine[]>([]);
   const [runs, setRuns] = useState<readonly RoutineRun[]>([]);
+  const [stats, setStats] = useState<RoutineActivityStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async (request: BotRoutineRequest): Promise<void> => {
     const list = await botRoutineClient.request(request);
-    setRoutines(list.routines); setRuns(list.runs);
+    setRoutines(list.routines); setRuns(list.runs); setStats(list.stats ?? null);
   }, []);
   const run = useCallback(async (request: BotRoutineRequest): Promise<boolean> => {
     setBusy(true); setError(null);
@@ -32,7 +33,7 @@ export function useBotRoutines(botId: string): BotRoutinesState {
     const unsubscribe = botRoutineClient.onChanged((change) => { if (change.botId === botId) refresh(); });
     return () => { current = false; unsubscribe(); };
   }, [load, botId]);
-  return { routines, runs, loading, busy, error,
+  return { routines, runs, stats, loading, busy, error,
     create: (routine) => run({ kind: "create", routine }),
     update: (id, routine) => run({ kind: "update", botId, id, routine }),
     setActive: (id, active) => run({ kind: "set-active", botId, id, active }),

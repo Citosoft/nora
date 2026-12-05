@@ -1,4 +1,3 @@
-import { buildComposerInstruction } from "@shared/conversations/composerInstruction";
 import { useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,7 +28,7 @@ export function Composer({ disabledReason, draft, onDraftChange, onSend, placeho
     locked.current = true;
     setSending(true); setError(null);
     try {
-      await onSend(buildComposerInstruction(draft, attachments?.files.map((entry) => entry.file)));
+      await onSend({ instruction: draft, attachments: attachments?.files.map((entry) => entry.file) });
       onDraftChange("");
       attachments?.clear();
     }

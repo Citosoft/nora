@@ -17,6 +17,7 @@ const capabilityExplanations: Record<RuntimeCapability, string> = {
   "conversations.read": "This computer's Nora can't share conversations remotely yet.",
   "conversations.create": "Starting new conversations remotely needs a newer Nora Desktop.",
   "attachments.upload": "Update Nora Desktop on this computer to send photos and files from your phone.",
+  "messages.attachments": "Update Nora Desktop on this computer to send photos and files from your phone.",
   "messages.send": "Sending messages remotely needs a newer Nora Desktop.",
   "actions.decide": "Approving actions remotely needs a newer Nora Desktop. Approve them on the computer instead.",
   "tasks.cancel": "Stopping tasks remotely needs a newer Nora Desktop.",

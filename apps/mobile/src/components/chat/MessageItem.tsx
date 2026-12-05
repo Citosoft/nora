@@ -14,7 +14,7 @@ export const MessageItem = memo(function MessageItem({ item }: { item: TimelineI
   const styles = useThemedStyles(createStyles);
   const text = messageText(item);
   if (item.role === "user") {
-    return <UserBubble text={text} />;
+    return <UserBubble text={text} attachments={item} />;
   }
   return (
     <View style={styles.assistant} accessibilityLiveRegion={item.complete ? "none" : "polite"}>

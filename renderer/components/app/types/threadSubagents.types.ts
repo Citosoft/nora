@@ -1,4 +1,4 @@
-import type { ToolActivity, ToolState } from "@shared/types/conversation/contracts.types";
+import type { SubagentTranscriptEntry, ToolActivity, ToolState } from "@shared/types/conversation/contracts.types";
 
 /** One delegated agent in a thread, merged across every report of it, with the tools it ran. */
 export interface ThreadSubagent {
@@ -11,6 +11,7 @@ export interface ThreadSubagent {
   result?: string;
   model?: string;
   effort?: string;
+  transcript?: SubagentTranscriptEntry[];
   startedAt: string;
   activity: ToolActivity[];
 }

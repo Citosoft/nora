@@ -12,6 +12,8 @@ import { applyMessagePin } from "./messagePins";
 import { forceEndRun } from "./forceEndRun";
 import { decideUndo } from "./decideUndo";
 import { advanceQueue } from "./advanceQueue";
+import { hasMessageContent, pickMessageAttachments } from "@shared/conversations/messageAttachments";
+import { isAbsoluteDirectoryPath, normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
 
 /** A workspace a direct chat may work in: any for a global bot's chat, only its own for a workspace bot's. */
 function assertDirectWorkspaceScope(direct: Conversation["direct"], workspaceId: string): NonNullable<Conversation["direct"]> {
@@ -66,11 +68,16 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
     if (context.direct?.scope.kind === "workspace" && context.direct.scope.workspaceId !== command.workspace.projectId) {
       throw new ExecutionCommandError("invalid", "A workspace bot's chat belongs to its own workspace");
     }
+    if (command.additionalDirectories?.some((dir) => !isAbsoluteDirectoryPath(dir))) {
+      throw new ExecutionCommandError("invalid", "Additional directories must be absolute paths");
+    }
+    const additionalDirectories = normalizeAdditionalDirectories(command.additionalDirectories, command.workspace.path);
     add({ kind: "conversation", conversation: {
       ...(command.source ? { source: command.source } : {}),
       id: command.conversationId, title: command.title, ...(command.done ? { done: command.done } : {}),
       // A chat never writes itself; only its work threads (or a group's writer member) may.
       workspace: context.group || context.direct ? { ...command.workspace, access: "read" } : command.workspace,
+      ...(additionalDirectories.length && !context.group && !context.direct ? { additionalDirectories } : {}),
       role: command.role && !context.bot && !context.group && !context.direct ? snapshotRole(command.role) : null,
       ...(context.bot ? { bot: context.bot } : {}), ...(command.chatBranch ? { chatBranch: command.chatBranch } : {}), ...(context.group ? { group: context.group } : {}), ...(context.direct ? { direct: context.direct } : {}),
       provider: context.providerConnection !== undefined ? { ...command.provider, connection: context.providerConnection } : command.provider, parentId: command.parentId, nativeConversationId: null,
@@ -83,6 +90,14 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
       decision.events.push(...initial.events);
       decision.effects.push(...initial.effects);
     }
+    return decision;
+  }
+  if (command.kind === "fork") {
+    if (state) throw new ExecutionCommandError("conflict", "Conversation already exists");
+    if (!context.fork) throw new ExecutionCommandError("invalid", "Fork source could not be prepared");
+    add({ kind: "conversation", conversation: context.fork.conversation });
+    for (const run of context.fork.runs) add({ kind: "run", run });
+    for (const item of context.fork.items) add({ kind: "item", item });
     return decision;
   }
   if (!state) throw new ExecutionCommandError("missing", "Conversation does not exist");
@@ -145,29 +160,49 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
   const run = "runId" in command ? initial.runs.find((entry) => entry.id === command.runId) : undefined;
   const putRun = (next: ConversationRun): void => add({ kind: "run", run: { ...next, updatedAt: context.now } });
   switch (command.kind) {
+    case "set-additional-directories": {
+      if (initial.conversation.group || initial.conversation.direct) {
+        throw new ExecutionCommandError("invalid", "Group and direct chats do not attach additional directories; change a work thread instead.");
+      }
+      if (command.additionalDirectories.some((dir) => !isAbsoluteDirectoryPath(dir))) {
+        throw new ExecutionCommandError("invalid", "Additional directories must be absolute paths");
+      }
+      const next = normalizeAdditionalDirectories(command.additionalDirectories, initial.conversation.workspace.path);
+      const current = initial.conversation.additionalDirectories ?? [];
+      if (next.length === current.length && next.every((dir, index) => dir === current[index])) return decision;
+      const { additionalDirectories: _previous, ...rest } = initial.conversation;
+      add({ kind: "conversation", conversation: { ...rest, ...(next.length ? { additionalDirectories: next } : {}), updatedAt: context.now } });
+      return decision;
+    }
     case "submit": {
       if (command.compactionDeadline && command.action !== "compact") throw new ExecutionCommandError("invalid", "Only automatic compaction can have a deadline");
       if (command.workspaceId) assertDirectWorkspaceScope(initial.conversation.direct, command.workspaceId);
       if (run) throw new ExecutionCommandError("conflict", "Instruction identity already exists");
+      if (!hasMessageContent(command)) throw new ExecutionCommandError("invalid", "Enter an instruction or attach a file before sending");
       const change = command.providerChange;
       if (change && (command.action || !context.providerTransition || !sameProviderBinding(change.expected, initial.conversation.provider)
         || !sameProviderBinding(context.providerTransition.handoff.previousProvider, change.expected) || sameProviderBinding(change.expected, change.next))) {
         throw new ExecutionCommandError("conflict", "The provider handoff does not match this chat. Reload before changing providers.");
       }
-      const emptyPausedQueue = initial.conversation.queuePaused && !command.action
-        && !initial.runs.some((entry) => isActiveRun(entry) || entry.state === "queued");
+      const hasQueued = initial.runs.some((entry) => entry.state === "queued");
+      const activeRuns = initial.runs.filter(isActiveRun);
+      const emptyPausedQueue = initial.conversation.queuePaused && !command.action && !hasQueued && activeRuns.length === 0;
+      const queuedWhileStopping = !command.action && !hasQueued && activeRuns.length > 0 && activeRuns.every((entry) => entry.state === "stopping");
       const conversation = { ...initial.conversation, ...(change ? { provider: context.providerTransition?.provider ?? change.next, nativeConversationId: null,
-        pendingHandoffRunId: command.runId, context: null } : {}), queuePaused: !change && !emptyPausedQueue && initial.conversation.queuePaused, updatedAt: context.now };
+        pendingHandoffRunId: command.runId, context: null } : {}),
+        ...(queuedWhileStopping ? { priorityRunId: command.runId } : {}),
+        queuePaused: !change && !emptyPausedQueue && !queuedWhileStopping && initial.conversation.queuePaused, updatedAt: context.now };
       add({ kind: "conversation", conversation });
       if (change) add({ kind: "item", item: { kind: "milestone", id: JSON.stringify([command.runId, "provider-change"]), runId: command.runId, createdAt: context.now,
         text: `Continued from ${change.expected.kind} / ${change.expected.model} to ${change.next.kind} / ${change.next.model} in a fresh session with a saved history handoff.` } });
-      putRun({ id: command.runId, conversationId: command.conversationId, instruction: command.instruction,
+      putRun({ id: command.runId, conversationId: command.conversationId, instruction: command.instruction, ...pickMessageAttachments(command),
         provider: conversation.provider,
         ...(change && context.providerTransition ? { handoff: context.providerTransition.handoff } : {}),
         ...(command.action ? { action: command.action } : {}),
         ...(command.workspaceId ? { workspaceId: command.workspaceId } : {}),
         ...(command.chatText ? { chatText: command.chatText } : {}),
         ...(command.compactionDeadline ? { compactionDeadline: command.compactionDeadline } : {}),
+        ...(command.budget ? { budget: command.budget } : {}),
         attemptId: JSON.stringify([command.conversationId, command.runId, 1]), nativeTurnId: null,
         state: "queued", createdAt: context.now, updatedAt: context.now, failure: null, usage: null, review: "pending" });
       const target = context.steerFollowUp && !command.action && !change ? steeringTarget(initial) : null;
@@ -186,8 +221,16 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
         throw new ExecutionCommandError("conflict", run.action === "compact" ? "Context compaction has no instruction to edit" : "A background task's report has no instruction to edit");
       }
       if (run.steering === "pending" || (run.steering && command.kind === "edit-queued")) throw new ExecutionCommandError("conflict", "Confirm steering delivery before editing this message");
-      if (command.kind === "edit-queued") putRun({ ...run, instruction: command.instruction });
-      else add({ kind: "remove-run", runId: run.id });
+      if (command.kind === "edit-queued") {
+        if (!hasMessageContent({ ...run, instruction: command.instruction })) throw new ExecutionCommandError("invalid", "A queued message needs an instruction or an attachment");
+        putRun({ ...run, instruction: command.instruction });
+      }
+      else {
+        add({ kind: "remove-run", runId: run.id });
+        if (initial.conversation.priorityRunId === run.id) {
+          add({ kind: "conversation", conversation: { ...initial.conversation, priorityRunId: undefined, updatedAt: context.now } });
+        }
+      }
       break;
     }
     case "steer-queued": {
@@ -197,7 +240,39 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
       }
       putRun({ ...run, steering: "pending", failure: null });
       decision.effects.push({ id: JSON.stringify([command.commandId, "steer"]), conversationId: command.conversationId, runId: target.id,
-        attemptId: target.attemptId, status: "pending", action: { kind: "steer", queuedRunId: run.id, instruction: run.instruction } });
+        attemptId: target.attemptId, status: "pending", action: { kind: "steer", queuedRunId: run.id, instruction: run.instruction, ...pickMessageAttachments(run) } });
+      return decision;
+    }
+    case "force-steer-queued": {
+      if (!run || run.state !== "queued" || run.steering || run.action) {
+        throw new ExecutionCommandError("conflict", "Force steering requires an unsent queued message");
+      }
+      const active = initial.runs.find(isActiveRun);
+      if (!active) {
+        add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: false, priorityRunId: run.id, updatedAt: context.now } });
+        break;
+      }
+      if (active.state === "stopping" || active.state === "recovering") {
+        forceEndRun(active, initial, context, decision, add, putRun, run.id);
+        break;
+      }
+      if (active.state === "starting") {
+        const start = context.admission.unfinishedEffects().find((effect) => effect.conversationId === command.conversationId
+          && effect.attemptId === active.attemptId && effect.action.kind === "start" && effect.status === "pending");
+        if (start) {
+          putRun({ ...active, state: "interrupted", review: "unavailable" });
+          add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: false, priorityRunId: run.id, updatedAt: context.now } });
+          decision.effects.push({ ...start, status: "done" });
+          break;
+        }
+      }
+      putRun({ ...active, state: "stopping" });
+      for (const request of initial.requests.filter((entry) => entry.runId === active.id && ["pending", "responding"].includes(entry.status))) {
+        add({ kind: "request", request: { ...request, status: "expired" } });
+      }
+      add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: false, priorityRunId: run.id, updatedAt: context.now } });
+      decision.effects.push({ id: JSON.stringify([active.attemptId, "interrupt"]), conversationId: command.conversationId,
+        runId: active.id, attemptId: active.attemptId, status: "pending", action: { kind: "interrupt" } });
       return decision;
     }
     case "continue-queue":
@@ -229,6 +304,7 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
       // Stopping or recovering means a cooperative stop already failed or cannot be confirmed; end locally.
       if (run.state === "stopping" || run.state === "recovering") {
         forceEndRun(run, initial, context, decision, add, putRun);
+        advanceQueue(state, context.now, decision, add);
         return decision;
       }
       if (run.state === "starting") {
@@ -236,7 +312,7 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
           && effect.attemptId === run.attemptId && effect.action.kind === "start" && effect.status === "pending");
         if (start) {
           putRun({ ...run, state: "interrupted", review: "unavailable" });
-          add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: true, updatedAt: context.now } });
+          add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: true, priorityRunId: undefined, updatedAt: context.now } });
           decision.effects.push({ ...start, status: "done" });
           return decision;
         }
@@ -245,7 +321,7 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
       for (const request of initial.requests.filter((entry) => entry.runId === run.id && ["pending", "responding"].includes(entry.status))) {
         add({ kind: "request", request: { ...request, status: "expired" } });
       }
-      add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: true, updatedAt: context.now } });
+      add({ kind: "conversation", conversation: { ...initial.conversation, queuePaused: true, priorityRunId: undefined, updatedAt: context.now } });
       decision.effects.push({ id: JSON.stringify([run.attemptId, "interrupt"]), conversationId: command.conversationId,
         runId: run.id, attemptId: run.attemptId, status: "pending", action: { kind: "interrupt" } });
       return decision;

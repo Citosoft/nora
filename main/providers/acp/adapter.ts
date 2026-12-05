@@ -1,23 +1,36 @@
 import { conversationGuidance } from "@shared/conversations/guidance";
+import { normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
 import { createHash } from "node:crypto";
 import { acpMcpServers } from "./runMcpServers";
-import { instructionWithTurnNotes, joinGuidance, optionalRunContext, runMcpServers } from "@main/nora-tools/endpoint";
+import { hasNoraToolServer, instructionWithTurnNotes, optionalRunContext, runMcpServers, runSessionGuidance } from "@main/nora-tools/endpoint";
 import { homedir } from "node:os";
-import { methods } from "@agentclientprotocol/sdk";
-import type { McpServer, NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
-import type { AcpContinuationOutcome, AcpLiveConnection, AcpOptions, AcpPendingPermission, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
+import { methods, RequestError } from "@agentclientprotocol/sdk";
+import { buildProviderTurnInput, encodedImages, noNativeImages } from "@main/execution/turnInput";
+import type { CompleteElicitationNotification, ContentBlock, CreateElicitationRequest, CreateElicitationResponse, McpServer, NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SendRequestOptions, SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
+import type { AcpAvailableCommand, AcpContinuationOutcome, AcpControlDelta, AcpLiveConnection, AcpOptions, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
-import type { ExecutionFailure, RequestResponse, RuntimeRequest, TimelineItem, ToolActivity, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { ExternalSessionReader } from "@main/types/execution/externalSessions.types";
+import type { Conversation, ExecutionFailure, RequestResponse, RuntimeRequest, TimelineItem, ToolActivity, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ProviderCapabilities } from "@shared/types/provider/capabilities.types";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { ProviderAccountAction, ProviderAccountResult } from "@shared/types/provider/account.types";
 import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
 import { nativeCapabilities } from "@main/execution/providerCapabilities";
+import { questionGuidance } from "@main/execution/questionGuidance";
 import { awaitAcpBackgroundContinuation } from "./backgroundContinuation";
-import { openAcpConnection, withAcpTimeout } from "./connection";
+import { openAcpConnection, withAcpCancellableTimeout } from "./connection";
 import { acpFailure, isAcpAgentResponse, isAcpAuthRequired } from "./errors";
 import { acpApprovalDetails, acpApprovalOptions, acpPlanSteps, acpStreamText, acpTurnOutcome, applyAcpToolUpdate, isAcpDaemonTool } from "./normalize";
 import { acpControlChanges, acpControlPlan } from "./sessionControls";
+import { AcpRequests } from "./requests";
+import { cursorQuestionAnswer, cursorQuestions } from "./cursorQuestions";
+import { mapAcpElicitation } from "./elicitation";
+import { createAcpExternalSessions } from "./externalSessions";
+import { handleAcpReadTextFile, handleAcpWriteTextFile } from "./filesystem";
+import { AcpTerminalManager } from "./terminals";
+import { z } from "zod";
+import { acpCompactionMilestoneText, acpConfigOptionControlDelta, acpContextReading, acpModeControlDelta, applyAcpCompactionSummaryChunk, applyAcpCompactionUpdate, normalizeAcpAvailableCommands, normalizeAcpTitle, supportsAcpFork, supportsAcpSetTitle } from "./sessionUpdates";
+import type { CursorQuestionOutcome, CursorQuestionRequest } from "@main/types/execution/cursorQuestions.types";
 
 const DEFAULT_REQUEST_LIFETIME_MS = 30 * 60_000;
 const DEFAULT_SETUP_TIMEOUT_MS = 30_000;
@@ -29,23 +42,80 @@ type StreamKind = "message" | "reasoning";
 export class AcpAdapter implements ExecutionProvider {
   readonly kind: AcpProviderKind;
   readonly instanceId: string;
+  readonly externalSessions: ExternalSessionReader;
   private live: Promise<AcpLiveConnection> | null = null;
   private resumable: boolean | null = null;
+  private forkable: boolean | null = null;
+  private supportsAdditionalDirs: boolean | null = null;
   private readonly bySession = new Map<string, AcpTurn>();
   private readonly byAttempt = new Map<string, AcpTurn>();
   private readonly loadCaptures = new Map<string, SessionUpdate[]>();
-  private readonly permissions = new Map<string, AcpPendingPermission>();
+  private readonly availableCommandsBySession = new Map<string, readonly AcpAvailableCommand[]>();
+  private readonly lastAgentTitle = new Map<string, string>();
+  private readonly requests: AcpRequests;
+  private readonly terminals: AcpTerminalManager;
   private readonly catalogs = new Map<string, { at: number; result: Promise<ProviderCatalogResult> }>();
-  private permissionSequence = 0;
 
   constructor(private readonly options: AcpOptions) {
     this.kind = options.kind;
     this.instanceId = options.instanceId;
+    this.requests = new AcpRequests(options.now, options.requestLifetimeMs ?? DEFAULT_REQUEST_LIFETIME_MS);
+    this.terminals = new AcpTerminalManager({
+      onOutput: (sessionId, terminalId) => this.onTerminalOutputUpdated(sessionId, terminalId)
+    });
+    this.externalSessions = createAcpExternalSessions({
+      kind: options.kind,
+      instanceId: options.instanceId,
+      label: options.label,
+      now: options.now,
+      connect: () => this.connect(),
+      requestWithTimeout: (start, message) => this.requestTimeout(start, message),
+      captureLoadUpdates: (sessionId, load) => this.captureLoadUpdates(sessionId, load)
+    });
   }
 
-  /** ACP has no structured question or steering channel; resume follows what the agent advertised once connected. */
+  /** Every ACP agent can ask structured questions: Nora advertises form elicitation, and Cursor adds its question extension. Resume and fork follow the agent handshake. */
   get capabilities(): ProviderCapabilities {
-    return { ...nativeCapabilities, readOnlyCommands: false, questions: false, steering: false, turnChanges: false, resume: this.resumable ?? true };
+    return { ...nativeCapabilities, readOnlyCommands: false, questions: true, steering: false, turnChanges: false, contextUsage: true,
+      resume: this.resumable ?? true, fork: this.forkable ?? false, additionalDirectories: this.supportsAdditionalDirs ?? false };
+  }
+
+  /** Forks an existing ACP session via `session/fork` when the agent advertises `sessionCapabilities.fork`. */
+  async forkSession(conversation: Conversation): Promise<{ nativeConversationId: string } | null> {
+    const sourceSessionId = conversation.nativeConversationId;
+    if (!sourceSessionId) return null;
+    const live = await this.connect();
+    if (!supportsAcpFork(live.init.agentCapabilities)) return null;
+    const additionalDirectories = live.init.agentCapabilities?.sessionCapabilities?.additionalDirectories
+      ? normalizeAdditionalDirectories(conversation.additionalDirectories, conversation.workspace.path)
+      : [];
+    const raw = await this.requestTimeout(
+      (opts) => live.agent.request("session/fork", { sessionId: sourceSessionId, cwd: conversation.workspace.path, mcpServers: [],
+        ...(additionalDirectories.length ? { additionalDirectories } : {}) }, opts),
+      `${this.options.label} did not fork the session`
+    );
+    const parsed = z.object({ sessionId: z.string().min(1) }).safeParse(raw);
+    if (!parsed.success) throw new Error(`${this.options.label} returned an invalid forked session response`);
+    return { nativeConversationId: parsed.data.sessionId };
+  }
+
+  /** Latest slash commands advertised for `sessionId` via `available_commands_update`. */
+  availableCommands(sessionId: string): readonly AcpAvailableCommand[] {
+    return this.availableCommandsBySession.get(sessionId) ?? [];
+  }
+
+  /** Pushes a Nora thread title rename to the ACP agent when it advertises `session/set_title`. */
+  async setTitle(sessionId: string, title: string): Promise<void> {
+    const normalized = normalizeAcpTitle(title);
+    if (!normalized || this.lastAgentTitle.get(sessionId) === normalized) return;
+    if (!this.live) return;
+    const live = await this.live.catch(() => null);
+    if (!live || !supportsAcpSetTitle(live.init.agentCapabilities)) return;
+    this.lastAgentTitle.set(sessionId, normalized);
+    await this.requestTimeout(
+      (requestOptions) => live.agent.request("session/set_title", { sessionId, title: normalized }, requestOptions),
+      `${this.options.label} did not update the session title`
+    ).catch(() => {});
   }
 
   private connect(): Promise<AcpLiveConnection> {
@@ -53,26 +123,59 @@ export class AcpAdapter implements ExecutionProvider {
       const pending: Promise<AcpLiveConnection> = openAcpConnection(this.options, {
         onUpdate: (notification) => this.onUpdate(notification),
         onPermission: (request, signal) => this.onPermission(request, signal),
+        onElicitation: (request, signal) => this.onElicitation(request, signal),
+        onElicitationComplete: (notification) => this.onElicitationComplete(notification),
+        onCursorQuestion: (request, signal) => this.onCursorQuestion(request, signal),
+        onReadTextFile: (request) => handleAcpReadTextFile(this.requireSessionAccess(request.sessionId), request),
+        onWriteTextFile: (request) => handleAcpWriteTextFile(this.requireSessionAccess(request.sessionId), request),
+        onTerminalCreate: (request) => this.terminals.create(this.requireSessionAccess(request.sessionId).workspaceRoot, request),
+        onTerminalOutput: (request) => Promise.resolve(this.terminals.output(request)),
+        onTerminalWaitForExit: (request, signal) => this.terminals.waitForExit(request, signal),
+        onTerminalKill: (request) => Promise.resolve(this.terminals.kill(request)),
+        onTerminalRelease: (request) => Promise.resolve(this.terminals.release(request)),
         onExit: () => this.onExit(pending)
       });
       this.live = pending;
       pending.then((live) => {
         const capabilities = live.init.agentCapabilities;
         this.resumable = Boolean(capabilities?.loadSession || capabilities?.sessionCapabilities?.resume);
+        this.forkable = supportsAcpFork(capabilities);
+        this.supportsAdditionalDirs = Boolean(capabilities?.sessionCapabilities?.additionalDirectories);
       }, () => { if (this.live === pending) this.live = null; });
     }
     return this.live;
+  }
+
+  private requireSessionAccess(sessionId: string): { workspaceRoot: string; additionalDirectories?: readonly string[]; readOnly: boolean } {
+    const turn = this.bySession.get(sessionId);
+    if (!turn) throw RequestError.invalidParams(undefined, "Unknown or inactive session");
+    const { workspace, additionalDirectories } = turn.execution.snapshot.conversation;
+    return { workspaceRoot: workspace.path, ...(additionalDirectories?.length ? { additionalDirectories } : {}), readOnly: workspace.access === "read" };
   }
 
   private onExit(connection: Promise<AcpLiveConnection>): void {
     if (this.live === connection) this.live = null;
     this.catalogs.clear();
     this.loadCaptures.clear();
-    for (const [id, pending] of this.permissions) { this.permissions.delete(id); pending.resolve({ outcome: "cancelled" }); }
+    this.availableCommandsBySession.clear();
+    this.lastAgentTitle.clear();
+    this.terminals.releaseAll();
+    this.requests.cancel();
   }
 
-  private timeout<T>(work: Promise<T>, message: string): Promise<T> {
-    return withAcpTimeout(work, this.options.setupTimeoutMs ?? DEFAULT_SETUP_TIMEOUT_MS, message);
+  private requestTimeout<T>(start: (options: SendRequestOptions) => Promise<T>, message: string, signal?: AbortSignal): Promise<T> {
+    return withAcpCancellableTimeout(start, this.options.setupTimeoutMs ?? DEFAULT_SETUP_TIMEOUT_MS, message, signal);
+  }
+
+  private async captureLoadUpdates(sessionId: string, load: () => Promise<void>): Promise<SessionUpdate[]> {
+    const updates: SessionUpdate[] = [];
+    this.loadCaptures.set(sessionId, updates);
+    try {
+      await load();
+    } finally {
+      if (this.loadCaptures.get(sessionId) === updates) this.loadCaptures.delete(sessionId);
+    }
+    return updates;
   }
 
   async catalog(workspace: WorkspaceRef): Promise<ProviderCatalogResult> {
@@ -91,7 +194,7 @@ export class AcpAdapter implements ExecutionProvider {
     try {
       const live = await this.connect();
       try {
-        const session = await this.timeout(live.agent.request(methods.agent.session.new, { cwd, mcpServers: [] }), `${this.options.label} did not open a session`);
+        const session = await this.requestTimeout((opts) => live.agent.request(methods.agent.session.new, { cwd, mcpServers: [] }, opts), `${this.options.label} did not open a session`);
         void this.closeProbe(live, session.sessionId);
         return available(session, "present");
       } catch (error) {
@@ -124,7 +227,7 @@ export class AcpAdapter implements ExecutionProvider {
       return { kind: "unavailable", message: early instanceof Error && early.message ? `${this.options.label} sign-in failed: ${early.message.slice(0, 300)}` : `${this.options.label} sign-in failed. Sign in using its own command-line sign-in, then refresh.` };
     }
     try {
-      const session = await this.timeout(live.agent.request(methods.agent.session.new, { cwd: homedir(), mcpServers: [] }), `${this.options.label} did not open a session`);
+      const session = await this.requestTimeout((opts) => live.agent.request(methods.agent.session.new, { cwd: homedir(), mcpServers: [] }, opts), `${this.options.label} did not open a session`);
       void this.closeProbe(live, session.sessionId);
       return { kind: "account", account: { state: "signed-in", method: live.init.agentInfo?.title ?? this.options.label, label: null }, loginMethods: [] };
     } catch (error) {
@@ -134,18 +237,20 @@ export class AcpAdapter implements ExecutionProvider {
   }
 
   async start(execution: ProviderExecution, emit: EmitProviderUpdate, canStart?: () => boolean): Promise<void> {
-    const { run } = execution;
-    const turn: AcpTurn = { execution, emit, sessionId: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false,
+    const { run, snapshot } = execution;
+    const { model, reasoning, permissionPolicy } = snapshot.conversation.provider;
+    const turn: AcpTurn = { execution, emit, sessionId: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false, prompting: false,
+      controls: { model, reasoning, permissionPolicy }, compactions: new Map(), lastContextJson: null, terminalTools: new Map(),
+      setupAbort: new AbortController(), promptAbort: new AbortController(),
       daemonToolIds: new Set(), liveToolIds: new Set(), liveHistory: [], cancelContinuation: null };
     this.byAttempt.set(run.attemptId, turn);
     try {
       await this.run(turn, canStart);
     } finally {
+      if (turn.sessionId) this.terminals.releaseSession(turn.sessionId);
       if (turn.sessionId && this.bySession.get(turn.sessionId) === turn) this.bySession.delete(turn.sessionId);
       this.byAttempt.delete(run.attemptId);
-      for (const [id, pending] of this.permissions) {
-        if (pending.attemptId === run.attemptId) { this.permissions.delete(id); pending.resolve({ outcome: "cancelled" }); }
-      }
+      this.requests.cancel(run.attemptId);
     }
   }
 
@@ -162,43 +267,57 @@ export class AcpAdapter implements ExecutionProvider {
     }
     const cwd = snapshot.conversation.workspace.path;
     const runContext = await optionalRunContext(this.options.runContext, snapshot.conversation);
-    const guidance = joinGuidance(conversationGuidance(snapshot.conversation), runContext.guidance);
-    let live: AcpLiveConnection;
+    let guidance: string | undefined;
+    let live: AcpLiveConnection | null = null;
     let sessionId: string;
     let setup: AcpSessionSetup;
     let mcpServers: McpServer[] = [];
     let promptGuidance = false;
     // Nothing has been prompted during setup, so every failure here is a definite, retryable failure.
     try {
-      live = await this.connect();
-      const capabilities = live.init.agentCapabilities;
-      if (snapshot.conversation.source?.kind === "workflow" && !snapshot.conversation.parentId && !capabilities?.mcpCapabilities?.http) {
-        fail("workflow-mcp-unsupported", { code: "unsupported", message: `${label} cannot run workflow stages because it does not support HTTP MCP reporting. Choose a provider with MCP support.`, retryable: false });
+      const connection = await this.connect();
+      live = connection;
+      const capabilities = connection.init.agentCapabilities;
+      mcpServers = acpMcpServers(runMcpServers(runContext), capabilities);
+      // A workflow stage reports its outcome through Nora's server; without it the stage could never finish.
+      if (snapshot.conversation.source?.kind === "workflow" && !snapshot.conversation.parentId && !hasNoraToolServer(mcpServers)) {
+        fail("workflow-mcp-unavailable", { code: "provider", message: `${label} cannot run this workflow stage because Nora's workflow reporting tools are unavailable; retry`, retryable: true });
         return;
       }
-      mcpServers = acpMcpServers(runMcpServers(runContext), capabilities);
+      guidance =questionGuidance("acp-elicitation", runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers));
+      const additionalDirectories = capabilities?.sessionCapabilities?.additionalDirectories
+        ? normalizeAdditionalDirectories(snapshot.conversation.additionalDirectories, cwd)
+        : [];
+      const extraDirsField = additionalDirectories.length ? { additionalDirectories } : {};
       const existing = snapshot.conversation.nativeConversationId;
       if (existing) {
         sessionId = existing;
         if (capabilities?.sessionCapabilities?.resume) {
-          setup = await this.timeout(live.agent.request(methods.agent.session.resume, { sessionId, cwd, mcpServers }), `${label} did not resume the session`);
+          setup = await this.requestTimeout((opts) => connection.agent.request(methods.agent.session.resume, { sessionId, cwd, mcpServers, ...extraDirsField }, opts),
+            `${label} did not resume the session`, turn.setupAbort.signal);
         } else if (capabilities?.loadSession) {
           // Replayed history arrives before the turn is registered, so it is not re-recorded.
-          setup = await this.timeout(live.agent.request(methods.agent.session.load, { sessionId, cwd, mcpServers }), `${label} did not load the session`);
+          setup = await this.requestTimeout((opts) => connection.agent.request(methods.agent.session.load, { sessionId, cwd, mcpServers, ...extraDirsField }, opts),
+            `${label} did not load the session`, turn.setupAbort.signal);
         } else {
           fail("unsupported-resume", { code: "unsupported", message: `${label} cannot continue an existing conversation; start a new thread`, retryable: false });
           return;
         }
       } else {
-        const request: NewSessionRequest = { cwd, mcpServers,
+        const request: NewSessionRequest = { cwd, mcpServers, ...extraDirsField,
           ...(guidance && capabilities?.sessionCapabilities?.systemPrompt ? { systemPrompt: { mode: "append", content: [{ type: "text", text: guidance }] } } : {}) };
-        const created = await this.timeout(live.agent.request(methods.agent.session.new, request), `${label} did not open a session`);
+        const created = await this.requestTimeout((opts) => connection.agent.request(methods.agent.session.new, request, opts),
+          `${label} did not open a session`, turn.setupAbort.signal);
         sessionId = created.sessionId;
         setup = created;
         promptGuidance = Boolean(guidance) && !capabilities?.sessionCapabilities?.systemPrompt;
       }
     } catch (error) {
-      fail("session-unavailable", isAcpAgentResponse(error) ? acpFailure(error, label)
+      if (turn.cancelled) {
+        emit({ ...base, eventId: "finished", kind: "finished", status: "interrupted", failure: null, usage: null });
+        return;
+      }
+      fail("session-unavailable", isAcpAgentResponse(error) ? acpFailure(error, label, live?.recentStderr())
         : { code: "provider", message: `${label} could not start; check that it is installed and configured, then retry`, retryable: true });
       return;
     }
@@ -206,11 +325,20 @@ export class AcpAdapter implements ExecutionProvider {
     if (!controls.ok) { fail("unsupported-controls", { code: "unsupported", message: controls.message, retryable: false }); return; }
     try {
       for (const change of controls.changes) {
-        if (change.kind === "mode") await this.timeout(live.agent.request(methods.agent.session.setMode, { sessionId, modeId: change.modeId }), `${label} did not change mode`);
-        else await this.timeout(live.agent.request(methods.agent.session.setConfigOption, { sessionId, configId: change.configId, value: change.value }), `${label} did not apply the selection`);
+        if (change.kind === "mode") {
+          await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setMode, { sessionId, modeId: change.modeId }, opts),
+            `${label} did not change mode`, turn.setupAbort.signal);
+        } else {
+          await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setConfigOption, { sessionId, configId: change.configId, value: change.value }, opts),
+            `${label} did not apply the selection`, turn.setupAbort.signal);
+        }
       }
     } catch (error) {
-      fail("controls-unavailable", isAcpAgentResponse(error) ? acpFailure(error, label)
+      if (turn.cancelled) {
+        emit({ ...base, eventId: "finished", kind: "finished", status: "interrupted", failure: null, usage: null });
+        return;
+      }
+      fail("controls-unavailable", isAcpAgentResponse(error) ? acpFailure(error, label, live.recentStderr())
         : { code: "provider", message: `${label} did not apply the selected model or mode; retry`, retryable: true });
       return;
     }
@@ -224,10 +352,14 @@ export class AcpAdapter implements ExecutionProvider {
     // ACP prompts have no turn id, so the attempt id identifies this native turn.
     emit({ ...base, eventId: "native-start", kind: "started", nativeConversationId: sessionId, nativeTurnId: run.attemptId });
     const instruction = instructionWithTurnNotes(run.instruction, runContext);
-    const text = promptGuidance && guidance ? `${guidance}\n\n${instruction}` : instruction;
+    // Agents that do not declare image support read attached images by path like any other file.
+    const input = await buildProviderTurnInput(promptGuidance && guidance ? `${guidance}\n\n${instruction}` : instruction, run, this.options.attachments,
+      live.init.agentCapabilities?.promptCapabilities?.image ? encodedImages(this.options.attachments) : noNativeImages);
+    const prompt: ContentBlock[] = [...input.images.map((image) => ({ type: "image" as const, ...image })), ...(input.text ? [{ type: "text" as const, text: input.text }] : [])];
     try {
-      const response = await Promise.race([live.agent.request(methods.agent.session.prompt, { sessionId, prompt: [{ type: "text", text }] }),
-        live.closed.then(() => { throw new Error(`${label} exited during the turn`); })]);
+      turn.prompting = true;
+      const response = await Promise.race([live.agent.request(methods.agent.session.prompt, { sessionId, prompt }, { cancellationSignal: turn.promptAbort.signal }),
+        live.closed.then(() => { throw new Error(`${label} exited during the turn`); })]).finally(() => { turn.prompting = false; });
       this.closeStreams(turn);
       let outcome = acpTurnOutcome(response.stopReason, label);
       const unsettledToolIds = outcome.status === "completed" && !turn.cancelled && live.init.agentCapabilities?.loadSession
@@ -248,7 +380,7 @@ export class AcpAdapter implements ExecutionProvider {
       this.closeStreams(turn);
       if (isAcpAgentResponse(error)) {
         this.settleTools(turn, "failed");
-        emit({ ...base, eventId: "finished", kind: "finished", status: "failed", failure: acpFailure(error, label), usage: null });
+        emit({ ...base, eventId: "finished", kind: "finished", status: "failed", failure: acpFailure(error, label, live.recentStderr()), usage: null });
       } else {
         // The prompt may have run; never claim an outcome or resubmit.
         this.settleTools(turn, "unconfirmed");
@@ -286,17 +418,10 @@ export class AcpAdapter implements ExecutionProvider {
       unsettledToolIds,
       preEndTurnToolIds: turn.liveToolIds,
       preEndTurnTail,
-      loadSession: async () => {
-        const updates: SessionUpdate[] = [];
-        this.loadCaptures.set(sessionId, updates);
-        try {
-          await this.timeout(live.agent.request(methods.agent.session.load, { sessionId, cwd, mcpServers: [...mcpServers] }),
-            `${label} did not load the session`);
-        } finally {
-          if (this.loadCaptures.get(sessionId) === updates) this.loadCaptures.delete(sessionId);
-        }
-        return updates;
-      },
+      loadSession: () => this.captureLoadUpdates(sessionId, async () => {
+        await this.requestTimeout((opts) => live.agent.request(methods.agent.session.load, { sessionId, cwd, mcpServers: [...mcpServers] }, opts),
+          `${label} did not load the session`);
+      }),
       applyTool: (update) => this.tool(turn, update, false),
       applyText: (index, kind, text, complete) => {
         const id = JSON.stringify([run.id, kind, baseStreamIndex + index]);
@@ -321,6 +446,10 @@ export class AcpAdapter implements ExecutionProvider {
   private onUpdate({ sessionId, update }: SessionNotification): void {
     const capture = this.loadCaptures.get(sessionId);
     if (capture) { capture.push(update); return; }
+    if (update.sessionUpdate === "available_commands_update") {
+      this.availableCommandsBySession.set(sessionId, normalizeAcpAvailableCommands(update.availableCommands));
+      return;
+    }
     const turn = this.bySession.get(sessionId);
     if (!turn) return;
     switch (update.sessionUpdate) {
@@ -334,8 +463,66 @@ export class AcpAdapter implements ExecutionProvider {
         this.item(turn, { id, runId: run.id, createdAt: turn.items.get(id)?.createdAt ?? this.options.now(), kind: "plan", steps: acpPlanSteps(update.entries) });
         break;
       }
+      case "usage_update": {
+        const reading = acpContextReading(update);
+        if (!reading) break;
+        const serialized = JSON.stringify(reading);
+        if (turn.lastContextJson === serialized) break;
+        turn.lastContextJson = serialized;
+        const { snapshot, run } = turn.execution;
+        const eventId = `context:${createHash("sha256").update(serialized).digest("hex").slice(0, 32)}`;
+        turn.emit({ kind: "context", eventId, conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId, context: { ...reading, updatedAt: this.options.now() } });
+        break;
+      }
+      case "current_mode_update": {
+        const delta = acpModeControlDelta(update, turn.controls);
+        if (delta) this.emitControls(turn, delta);
+        break;
+      }
+      case "config_option_update": {
+        const delta = acpConfigOptionControlDelta(update, turn.controls);
+        if (delta) this.emitControls(turn, delta);
+        break;
+      }
+      case "session_info_update": {
+        const title = normalizeAcpTitle(update.title);
+        if (!title) break;
+        this.lastAgentTitle.set(sessionId, title);
+        const { snapshot, run } = turn.execution;
+        const eventId = `title:${createHash("sha256").update(title).digest("hex").slice(0, 32)}`;
+        turn.emit({ kind: "title", eventId, conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId, title });
+        break;
+      }
+      case "compaction_update": {
+        this.closeStreams(turn);
+        const next = applyAcpCompactionUpdate(turn.compactions.get(update.compactionId), update, this.options.now());
+        turn.compactions.set(update.compactionId, next);
+        const { run } = turn.execution;
+        this.item(turn, { id: JSON.stringify([run.id, "compaction", update.compactionId]), runId: run.id, createdAt: next.createdAt, kind: "milestone", text: acpCompactionMilestoneText(next) });
+        break;
+      }
+      case "compaction_summary_chunk": {
+        this.closeStreams(turn);
+        const next = applyAcpCompactionSummaryChunk(turn.compactions.get(update.compactionId), update, this.options.now());
+        turn.compactions.set(update.compactionId, next);
+        const { run } = turn.execution;
+        this.item(turn, { id: JSON.stringify([run.id, "compaction", update.compactionId]), runId: run.id, createdAt: next.createdAt, kind: "milestone", text: acpCompactionMilestoneText(next) });
+        break;
+      }
       default: break;
     }
+  }
+
+  private emitControls(turn: AcpTurn, delta: AcpControlDelta): void {
+    turn.controls = {
+      ...turn.controls,
+      ...(delta.model !== undefined ? { model: delta.model } : {}),
+      ...(delta.reasoning !== undefined ? { reasoning: delta.reasoning } : {}),
+      ...(delta.permissionPolicy !== undefined ? { permissionPolicy: delta.permissionPolicy } : {})
+    };
+    const { snapshot, run } = turn.execution;
+    const eventId = `controls:${createHash("sha256").update(JSON.stringify(delta)).digest("hex").slice(0, 32)}`;
+    turn.emit({ kind: "controls", eventId, conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId, ...delta });
   }
 
   private stream(turn: AcpTurn, kind: StreamKind, text: string): void {
@@ -375,12 +562,30 @@ export class AcpAdapter implements ExecutionProvider {
         turn.liveHistory.push({ kind: "tool", toolCallId: update.toolCallId });
       }
     }
+    for (const entry of update.content ?? []) {
+      if (entry.type === "terminal") turn.terminalTools.set(entry.terminalId, update.toolCallId);
+    }
     const { run } = turn.execution;
     const id = JSON.stringify([run.id, "tool", update.toolCallId]);
     const previous = turn.items.get(id);
+    const resolveTerminal = turn.sessionId
+      ? (terminalId: string): string | null => this.terminals.readOutput(turn.sessionId!, terminalId)
+      : undefined;
     const tool = applyAcpToolUpdate(previous?.kind === "tool" ? previous : undefined, update,
-      { id, runId: run.id, createdAt: previous?.createdAt ?? this.options.now() });
+      { id, runId: run.id, createdAt: previous?.createdAt ?? this.options.now() }, resolveTerminal);
     if (tool) this.item(turn, tool);
+  }
+
+  private onTerminalOutputUpdated(sessionId: string, terminalId: string): void {
+    const turn = this.bySession.get(sessionId);
+    if (!turn) return;
+    const toolCallId = turn.terminalTools.get(terminalId);
+    if (!toolCallId) return;
+    const id = JSON.stringify([turn.execution.run.id, "tool", toolCallId]);
+    const previous = turn.items.get(id);
+    if (previous?.kind !== "tool" || previous.state !== "running") return;
+    const output = this.terminals.readOutput(sessionId, terminalId);
+    if (output && output !== previous.output) this.item(turn, { ...previous, output });
   }
 
   /** Event ids are content hashes: a repeated identical item is deduplicated, and a changed one never reuses an id. */
@@ -407,56 +612,80 @@ export class AcpAdapter implements ExecutionProvider {
     if (!turn || turn.cancelled || !params.options.length) return Promise.resolve({ outcome: { outcome: "cancelled" } });
     this.closeStreams(turn);
     this.tool(turn, params.toolCall);
-    const { snapshot, run } = turn.execution;
-    const id = JSON.stringify([run.id, "permission", params.toolCall.toolCallId, this.permissionSequence++]);
-    const now = this.options.now();
-    const lifetime = this.options.requestLifetimeMs ?? DEFAULT_REQUEST_LIFETIME_MS;
     const details = acpApprovalDetails(params.toolCall);
-    const request: RuntimeRequest = { id, runId: run.id, attemptId: run.attemptId, nativeId: params.toolCall.toolCallId, status: "pending",
-      createdAt: now, expiresAt: new Date(Date.parse(now) + lifetime).toISOString(), kind: "approval",
-      title: params.toolCall.title || `Allow ${this.options.label} to continue?`, options: acpApprovalOptions(params.options), ...(details ? { details } : {}) };
-    const base = { conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId };
-    return new Promise<RequestPermissionResponse>((resolve) => {
-      const settle = (outcome: RequestPermissionResponse["outcome"]): void => {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", expire);
-        this.permissions.delete(id);
-        resolve({ outcome });
-      };
-      const expire = (): void => {
-        if (!this.permissions.has(id)) return;
-        settle({ outcome: "cancelled" });
-        try { turn.emit({ ...base, kind: "request-expired", eventId: `expired:${id}`, requestId: id }); } catch { /* The run already ended. */ }
-      };
-      const timer = setTimeout(expire, lifetime);
-      timer.unref();
-      signal.addEventListener("abort", expire, { once: true });
-      this.permissions.set(id, { attemptId: run.attemptId, optionIds: new Set(params.options.map((option) => option.optionId)), resolve: settle });
-      try { turn.emit({ ...base, kind: "request", eventId: `request:${id}`, request }); }
-      catch { settle({ outcome: "cancelled" }); }
+    return this.requests.wait<RequestPermissionResponse>(turn, { nativeId: params.toolCall.toolCallId, kind: "approval",
+      title: params.toolCall.title || `Allow ${this.options.label} to continue?`, options: acpApprovalOptions(params.options),
+      ...(details ? { details } : {}) }, signal, { outcome: { outcome: "cancelled" } }, (response) => {
+      if (response.kind !== "approval") throw new Error("Unsupported approval response");
+      return { outcome: { outcome: "selected", optionId: response.optionId } };
     });
   }
 
+  private onElicitation(params: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse> {
+    const turn = this.elicitationTurn(params);
+    if (!turn || turn.cancelled) return Promise.resolve({ action: "cancel" });
+    const nativeId = ("elicitationId" in params && typeof params.elicitationId === "string" && params.elicitationId)
+      ? `elicitation:${params.elicitationId}`
+      : ("toolCallId" in params && typeof params.toolCallId === "string" && params.toolCallId)
+        || ("requestId" in params && params.requestId !== undefined ? `elicitation:${String(params.requestId)}` : `elicitation:${turn.execution.run.id}:${Date.now()}`);
+    const mapped = mapAcpElicitation(params, nativeId, this.options.label);
+    if (!mapped) return Promise.resolve({ action: "decline" });
+    this.closeStreams(turn);
+    return this.requests.wait<CreateElicitationResponse>(turn, mapped.details, signal, { action: "cancel" }, mapped.toResponse);
+  }
+
+  private onElicitationComplete(notification: CompleteElicitationNotification): void {
+    if (!notification.elicitationId) return;
+    this.requests.resolveByNativeId(`elicitation:${notification.elicitationId}`, { kind: "approval", optionId: "accept" });
+  }
+
+  private elicitationTurn(params: CreateElicitationRequest): AcpTurn | undefined {
+    if ("sessionId" in params && typeof params.sessionId === "string") {
+      return this.bySession.get(params.sessionId);
+    }
+    const active = [...this.bySession.values()].filter((turn) => turn.prompting);
+    return active.length === 1 ? active[0] : undefined;
+  }
+
+  private onCursorQuestion(params: CursorQuestionRequest, signal: AbortSignal): Promise<{ outcome: CursorQuestionOutcome }> {
+    const turn = this.cursorQuestionTurn(params);
+    if (!turn) return Promise.resolve({ outcome: { outcome: "skipped", reason: "The question could not be matched to an active Nora turn." } });
+    if (turn.cancelled) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    this.closeStreams(turn);
+    return this.requests.wait<{ outcome: CursorQuestionOutcome }>(turn, {
+      kind: "question", nativeId: params.toolCallId, title: params.title?.trim() || "Cursor needs input",
+      questions: cursorQuestions(params)
+    }, signal, { outcome: { outcome: "cancelled" } }, (response) => ({ outcome: cursorQuestionAnswer(params, response) }));
+  }
+
+  private cursorQuestionTurn(params: CursorQuestionRequest): AcpTurn | undefined {
+    const active = [...this.bySession.values()].filter((turn) => turn.prompting);
+    if (params.sessionId) return active.find((turn) => turn.sessionId === params.sessionId);
+    // Cursor's extension can omit the session ID. Route by tool ID, or by the sole active prompt.
+    const matches = active.filter((turn) => turn.liveToolIds.has(params.toolCallId));
+    if (matches.length) return matches.length === 1 ? matches[0] : undefined;
+    return active.length === 1 ? active[0] : undefined;
+  }
+
   async respond(execution: ProviderExecution, request: RuntimeRequest, response: RequestResponse, emit: EmitProviderUpdate): Promise<void> {
-    const pending = this.permissions.get(request.id);
-    if (!pending || pending.attemptId !== execution.run.attemptId) throw new Error("Native request expired");
-    if (response.kind !== "approval" || !pending.optionIds.has(response.optionId)) throw new Error("Unsupported approval response");
-    pending.resolve({ outcome: "selected", optionId: response.optionId });
+    this.requests.respond(request.id, execution.run.attemptId, response);
     emit({ kind: "request-resolved", eventId: `resolved:${request.id}`, conversationId: execution.snapshot.conversation.id,
       runId: execution.run.id, attemptId: execution.run.attemptId, requestId: request.id });
   }
 
-  /** ACP cancellation: answer open permission prompts as cancelled, then `session/cancel`; the prompt reply confirms it. */
+  /** ACP cancellation: cancel open interactive requests, abort in-flight RPCs with `$/cancel_request`, and send `session/cancel`. */
   async interrupt(execution: ProviderExecution): Promise<void> {
     const turn = this.byAttempt.get(execution.run.attemptId);
     if (!turn) throw new Error(`${this.options.label} owner is not reachable`);
     turn.cancelled = true;
     turn.cancelContinuation?.();
-    for (const [id, pending] of this.permissions) {
-      if (pending.attemptId === execution.run.attemptId) { this.permissions.delete(id); pending.resolve({ outcome: "cancelled" }); }
-    }
+    turn.setupAbort.abort();
+    this.requests.cancel(execution.run.attemptId);
     // Before setup finishes there is no session yet; start sees the flag and finishes as interrupted without prompting.
-    if (turn.sessionId) await (await this.connect()).agent.notify(methods.agent.session.cancel, { sessionId: turn.sessionId });
+    if (turn.sessionId) {
+      await (await this.connect()).agent.notify(methods.agent.session.cancel, { sessionId: turn.sessionId });
+      turn.promptAbort.abort();
+    }
   }
 
   async reconcile(execution: ProviderExecution, emit: EmitProviderUpdate): Promise<void> {
@@ -469,6 +698,9 @@ export class AcpAdapter implements ExecutionProvider {
   async close(): Promise<void> {
     const live = this.live;
     this.live = null;
+    this.terminals.releaseAll();
+    this.availableCommandsBySession.clear();
+    this.lastAgentTitle.clear();
     if (live) (await live.catch(() => null))?.close();
   }
 }

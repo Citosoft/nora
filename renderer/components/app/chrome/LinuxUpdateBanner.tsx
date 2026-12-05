@@ -8,7 +8,7 @@ export function LinuxUpdateBanner({
   onDismiss
 }: LinuxUpdateBannerProps) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-amber-500/25 bg-amber-500/10 px-4 py-3">
+    <div className="flex items-start justify-between gap-4 border-y border-amber-500/25 bg-amber-500/10 px-4 py-3">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-foreground">
           Linux update available

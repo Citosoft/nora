@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  clampFloatingTerminalHeight,
+  clampFloatingTerminalWidth,
+  DEFAULT_FLOATING_TERMINAL_WIDTH,
   isFloatingTerminalBusy,
   isFloatingTerminalOpen,
-  MAX_FLOATING_TERMINAL_HEIGHT,
-  MIN_FLOATING_TERMINAL_HEIGHT,
+  MAX_FLOATING_TERMINAL_WIDTH,
+  MIN_FLOATING_TERMINAL_WIDTH,
   shouldScheduleFloatingTerminalClose
 } from "@/components/app/logic/localTerminalOverlay";
 
-test("clampFloatingTerminalHeight clamps and rounds within bounds", () => {
-  assert.equal(clampFloatingTerminalHeight(90), MIN_FLOATING_TERMINAL_HEIGHT);
-  assert.equal(clampFloatingTerminalHeight(299.6), 300);
-  assert.equal(clampFloatingTerminalHeight(900), MAX_FLOATING_TERMINAL_HEIGHT);
-  assert.equal(clampFloatingTerminalHeight(Number.NaN), MIN_FLOATING_TERMINAL_HEIGHT);
+test("clampFloatingTerminalWidth clamps and rounds within bounds", () => {
+  assert.equal(clampFloatingTerminalWidth(180), MIN_FLOATING_TERMINAL_WIDTH);
+  assert.equal(clampFloatingTerminalWidth(559.6), DEFAULT_FLOATING_TERMINAL_WIDTH);
+  assert.equal(clampFloatingTerminalWidth(1400), MAX_FLOATING_TERMINAL_WIDTH);
+  assert.equal(clampFloatingTerminalWidth(Number.NaN), MIN_FLOATING_TERMINAL_WIDTH);
 });
 
 test("isFloatingTerminalOpen stays closed when collapsed, idle, and unhovered", () => {

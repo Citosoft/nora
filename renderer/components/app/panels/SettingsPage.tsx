@@ -3,6 +3,7 @@ import { useSettingRowReveal } from "@/components/app/hooks/useSettingRowReveal"
 import { AiSettingsSection } from "@/components/app/panels/settings/AiSettingsSection";
 import { AppearanceSettingsSection } from "@/components/app/panels/settings/AppearanceSettingsSection";
 import { BrowserSettingsSection } from "@/components/app/panels/settings/BrowserSettingsSection";
+import { ComputerUseSettingsSection } from "@/components/app/panels/settings/ComputerUseSettingsSection";
 import { CliSettingsSection } from "@/components/app/panels/settings/CliSettingsSection";
 import { ThreadsSettingsSection } from "@/components/app/panels/settings/ThreadsSettingsSection";
 import { BotsSettingsSection } from "@/components/app/panels/settings/BotsSettingsSection";
@@ -50,7 +51,7 @@ export function SettingsPage({ initialGroup }: SettingsPageProps) {
   }, [initialGroup]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white dark:bg-background">
+    <div className="settings-page-surface flex h-full min-h-0 flex-col bg-white dark:bg-background">
       <Tabs
         value={group}
         onValueChange={(value: string) => setGroup(value as SettingsGroup)}
@@ -110,6 +111,10 @@ export function SettingsPage({ initialGroup }: SettingsPageProps) {
 
           <TabsContent value="vault" className="mt-0">
             <VaultSettingsSection />
+          </TabsContent>
+
+          <TabsContent value="computerUse" className="mt-0">
+            <ComputerUseSettingsSection />
           </TabsContent>
 
           <TabsContent value="agentUsage" className="mt-0">

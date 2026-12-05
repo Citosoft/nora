@@ -9,3 +9,9 @@ export async function runTool(action: () => Promise<string> | string): Promise<C
   try { return toolText(await action()); }
   catch (cause) { return toolText(cause instanceof Error ? cause.message : "Nora could not complete that action.", true); }
 }
+
+/** Like `runTool`, for tools that return richer MCP content blocks (e.g. text + PNG screenshot). */
+export async function runToolResult(action: () => Promise<CallToolResult> | CallToolResult): Promise<CallToolResult> {
+  try { return await action(); }
+  catch (cause) { return toolText(cause instanceof Error ? cause.message : "Nora could not complete that action.", true); }
+}

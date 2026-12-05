@@ -7,6 +7,7 @@ import { createAppInstallRequests } from "./apps/installRequests";
 import { APP_INSTALL_SCHEME } from "@shared/apps/installLink";
 import { appsInstallRequestedChannel } from "@shared/apps/gateway";
 import { createDesktopRemoteAccess } from "./remote-access/desktop";
+import { createTurnAttachmentReader } from "./helpers/composerAttachments";
 import { registerRemoteAccessIpc } from "./ipc/registerRemoteAccessIpc";
 import { remoteAccessChangedChannel } from "@shared/remote-access/gateway";
 import { createDesktopLifecycle } from "./helpers/desktop-lifecycle/desktopLifecycle";
@@ -34,7 +35,8 @@ import type {
 } from "@shared/appTypes";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_APP_SETTINGS } from "@shared/appTypes";
-import { app, BrowserWindow, session, dialog, ipcMain, shell } from "electron";
+import { app, BrowserWindow, session, dialog, ipcMain, nativeTheme, shell } from "electron";
+import { createWindowGlassController, getInitialWindowGlassOptions } from "./helpers/windowGlass";
 import { openOutputFileWithSystem } from "@main/helpers/openOutputFileWithSystem";
 import { createWorkerWorkspaces } from "./helpers/workerWorkspaces";
 import { createNoraTerminalStore } from "./helpers/noraTerminalStore";
@@ -51,11 +53,23 @@ import { createSettingsUpdates } from "./helpers/settingsUpdates";
 import { SYNC_CHANNELS } from "@shared/settings-sync/contracts";
 import { createAppShutdown } from "./helpers/appShutdown";
 import { registerConversationIpc } from "./ipc/registerConversationIpc";
+import { registerSlashCommandsIpc } from "./ipc/registerSlashCommandsIpc";
 import { registerPersonalizationIpc } from "./ipc/registerPersonalizationIpc";
+import { registerBotHomeIpc } from "./ipc/registerBotHomeIpc";
 import { registerBotMemoryIpc } from "./ipc/registerBotMemoryIpc";
 import { registerBotRoutineIpc } from "./ipc/registerBotRoutineIpc";
 import { registerConnectorIpc } from "./ipc/registerConnectorIpc";
 import { registerConnectorAuthPromptIpc } from "./ipc/registerConnectorAuthPromptIpc";
+import { registerComputerUseIpc } from "./ipc/registerComputerUseIpc";
+import { createBrowserCdpService } from "./browser/browserCdpService";
+import {
+  computerUseBrowserActivityChannel,
+  computerUseBrowserPauseChangedChannel,
+  computerUseCloseBrowserTabChannel,
+  computerUseOpenBrowserTabChannel,
+  computerUsePromptsChangedChannel,
+  computerUseStatusChangedChannel
+} from "@shared/computer-use/contracts";
 import { registerAppsIpc } from "./ipc/registerAppsIpc";
 import { registerTaskImportIpc } from "./ipc/registerTaskImportIpc";
 import { createAppFileDialogs } from "./apps/appFileDialogs";
@@ -67,7 +81,9 @@ import { registerSecretIpc } from "./ipc/registerSecretIpc";
 import { secretPromptsChangedChannel, secretVaultChangedChannel } from "@shared/secrets/gateway";
 import { registerChatBranchIpc } from "./ipc/registerChatBranchIpc";
 import { registerDirectContextIpc } from "./ipc/registerDirectContextIpc";
+import { botHomeChangedChannel } from "@shared/bots/homeGateway";
 import { botRoutinesChangedChannel } from "@shared/bots/routines/gateway";
+import { effectiveBots } from "@shared/bots/catalog";
 import { startInboxRuntime } from "./inbox/runtime";
 import { registerInboxIpc } from "./ipc/registerInboxIpc";
 import type { InboxRuntime } from "./types/inbox/inboxRuntime.types";
@@ -154,6 +170,28 @@ let services: MainServices;
 let nativeRuntime: NativeRuntime;
 let loopRunner: LoopRunner;
 let remoteAccess: RemoteAccessService | null = null;
+const browserCdpService = createBrowserCdpService({
+  openVisibleTab: (request) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    mainWindow.webContents.send(computerUseOpenBrowserTabChannel, request);
+    return true;
+  },
+  closeVisibleTab: (request) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    mainWindow.webContents.send(computerUseCloseBrowserTabChannel, request);
+    return true;
+  },
+  onBrowserActivity: (event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(computerUseBrowserActivityChannel, event);
+    }
+  },
+  onBrowserPauseChanged: (prompts) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send(computerUseBrowserPauseChangedChannel, prompts);
+    }
+  }
+});
 let stopRendererWatcher: (() => void) | null = null;
 let isClosingMainWindow = false;
 const windowStartup = createWindowStartup({
@@ -209,6 +247,12 @@ const windowSettingsPort = createWindowSettingsPort({ send(request) {
   if (!mainWindow || mainWindow.isDestroyed()) throw new Error("Open Nora to change window preferences.");
   mainWindow.webContents.send(WINDOW_SETTINGS_CHANNELS.request, request);
 } });
+const windowGlass = createWindowGlassController({
+  platform: process.platform,
+  setThemeSource: (source) => { nativeTheme.themeSource = source; }
+});
+let lastWindowThemeMode: "system" | "light" | "dark" = "system";
+let lastWindowResolvedTheme: "light" | "dark" = "dark";
 const settingsUpdates = createSettingsUpdates({ read: () => appSettings,
   save: async (next) => {
     const previous = appSettings;
@@ -216,7 +260,17 @@ const settingsUpdates = createSettingsUpdates({ read: () => appSettings,
     void analytics?.settingsSaved(previous, appSettings).catch((error: unknown) => console.warn("[analytics] Settings change not recorded", error));
     return appSettings;
   },
-  onSaved: () => { settingsSync.localChanged(); desktopLifecycle.settingsChanged(); island?.settingsChanged(); }
+  onSaved: () => {
+    settingsSync.localChanged();
+    desktopLifecycle.settingsChanged();
+    island?.settingsChanged();
+    windowGlass.applyAppearance(mainWindow, {
+      glassIntensity: appSettings.glassIntensity,
+      themeMode: lastWindowThemeMode,
+      resolvedTheme: lastWindowResolvedTheme,
+      hardwareAccelerationEnabled: hardwareAccelerationEnabledAtStartup
+    });
+  }
 });
 const workspaceLoadingTimingByProject = new Map<string, { startedAt: number; lastStepAt: number }>();
 const SQUIRREL_WINDOW_LIFETIME_MS = APP_RUNTIME_SETTINGS.main.squirrelWindowLifetimeMs;
@@ -458,13 +512,18 @@ function getWindowState(): { isMaximized: boolean; platform: NodeJS.Platform } {
 
 function createWindow(): void {
   const startHidden = desktopLifecycle.takeStartHidden();
+  const initialGlassOptions = getInitialWindowGlassOptions({
+    glassIntensity: appSettings.glassIntensity,
+    hardwareAccelerationEnabled: hardwareAccelerationEnabledAtStartup,
+    platform: process.platform
+  });
   mainWindow = new BrowserWindow({
     show: !startHidden,
     width: 1480,
     height: 980,
     minWidth: 1180,
     minHeight: 760,
-    backgroundColor: "#0b0d12",
+    ...initialGlassOptions,
     title: APP_SHORT_NAME,
     icon: getAppIcon(),
     frame: false,
@@ -476,6 +535,10 @@ function createWindow(): void {
       webviewTag: true
     }
   });
+  windowGlass.registerWindow(
+    mainWindow,
+    Boolean(initialGlassOptions.vibrancy || initialGlassOptions.backgroundMaterial || initialGlassOptions.transparent)
+  );
 
   mainWindow.webContents.on("will-attach-webview", (event, webPreferences, params) => {
     if (!isAllowedBrowserGuestUrl(params.src)) {
@@ -588,12 +651,35 @@ function registerIpc(): void {
   registerWindowSettingsIpc({ ipc: ipcMain, port: windowSettingsPort, isAllowedSender });
   registerSettingsSyncIpc({ ipc: ipcMain, service: settingsSync, isAllowedSender });
   registerConversationIpc({ ipc: ipcMain, isAllowedSender, mcpAppFrames, openOutputFile: openOutputFileWithSystem, resolveHost: (environmentId) => environmentId === nativeRuntime.host.environmentId ? nativeRuntime.host : null });
+  registerSlashCommandsIpc({ ipc: ipcMain, isAllowedSender, list: (request) => nativeRuntime.listSlashCommands(request) });
+  registerBotHomeIpc({
+    ipc: ipcMain,
+    isAllowedSender,
+    botHome: nativeRuntime.botHome,
+    findBot: (workspaceId, botId) => {
+      const state = nativeRuntime.personalization.state();
+      const entry = effectiveBots(state.personalization.bots, workspaceId, state.sharedBots).find((candidate) => candidate.bot.id === botId);
+      if (!entry) return null;
+      const sharedWorkspacePath = entry.bot.scope.kind === "workspace" && entry.bot.scope.storage === "shared"
+        ? (() => {
+          const targetId = entry.bot.scope.workspaceId;
+          return state.workspaces.find((workspace) => workspace.id === targetId)?.workspace.path ?? null;
+        })()
+        : null;
+      return { bot: entry.bot, sharedWorkspacePath };
+    },
+    syncSoulToBot: async (bot, instructions) => {
+      await nativeRuntime.personalization.request({ kind: "save-bot", bot: { ...bot, instructions }, previousScope: bot.scope });
+    },
+    openFolder: async (selectedPath) => { const error = await shell.openPath(selectedPath); if (error) throw new Error(error); }
+  });
   registerBotMemoryIpc({ ipc: ipcMain, isAllowedSender, memory: nativeRuntime.memory, reviews: nativeRuntime.memoryReviewLog, now: () => new Date() });
   registerBotRoutineIpc({ ipc: ipcMain, isAllowedSender, routines: nativeRuntime.routines });
   if (inbox) registerInboxIpc({ ipc: ipcMain, isAllowedSender, inbox: inbox.service });
   if (island) registerIslandIpc({ ipc: ipcMain, runtime: island, isAllowedSender });
   registerConnectorIpc({ ipc: ipcMain, isAllowedSender, connectors: nativeRuntime.connectors });
   registerConnectorAuthPromptIpc({ ipc: ipcMain, isAllowedSender, prompts: nativeRuntime.connectorAuthPrompts, connectors: nativeRuntime.connectors });
+  registerComputerUseIpc({ ipc: ipcMain, isAllowedSender, service: nativeRuntime.computerUse, browser: browserCdpService });
   registerAppsIpc({ ipc: ipcMain, isAllowedSender, apps: nativeRuntime.apps, connectors: nativeRuntime.connectors, installRequests: appInstallRequests, files: createAppFileDialogs(() => mainWindow), now: () => new Date().toISOString() });
   registerTaskImportIpc({ ipc: ipcMain, isAllowedSender, service: nativeRuntime.taskImportSources });
   registerSecretIpc({ ipc: ipcMain, isAllowedSender, secrets: nativeRuntime.secrets });
@@ -695,7 +781,15 @@ function registerIpc(): void {
   });
   registerWindowIpc({
     getMainWindow: () => mainWindow,
-    getWindowState
+    getWindowState,
+    applyWindowAppearance: (payload) => {
+      lastWindowThemeMode = payload.themeMode;
+      lastWindowResolvedTheme = payload.resolvedTheme;
+      return windowGlass.applyAppearance(mainWindow, {
+        ...payload,
+        hardwareAccelerationEnabled: hardwareAccelerationEnabledAtStartup
+      });
+    }
   });
 }
 
@@ -780,7 +874,8 @@ async function bootstrap(): Promise<void> {
     terminalDataBatcher.push(sessionId, data);
   });
   const initialSnapshot = await orchestrator.initialize();
-  nativeRuntime = await openNativeRuntime({ stateDirectory: getStateDir(), personalDirectory: path.join(getNoraRoot(), "Personal"),
+  nativeRuntime = await openNativeRuntime({ noraRoot: getNoraRoot(), stateDirectory: getStateDir(), personalDirectory: path.join(getNoraRoot(), "Personal"),
+    attachments: createTurnAttachmentReader(app.getPath("userData")),
     readSettings: () => appSettings, updateSettings: settingsUpdates.update,
     windowSettings: windowSettingsPort, settingsSync,
     onSettingsChanged: (settings) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:settings-changed", settings); },
@@ -795,9 +890,13 @@ async function bootstrap(): Promise<void> {
     openFolder: async (selectedPath) => { const error = await shell.openPath(selectedPath); if (error) throw new Error(error); },
     onTasksChanged: notifyWorkspaceTasksChanged,
     onRoutinesChanged: (botId) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(botRoutinesChangedChannel, { botId }); },
+    onBotHomeChanged: (botId) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(botHomeChangedChannel, { botId }); },
     openExternal: (url) => shell.openExternal(url),
     onConnectorsChanged: (connectors) => { inbox?.service.refreshConnectors(); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(connectorsChangedChannel, connectors); },
     onConnectorAuthPromptsChanged: (prompts) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(connectorAuthPromptsChangedChannel, prompts); },
+    onComputerUsePromptsChanged: (prompts) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(computerUsePromptsChangedChannel, prompts); },
+    onComputerUseStatusChanged: (status) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(computerUseStatusChangedChannel, status); },
+    browser: browserCdpService,
     onSecretPromptsChanged: (prompts) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(secretPromptsChangedChannel, prompts); },
     onSecretVaultChanged: (secrets) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(secretVaultChangedChannel, secrets); },
     onAppsChanged: (apps) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(appsChangedChannel, apps); },
@@ -860,7 +959,7 @@ async function bootstrap(): Promise<void> {
         .catch((error: unknown) => console.error("The notch island could not open the terminal agent", error));
     },
     openNora: () => windowStartup.activate() });
-  remoteAccess = createDesktopRemoteAccess({ directory: getStateDir(), runtimeVersion: app.getVersion(), name: os.hostname(),
+  remoteAccess = createDesktopRemoteAccess({ directory: getStateDir(), attachmentDirectory: app.getPath("userData"), runtimeVersion: app.getVersion(), name: os.hostname(),
     management: nativeRuntime.personalization, account: accountRuntime, host: nativeRuntime.host, inbox: inbox.service, boot: () => nativeRuntime.personalization.state(),
     phonePushEnabled: () => appSettings.phonePushNotificationsEnabled,
     onChanged: (view) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(remoteAccessChangedChannel, view); }
@@ -893,7 +992,7 @@ if (!shouldExitForSquirrelLifecycle && hasSingleInstanceLock) {
     if (process.defaultApp && process.argv[1]) app.setAsDefaultProtocolClient(APP_INSTALL_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
     else app.setAsDefaultProtocolClient(APP_INSTALL_SCHEME);
   });
-  configureWebviewGuests();
+  configureWebviewGuests((contents) => { browserCdpService.registerWebview(contents); });
   void app.whenReady().then(bootstrap);
 }
 
@@ -901,7 +1000,12 @@ app.on("window-all-closed", () => {
   if (desktopLifecycle.shouldQuitWhenWindowsClosed()) app.quit();
 });
 
-app.on("before-quit", (event) => appShutdown.beforeQuit(event));
+app.on("before-quit", (event) => {
+  if (process.env.NORA_DEV_WATCH === "1") {
+    console.warn("[nora:before-quit] triggered", new Error("before-quit").stack);
+  }
+  appShutdown.beforeQuit(event);
+});
 
 app.on("activate", () => {
   if (!appShutdown.isQuitting()) windowStartup.activate();

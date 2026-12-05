@@ -9,6 +9,7 @@ import { WorkspaceWorkflowsTool } from "./WorkspaceWorkflowsTool";
 import { WorkspaceBrowserTool } from "./WorkspaceBrowserTool";
 import { WorkspaceSessionPanelProvider } from "@/components/app/context/workspaceSessionPanelContext";
 import { WorkspaceDocumentsTool } from "@/components/app/panels/workspace-tools/WorkspaceDocumentsTool";
+import { WorkspaceFilesTool } from "@/components/app/panels/workspace-tools/WorkspaceFilesTool";
 import { WorkspaceTasksTool } from "@/components/app/panels/workspace-tools/WorkspaceTasksTool";
 import { WorkspaceTerminalsTool } from "@/components/app/panels/workspace-tools/WorkspaceTerminalsTool";
 import { WorkspaceWorktreesTool } from "./WorkspaceWorktreesTool";
@@ -41,6 +42,7 @@ export function WorkspaceToolContent({ tool, workspace, active }: WorkspaceToolC
     case "merge-requests": content = <ForgeItemsTool workspace={workspace} kind="pull_request" />; break;
     case "issues": content = <ForgeItemsTool workspace={workspace} kind="issue" />; break;
     case "tasks": content = <WorkspaceTasksTool workspace={workspace} active={active} />; break;
+    case "files": content = <WorkspaceFilesTool workspace={workspace} active={active} />; break;
     case "documents": content = <WorkspaceDocumentsTool workspace={workspace} active={active} />; break;
     case "library": content = <LibraryTool projectId={projectId} active={active} />; break;
     case "terminals": content = <WorkspaceTerminalsTool workspace={workspace} />; break;

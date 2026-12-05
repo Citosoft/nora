@@ -48,7 +48,11 @@ export function normalizeBrowserUrl(value: string): string | null {
   }
 }
 
-export function createBrowserTab(projectId: string, url = "about:blank"): BrowserTabState {
+export function createBrowserTab(
+  projectId: string,
+  url = "about:blank",
+  options?: { agentControlled?: boolean; agentTabId?: string }
+): BrowserTabState {
   return {
     id: globalThis.crypto?.randomUUID?.() ?? `browser-tab-${Date.now()}`,
     projectId,
@@ -56,6 +60,8 @@ export function createBrowserTab(projectId: string, url = "about:blank"): Browse
     faviconUrl: null,
     history: [url],
     historyIndex: 0,
-    status: url === "about:blank" ? "running" : "starting"
+    status: url === "about:blank" ? "running" : "starting",
+    ...(options?.agentControlled ? { agentControlled: true } : {}),
+    ...(options?.agentTabId ? { agentTabId: options.agentTabId } : {})
   };
 }

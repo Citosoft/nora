@@ -3,6 +3,7 @@ import { ThreadAgePinSlot } from "./ThreadAgePinSlot";
 import { ChevronRight, GitPullRequest, ShieldQuestion } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { buildThreadRowPresentation } from "@/components/app/logic/thread-workspace/rowPresentation";
 import { ThreadStatusIcon } from "./ThreadStatusIcon";
 import { ThreadTitle } from "./ThreadTitle";
 import { ThreadRowIdentity } from "./ThreadRowIdentity";
@@ -11,11 +12,7 @@ import type { ThreadRowProps } from "@/components/app/types/thread-workspace/por
 export function ThreadRow({ row, leadingIcon, disclosure, workspace, request, onOpen, onTogglePin, onSetSettled, onRename, onDiscardDraft, now = Date.now() }: ThreadRowProps) {
   const pending = row.target.kind === "external" ? row.target.pending : null;
   const disabled = row.target.kind === "external" && row.target.disabled;
-  const linkedRequest = request?.pullRequestNumber ? request : null;
-  const requestLabel = linkedRequest ? `PR / MR #${linkedRequest.pullRequestNumber} · ${linkedRequest.label}` : null;
-  const timestamp = Date.parse(row.updatedAt);
-  const activityDate = Number.isFinite(timestamp) ? `Last activity ${new Date(timestamp).toLocaleString()}` : null;
-  const stateLabel = row.waitingOn ? `, ${row.waitingOn.name} is waiting for you` : row.attention || row.status === "Interrupted" ? `, ${row.status.toLocaleLowerCase()}` : "";
+  const { requestLabel, activityDate, ariaLabel } = buildThreadRowPresentation(row, workspace, request);
   const waitingOn = row.waitingOn;
   return <ThreadRowContextMenu row={row} onSetSettled={onSetSettled} onRename={onRename} onDiscardDraft={onDiscardDraft}><div className={`group flex items-center rounded-md ${row.selected ? "bg-secondary" : "hover:bg-muted"}`}>
     {disclosure && <Button type="button" variant="ghost" size="icon" className="ml-1 size-6 shrink-0 text-muted-foreground"
@@ -29,7 +26,7 @@ export function ThreadRow({ row, leadingIcon, disclosure, workspace, request, on
       {row.model && <span className="block">Model: {row.model}</span>}
       {activityDate && <span className="block">{activityDate}</span>}
     </>} triggerClassName="flex min-w-0 flex-1">
-      <button type="button" disabled={disabled} aria-label={`Open ${row.title}${workspace ? `, workspace ${workspace.name}` : ""}${stateLabel}${row.unread ? ", unread completion" : ""}${requestLabel ? `, ${requestLabel}` : ""}`} aria-current={row.selected ? "page" : undefined}
+      <button type="button" disabled={disabled} aria-label={ariaLabel} aria-current={row.selected ? "page" : undefined}
         onClick={() => onOpen(row)} className="thread-row-open flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
         {leadingIcon ?? <ThreadRowIdentity row={row} />}
         <ThreadTitle title={pending === "open" ? "Opening…" : pending === "pin" ? "Pinning…" : row.title} unread={row.unread} />

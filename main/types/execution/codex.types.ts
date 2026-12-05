@@ -4,6 +4,7 @@ import type { JsonValue } from "./rpc.types";
 import type { ApprovalRequest, ContextReading, ExecutionUsage, SubagentActivity, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { z } from "zod";
 import type { modelListSchema, rateLimitsEventSchema, usageEventSchema } from "@main/providers/codex/nativeSchemas";
+import type { TurnAttachmentReader } from "./turnInput.types";
 
 export type CodexRateLimits = z.infer<typeof rateLimitsEventSchema>["rateLimits"];
 export type CodexModelPage = z.infer<typeof modelListSchema>;
@@ -21,6 +22,8 @@ export interface CodexOptions {
   /** Nora's per-run additions: its tool server and run guidance such as a bot's notes. */
   runContext?: NoraRunContextResolver;
   compactToolOutput?: () => boolean;
+  /** Reads files attached to user messages; images go to Codex as `localImage` input. */
+  attachments: TurnAttachmentReader;
   instanceId: string;
   executable: string;
   arguments?: string[];
@@ -70,3 +73,7 @@ export interface CodexSubagentUpdate {
   /** True when the native item only describes agents and should not also appear as a tool. */
   replacesTool: boolean;
 }
+
+/** An app-server `localImage` user input item; Codex reads and uploads the file itself. */
+export type CodexLocalImageInput = { type: "localImage"; path: string };
+export type CodexUserInput = { type: "text"; text: string } | CodexLocalImageInput;

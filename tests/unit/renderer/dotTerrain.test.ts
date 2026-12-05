@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDotTerrainGrid, DOT_TERRAIN_GLOW_FADE_MS, dotTerrainAlphaBucket, dotTerrainCellAt, dotTerrainCellKey, dotTerrainCellOpacity, dotTerrainGlowLevel } from "@/components/app/logic/dotTerrain";
+import { buildDotTerrainGrid, DOT_TERRAIN_GLOW_FADE_MS, dotTerrainAlphaBucket, dotTerrainCellAt, dotTerrainCellKey, dotTerrainCellOpacity, dotTerrainGlowLevel, THREAD_BACKDROP_LOOK } from "@/components/app/logic/dotTerrain";
 
 test("the cursor maps to the cell it is over, counting a gap as the cell before it, and nothing outside the area", () => {
   assert.deepEqual(dotTerrainCellAt(0, 0, 200, 100), { column: 0, row: 0 });
@@ -23,10 +23,21 @@ test("a lit cell stays full while hovered, then eases out over the fade window",
 });
 
 test("the faint floor spans the full width, even at a thread's dimmed intensity, while ridges fade at the edges", () => {
-  const grid = buildDotTerrainGrid(600, 300, { intensity: 0.35, clearing: false });
+  const grid = buildDotTerrainGrid(600, 300, THREAD_BACKDROP_LOOK.conversation);
   for (let column = 0; column < grid.columns; column++) {
     assert.ok(dotTerrainAlphaBucket(dotTerrainCellOpacity(grid, column, 0, 0)) > 0, `column ${column} drops the floor`);
   }
   const middle = Math.floor(grid.columns / 2);
   assert.ok(dotTerrainCellOpacity(grid, 0, 0, 0.45) < dotTerrainCellOpacity(grid, middle, 0, 0.45));
+});
+
+test("thread backdrop presets stay softened for both new and active threads, with conversations dimmer than greetings", () => {
+  const { greeting, conversation } = THREAD_BACKDROP_LOOK;
+  assert.ok(greeting.intensity > 0 && greeting.intensity < 1);
+  assert.ok(conversation.intensity > 0 && conversation.intensity < greeting.intensity);
+  assert.ok(greeting.glowIntensity > 0 && greeting.glowIntensity < 1);
+  assert.ok(conversation.glowIntensity > 0 && conversation.glowIntensity < greeting.glowIntensity);
+  const greetingGrid = buildDotTerrainGrid(600, 300, greeting);
+  assert.equal(dotTerrainCellOpacity(greetingGrid, Math.floor(greetingGrid.columns / 2), Math.floor(greetingGrid.rows * 0.44), 0.45), 0);
+  assert.ok(dotTerrainAlphaBucket(dotTerrainCellOpacity(greetingGrid, Math.floor(greetingGrid.columns / 2), greetingGrid.rows - 1, 0.45)) > 0);
 });

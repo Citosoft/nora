@@ -1,9 +1,10 @@
-import { COMPOSER_ATTACHMENT_MAX_BYTES, COMPOSER_ATTACHMENT_MAX_COUNT } from "@shared/composerAttachments";
+import { COMPOSER_ATTACHMENT_MAX_COUNT, composerAttachmentSchema } from "@shared/composerAttachments";
 import { z } from "zod";
 import { createConversationCommandSchema, submitConversationCommandSchema, providerBindingSchema, conversationSourceSchema } from "@shared/conversations/contracts";
 import { roleSelectionSchema } from "@shared/personalization/contracts";
 import { botIdSchema, groupRequestSchema } from "@shared/bots/contracts";
 import { threadReferenceSchema, THREAD_REFERENCE_LIMIT } from "@shared/conversations/references";
+import { additionalDirectoriesSchema } from "@shared/conversations/additionalDirectories";
 
 const id = z.string().min(1).max(512);
 export const nativeDraftIntentSchema = z.object({ create: createConversationCommandSchema.nullable(), submit: submitConversationCommandSchema }).strict()
@@ -16,13 +17,14 @@ const threadDocumentObjectSchema = z.object({
   id, workspaceId: id, source: conversationSourceSchema.optional(), target: threadTargetSchema, role: roleSelectionSchema.nullable(),
   /** The workspace checkout (e.g. a worktree) a new thread runs in; absent means the workspace's primary checkout. */
   checkoutId: id.optional(),
+  /** Additional absolute directory roots attached to a draft before the thread is created. */
+  additionalDirectories: additionalDirectoriesSchema.optional(),
   /** The bot a new direct chat is with; a draft is either a direct chat, a group or a Nora thread. */
   direct: z.object({ botId: botIdSchema }).strict().optional(),
   /** Members of a new group chat. */
   group: groupRequestSchema.optional(),
   threadReferences: z.array(threadReferenceSchema).max(THREAD_REFERENCE_LIMIT).optional(),
-  attachments: z.array(z.object({ id, name: z.string().min(1).max(255), path: z.string().min(1).max(32768),
-    mimeType: z.string().max(255), size: z.number().int().min(0).max(COMPOSER_ATTACHMENT_MAX_BYTES) }).strict()).max(COMPOSER_ATTACHMENT_MAX_COUNT).optional(),
+  attachments: z.array(composerAttachmentSchema).max(COMPOSER_ATTACHMENT_MAX_COUNT).optional(),
   text: z.string().max(2_000_000), provider: providerBindingSchema.nullable(),
   pending: nativeDraftIntentSchema.nullable(), updatedAt: z.string().datetime()
 }).strict();

@@ -182,7 +182,12 @@ export class SessionMainService implements SessionService {
 
   restartAgent = (agentId: string): Promise<AppState> => this.d.sessionLifecycle.restartAgent(agentId);
 
-  restartTerminal = (sessionId: string): Promise<AppState> => this.d.sessionLifecycle.restartTerminal(sessionId);
+  restartTerminal = (
+    sessionId: string,
+    options?: import("@shared/appTypes").RestartTerminalOptions
+  ): Promise<AppState> => this.d.sessionLifecycle.restartTerminal(sessionId, options);
+
+  stopTerminal = (sessionId: string): Promise<AppState> => this.d.sessionLifecycle.stopTerminal(sessionId);
 
   restartLocalTerminal = (): Promise<LocalTerminalState> => this.d.localTerminal.restartLocalTerminal();
 

@@ -1,3 +1,4 @@
+import { CollapsedThreadList } from "./CollapsedThreadList";
 import { ThreadGroupHeader } from "./ThreadGroupHeader";
 import { ThreadGroupRows } from "./ThreadGroupRows";
 import { ExternalThreadControls } from "./ExternalThreadControls";
@@ -17,13 +18,15 @@ import { Button } from "@/components/ui/button";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
 import { applyWorkThreadVisibility, buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
 import { useWorkThreadVisibility } from "@/components/app/hooks/useWorkThreadVisibility";
+import { selectCollapsedThreads } from "@/components/app/logic/thread-workspace/collapsedSelection";
 import { buildThreadGroups, resolveThreadGrouping } from "@/components/app/logic/thread-workspace/groups";
 import type { WorkspaceAvatarIdentity } from "@/components/app/types/workspaceAvatar.types";
 import type { ThreadGrouping } from "@/components/app/types/thread-workspace/navigation.types";
 import type { ThreadNavigationFilter, ThreadNavigationProps } from "@/components/app/types/thread-workspace/ports.types";
 import type { ThreadRefreshControl } from "@/components/app/types/thread-workspace/toolbar.types";
 
-export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unified = false, onNavigate, grouping: savedGrouping, onGroupingChange, sourceFilter: savedSourceFilter, onSourceFilterChange, sort: savedSort, onSortChange }: ThreadNavigationProps = {}) {
+export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unified = false, collapsed = false, onExpandSidebar, onNavigate, grouping: savedGrouping, onGroupingChange, sourceFilter: savedSourceFilter, onSourceFilterChange, sort: savedSort, onSortChange }: ThreadNavigationProps = {}) {
+  const effectiveQuery = collapsed ? "" : query;
   const ports = useThreadNavigationPorts();
   const now = useThreadTime();
   const [localSort, setLocalSort] = useState<ThreadSort>("recent");
@@ -42,24 +45,25 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
   ])), [ports.state.boot.workspaces]);
   const { visibility: workThreads } = useWorkThreadVisibility();
   const listRows = useCallback((view: ThreadNavigationFilter) => {
-    const search = query.trim().toLocaleLowerCase();
+    const search = effectiveQuery.trim().toLocaleLowerCase();
     return applyWorkThreadVisibility(buildThreadNavigation(ports.state, workspaceId, view), workThreads).filter((row) =>
       `${row.title} ${showWorkspaces ? workspaces.get(row.workspaceId)?.name ?? "" : ""}`.toLocaleLowerCase().includes(search));
-  }, [ports.state, workspaceId, query, showWorkspaces, workspaces, workThreads]);
+  }, [ports.state, workspaceId, effectiveQuery, showWorkspaces, workspaces, workThreads]);
   const storedRows = useMemo(() => listRows(filter), [listRows, filter]);
   // The Settled filter already lists these, so the foot section only joins the other views.
   const settledRows = useMemo(() => filter === "settled" ? [] : mergeThreadRows(listRows("settled"), [], sourceFilter, sort), [listRows, filter, sourceFilter, sort]);
   const [settledOpened, setSettledOpened] = useState(false);
   // A search reaches settled threads too, so their matches show without opening the section by hand; collapsing it holds until the search changes.
   const [settledDismissedFor, setSettledDismissedFor] = useState<string | null>(null);
-  const searching = query.trim().length > 0;
-  const settledExpanded = settledOpened || (searching && settledRows.length > 0 && settledDismissedFor !== query);
-  const setSettledExpanded = (expanded: boolean) => { setSettledOpened(expanded); setSettledDismissedFor(expanded || !searching ? null : query); };
+  const searching = effectiveQuery.trim().length > 0;
+  const settledExpanded = settledOpened || (searching && settledRows.length > 0 && settledDismissedFor !== effectiveQuery);
+  const setSettledExpanded = (expanded: boolean) => { setSettledOpened(expanded); setSettledDismissedFor(expanded || !searching ? null : effectiveQuery); };
   const canDiscover = filter === "all" && sourceFilter !== "nora";
-  const resumable = useResumableThreads({ ports, workspaceId, query, sourceFilter, sort, enabled: canDiscover });
+  const resumable = useResumableThreads({ ports, workspaceId, query: effectiveQuery, sourceFilter, sort, enabled: canDiscover });
   const rows = useMemo(() => mergeThreadRows(storedRows, resumable.rows, sourceFilter, sort), [storedRows, resumable.rows, sourceFilter, sort]);
   const providerLabels = useMemo(() => new Map(ports.state.boot.providers.map((provider) => [provider.kind, provider.label])), [ports.state.boot.providers]);
   const groups = useMemo(() => buildThreadGroups(rows, grouping, workspaces, providerLabels), [rows, grouping, workspaces, providerLabels]);
+  const collapsedSelection = useMemo(() => (collapsed ? selectCollapsedThreads(rows) : null), [collapsed, rows]);
   // Keyed by scope and grouping too, so a choice for one group never carries to a same-id group in another view.
   const groupKey = (groupId: string) => `${workspaceId ?? "all"}:${grouping}:${groupId}`;
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(() => new Set());
@@ -72,18 +76,27 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
   const threadForge = useOptionalWorkspaceSidebarPorts()?.threadForge ?? null;
   const requestIds = useMemo(() => [...rows, ...(settledExpanded ? settledRows : [])].map((row) => row.id), [rows, settledRows, settledExpanded]);
   const requests = useThreadPullRequests(ports.state, requestIds, threadForge);
+  const openRow = (entry: ThreadListRow) => {
+    if (entry.target.kind === "external") void resumable.open(entry.target.entry).then((opened) => { if (opened) onNavigate?.(); });
+    else { onNavigate?.(); ports.openRow({ ...entry, target: entry.target }); }
+  };
+  const setSettled = (entry: ThreadListRow, settled: boolean) => { void resumable.setSettled(entry, settled); };
+  const renameRow = (entry: ThreadListRow, title: string) =>
+    entry.target.kind === "thread" ? ports.renameThread(entry.target.conversationId, title) : Promise.resolve();
+  const discardDraft = (entry: ThreadListRow) => { if (entry.target.kind === "draft") ports.discardDraft(entry.target.documentId); };
+  const togglePin = (entry: ThreadListRow) => {
+    if (entry.target.kind === "external") void resumable.pin(entry.target.entry);
+    else if (entry.target.kind === "thread") ports.togglePin(entry.target.conversationId);
+  };
+  if (collapsed && collapsedSelection) {
+    return <CollapsedThreadList selection={collapsedSelection} showWorkspaces={showWorkspaces} workspaces={workspaces} providerLabels={providerLabels}
+      requests={requests} loading={ports.state.loading || (canDiscover && resumable.controls.loading)}
+      onOpen={openRow} onSetSettled={setSettled} onRename={renameRow} onDiscardDraft={discardDraft} onExpandSidebar={onExpandSidebar} />;
+  }
   const renderRow = (row: ThreadListRow) => <ThreadRow key={row.id} row={row} now={now}
     workspace={showWorkspaces ? workspaces.get(row.workspaceId) ?? { id: row.workspaceId, name: "Unavailable workspace" } : null}
-    request={requests[row.id] ?? null} onOpen={(entry) => {
-      if (entry.target.kind === "external") void resumable.open(entry.target.entry).then((opened) => { if (opened) onNavigate?.(); });
-      else { onNavigate?.(); ports.openRow({ ...entry, target: entry.target }); }
-    }} onSetSettled={(entry, settled) => { void resumable.setSettled(entry, settled); }}
-    onRename={(entry, title) => entry.target.kind === "thread" ? ports.renameThread(entry.target.conversationId, title) : Promise.resolve()}
-    onDiscardDraft={(entry) => { if (entry.target.kind === "draft") ports.discardDraft(entry.target.documentId); }}
-    onTogglePin={(entry) => {
-      if (entry.target.kind === "external") void resumable.pin(entry.target.entry);
-      else if (entry.target.kind === "thread") ports.togglePin(entry.target.conversationId);
-    }} />;
+    request={requests[row.id] ?? null} onOpen={openRow} onSetSettled={setSettled}
+    onRename={renameRow} onDiscardDraft={discardDraft} onTogglePin={togglePin} />;
   const refreshControl: ThreadRefreshControl = {
     loading: ports.state.loading || resumable.controls.loading,
     disabled: ports.state.loading || resumable.controls.loading || resumable.controls.busy,

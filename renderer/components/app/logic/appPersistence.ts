@@ -16,9 +16,14 @@ import type {
   UiFontId
 } from "@/components/app/types";
 import { DEFAULT_UI_FONT_ID, isUiFontId } from "@/components/app/logic/appUiFonts";
+import {
+  clampFloatingTerminalWidth,
+  DEFAULT_FLOATING_TERMINAL_WIDTH
+} from "@/components/app/logic/localTerminalOverlay";
 import { clampRounded } from "@shared/math";
 import { DEFAULT_COLOR_THEME_ID, isColorThemeId } from "@shared/appearance/colorThemes";
 import { DEFAULT_ACCENT_COLOR, isAccentColor } from "@shared/appearance/accentColors";
+import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import type { ColorThemeId } from "@shared/types/appearance/colorTheme.types";
 import type { AppThemeSelection } from "@/components/app/types/appTheme.types";
 
@@ -47,6 +52,7 @@ const ONBOARDING_COMPLETED_STORAGE_KEY = "nora-onboarding-completed";
 const PERSONAL_WORKSPACE_INTRO_DISMISSED_STORAGE_KEY = "nora-personal-workspace-intro-dismissed";
 const FORCE_MAC_TITLE_BAR_PREVIEW_STORAGE_KEY = "nora-force-mac-title-bar-preview";
 const STARTUP_DEPENDENCIES_DISMISSED_STORAGE_KEY = "nora-startup-dependencies-dismissed";
+const GLASS_INTENSITY_STORAGE_KEY = "nora-glass-intensity";
 
 const DEFAULT_UI_LAYOUT: StoredUiLayout = {
   isWorkspaceSidebarCollapsed: false,
@@ -61,19 +67,19 @@ const DEFAULT_UI_LAYOUT: StoredUiLayout = {
   isSkillsSectionCollapsed: true,
   isSpecsSectionCollapsed: true,
   isLocalTerminalDockCollapsed: true,
-  localTerminalDockHeight: 280
+  localTerminalDockWidth: DEFAULT_FLOATING_TERMINAL_WIDTH
 };
 
 export function hasStoredUiLayout(): boolean {
   return window.localStorage.getItem(UI_LAYOUT_STORAGE_KEY) !== null;
 }
 
-function clampLocalTerminalDockHeight(value: unknown): number {
+function clampLocalTerminalDockWidth(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    return DEFAULT_UI_LAYOUT.localTerminalDockHeight;
+    return DEFAULT_FLOATING_TERMINAL_WIDTH;
   }
 
-  return clampRounded(value, 180, 520);
+  return clampFloatingTerminalWidth(value);
 }
 
 function clampWorkspaceSidebarWidth(value: unknown): number {
@@ -245,7 +251,7 @@ export function readStoredUiLayout(): StoredUiLayout {
       isSkillsSectionCollapsed: parsed.isSkillsSectionCollapsed === true,
       isSpecsSectionCollapsed: parsed.isSpecsSectionCollapsed === true,
       isLocalTerminalDockCollapsed: parsed.isLocalTerminalDockCollapsed !== false,
-      localTerminalDockHeight: clampLocalTerminalDockHeight(parsed.localTerminalDockHeight)
+      localTerminalDockWidth: clampLocalTerminalDockWidth(parsed.localTerminalDockWidth)
     };
   } catch {
     return DEFAULT_UI_LAYOUT;
@@ -622,4 +628,18 @@ export function writeStoredStartupDependenciesDismissed(dismissed: boolean): voi
   }
 
   window.localStorage.removeItem(STARTUP_DEPENDENCIES_DISMISSED_STORAGE_KEY);
+}
+
+export function readStoredGlassIntensity(): number {
+  const raw = window.localStorage.getItem(GLASS_INTENSITY_STORAGE_KEY);
+  return raw === null ? 0 : normalizeGlassIntensity(Number(raw));
+}
+
+export function writeStoredGlassIntensity(intensity: number): void {
+  const normalized = normalizeGlassIntensity(intensity);
+  if (normalized === 0) {
+    window.localStorage.removeItem(GLASS_INTENSITY_STORAGE_KEY);
+    return;
+  }
+  window.localStorage.setItem(GLASS_INTENSITY_STORAGE_KEY, String(normalized));
 }

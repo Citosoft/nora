@@ -7,7 +7,7 @@ import { useComposerVoiceInput } from "@/components/app/hooks/useComposerVoiceIn
 import { VoiceInputButton } from "@/components/app/panels/conversations/VoiceInputButton";
 
 /** A messaging-app composer: just the message, voice input, Send (or Stop) and, for a direct chat, where it works. */
-export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, stop, sendLabel, mentions, footer, onChange, onSubmit }: ChatComposerProps) {
+export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, stop, pending, sendLabel, mentions, footer, onChange, onSubmit }: ChatComposerProps) {
   const voice = useComposerVoiceInput({ value, disabled, inputRef, onChange });
   const send = (): void => {
     if (!canSend) return;
@@ -24,8 +24,9 @@ export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, 
       <VoiceInputButton voice={voice} />
       {stop && <Button type="button" size="icon" className="size-8 shrink-0 rounded-full" disabled={stop.disabled} aria-label={stop.label} onClick={stop.onStop}>
           <Square className="size-3 fill-current" aria-hidden="true" /></Button>}
-      {(!stop || canSend) && <Button type="submit" size="icon" className="size-8 shrink-0 rounded-full" disabled={!canSend} aria-label={sendLabel}>
-          <ArrowUp className="size-4" aria-hidden="true" /></Button>}
+      {pending && <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 rounded-full" disabled={pending.busy} aria-label="Discard saved message" onClick={pending.onDiscard}>Discard</Button>}
+      {(!stop || canSend) && <Button type="submit" size={pending ? "sm" : "icon"} className={pending ? "h-8 shrink-0 rounded-full" : "size-8 shrink-0 rounded-full"} disabled={!canSend} aria-label={sendLabel}>
+          {pending ? sendLabel : <ArrowUp className="size-4" aria-hidden="true" />}</Button>}
     </div>
     {voice.error && <p role="alert" className="mt-1 px-2 text-xs text-destructive">{voice.error}</p>}
     {footer && <div className="mt-1 flex min-w-0 items-center">{footer}</div>}

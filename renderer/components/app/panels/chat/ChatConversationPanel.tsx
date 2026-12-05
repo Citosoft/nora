@@ -30,6 +30,8 @@ import { ChatRequests } from "./ChatRequests";
 import { ChatComposer } from "./ChatComposer";
 import { canForceEndThread } from "@/components/app/logic/threadStopControl";
 import { ConnectorAuthPromptStack } from "@/components/app/panels/conversations/ConnectorAuthPromptStack";
+import { ComputerUseAuthPromptStack } from "@/components/app/panels/conversations/ComputerUseAuthPromptStack";
+import { BrowserPausePromptStack } from "@/components/app/panels/conversations/BrowserPausePromptStack";
 import { SecretPromptStack } from "@/components/app/panels/conversations/SecretPromptStack";
 import { ChatWorkspacePicker } from "./ChatWorkspacePicker";
 import { useDirectChatFollowsWorkspace } from "@/components/app/hooks/useDirectChatFollowsWorkspace";
@@ -115,7 +117,9 @@ export function ChatConversationPanel() {
   const footer = direct ? <ChatWorkspacePicker workspaces={chatWorkspaces} selectedId={workingWorkspaceId}
     fixed={!savedDirect || savedDirect.scope.kind === "workspace"} disabled={busy || settled}
     onSelect={(workspaceId) => { if (header) void execute({ kind: "set-direct-workspace", commandId: crypto.randomUUID(), conversationId: header.conversation.id, workspaceId }); }} /> : undefined;
-  const error = runtime.error ?? ports.storageError ?? (executionFailure ? executionFailureMessage(executionFailure) : pending && !busy ? "Delivery is unconfirmed. Retry sends the same saved message." : null);
+  const failureMessage = executionFailure ? executionFailureMessage(executionFailure) : null;
+  const deliveryMessage = runtime.error ?? ports.storageError ?? (pending && !busy
+    ? "Delivery of this message wasn't confirmed. Retry to send it, or discard it to unlock this chat." : null);
   if (!participants) return <section className="p-6 text-sm text-muted-foreground" role="status">This chat's bots are no longer available in this workspace.</section>;
   const name = participants.kind === "direct" ? participants.bot.name : "the group";
   const botOf = (botId: string | null) => participants.kind === "direct" ? participants.bot : participants.members.find((member) => member.botId === botId) ?? null;
@@ -142,7 +146,12 @@ export function ChatConversationPanel() {
         {conversationId && !view && !loadError && <p className="mt-4 text-muted-foreground">Loading chat…</p>}
         {!entries.length && !conversationId && <ChatGreeting participants={participants} />}
         <ChatTranscript entries={entries} workThreads={workThreads} onOpenThread={ports.openThread} onLinkClick={onLinkClick} mentions={transcriptMentions}
-          onBranch={conversationId ? branchFromMessage : undefined} />
+          onBranch={conversationId ? branchFromMessage : undefined}
+          onQuickReply={header && !active && !current && !settled && !busy && !pending && !header.pendingRequests.length && !header.queuedRuns.length
+            ? async (reply) => {
+              transcript.jumpToLatest();
+              await execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
+            } : undefined} />
         {header && <ChatRequests conversationId={header.conversation.id} />}
         {active && speaker && <ChatTyping botId={speaker.botId} name={speaker.name} avatar={speaker.avatar} workspaceName={current?.workspaceName ?? null} waiting={!!current?.waiting} />}
       </div>
@@ -152,9 +161,12 @@ export function ChatConversationPanel() {
       <ArrowDown className="size-3.5" aria-hidden="true" />Jump to latest</Button>}
     {/* Each tab has its own composer: here messages go to the chat, in a branch tab straight to that branch. */}
     <div className="mx-auto w-full max-w-[808px] space-y-2 px-4 pb-5 sm:px-6">
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {failureMessage && <p role="alert" className="text-sm text-destructive">{failureMessage}</p>}
+      {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
       {/* Bots answer a chat from their own threads, so their secret prompts surface here, where the user is. */}
       {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
+      {conversationId && <ComputerUseAuthPromptStack conversationId={conversationId} />}
+      {conversationId && <BrowserPausePromptStack conversationId={conversationId} />}
       {conversationId && <SecretPromptStack conversationId={conversationId} />}
       {endTurn && <div className="flex flex-wrap items-center gap-2">
         {active?.state === "recovering" && <Button type="button" size="sm" variant="outline" disabled={busy}
@@ -162,10 +174,13 @@ export function ChatConversationPanel() {
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={endTurn}
           aria-label={active?.state === "stopping" ? "End turn that is still stopping" : "End turn whose outcome is unconfirmed"}>End turn</Button>
       </div>}
-      {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute} />}
+      {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}
+        priorityRunId={header.conversation.priorityRunId ?? null}
+        canForceSteer={Boolean(active || header.conversation.queuePaused)} />}
       <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} footer={footer}
         placeholder={settled ? "Reopen this chat to continue" : `Message ${name}`}
         sendLabel={pending ? "Retry saved message" : active ? "Queue message" : "Send message"}
+        pending={pending ? { busy, onDiscard: ports.discardPending } : null}
         stop={stoppable && active ? { label: "Stop", disabled: busy,
           onStop: () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id }) } : null}
         onChange={setText} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void submit(); } }} />

@@ -1,4 +1,4 @@
-import { app, shell } from "electron";
+import { app, shell, type WebContents } from "electron";
 
 export function isAllowedBrowserGuestUrl(value: string): boolean {
   if (value === "about:blank") {
@@ -13,11 +13,13 @@ export function isAllowedBrowserGuestUrl(value: string): boolean {
   }
 }
 
-export function configureWebviewGuests(): void {
+export function configureWebviewGuests(onWebviewCreated?: (contents: WebContents) => void): void {
   app.on("web-contents-created", (_event, contents) => {
     if (contents.getType() !== "webview") {
       return;
     }
+
+    onWebviewCreated?.(contents);
 
     contents.setWindowOpenHandler(({ url }) => {
       if (isAllowedBrowserGuestUrl(url)) {

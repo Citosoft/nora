@@ -1,7 +1,7 @@
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ReactNode } from "react";
-import type { AppState } from "@shared/appTypes";
+import type { AppState, ForgeBranchPullRequestStatus } from "@shared/appTypes";
 import type { WorkspaceAvatarIdentity } from "@/components/app/types/workspaceAvatar.types";
 import type { ThreadListRow } from "./list.types";
 
@@ -36,3 +36,28 @@ export interface ThreadGroupShowMoreProps { hidden: number; expanded: boolean; l
 export interface ThreadGroupHeaderProps { group: ThreadNavigationGroup; collapsed: boolean; onToggle(): void; }
 /** Settled threads collapsed at the foot of the thread list, rendered with the list's own row renderer. */
 export interface SettledThreadsSectionProps { rows: readonly ThreadListRow[]; expanded: boolean; onExpandedChange(expanded: boolean): void; renderRow(row: ThreadListRow): ReactNode; }
+
+export type CollapsedThreadSectionId = "pinned" | "active" | "recent";
+export interface CollapsedThreadSection {
+  id: CollapsedThreadSectionId;
+  rows: ThreadListRow[];
+}
+export interface CollapsedThreadSelection {
+  sections: CollapsedThreadSection[];
+  visibleCount: number;
+  hiddenCount: number;
+}
+
+export interface CollapsedThreadListProps {
+  selection: CollapsedThreadSelection;
+  showWorkspaces: boolean;
+  workspaces: ReadonlyMap<string, WorkspaceAvatarIdentity>;
+  providerLabels: ReadonlyMap<string, string>;
+  requests: Readonly<Record<string, ForgeBranchPullRequestStatus | null>>;
+  loading: boolean;
+  onOpen(row: ThreadListRow): void;
+  onSetSettled(row: ThreadListRow, settled: boolean): void;
+  onRename(row: ThreadListRow, title: string): Promise<void>;
+  onDiscardDraft(row: ThreadListRow): void;
+  onExpandSidebar?(): void;
+}

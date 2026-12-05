@@ -121,6 +121,9 @@ export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusH
     if (toolId === "cursor") {
       return { title: "Cursor Usage", args: [] };
     }
+    if (toolId === "antigravity") {
+      return { title: "Antigravity Usage", args: [] };
+    }
     return null;
   }
 
@@ -223,6 +226,24 @@ export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusH
         source: "dashboard-usage"
       });
       return cursorUsage;
+    }
+
+    if (tool.id === "antigravity") {
+      const antigravityUsage = await deps.getAntigravityUsageStatus({
+        title: statusCommand.title,
+        executable: tool.detectedPath || tool.detectedCommand || "agy",
+        env: buildProcessEnv(process.env, deps.getToolEnv("antigravity")),
+        execFileAsync: deps.execFileAsync,
+        nowIso: deps.nowIso
+      });
+      console.log("[nora main] tool status probe success", {
+        toolId: tool.id,
+        title: statusCommand.title,
+        status: antigravityUsage.status,
+        windowCount: antigravityUsage.windows.length,
+        source: "cli-usage-json"
+      });
+      return antigravityUsage;
     }
 
     try {

@@ -1,4 +1,5 @@
 import type { WindowSettingsRequest, WindowSettingsReply } from "@shared/types/nora-tools/settings.types";
+import type { WindowAppearancePayload, WindowAppearanceResult } from "@shared/types/appearance/glassIntensity.types";
 import type { RendererAnalyticsEvent } from "@shared/types/analytics.types";
 import type {
   AgentCompletionNotificationPayload,
@@ -67,6 +68,7 @@ export interface SystemBridge {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<WindowState>;
   getWindowState: () => Promise<WindowState>;
+  setWindowAppearance: (payload: WindowAppearancePayload) => Promise<WindowAppearanceResult>;
   onWindowStateChanged: (listener: (state: WindowState) => void) => () => void;
   getDetectedUserIdentity: () => Promise<DetectedUserIdentity>;
   getAppSettings: () => Promise<AppSettings>;
@@ -91,6 +93,7 @@ export interface SystemBridge {
   downloadReleaseAsset: (payload: { downloadUrl: string; fileName: string }) => Promise<ReleaseAssetDownloadResult>;
   runReleaseInstallerInLocalTerminal: () => Promise<void>;
   revealFileInFolder: (filePath: string) => Promise<void>;
+  chooseDirectory: (options?: { title?: string; defaultPath?: string }) => Promise<string | null>;
   onReleaseAssetDownloadProgress: (listener: (payload: ReleaseAssetDownloadProgressPayload) => void) => () => void;
   onAutoUpdateStatus: (listener: (payload: AutoUpdateStatus) => void) => () => void;
   onForgeOAuthDevicePrompt: (listener: (payload: ForgeOAuthDevicePrompt) => void) => () => void;

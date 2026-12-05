@@ -49,6 +49,36 @@ test("background Claude agents ignore the placeholder result and finish from the
   assert.equal(failed.state, "failed"); assert.equal(failed.result, "Could not read files");
 });
 
+test("forwarded subagent text and thinking blocks populate transcript without leaking into main thread", () => {
+  const normalizer = new ClaudeStreamNormalizer();
+  normalizer.accept(agentCall);
+
+  const thinkingAndText = normalizer.accept(claudeAssistantMessage([
+    { type: "thinking", thinking: "Inspecting the auth middleware first.", signature: "sig" },
+    { type: "text", text: "Checking auth middleware for edge cases.", citations: null }
+  ], "agent"));
+
+  assert.ok(!thinkingAndText.some((frame) => frame.kind === "text" || frame.kind === "reasoning"), "subagent text/thinking must never leak as top-level messages");
+  const [afterFirst] = subagents(thinkingAndText);
+  assert.equal(afterFirst.progress, "Checking auth middleware for edge cases.");
+  assert.deepEqual(afterFirst.transcript, [
+    { kind: "thinking", text: "Inspecting the auth middleware first." },
+    { kind: "text", text: "Checking auth middleware for edge cases." }
+  ]);
+
+  const followUp = normalizer.accept(claudeAssistantMessage([
+    { type: "text", text: "Found a missing null check in token refresh.", citations: null }
+  ], "agent"));
+  assert.ok(!followUp.some((frame) => frame.kind === "text" || frame.kind === "reasoning"));
+  const [afterSecond] = subagents(followUp);
+  assert.equal(afterSecond.progress, "Found a missing null check in token refresh.");
+  assert.deepEqual(afterSecond.transcript, [
+    { kind: "thinking", text: "Inspecting the auth middleware first." },
+    { kind: "text", text: "Checking auth middleware for edge cases." },
+    { kind: "text", text: "Found a missing null check in token refresh." }
+  ]);
+});
+
 test("non-agent background tasks remain tool activity", () => {
   const normalizer = new ClaudeStreamNormalizer();
   const frames = normalizer.accept({ task_id: "shell", tool_use_id: "bash", session_id: "session", uuid: randomUUID(), type: "system", subtype: "task_started", description: "npm run watch", task_type: "local_bash" });

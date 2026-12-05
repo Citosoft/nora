@@ -17,10 +17,10 @@ import type { ProviderFactoryDependencies } from "@main/types/execution/provider
 import { DEFAULT_THREAD_PREFERENCES } from "@shared/personalization/threads";
 
 /** Builds the adapter for a discovered runtime; constructing one does not start its process. */
-export function createExecutionProvider(instance: NativeInstance, { now, preferences, toolOutputDirectory, runContext }: ProviderFactoryDependencies): ExecutionProvider {
+export function createExecutionProvider(instance: NativeInstance, { now, preferences, toolOutputDirectory, runContext, attachments }: ProviderFactoryDependencies): ExecutionProvider {
   const compactToolOutput = () => (preferences?.() ?? DEFAULT_THREAD_PREFERENCES).toolOutputBudget === "compact";
   switch (instance.kind) {
-    case "codex": return new CodexAdapter({ ...instance.options, now, compactToolOutput, runContext });
+    case "codex": return new CodexAdapter({ ...instance.options, now, compactToolOutput, runContext, attachments });
     case "claude": {
       const accountConnectors = createClaudeAccountConnectorDirectory(listClaudeMcpStatuses(instance.runtime));
       return new ClaudeAdapter({ instanceId: instance.instanceId, policies: instance.policies, accountConnectors,
@@ -28,8 +28,8 @@ export function createExecutionProvider(instance: NativeInstance, { now, prefere
       promptSuggestions: () => (preferences?.() ?? DEFAULT_THREAD_PREFERENCES).promptSuggestions,
       externalSessions: createClaudeExternalSessions(instance.instanceId), open: createClaudeOpener(instance.runtime, { directory: toolOutputDirectory, enabled: compactToolOutput }), discover: createClaudeDiscovery(instance.runtime), mcp: createClaudeMcp(instance.runtime, createClaudeMcpLoginRunner(instance.runtime), accountConnectors), readMcpAppResource: createClaudeMcpAppReader(instance.runtime), skills: createClaudeSkills(instance.runtime),
       account: createClaudeAccount(instance.runtime), readContext: createClaudeContextReader(createClaudeContextWindowReader(instance.runtime)),
-      now, nextId: randomUUID, runContext });
+      now, nextId: randomUUID, runContext, attachments });
     }
-    case "acp": return new AcpAdapter({ ...instance.options, now, runContext });
+    case "acp": return new AcpAdapter({ ...instance.options, now, runContext, attachments });
   }
 }

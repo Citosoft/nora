@@ -65,6 +65,10 @@ export async function applyBotRequest(request: BotRequest, settings: Personaliza
       }
       // Write the new location first so a failed move never loses the bot.
       if (previousScope && !sameBotScope(previousScope, bot.scope)) await removeAt(deps, settings, previousScope, bot.id);
+      if (deps.botHome) {
+        const sharedPath = workspace && bot.scope.kind === "workspace" && bot.scope.storage === "shared" ? workspace.workspace.path : null;
+        await deps.botHome.syncFromBotSave(bot, sharedPath, { seedBootstrap: !previousScope && !!request.seedBootstrap });
+      }
       break;
     }
     case "delete-bot": await removeAt(deps, settings, request.scope, request.botId); break;

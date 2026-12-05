@@ -26,6 +26,7 @@ import { TurnStatus } from "./TurnStatus";
 import { Composer } from "./Composer";
 import { PendingSendRow } from "./PendingSendRow";
 import { TimelineEntryView } from "./TimelineEntryView";
+import type { OutgoingMessage } from "@/types/composer.types";
 
 interface ChatViewProps {
   runtime: ConnectedRuntime;
@@ -33,7 +34,7 @@ interface ChatViewProps {
   conversation: ConversationHandle;
   view: ConversationView;
   runner: CommandRunner;
-  onSend: (text: string, providerChange?: SendMessageRequest["providerChange"]) => Promise<void>;
+  onSend: (message: OutgoingMessage, providerChange?: SendMessageRequest["providerChange"]) => Promise<void>;
   stop: ComposerStop | null;
 }
 
@@ -47,7 +48,7 @@ export function ChatView({ runtime, runtimeId, conversation, view, runner, onSen
   const conversationId = view.header.conversation.id;
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const sendGate = capabilityGate(info, "messages.send");
-  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "attachments.upload"));
+  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "messages.attachments"));
   const decideGate = capabilityGate(info, "actions.decide");
   const thread = view.header.conversation;
   const pickerEnabled = capabilityGate(info, "providers.configure").enabled && !thread.direct && !thread.group;
@@ -70,11 +71,11 @@ export function ChatView({ runtime, runtimeId, conversation, view, runner, onSen
     if (atBottom.current) list.current?.scrollToEnd({ animated: false });
   }, []);
 
-  const send = async (text: string): Promise<void> => {
+  const send = async (message: OutgoingMessage): Promise<void> => {
     atBottom.current = true;
     const next = picker.value;
     const providerChange = pickerEnabled && next && !sameProviderBinding(thread.provider, next) ? { expected: thread.provider, next } : undefined;
-    const pendingSend = onSend(text, providerChange);
+    const pendingSend = onSend(message, providerChange);
     // Show the user's own message (pending row or echoed item) even if content-size events were coalesced.
     setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
     await pendingSend;

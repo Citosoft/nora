@@ -38,6 +38,7 @@ export function getSidebarSearchConfig(
     case "inbox":
     case "apps":
     case "library":
+    case "files":
       return { visible: false, placeholder: "", ariaLabel: "" };
     case "bots":
       return { visible: true, placeholder: "Search bots…", ariaLabel: "Search bots" };

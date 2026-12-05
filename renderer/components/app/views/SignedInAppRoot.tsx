@@ -34,6 +34,7 @@ import { getWorkspaceSwitcherEntries } from "@/components/app/logic/appUtils";
 import type { SignedInAppRootProps } from "@/components/app/types/signedInAppRoot.types";
 import type { AppRootSignedInProviderSlicesWiringInput } from "@/components/app/types/appRootSignedInProviderSlicesWiring.types";
 import { AppRootOrchestratedTree } from "@/components/app/views/AppRootOrchestratedTree";
+import { AgentBrowserPeekCard } from "@/components/app/panels/conversations/AgentBrowserPeekCard";
 import { SignedInShellComposition } from "@/components/app/views/signedInShellComposition";
 import { useCallback, useMemo, useRef, type ReactElement } from "react";
 
@@ -105,8 +106,8 @@ function SignedInAppRootContent({
     setIsWorkspaceSidebarCollapsed,
     sidebarsSwapped,
     setSidebarsSwapped,
-    localTerminalDockHeight,
-    setLocalTerminalDockHeight,
+    localTerminalDockWidth,
+    setLocalTerminalDockWidth,
     workspaceSidebarWidth,
     startSidebarResize,
     isCreatingLocalTerminal,
@@ -455,8 +456,12 @@ function SignedInAppRootContent({
     appSettings: props.preferences.appSettings,
     updateFileEditorThemeId: props.preferences.updateFileEditorThemeId,
     updateUiFontSize: props.preferences.updateUiFontSize,
+    glassRestartRequired: props.preferences.glassRestartRequired,
+    previewGlassIntensity: props.preferences.previewGlassIntensity,
+    updateGlassIntensity: props.preferences.updateGlassIntensity,
     updateThreadBackdrop: props.preferences.updateThreadBackdrop,
     updateNotchIsland: props.preferences.updateNotchIsland,
+    updateComputerUse: props.preferences.updateComputerUse,
     updateHardwareAccelerationEnabled: props.preferences.updateHardwareAccelerationEnabled,
     updateWorkspaceStateStorageMode: props.preferences.updateWorkspaceStateStorageMode,
     updateDefaultAgentLaunchTarget: props.preferences.updateDefaultAgentLaunchTarget,
@@ -744,12 +749,12 @@ function SignedInAppRootContent({
         sidebarsSwapped,
         startSidebarResize,
         localTerminalState,
-        localTerminalDockHeight,
+        localTerminalDockWidth,
         isLocalTerminalDockCollapsed,
         isCreatingLocalTerminal,
         localTerminalDockFocusVersion,
         ensureLocalTerminalOpen,
-        setLocalTerminalDockHeight,
+        setLocalTerminalDockWidth,
         setIsLocalTerminalDockCollapsed,
         workspaceLoading: props.workspaceLoading.workspaceLoading,
         isAddingWorkspace,
@@ -840,12 +845,12 @@ function SignedInAppRootContent({
     sidebarsSwapped,
     startSidebarResize,
     localTerminalState,
-    localTerminalDockHeight,
+    localTerminalDockWidth,
     isLocalTerminalDockCollapsed,
     isCreatingLocalTerminal,
     localTerminalDockFocusVersion,
     ensureLocalTerminalOpen,
-    setLocalTerminalDockHeight,
+    setLocalTerminalDockWidth,
     setIsLocalTerminalDockCollapsed,
     props.workspaceLoading.workspaceLoading,
     isAddingWorkspace,
@@ -864,6 +869,13 @@ function SignedInAppRootContent({
       shellFrameValue={{ statusBar: props.shellFrame.statusBar, toasts: props.shellFrame.toasts, dismissToast: props.shellFrame.dismissToast }}
     >
       <AppRootOrchestratedTree />
+      <AgentBrowserPeekCard
+        onExpand={(projectId, url) => {
+          const targetProjectId = projectId ?? snapshot?.project?.id ?? snapshot?.workspaces[0]?.project.id ?? null;
+          if (!targetProjectId) return;
+          props.browserTabs.openWorkspaceBrowser(targetProjectId, url);
+        }}
+      />
     </SignedInShellComposition>
   );
 }

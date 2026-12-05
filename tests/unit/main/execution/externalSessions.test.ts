@@ -1,3 +1,4 @@
+import { noAttachments } from "../../helpers/attachments";
 import { createConversationClient } from "@/components/app/clients/createConversationClient";
 import { FixtureSubscriber, GatewayFixture } from "./gatewayFixture";
 import { execFile } from "node:child_process";
@@ -117,11 +118,11 @@ for (const kind of ["codex", "claude"] as const) for (const origin of ["cli", "d
   const log = join(root, "requests.jsonl"); const selected = { ...workspace, path: root };
   const binding = { ...provider, kind };
   const opens: ClaudeOpenInput[] = [];
-  const adapter = kind === "codex" ? new CodexAdapter({ instanceId: binding.instanceId, executable: process.execPath,
+  const adapter = kind === "codex" ? new CodexAdapter({ attachments: noAttachments, instanceId: binding.instanceId, executable: process.execPath,
     arguments: [join(process.cwd(), "tests/unit/main/execution/fixtures/externalServer.cjs")],
     environment: { NORA_EXTERNAL_WORKSPACE: root, NORA_EXTERNAL_REQUEST_LOG: log, NORA_EXTERNAL_SOURCE: origin === "desktop" ? "appServer" : "cli" }, now: () => session.updatedAt,
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } } })
-    : new ClaudeAdapter({ instanceId: binding.instanceId, policies: { "native-default": "default" },
+    : new ClaudeAdapter({ attachments: noAttachments, instanceId: binding.instanceId, policies: { "native-default": "default" },
       externalSessions: { async list() { return [{ ...session, origin, cwd: root }]; }, async read() { return normalizeClaudeHistory({ ...session, origin, cwd: root }, messages); } },
       discover: async () => ({ models: [], authentication: "present" }), now: () => session.updatedAt, nextId: randomUUID,
       open: singleTurnOpener((input) => { opens.push(input); return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator]() {
@@ -176,7 +177,7 @@ for (const kind of ["codex", "claude"] as const) for (const origin of ["cli", "d
 
 test("Codex refuses to adopt an active CLI turn", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "nora-cli-active-")); t.after(() => rm(root, { recursive: true, force: true }));
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath,
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath,
     arguments: [join(process.cwd(), "tests/unit/main/execution/fixtures/externalServer.cjs")], environment: { NORA_EXTERNAL_WORKSPACE: root, NORA_EXTERNAL_ACTIVE: "1" }, policies: {}, now: () => session.updatedAt });
   try { await assert.rejects(adapter.externalSessions.read({ ...workspace, path: root }, session.id), /Stop the active Codex turn/); }
   finally { await adapter.close(); }
@@ -215,7 +216,7 @@ test("the installed Claude SDK discovers and imports a real transcript from a wo
 test("supplied history becomes a read-only conversation that runs nothing and is created once", async (t) => {
   const f = fixture(t);
   const binding = { ...provider, kind: "claude" as const };
-  const adapter = new ClaudeAdapter({ instanceId: binding.instanceId, policies: { "native-default": "default" },
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: binding.instanceId, policies: { "native-default": "default" },
     discover: async () => ({ models: [], authentication: "present" }), now: () => session.updatedAt, nextId: randomUUID,
     open: singleTurnOpener(() => { throw new Error("supplied history must not open a native session"); }) });
   const registry = new ProviderRegistry(); registry.register(adapter);

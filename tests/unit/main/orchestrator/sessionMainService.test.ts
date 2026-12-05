@@ -113,6 +113,9 @@ function createDeps(args: {
       restartTerminal: async () => {
         throw new Error("not used");
       },
+      stopTerminal: async () => {
+        throw new Error("not used");
+      },
       destroyAgent: async () => {
         throw new Error("not used");
       },

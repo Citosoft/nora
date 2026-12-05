@@ -54,7 +54,7 @@ function open(cli: ReturnType<typeof fakeCli>, idleCloseMs = 20) {
   const followUps: { turn: ClaudeTurn; summary: string }[] = [];
   const backgroundUpdates: BackgroundTask[][] = [];
   const session = createClaudeLiveSession({ native: cli.native, input: cli.input, sessionId: "session", idleCloseMs,
-    opening: { nativeTurnId: randomUUID(), instruction: "Start the build", model: "model-a", permissionMode: "default" },
+    opening: { nativeTurnId: randomUUID(), instruction: "Start the build", images: [], model: "model-a", permissionMode: "default" },
     readTurn: (source) => readClaudeStream(source, 5), onFollowUp: (turn, summary) => followUps.push({ turn, summary }),
     onBackgroundTasksChanged: (tasks) => backgroundUpdates.push([...tasks]) });
   return { session, followUps, backgroundUpdates };
@@ -102,7 +102,7 @@ test("a message sent while Claude works waits for the turn to end, and switches 
   const { session } = open(cli);
   cli.emit(tasksChanged({ id: "task-1", description: "Dev server" }), reply("Running"), claudeResult());
   await frames(session.opening);
-  const turn = session.send({ nativeTurnId: randomUUID(), instruction: "Next step", model: "model-b", permissionMode: "acceptEdits" });
+  const turn = session.send({ nativeTurnId: randomUUID(), instruction: "Next step", images: [], model: "model-b", permissionMode: "acceptEdits" });
   await delay(5);
   assert.deepEqual(cli.calls.filter((call) => call.startsWith("model") || call.startsWith("mode")), ["model:model-b", "mode:acceptEdits"]);
   assert.equal(cli.sent.at(-1)?.message.content, "Next step");

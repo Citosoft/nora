@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { effectiveBots, findEffectiveBot, knownBotIds, newBotId } from "@shared/bots/catalog";
 import { putStoredBot, removeStoredBot, setBotHidden, storedBot } from "@shared/bots/settingsMutations";
-import { botAvatarSchema, botDefinitionSchema, botSettingsSchema } from "@shared/bots/contracts";
+import { BOT_INSTRUCTIONS_MAX, botAvatarSchema, botDefinitionSchema, botSettingsSchema } from "@shared/bots/contracts";
 import type { BotSettings } from "@shared/types/bots/bots.types";
 import { bot } from "./fixtures";
 
@@ -47,7 +47,7 @@ test("bot definitions reject unsafe ids and oversized fields", () => {
   assert.equal(botDefinitionSchema.safeParse(bot("../escape")).success, false);
   assert.equal(botDefinitionSchema.safeParse(bot("Upper")).success, false);
   assert.equal(botDefinitionSchema.safeParse(bot("ok", { kind: "global" }, { name: " " })).success, false);
-  assert.equal(botDefinitionSchema.safeParse(bot("ok", { kind: "global" }, { instructions: "a".repeat(8001) })).success, false);
+  assert.equal(botDefinitionSchema.safeParse(bot("ok", { kind: "global" }, { instructions: "a".repeat(BOT_INSTRUCTIONS_MAX + 1) })).success, false);
   assert.equal(botDefinitionSchema.safeParse({ ...bot("ok"), permissions: "all" }).success, false);
 });
 

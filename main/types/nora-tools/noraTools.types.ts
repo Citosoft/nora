@@ -7,13 +7,36 @@ import type { NoraToolAudience } from "@shared/types/nora-tools/noraTools.types"
 import type { AskBotWait } from "@shared/nora-tools/askBot";
 import type { LoopDefinition, LoopRun, LoopRoleOutcome } from "@shared/appTypes";
 import type { SecretScope, SecretSummary } from "@shared/types/secrets/secrets.types";
-import type { SecretPromptOutcome, SecretRunOutcome } from "@main/types/secrets/secrets.types";
+import type { SecretCommandResult, SecretJobWaitOutcome, SecretPromptOutcome, SecretRunOutcome, SecretRunProgress } from "@main/types/secrets/secrets.types";
 import type { BotMemoryEntry, BotAvatarEyes, BotAvatarPalette, BotAvatarShape, BotDefinition, EffectiveBot } from "@shared/types/bots/bots.types";
-import type { RoutineSchedule } from "@shared/types/bots/routines.types";
+import type { BotHomeFileName } from "@shared/types/bots/home.types";
+import type { BotHomeMemoryHit } from "@main/types/bots/home.types";
+import type { RoutineSchedule, RoutineTrigger } from "@shared/types/bots/routines.types";
+import type { BotGuardrails } from "@shared/types/bots/guardrails.types";
 import type { AppDefinition, AppRenderData, AppSpecInput } from "@shared/types/apps/apps.types";
 import type { TaskImportSource, TaskImportSyncResult } from "@shared/types/tasks/importSources.types";
 import type { JsonValue } from "@main/jsonValue";
 import type { TaskSource } from "@shared/types/tasks/taskSource.types";
+import type {
+  BrowserConsoleEntry,
+  BrowserOpenOptions,
+  BrowserPageInfo,
+  BrowserPauseRequestOptions,
+  BrowserPauseResult,
+  BrowserScreenshotResult,
+  BrowserSnapshotOptions,
+  BrowserSnapshotResult,
+  BrowserTargetInput
+} from "@main/types/browser/browserCdp.types";
+import type { DesktopWindowInfo } from "@shared/types/computer-use/computerUse.types";
+import type {
+  ComputerUseClickInput,
+  ComputerUseKeyInput,
+  ComputerUseScrollInput,
+  ComputerUseTypeInput,
+  ComputerUseWindowStateOptions,
+  ComputerUseWindowStateResult
+} from "@main/types/computer-use/driver.types";
 
 /** Where a runtime reaches Nora's own tools for one conversation; the token identifies that conversation. */
 export interface NoraToolEndpoint { url: string; token: string; }
@@ -37,7 +60,12 @@ export interface NoraRunContext {
   connectors: readonly RunMcpServer[];
   /** Names of the runtime account's own connectors this thread may use (a bot's choice); absent or empty means none. */
   accountConnectors?: readonly string[];
-  /** Session guidance; kept stable across a thread's turns so providers can cache the conversation behind it. */
+  /**
+   * How to use Nora's tools. Providers send it only when they mount the `nora` MCP server (see runSessionGuidance), so a
+   * runtime is never told to call tools it lacks. Stable across a thread's turns, like `guidance`.
+   */
+  toolGuidance: string | null;
+  /** Session context that does not depend on Nora's tools (bot home, saved notes); kept stable across a thread's turns so providers can cache the conversation behind it. */
   guidance: string | null;
   /** Context for this turn only (saved-note changes), sent in front of the user's instruction. */
   turnNotes: string | null;
@@ -62,8 +90,16 @@ export interface NoraRunContextSource {
 export interface NoraToolContext { conversation: Conversation; audience: Exclude<NoraToolAudience, "member">; chat?: Conversation; }
 
 export interface BotModelInput { provider?: string; model?: string; }
+/** A bot's optional extra model choices and run guardrails; on update `null` clears one and omitting it keeps it. */
+export interface BotRuntimeInput {
+  /** Used when the primary provider or model is unavailable. */
+  fallbackModel?: BotModelInput | null;
+  /** A lighter model for routines and heartbeats. */
+  routineModel?: BotModelInput | null;
+  guardrails?: BotGuardrails | null;
+}
 export interface BotAvatarInput { shape?: BotAvatarShape; colour?: BotAvatarPalette; eyes?: BotAvatarEyes; }
-export interface CreateBotToolInput extends BotModelInput, BotAvatarInput {
+export interface CreateBotToolInput extends BotModelInput, BotAvatarInput, BotRuntimeInput {
   name: string;
   role?: string;
   instructions?: string;
@@ -71,7 +107,7 @@ export interface CreateBotToolInput extends BotModelInput, BotAvatarInput {
   sharing?: "private" | "shared";
   connectorIds?: readonly string[];
 }
-export interface UpdateBotToolInput extends BotModelInput, BotAvatarInput {
+export interface UpdateBotToolInput extends BotModelInput, BotAvatarInput, BotRuntimeInput {
   id: string;
   name?: string;
   role?: string;
@@ -232,11 +268,31 @@ export type RememberInput = { kind: "add"; text: string; scope: "bot" | "workspa
 export interface NoraMemoryOperations {
   remember(input: RememberInput, context: NoraToolContext): { note: BotMemoryEntry; updated: boolean };
   recall(query: string, context: NoraToolContext): BotMemoryEntry[];
+  recallMarkdown?(query: string, context: NoraToolContext): Promise<BotHomeMemoryHit[]>;
   forget(memoryId: string, context: NoraToolContext): BotMemoryEntry;
 }
 
+export interface NoraBotHomeOperations {
+  readFile(target: BotHomeFileName | `memory/${string}`, context: NoraToolContext): Promise<string>;
+  writeFile(input: { file: BotHomeFileName; content?: string; delete?: boolean }, context: NoraToolContext): Promise<string>;
+  readSkill(skillId: string, context: NoraToolContext): Promise<string>;
+  readKnowledge(fileName: string, context: NoraToolContext): Promise<string>;
+  appendDailyLog(input: { entry: string; date?: string }, context: NoraToolContext): Promise<string>;
+}
+
 export interface RequestSecretToolInput { name: string; purpose: string; scope: SecretScope; multiline: boolean; }
-export interface RunWithSecretsToolInput { command: string; secrets: readonly string[]; timeoutSeconds: number; }
+export interface RunWithSecretsToolInput {
+  command: string;
+  secrets: readonly string[];
+  timeoutSeconds: number;
+  waitSeconds?: number;
+  onProgress?: (progress: SecretRunProgress) => void;
+}
+export interface WaitSecretCommandToolInput {
+  jobId: string;
+  waitSeconds: number;
+  onProgress?: (progress: SecretRunProgress) => void;
+}
 /** Secrets as a thread uses them: by name only. No operation returns a value. */
 export interface NoraSecretOperations {
   request(input: RequestSecretToolInput, context: NoraToolContext, signal: AbortSignal): Promise<Exclude<SecretPromptOutcome["kind"], "allowed">>;
@@ -244,6 +300,8 @@ export interface NoraSecretOperations {
   /** False when no such secret was saved. */
   remove(name: string, scope: SecretScope, context: NoraToolContext): boolean;
   run(input: RunWithSecretsToolInput, context: NoraToolContext, signal: AbortSignal): Promise<SecretRunOutcome>;
+  wait(input: WaitSecretCommandToolInput, context: NoraToolContext, signal: AbortSignal): Promise<SecretJobWaitOutcome>;
+  stop(jobId: string, context: NoraToolContext): Promise<SecretCommandResult>;
 }
 
 /** App operations the tools call; each acts as the user would in Nora, scoped to the calling thread. */
@@ -274,10 +332,14 @@ export interface NoraRoutineInfo {
   workspaceId: string;
   runIn: "chat" | "thread";
   missedPolicy: "skip" | "run-once";
+  quietWhenOk?: boolean;
+  useHeartbeatFile?: boolean;
+  /** Why guardrails paused the routine, when they did. */
+  autoPausedReason?: string;
   nextRunAt: string | null;
 }
 export interface CreateNoraRoutineInput {
-  botId: string;
+  botId?: string;
   name: string;
   instruction: string;
   schedule: RoutineSchedule;
@@ -286,10 +348,13 @@ export interface CreateNoraRoutineInput {
   workspaceId?: string;
   runIn?: "chat" | "thread";
   missedPolicy?: "skip" | "run-once";
+  quietWhenOk?: boolean;
+  useHeartbeatFile?: boolean;
+  trigger?: RoutineTrigger;
 }
 export interface UpdateNoraRoutineInput {
   id: string;
-  botId: string;
+  botId?: string;
   name?: string;
   instruction?: string;
   schedule?: RoutineSchedule;
@@ -298,6 +363,10 @@ export interface UpdateNoraRoutineInput {
   workspaceId?: string;
   runIn?: "chat" | "thread";
   missedPolicy?: "skip" | "run-once";
+  quietWhenOk?: boolean;
+  useHeartbeatFile?: boolean;
+  /** Replaces the trigger when passed; omitted keeps the current one. */
+  trigger?: RoutineTrigger;
 }
 export interface NoraRoutineOperations {
   list(botId: string | undefined, context: NoraToolContext): NoraRoutineInfo[];
@@ -306,13 +375,40 @@ export interface NoraRoutineOperations {
   remove(id: string, botId: string | undefined, context: NoraToolContext): NoraRoutineInfo;
 }
 
+export interface NoraBrowserOperations {
+  listPages(context: NoraToolContext): BrowserPageInfo[];
+  open(url: string, options: BrowserOpenOptions, context: NoraToolContext): Promise<BrowserPageInfo>;
+  navigate(pageId: string, url: string, context: NoraToolContext): Promise<BrowserPageInfo>;
+  snapshot(pageId: string, options: BrowserSnapshotOptions, context: NoraToolContext): Promise<BrowserSnapshotResult>;
+  click(pageId: string, target: BrowserTargetInput, context: NoraToolContext): Promise<{ page: BrowserPageInfo; describedTarget: string }>;
+  fill(pageId: string, target: Pick<BrowserTargetInput, "ref" | "selector">, value: string, submit: boolean, context: NoraToolContext): Promise<{ page: BrowserPageInfo; describedTarget: string }>;
+  press(pageId: string, key: string, modifiers: readonly string[] | undefined, context: NoraToolContext): Promise<{ page: BrowserPageInfo; key: string }>;
+  evaluate(pageId: string, expression: string, context: NoraToolContext): Promise<{ page: BrowserPageInfo; output: string }>;
+  screenshot(pageId: string, fullPage: boolean, context: NoraToolContext): Promise<BrowserScreenshotResult>;
+  consoleLogs(pageId: string, limit: number | undefined, context: NoraToolContext): BrowserConsoleEntry[];
+  pauseForUser(pageId: string, reason: string, options: BrowserPauseRequestOptions, context: NoraToolContext, signal: AbortSignal): Promise<BrowserPauseResult>;
+  close(pageId: string, context: NoraToolContext): Promise<boolean>;
+}
+
+export interface NoraComputerUseOperations {
+  listWindows(context: NoraToolContext): Promise<DesktopWindowInfo[]>;
+  getWindowState(windowId: string, options: ComputerUseWindowStateOptions, context: NoraToolContext, signal: AbortSignal): Promise<ComputerUseWindowStateResult>;
+  click(input: ComputerUseClickInput, context: NoraToolContext, signal: AbortSignal): Promise<string>;
+  typeText(input: ComputerUseTypeInput, context: NoraToolContext, signal: AbortSignal): Promise<string>;
+  pressKey(input: ComputerUseKeyInput, context: NoraToolContext, signal: AbortSignal): Promise<string>;
+  scroll(input: ComputerUseScrollInput, context: NoraToolContext, signal: AbortSignal): Promise<string>;
+}
+
 export interface NoraToolDeps {
   asks: NoraAskOperations;
   apps: NoraAppsOperations;
+  browser: NoraBrowserOperations;
+  computerUse: NoraComputerUseOperations;
   memory: NoraMemoryOperations;
   secrets: NoraSecretOperations;
   context(conversationId: string): NoraToolContext | null;
   bots: NoraBotOperations;
+  botHome: NoraBotHomeOperations;
   app: NoraAppOperations;
   settings: NoraSettingsOperations;
   threads: NoraThreadOperations;

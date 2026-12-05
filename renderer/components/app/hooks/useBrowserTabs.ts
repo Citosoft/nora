@@ -4,6 +4,7 @@ import {
   removeStoredBrowserAnnotationsForScope
 } from "@/components/app/logic/browserAnnotationPersistence";
 import { createBrowserTab } from "@/components/app/logic/browserTabs";
+import { nextWorkspaceToolRequest } from "@/components/app/logic/workspace-navigation/toolRequests";
 import type { UseBrowserTabsArgs, UseBrowserTabsResult } from "@/components/app/types/appHooks.types";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useCallback, useEffect, useRef } from "react";
@@ -39,9 +40,7 @@ export function useBrowserTabs({
         focusedBrowserTabId: nextTab.id
       };
     });
-    setUiState((current) => ({ ...current, workspaceToolRequest: {
-      projectId, tool: "browser", revision: (current.workspaceToolRequest?.revision ?? 0) + 1
-    } }));
+    setUiState((current) => ({ ...current, workspaceToolRequest: nextWorkspaceToolRequest(current.workspaceToolRequest, projectId, "browser") }));
     onShowBrowser();
   }, [onShowBrowser, setUiState]);
 

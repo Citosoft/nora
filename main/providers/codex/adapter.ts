@@ -1,7 +1,7 @@
 import { codexWithoutUserMcpServers } from "./userMcpServers";
 import { inheritsUserMcpConfig, isReadOnlyToolScope, threadToolScope } from "@main/execution/toolScope";
 import { codexMcpServersConfig } from "./runMcpServers";
-import { instructionWithTurnNotes, joinGuidance, optionalRunContext, runMcpServers, workflowReviewMcpServers } from "@main/nora-tools/endpoint";
+import { instructionWithTurnNotes, optionalRunContext, runMcpServers, runSessionGuidance, workflowReviewMcpServers } from "@main/nora-tools/endpoint";
 import { conversationGuidance } from "@shared/conversations/guidance";
 import { createCodexExternalSessions } from "./externalSessions";
 import { CodexMcpDiscovery } from "./mcp";
@@ -17,7 +17,7 @@ import { commandLaunch } from "@main/helpers/commandLaunch";
 import { APP_VERSION } from "@shared/appMeta";
 import { z } from "zod";
 import type { ExecutionProvider, EmitProviderUpdate, ProviderExecution } from "@main/types/execution/provider.types";
-import type { CodexActive, CodexRateLimits, CodexOptions, CodexPendingRequest } from "@main/types/execution/codex.types";
+import type { CodexActive, CodexRateLimits, CodexOptions, CodexPendingRequest, CodexUserInput } from "@main/types/execution/codex.types";
 import type { JsonValue } from "@main/types/execution/rpc.types";
 import type { ContextReading, Conversation, ExecutionFailure, RequestResponse, RuntimeRequest, SubagentActivity, TimelineItem, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
@@ -38,6 +38,9 @@ import { CODEX_ALLOW_AND_AUTO_REVIEW, codexAutoReviewPolicy, codexPermissionPoli
 import { codexUsageReset } from "./usageReset";
 import { codexContextReading } from "./contextUsage";
 import { readRolloutContext, readRolloutTotalUsage } from "./rolloutContext";
+import { codexLocalImage } from "./userInput";
+import { buildProviderTurnInput } from "@main/execution/turnInput";
+import type { MessageAttachments, UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 import { codexTotalUsage, updateCodexTurnUsage, EMPTY_CODEX_USAGE } from "./tokenUsage";
 import { accountSchema, rateLimitsEventSchema, deltaSchema, itemEventSchema, questionSchema, readThreadSchema, reasoningEffortSchema, routingSchema, turnEventSchema, usageEventSchema } from "./nativeSchemas";
 
@@ -146,7 +149,13 @@ export class CodexAdapter implements ExecutionProvider {
     active.emit({ ...update, eventId: "connection-lost", conversationId: active.snapshot.conversation.id, runId: active.run.id, attemptId: active.run.attemptId });
   }
 
-  async steer(execution: ProviderExecution, instruction: string): Promise<SteeringResult> {
+  /** Codex input items for a user message: its text, then each attached image as a local file Codex reads itself. */
+  private async userInput(text: string, message: MessageAttachments): Promise<CodexUserInput[]> {
+    const input = await buildProviderTurnInput(text, message, this.options.attachments, codexLocalImage);
+    return [...(input.text ? [{ type: "text" as const, text: input.text }] : []), ...input.images];
+  }
+
+  async steer(execution: ProviderExecution, message: UserMessageInput): Promise<SteeringResult> {
     const active = this.byAttempt.get(execution.run.attemptId);
     const threadId = execution.snapshot.conversation.nativeConversationId;
     const turnId = execution.run.nativeTurnId;
@@ -155,7 +164,7 @@ export class CodexAdapter implements ExecutionProvider {
     }
     try {
       const rpc = await this.connect();
-      const result = await rpc.request("turn/steer", { threadId, expectedTurnId: turnId, input: [{ type: "text", text: instruction }] }, steerResultSchema);
+      const result = await rpc.request("turn/steer", { threadId, expectedTurnId: turnId, input: await this.userInput(message.instruction, message) }, steerResultSchema);
       return result.turnId === turnId ? { status: "accepted" } : { status: "unconfirmed", message: "The runtime returned a different turn ID; steering delivery is unconfirmed." };
     } catch (error) {
       return error instanceof CodexRpcError && [-32600, -32601, -32602].includes(error.code)
@@ -232,11 +241,12 @@ export class CodexAdapter implements ExecutionProvider {
     // The reviewer is always sent for a full thread so switching back from auto-review reaches a resumed thread.
     const scopedPolicy = isReadOnlyToolScope(toolScope) ? { sandbox: "read-only", approvalPolicy: "never" } : toolScope === "apps" ? { sandbox: "read-only", approvalPolicy: "untrusted" }
       : { ...policy, approvalsReviewer: policy.approvalsReviewer ?? "user" };
+    const mcpServers = isReadOnlyToolScope(toolScope)
+      ? snapshot.conversation.source?.kind === "workflow" ? workflowReviewMcpServers(runContext) : []
+      : runMcpServers(runContext);
     const params = { model: snapshot.conversation.provider.model, cwd: snapshot.conversation.workspace.path, ...scopedPolicy,
-      config: { "features.default_mode_request_user_input": true, ...outputConfig, ...scopedConfig, ...codexMcpServersConfig(isReadOnlyToolScope(toolScope)
-        ? snapshot.conversation.source?.kind === "workflow" ? workflowReviewMcpServers(runContext) : []
-        : runMcpServers(runContext)) },
-      developerInstructions: questionGuidance("request_user_input", joinGuidance(conversationGuidance(snapshot.conversation), runContext.guidance)) };
+      config: { "features.default_mode_request_user_input": true, ...outputConfig, ...scopedConfig, ...codexMcpServersConfig(mcpServers) },
+      developerInstructions: questionGuidance("request_user_input", runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers)) };
     const binding = snapshot.conversation.nativeConversationId
       ? await rpc.request("thread/resume", { threadId: snapshot.conversation.nativeConversationId, excludeTurns: true, ...params }, threadSchema)
       : await rpc.request("thread/start", params, threadSchema);
@@ -259,7 +269,7 @@ export class CodexAdapter implements ExecutionProvider {
       return;
     }
     const turn = await rpc.request("turn/start", { threadId: binding.thread.id,
-      input: [{ type: "text", text: instructionWithTurnNotes(run.instruction, runContext) }],
+      input: await this.userInput(instructionWithTurnNotes(run.instruction, runContext), run),
       ...(effort.data ? { effort: effort.data } : {}) }, turnSchema);
     active.nativeTurnId = turn.turn.id;
     active.resolveReady(turn.turn.id);

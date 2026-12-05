@@ -28,7 +28,7 @@ export function MobileRemotePage() {
     if (!chosen) return;
     setTouring(false); setScene(chosen.id);
   };
-  return <section aria-labelledby="mobile-remote-title" className="mobile-remote-page h-full overflow-y-auto bg-background">
+  return <section aria-labelledby="mobile-remote-title" className="mobile-remote-page workspace-sidebar-panel workspace-shell-control-border h-full overflow-y-auto border-border/70 bg-background">
     <Tabs value={scene} onValueChange={pick} orientation="vertical" className="mobile-remote-layout mx-auto min-h-full max-w-5xl px-8 py-6">
       <div className="mobile-remote-in max-w-md space-y-4">
         <div className="space-y-2">

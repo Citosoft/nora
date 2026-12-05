@@ -54,8 +54,12 @@ export type BuildSettingsRuntimeValueDeps = {
   appSettings: AppSettings;
   updateFileEditorThemeId: (themeId: AppSettings["fileEditorThemeId"]) => Promise<void>;
   updateUiFontSize: (size: number) => Promise<void>;
+  glassRestartRequired: boolean;
+  previewGlassIntensity: (intensity: number) => void;
+  updateGlassIntensity: (intensity: number) => Promise<void>;
   updateThreadBackdrop: (patch: Partial<AppSettings["threadBackdrop"]>) => Promise<void>;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => Promise<void>;
+  updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => Promise<void>;
   updateHardwareAccelerationEnabled: (enabled: boolean) => Promise<void>;
   updateWorkspaceStateStorageMode: (mode: AppSettings["workspaceStateStorageMode"]) => Promise<void>;
   updateDefaultAgentLaunchTarget: (defaultAgentLaunchTarget: AppSettings["defaultAgentLaunchTarget"]) => Promise<void>;

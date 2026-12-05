@@ -8,6 +8,7 @@ import { selectSpeakers } from "./selection";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { GroupCoordinatorOptions } from "@main/types/bots/groups.types";
+import { describeMessage, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const REPLY_TIMEOUT_MS = 15 * 60_000;
 
@@ -37,7 +38,7 @@ export class GroupCoordinator implements ExecutionProvider {
     const controller = new AbortController();
     this.active.set(execution.run.id, controller);
     try {
-      const { speakers: queue, notice } = await selectSpeakers({ message: execution.run.instruction, group, route: this.options.route, signal: controller.signal });
+      const { speakers: queue, notice } = await selectSpeakers({ message: describeMessage(execution.run.instruction, execution.run), group, route: this.options.route, signal: controller.signal });
       if (notice) { chat.milestone(notice); chat.finish("completed"); return; }
       const deps = { host: this.options.host, nextId: this.options.nextId };
       // Members the user's message reached show it in their threads; ones another member @mentioned were asked by that member, not the user.
@@ -52,7 +53,8 @@ export class GroupCoordinator implements ExecutionProvider {
         const page = this.options.host.conversationHistory({ conversationId: conversation.id, scope: "timeline", limit: 200 });
         const reply = await askBotThread(deps, { conversationId: threadId, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
           instruction: groupPrompt(conversation, group.members, member, page.scope === "timeline" ? page.items : []),
-          ...(addressed.delete(member.botId) ? { chatText: execution.run.instruction } : {}),
+          // Only members the user addressed get the user's files; mentioned members are asked by another bot.
+          ...(addressed.delete(member.botId) ? { ...(execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run) } : {}),
           onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });
         if (reply.text) {
           chat.reply(authorOf(bot), reply.text, threadId);

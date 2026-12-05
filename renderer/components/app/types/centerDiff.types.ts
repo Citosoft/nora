@@ -1,6 +1,6 @@
 import type { ChangeEntry } from "@shared/appTypes";
-import type { ResolvedTheme } from "@/components/app/types";
-import type { ChangesPanelSectionBuildDeps } from "./changesPanelSectionBuild.types";
+import type { ResolvedTheme, TaskEditorState } from "@/components/app/types";
+import type { Dispatch, SetStateAction } from "react";
 
 /** A thread checkout's branch, compared from its merge base with the default branch. */
 export interface ThreadBranchDiffTarget {
@@ -24,12 +24,24 @@ export interface CenterDiffPorts {
   /** Opens the workspace diff scrolled to one file, for previews too large to show inline. */
   openWorkspaceFileDiff(path: string): void;
   openBranchDiff(target: ThreadBranchDiffTarget): void;
+  /** Shows the selected change's single-file diff after the changes list selects it. */
+  openChangeDiff(): void;
 }
 
-export type CenterFullDiffOpenDeps = Pick<ChangesPanelSectionBuildDeps,
-  "setTaskEditorState" | "setIsTaskBoardOpen" | "setIsCenterFullDiffExpanded" | "setIsCenterDiffExpanded" | "setActiveWorkspaceContentTab">;
+export interface CenterDiffStateSetters {
+  setTaskEditorState: Dispatch<SetStateAction<TaskEditorState | null>>;
+  setIsTaskBoardOpen: Dispatch<SetStateAction<boolean>>;
+  setIsCenterFullDiffExpanded: Dispatch<SetStateAction<boolean>>;
+  setIsCenterDiffExpanded: Dispatch<SetStateAction<boolean>>;
+  setActiveWorkspaceContentTab: Dispatch<SetStateAction<"file" | "diff" | null>>;
+}
 
-export interface CenterDiffControllerInput extends CenterFullDiffOpenDeps {
+export interface CenterDiffOpenDeps extends CenterDiffStateSetters {
+  /** Switches the workspace to Files mode, where diffs are shown. */
+  revealFiles(): void;
+}
+
+export interface CenterDiffControllerInput extends CenterDiffStateSetters {
   /** Closing the viewer returns it to the workspace source, so later opens from shortcuts show workspace changes. */
   fullDiffOpen: boolean;
 }

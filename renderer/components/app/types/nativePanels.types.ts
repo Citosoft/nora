@@ -23,12 +23,20 @@ import type { MessagePinControls } from "./messagePins.types";
 import type { ProviderSetupPorts } from "./providerSetup.types";
 
 export type NativeMessageItem = Extract<TimelineItem, { kind: "message" }>;
+export interface MessageForkControls {
+  pending: boolean;
+  fork(itemId: string): void;
+}
 export interface NativeMessageProps {
   mentions?: readonly ComposerSuggestionOption[];
   item: NativeMessageItem;
   onLinkClick?: MarkdownRendererLinkClickHandler;
   /** Absent where messages cannot be pinned, such as before a thread exists. */
   pins?: MessagePinControls;
+  /** Absent where native session forking is unavailable for this thread. */
+  fork?: MessageForkControls;
+  /** Sends a one-click confirmation reply; supplied only on the latest idle assistant message. */
+  onQuickReply?: (reply: string) => Promise<void>;
   /** Where the hover toolbar sits; `overlay` takes no layout space, for messages continued by another. */
   actions?: NativeMessageActionsPlacement;
 }
@@ -36,6 +44,7 @@ export type NativeMessageActionsPlacement = "inline" | "overlay";
 export interface NativeMessageActionsProps {
   item: NativeMessageItem;
   pin?: { pinned: boolean; onToggle(): void };
+  fork?: { pending: boolean; onFork(): void };
   placement: NativeMessageActionsPlacement;
 }
 export interface NativeTimelineProps {
@@ -55,12 +64,19 @@ export interface NativeTimelineProps {
   /** Opens an output file in the file viewer, or with the operating system when the viewer can't show it. */
   onOpenOutput?: (target: ThreadOutputTarget) => Promise<void>;
   pins?: MessagePinControls;
+  /** Forks the thread from a specific message into a new conversation; absent when unsupported. */
+  fork?: MessageForkControls;
   /** Offers undo on reviewed turns; absent where the thread cannot send commands. */
   turnUndo?: TurnUndoControls;
+  /** Sends a one-click confirmation reply for the trailing assistant message when the thread is idle. */
+  onQuickReply?: (reply: string) => Promise<void>;
 }
 export interface NativeReviewProps {
   item: Extract<TimelineItem, { kind: "review" }>;
   undo?: TurnUndoControls;
+}
+export interface NativePlanProps {
+  item: Extract<TimelineItem, { kind: "plan" }>;
 }
 export interface NativeRequestProps {
   request: RuntimeRequest;
@@ -85,6 +101,8 @@ export interface NativeConversationPorts {
   /** All work owned by a direct chat's bot, including its other chats and workspaces. */
   botWorkThreads: readonly ChatWorkThread[];
   openThread(conversationId: string): void;
+  /** Forks a thread from a specific message into a new conversation and opens it. */
+  forkThread(sourceConversationId: string, itemId: string): Promise<void>;
   /** Settles another thread, such as one of a chat's branches. */
   settleThread(conversationId: string): Promise<void>;
   /** Retires this direct chat and opens a fresh one with its bot; rejects with a user-meaningful message. */
@@ -104,12 +122,16 @@ export interface NativeConversationPorts {
   setText(text: string): void;
   setBinding(binding: ProviderBinding | null, origin: BindingOrigin): void;
   submit(): Promise<void>;
+  /** Clears an unconfirmed saved instruction without sending it, unlocking the composer and settlement. */
+  discardPending(): void;
   execute(command: ConversationCommand): Promise<void>;
   compact(): Promise<void>;
   selectWorkspace(workspaceId: string): void;
   /** The workspace as registered, listing every checkout; `workspace` is the checkout this thread runs in. */
   baseWorkspace: NativeWorkspace;
   selectCheckout(checkoutId: string | null): void;
+  /** Updates the additional directory roots attached to a draft before creation. */
+  setAdditionalDirectories(directories: readonly string[]): void;
   /** Creates a worktree and runs this draft in it; null where the workspace isn't an open Git project. */
   createWorktree: ((branch: string) => Promise<void>) | null;
   /** Null where the view is hosted outside the session center, such as the app builder drawer. */
@@ -140,9 +162,13 @@ export interface NativeQueueProps {
   paused: boolean;
   busy: boolean;
   steerTarget?: string | null;
+  /** True when an active turn can be interrupted to run a queued item immediately. */
+  canForceSteer?: boolean;
+  /** The queued run promoted to start next once the current turn finishes stopping. */
+  priorityRunId?: string | null;
   execute(command: ConversationCommand): Promise<void>;
 }
-export interface QueuedInstructionRowProps extends Pick<NativeQueueProps, "conversationId" | "busy" | "execute" | "steerTarget"> {
+export interface QueuedInstructionRowProps extends Pick<NativeQueueProps, "conversationId" | "busy" | "execute" | "steerTarget" | "canForceSteer" | "priorityRunId"> {
   run: ConversationRun;
   position: number;
 }

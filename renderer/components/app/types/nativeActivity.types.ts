@@ -48,6 +48,7 @@ export interface NativeTimelineRow {
 export interface NativeApprovalProps {
   request: ApprovalRequest;
   disabled: boolean;
+  presentation?: "panel" | "dialog";
   onRespond(response: RequestResponse): Promise<void>;
 }
 export interface ApprovalAction {

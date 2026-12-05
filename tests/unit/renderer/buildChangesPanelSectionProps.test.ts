@@ -54,15 +54,11 @@ function createBuildDeps(
     safely: async () => ({}) as AppState,
     selectedChange: null,
     setActiveChangesPanelTab: () => "git",
-    setActiveWorkspaceContentTab: () => "diff",
     setForgeWorkItemDetail: () => null,
     setForgeWorkItemDetailErrorMessage: () => null,
-    setIsCenterDiffExpanded: () => true,
-    setIsCenterFullDiffExpanded: () => false,
     openWorkspaceFullDiff: () => {},
+    openChangeDiff: () => {},
     setIsCreatePullRequestDialogOpen: () => true,
-    setIsTaskBoardOpen: () => true,
-    setTaskEditorState: () => null,
     suggestedVercelProject: null,
     unlinkCurrentWorkspaceFromVercelProject: () => {},
     vercelAccountLabel: null,
@@ -77,7 +73,7 @@ function createBuildDeps(
   };
 }
 
-test("buildChangesPanelSectionProps opens the selected change in the center diff", async () => {
+test("buildChangesPanelSectionProps opens the selected change's diff after selecting it", async () => {
   const calls: string[] = [];
   const props = buildChangesPanelSectionProps(
     createBuildDeps({
@@ -85,25 +81,8 @@ test("buildChangesPanelSectionProps opens the selected change in the center diff
         calls.push("select");
         return {} as AppState;
       },
-      setTaskEditorState: () => {
-        calls.push("clear-task-editor");
-        return null;
-      },
-      setIsTaskBoardOpen: () => {
-        calls.push("close-task-board");
-        return false;
-      },
-      setIsCenterDiffExpanded: () => {
-        calls.push("expand-diff");
-        return true;
-      },
-      setIsCenterFullDiffExpanded: () => {
-        calls.push("collapse-full-diff");
-        return false;
-      },
-      setActiveWorkspaceContentTab: () => {
-        calls.push("activate-diff-tab");
-        return "diff";
+      openChangeDiff: () => {
+        calls.push("open-change-diff");
       }
     }),
     { project: null, changesRoot: null, changes: [] } as unknown as AppState
@@ -111,14 +90,7 @@ test("buildChangesPanelSectionProps opens the selected change in the center diff
 
   await props.chrome.onSelectChange("src/app.ts");
 
-  assert.deepEqual(calls, [
-    "select",
-    "clear-task-editor",
-    "close-task-board",
-    "collapse-full-diff",
-    "expand-diff",
-    "activate-diff-tab"
-  ]);
+  assert.deepEqual(calls, ["select", "open-change-diff"]);
 });
 
 test("buildChangesPanelSectionProps leaves the center surface unchanged when selecting a change fails", async () => {
@@ -126,25 +98,8 @@ test("buildChangesPanelSectionProps leaves the center surface unchanged when sel
   const props = buildChangesPanelSectionProps(
     createBuildDeps({
       safely: async () => null,
-      setTaskEditorState: () => {
-        calls.push("clear-task-editor");
-        return null;
-      },
-      setIsTaskBoardOpen: () => {
-        calls.push("close-task-board");
-        return false;
-      },
-      setIsCenterDiffExpanded: () => {
-        calls.push("expand-diff");
-        return true;
-      },
-      setIsCenterFullDiffExpanded: () => {
-        calls.push("collapse-full-diff");
-        return false;
-      },
-      setActiveWorkspaceContentTab: () => {
-        calls.push("activate-diff-tab");
-        return "diff";
+      openChangeDiff: () => {
+        calls.push("open-change-diff");
       }
     }),
     { project: null, changesRoot: null, changes: [] } as unknown as AppState

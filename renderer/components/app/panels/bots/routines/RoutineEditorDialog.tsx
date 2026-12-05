@@ -6,28 +6,29 @@ import { applyRoutineTemplate, newRoutineDraft, routineDraft, routineInputFromDr
 import { routineEditorSteps, routineStepReachable } from "@/components/app/logic/routineEditorSteps";
 import { RoutineDeliveryFields } from "./RoutineDeliveryFields";
 import { RoutineEditorStepRail } from "./RoutineEditorStepRail";
-import { RoutineScheduleFields } from "./RoutineScheduleFields";
 import { RoutineTaskFields } from "./RoutineTaskFields";
 import { RoutineTemplatePicker } from "./RoutineTemplatePicker";
+import { RoutineTriggerFields } from "./RoutineTriggerFields";
 import type { RoutineDraft, RoutineEditorDialogProps, RoutineEditorStep } from "@/components/app/types/botRoutines.types";
 
 const STEP_HEADINGS: Record<RoutineEditorStep, string> = {
   template: "Start from a template or a blank routine",
   task: "What should the routine do?",
-  schedule: "When should it run?",
+  schedule: "What starts a run?",
   delivery: "Where does it work, and where do runs appear?"
 };
 
 /**
- * Creates or edits one routine in short steps: a template (new routines only), the task, the schedule and delivery. The dialog is
+ * Creates or edits one routine in short steps: a template (new routines only), the task, what starts a run and delivery. The dialog is
  * wide rather than tall, with the steps and what each holds down the side so the whole routine stays visible.
  */
-export function RoutineEditorDialog({ bot, routine, workspaces, defaultWorkspaceId, busy, error, onSave, onClose }: RoutineEditorDialogProps) {
+export function RoutineEditorDialog({ bot, routine, workspaces, defaultWorkspaceId, routines, busy, error, onSave, onClose }: RoutineEditorDialogProps) {
   const isNew = !routine;
   const [draft, setDraft] = useState<RoutineDraft>(() => routine ? routineDraft(routine, new Date()) : newRoutineDraft(defaultWorkspaceId, new Date()));
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [step, setStep] = useState<RoutineEditorStep>(isNew ? "template" : "task");
-  const steps = useMemo(() => routineEditorSteps(isNew, draft, templateId, workspaces), [isNew, draft, templateId, workspaces]);
+  const steps = useMemo(() => routineEditorSteps(isNew, draft, templateId, workspaces, (id) => routines.find((entry) => entry.id === id)?.name ?? null),
+    [isNew, draft, templateId, workspaces, routines]);
   const index = steps.findIndex((entry) => entry.id === step);
   const last = index === steps.length - 1;
   const current = steps[index];
@@ -61,7 +62,7 @@ export function RoutineEditorDialog({ bot, routine, workspaces, defaultWorkspace
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
             {step === "template" && <RoutineTemplatePicker selectedId={templateId} disabled={busy} onPick={pickTemplate} />}
             {step === "task" && <RoutineTaskFields {...fields} botName={bot.name} />}
-            {step === "schedule" && <RoutineScheduleFields {...fields} />}
+            {step === "schedule" && <RoutineTriggerFields {...fields} bot={bot} routineId={routine?.id ?? null} routines={routines} />}
             {step === "delivery" && <RoutineDeliveryFields {...fields} workspaces={workspaces} />}
           </div>
           <div className="flex items-center gap-2 border-t bg-muted/45 px-6 py-3">

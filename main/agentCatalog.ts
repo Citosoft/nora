@@ -231,6 +231,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     launchCommand: "agy",
     installTemplate: ANTIGRAVITY_INSTALL_TEMPLATE,
     description: "Antigravity CLI coding agent",
+    supportsUsageStatus: true,
     usageNotes: [
       "Runs Antigravity in the selected worktree.",
       "Install Antigravity separately and make sure the `agy` command is on PATH."

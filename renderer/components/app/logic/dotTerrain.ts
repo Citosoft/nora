@@ -1,4 +1,4 @@
-import type { DotTerrainCell, DotTerrainFrame, DotTerrainGlows, DotTerrainGrid, DotTerrainLook } from "@/components/app/types/dotTerrain.types";
+import type { DotTerrainCell, DotTerrainFrame, DotTerrainGlows, DotTerrainGrid, DotTerrainLook, ThreadBackdropLook, ThreadBackdropVariant } from "@/components/app/types/dotTerrain.types";
 
 // Kept in step with the withnora.run hero so the app and the website share one pixel language.
 const CELL = 7;
@@ -51,11 +51,19 @@ export function dotTerrainCellOpacity(grid: DotTerrainGrid, column: number, row:
   return Math.max(ridge * grid.edges[column], FLOOR_ALPHA) * grid.visibility[column * grid.rows + row];
 }
 
-/** Visibility in [0, 1] outside a central oval: hidden inside 45% of its radius, fading in towards the rim. */
+/** Softened terrain presets for thread views so the backdrop blends behind greetings, messages and the composer. */
+export const THREAD_BACKDROP_LOOK: Record<ThreadBackdropVariant, ThreadBackdropLook> = {
+  greeting: { intensity: 0.68, glowIntensity: 0.6, clearing: true },
+  conversation: { intensity: 0.24, glowIntensity: 0.35, clearing: false }
+};
+
+const smoothstep = (t: number): number => t * t * (3 - 2 * t);
+
+/** Visibility in [0, 1] outside a central oval: hidden inside 45% of its radius, fading in smoothly towards the rim. */
 function clearingVisibility(x: number, y: number, width: number, height: number): number {
   const dx = (x - width * 0.5) / (width * 0.48);
   const dy = (y - height * 0.44) / (height * 0.42);
-  return Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.45) / 0.55));
+  return smoothstep(Math.min(1, Math.max(0, (Math.hypot(dx, dy) - 0.45) / 0.55)));
 }
 
 export function buildDotTerrainGrid(width: number, height: number, { intensity, clearing }: DotTerrainLook): DotTerrainGrid {
@@ -66,7 +74,7 @@ export function buildDotTerrainGrid(width: number, height: number, { intensity, 
   const edges = new Float32Array(columns);
   for (let column = 0; column < columns; column++) {
     const x = column * PITCH;
-    edges[column] = Math.min(1, Math.max(0, Math.min(x, width - x)) / (width * 0.18));
+    edges[column] = smoothstep(Math.min(1, Math.max(0, Math.min(x, width - x)) / (width * 0.22)));
     for (let row = 0; row < rows; row++) {
       const index = column * rows + row;
       thresholds[index] = hash(column, row);
@@ -77,7 +85,7 @@ export function buildDotTerrainGrid(width: number, height: number, { intensity, 
   return { width, height, columns, rows, thresholds, visibility, edges };
 }
 
-const ALPHA_STEPS = 48;
+const ALPHA_STEPS = 100;
 const ALPHA_BUCKETS = Math.ceil(RIDGE_PEAK_ALPHA * ALPHA_STEPS) + 1;
 
 /** The shared fill an opacity is drawn with; 0 means the cell is not drawn. */
@@ -128,14 +136,14 @@ export function dotTerrainGlowLevel(now: number, litAt: number): number {
 }
 
 /** Draws the cursor's lit cells over a terrain frame and drops cells that have fully faded. */
-export function drawDotTerrainGlows(context: CanvasRenderingContext2D, glows: DotTerrainGlows, now: number, color: string): void {
+export function drawDotTerrainGlows(context: CanvasRenderingContext2D, glows: DotTerrainGlows, now: number, color: string, intensity = 1): void {
   context.fillStyle = color;
   for (const [key, litAt] of glows) {
     const level = dotTerrainGlowLevel(now, litAt);
     if (level <= 0) { glows.delete(key); continue; }
     const column = key % KEY_STRIDE;
     const row = Math.floor(key / KEY_STRIDE);
-    context.globalAlpha = level * GLOW_PEAK_ALPHA;
+    context.globalAlpha = level * GLOW_PEAK_ALPHA * intensity;
     context.beginPath();
     context.roundRect(column * PITCH, row * PITCH, CELL, CELL, 1.5);
     context.fill();

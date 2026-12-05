@@ -3,6 +3,7 @@ import type { BotSnapshot, DirectDescriptor, GroupDescriptor } from "@shared/typ
 import type { ExecutionEffect } from "@main/types/execution/store.types";
 import type { EventPayload, RuntimeRequest, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ConversationState, StoreReader } from "./store.types";
+import type { PreparedFork } from "./fork.types";
 import type { PreparedProviderTransition } from "./providerTransition.types";
 
 export interface UndoTarget {
@@ -25,6 +26,8 @@ export interface DecisionContext {
   group?: GroupDescriptor;
   /** Host-resolved bot for a create command that starts a direct chat. */
   direct?: DirectDescriptor;
+  /** Host-prepared conversation and copied history for a fork command. */
+  fork?: PreparedFork;
   providerTransition?: PreparedProviderTransition;
   steerFollowUp?: boolean;
   now: string;

@@ -6,10 +6,12 @@ import {
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
+import { matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
 import type { ForgeItemsToolProps } from "@/components/app/types/forge-items/list.types";
 import { Button } from "@/components/ui/button";
 import { ForgeDetailPanel } from "@/components/app/panels/ForgePanel";
 import { ForgeOverviewError } from "@/components/app/panels/ForgeOverviewError";
+import { WorkflowRunPanel } from "@/components/app/panels/workflow-run/WorkflowRunPanel";
 import { ForgeItemsHub } from "./ForgeItemsHub";
 
 export function ForgeItemsTool({ workspace, kind }: ForgeItemsToolProps) {
@@ -27,10 +29,26 @@ export function ForgeItemsTool({ workspace, kind }: ForgeItemsToolProps) {
   const Icon = issues ? CircleDot : GitPullRequest;
   const error = overview?.errorMessage;
 
-  const activeTab = sessionData.forgeViewerTab?.projectId === workspace.project.id && sessionData.forgeViewerTab.kind === kind
+  const activeTab = sessionData.forgeViewerTab?.projectId === workspace.project.id
+    && matchesForgeItemModeKind(sessionData.forgeViewerTab.kind, kind)
     ? sessionData.forgeViewerTab : null;
 
   if (activeTab) {
+    if (activeTab.kind === "workflow_run") {
+      return (
+        <div className="flex h-full min-h-0 min-w-0 flex-col">
+          <WorkflowRunPanel
+            key={`${activeTab.projectId}:${activeTab.number}`}
+            projectId={activeTab.projectId}
+            runId={activeTab.number}
+            repoFullName={overview?.repo?.fullName ?? null}
+            provider={overview?.repo?.provider ?? "github"}
+            onBack={forgeItems.showList}
+            onOpenUrl={sessionActions.onOpenForgeUrl}
+          />
+        </div>
+      );
+    }
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-col">
         <ForgeDetailPanel
@@ -111,7 +129,7 @@ export function ForgeItemsTool({ workspace, kind }: ForgeItemsToolProps) {
   }
 
   const openTabs = sessionData.forgeViewerTabs.filter(
-    (tab) => tab.projectId === workspace.project.id && tab.kind === kind
+    (tab) => tab.projectId === workspace.project.id && matchesForgeItemModeKind(tab.kind, kind)
   );
 
   return (
@@ -127,11 +145,7 @@ export function ForgeItemsTool({ workspace, kind }: ForgeItemsToolProps) {
       onOpenRelatedItem={(targetKind, item) => forgeItems.open(workspace.project.id, targetKind, item)}
       onFocusTab={sessionActions.onFocusForgeViewerTab}
       onOpenUrl={sessionActions.onOpenForgeUrl}
-      onOpenRun={(run) => {
-        // Run viewer tabs render in the session centre, so leave the tool to reveal the opened run.
-        sessionActions.onOpenForgeWorkflowRun(run);
-        closeTool();
-      }}
+      onOpenRun={sessionActions.onOpenForgeWorkflowRun}
       onCreatePullRequest={forgeItems.openCreatePullRequest}
       onCreateIssue={forgeItems.openCreateIssue}
     />

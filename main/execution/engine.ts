@@ -58,7 +58,7 @@ export class ConversationEngine {
   /** `prepared` carries host-resolved inputs that are not part of the command's durable identity. */
   execute(input: ConversationCommand, prepared: PreparedCommand = {}): CommandReceipt {
     this.deps.assertOwnership();
-    const { workspace: preparedWorkspace, role: preparedRole, bot, group, direct, importedHistory, steerFollowUp = false, providerTransition, providerConnection } = prepared;
+    const { workspace: preparedWorkspace, role: preparedRole, bot, group, direct, importedHistory, fork, steerFollowUp = false, providerTransition, providerConnection } = prepared;
     const command = conversationCommandSchema.parse(input);
     const decisionCommand = command.kind === "create"
       ? { ...command, ...(preparedWorkspace ? { workspace: workspaceRefSchema.parse(preparedWorkspace) } : {}),
@@ -90,7 +90,7 @@ export class ConversationEngine {
         if (!providerTransition || state?.cursor !== providerTransition.cursor) throw new ExecutionCommandError("conflict", "The chat changed while preparing the handoff. Retry the saved instruction.");
       }
       const decision = decideCommand(decisionCommand, { now, environmentId: this.deps.store.environmentId, state,
-        steerFollowUp, providerTransition, providerConnection, bot, group, direct,
+        steerFollowUp, providerTransition, providerConnection, bot, group, direct, fork,
         pinTarget: decisionCommand.kind === "set-message-pin" && decisionCommand.pinned ? transaction.item(decisionCommand.conversationId, decisionCommand.itemId) : undefined,
         undoTarget: decisionCommand.kind === "undo-turn" ? resolveUndoTarget(transaction, decisionCommand.conversationId, decisionCommand.runId) : undefined,
         admission: transaction });
@@ -216,6 +216,7 @@ export class ConversationEngine {
       return saved;
     });
     this.publish();
+    if (recorded && phase === "final") this.deps.onEffectsUnblocked?.();
     return recorded;
   }
 

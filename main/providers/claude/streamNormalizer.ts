@@ -14,7 +14,9 @@ export class ClaudeStreamNormalizer {
   private readonly messageIds = new Map<string, string>();
   private readonly blocks = new Map<string, Map<number, { kind: "text" | "reasoning"; text: string }>>();
   private readonly indices = new Map<string, number>();
+  private readonly messageUuids = new Map<string, string>();
   private lastMessageId: string | null = null;
+  private lastAssistantUuid: string | null = null;
   private failure: "authentication" | "usage-limit" | "provider" = "provider";
   private resetsAt: string | undefined;
   private readonly agents = new ClaudeSubagentActivity();
@@ -61,9 +63,13 @@ export class ClaudeStreamNormalizer {
       if (!id || message.parent_tool_use_id) return [];
       if (event.type === "message_stop") {
         // Reasoning settles even without visible text, so a hidden-thinking row stops reading as in progress.
+        const nativeMessageId = this.messageUuids.get(id);
         return (["text", "reasoning"] as const).flatMap((kind): ClaudeFrame[] => {
           const text = this.text(id, kind);
-          return text || (kind === "reasoning" && this.has(id, kind)) ? [{ kind, nativeId: id, eventId: `${message.uuid}:${kind}`, text, complete: true }] : [];
+          if (kind === "text") {
+            return text ? [{ kind, nativeId: id, ...(nativeMessageId ? { nativeMessageId } : {}), eventId: `${message.uuid}:${kind}`, text, complete: true }] : [];
+          }
+          return text || this.has(id, kind) ? [{ kind, nativeId: id, eventId: `${message.uuid}:${kind}`, text, complete: true }] : [];
         });
       }
       if (event.type === "content_block_start") {
@@ -90,6 +96,7 @@ export class ClaudeStreamNormalizer {
       if (message.error === "authentication_failed" || message.error === "cloud_credential_error") this.failure = "authentication";
       else if (message.error === "rate_limit" || message.error === "billing_error") this.failure = "usage-limit";
       const id = message.message.id;
+      this.messageUuids.set(id, message.uuid);
       this.lastRequest = { usage: message.message.usage, model: message.message.model };
       const frames: ClaudeFrame[] = [];
       for (const [blockIndex, block] of message.message.content.entries()) {
@@ -98,9 +105,15 @@ export class ClaudeStreamNormalizer {
           const blocks = this.blocks.get(id) ?? new Map();
           const index = message.message.content.length > 1 ? blockIndex : this.indices.get(id) ?? blocks.size;
           blocks.set(index, { kind, text: block.type === "text" ? block.text : block.type === "thinking" ? block.thinking : "" }); this.blocks.set(id, blocks);
-          if (kind === "text") this.lastMessageId = id;
-          frames.push({ kind, nativeId: id, eventId: `${message.uuid}:${kind}:${index}`, text: this.text(id, kind),
-            complete: message.message.stop_reason !== null && !message.aborted });
+          if (kind === "text") {
+            this.lastMessageId = id;
+            this.lastAssistantUuid = message.uuid;
+            frames.push({ kind, nativeId: id, nativeMessageId: message.uuid, eventId: `${message.uuid}:${kind}:${index}`, text: this.text(id, kind),
+              complete: message.message.stop_reason !== null && !message.aborted });
+          } else {
+            frames.push({ kind, nativeId: id, eventId: `${message.uuid}:${kind}:${index}`, text: this.text(id, kind),
+              complete: message.message.stop_reason !== null && !message.aborted });
+          }
         }
       }
       return frames;
@@ -112,7 +125,9 @@ export class ClaudeStreamNormalizer {
       const settled = interrupted ? "interrupted" : success ? "unconfirmed" : "failed";
       frames.push(...this.agents.finish(settled, message.uuid), ...this.tools.finish(settled, message.uuid));
       if (message.subtype === "success" && !message.is_error && message.result) {
-        frames.push({ kind: "text", nativeId: this.lastMessageId ?? message.uuid, eventId: `${message.uuid}:final`, text: message.result, complete: true });
+        frames.push({ kind: "text", nativeId: this.lastMessageId ?? message.uuid,
+          ...(this.lastAssistantUuid ? { nativeMessageId: this.lastAssistantUuid } : {}),
+          eventId: `${message.uuid}:final`, text: message.result, complete: true });
       }
       const context = this.context(message.modelUsage);
       // The SDK timestamp is the turn's send time, before its model requests, so the estimate never
@@ -124,9 +139,15 @@ export class ClaudeStreamNormalizer {
       if (context && expiry) context.promptCacheExpiresAt = expiry;
       if (context && autoCompactThreshold && Number.isSafeInteger(autoCompactThreshold) && autoCompactThreshold > 0) context.autoCompactThreshold = autoCompactThreshold;
       if (context !== undefined) frames.push({ kind: "context", eventId: `${message.uuid}:context`, context });
+      const budgetExceeded = message.subtype === "error_max_budget_usd";
+      const budgetMessage = Number.isFinite(message.total_cost_usd) && message.total_cost_usd > 0
+        ? `Claude stopped because this run reached its spending limit ($${message.total_cost_usd.toFixed(2)} spent).`
+        : "Claude stopped because this run reached its spending limit.";
       frames.push({ kind: "finished", eventId: message.uuid, status: interrupted ? "interrupted" : success ? "completed" : "failed",
-        failure: success || interrupted ? null : { code: this.failure, message: this.failure === "authentication" ? "Sign in to the configured Claude account"
-          : this.failure === "usage-limit" ? "Claude usage limit reached" : "Claude could not complete this turn", retryable: true, ...(this.failure === "usage-limit" && this.resetsAt ? { resetsAt: this.resetsAt } : {}) },
+        failure: success || interrupted ? null : budgetExceeded
+          ? { code: "usage-limit", message: budgetMessage, retryable: false }
+          : { code: this.failure, message: this.failure === "authentication" ? "Sign in to the configured Claude account"
+            : this.failure === "usage-limit" ? "Claude usage limit reached" : "Claude could not complete this turn", retryable: true, ...(this.failure === "usage-limit" && this.resetsAt ? { resetsAt: this.resetsAt } : {}) },
         usage: claudeTokenUsage(message.usage) });
       return frames;
     }

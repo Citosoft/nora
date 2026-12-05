@@ -23,6 +23,12 @@ export function createMemoryOperations(options: NoraToolOperationOptions): NoraM
     recall(query, { conversation }) {
       return options.memory.search(memoryOwnerOf(conversation), conversation.workspace.projectId, query, RECALL_LIMIT);
     },
+    ...(options.botHome ? {
+      async recallMarkdown(query, { conversation }) {
+        if (!conversation.bot || !options.botHome) return [];
+        return options.botHome.searchMarkdownMemory(conversation.bot.botId, query, 10);
+      }
+    } : {}),
     forget(memoryId, context) {
       const note = ownNote(memoryId, context);
       options.memory.remove(memoryId);

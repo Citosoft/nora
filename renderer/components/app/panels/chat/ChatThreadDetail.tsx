@@ -13,6 +13,7 @@ import { ChatThreadReplyCard } from "./ChatThreadReplyCard";
 import { ChatRequests } from "./ChatRequests";
 import { ChatComposer } from "./ChatComposer";
 import { ChatSectionLabel } from "./ChatSectionLabel";
+import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
 import type { ChatBranchComposerState, ChatBranchTarget } from "@/components/app/types/chatPanels.types";
 import type { ChatThreadDetailProps, ChatThreadStatus } from "@/components/app/types/chatThreadDetail.types";
@@ -34,7 +35,7 @@ export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onO
   const [composer, setComposer] = useState<ChatBranchComposerState>({ text: "", pending: null });
   const target = useMemo<ChatBranchTarget>(() => ({ kind: "thread", thread }), [thread]);
   const active = view?.header.activeRuns[0];
-  const { sending, error, send, stop } = useChatThreadSend({ client, target, chatId, composer, active, reload,
+  const { sending, error, send, discard, stop } = useChatThreadSend({ client, target, chatId, composer, active, reload,
     onComposerChange: (patch) => setComposer((current) => ({ ...current, ...patch })) });
   const canSend = !sending && !thread.settled && (!!composer.pending || !!composer.text.trim());
   const status = chatThreadStatus(thread);
@@ -75,9 +76,13 @@ export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onO
     </div>
     <div className="space-y-2 border-t px-4 py-3">
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <ChatComposer inputRef={input} value={composer.text} disabled={sending || thread.settled} canSend={canSend} stop={stop}
+      {view?.header && <NativeQueue conversationId={view.header.conversation.id} runs={view.header.queuedRuns} paused={view.header.conversation.queuePaused} busy={sending}
+        priorityRunId={view.header.conversation.priorityRunId ?? null} canForceSteer={Boolean(active || view.header.conversation.queuePaused)}
+        execute={async (command) => { await client.execute(command); }} />}
+      <ChatComposer inputRef={input} value={composer.text} disabled={sending || !!composer.pending || thread.settled} canSend={canSend} stop={stop}
         placeholder={thread.settled ? "This thread is settled" : `More input for ${bot.name} on this ${thread.branch ? "branch" : "task"}`}
         sendLabel={composer.pending ? "Retry message" : active ? "Queue message" : "Send message"}
+        pending={composer.pending ? { busy: sending, onDiscard: discard } : null}
         onChange={(text) => setComposer((current) => ({ ...current, text }))} onSubmit={() => void send()} />
     </div>
   </section>;

@@ -31,6 +31,14 @@ export function ThreadSubagentRow({ agent }: ThreadSubagentRowProps) {
         {identity && <p className="flex min-w-0 items-center gap-1.5 text-[9px] text-muted-foreground"><Bot className="size-3 shrink-0" aria-hidden="true" /><span className="truncate" title={identity}>{identity}</span></p>}
         {running && agent.progress && <ThreadSubagentDetail title="Now">{agent.progress}</ThreadSubagentDetail>}
         {agent.prompt && <ThreadSubagentDetail title="Task">{agent.prompt}</ThreadSubagentDetail>}
+        {!!agent.transcript?.length && <div>
+          <p className="mb-1 text-[9px] font-medium text-muted-foreground">Transcript</p>
+          <div className="thin-scrollbar max-h-48 space-y-1.5 overflow-y-auto rounded-md bg-muted/50 p-2 text-[10px] leading-relaxed" aria-label={`${agent.label} transcript`}>
+            {agent.transcript.map((entry, index) => entry.kind === "thinking"
+              ? <p key={index} className="whitespace-pre-wrap break-words italic text-muted-foreground"><span className="mr-1 font-medium not-italic">Thinking:</span>{entry.text}</p>
+              : <p key={index} className="whitespace-pre-wrap break-words">{entry.text}</p>)}
+          </div>
+        </div>}
         {agent.result && <ThreadSubagentDetail title="Result">{agent.result}</ThreadSubagentDetail>}
         <div>
           <p className="mb-1 text-[9px] font-medium text-muted-foreground">Activity{agent.activity.length > 0 && <span className="ml-1 tabular-nums">{agent.activity.length}</span>}</p>

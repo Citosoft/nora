@@ -3,10 +3,13 @@ import type { NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
 import type { NoraToolOperationOptions, NoraSettingsOptions } from "@main/types/nora-tools/operations.types";
 import { createAppOperations } from "./app";
 import { createAppsOperations } from "./apps";
+import { createBrowserOperations } from "./browser";
+import { createComputerUseOperations } from "./computerUse";
 import { createAskOperations } from "./asks";
 import { createMemoryOperations } from "./memory";
 import { createSecretOperations } from "./secrets";
 import { createBotOperations } from "./bots";
+import { createBotHomeOperations } from "./botHome";
 import { createRoutineOperations } from "./routines";
 import { createTaskOperations } from "./tasks";
 import { createTaskImportSourceOperations } from "./taskImportSources";
@@ -37,8 +40,11 @@ export function createNoraToolOperations(options: NoraToolOperationOptions & Nor
     memory: createMemoryOperations(options),
     secrets: createSecretOperations(options),
     bots: createBotOperations(options),
+    botHome: createBotHomeOperations(options),
     app: createAppOperations(options),
     apps: createAppsOperations(options),
+    browser: createBrowserOperations(options),
+    computerUse: createComputerUseOperations(options),
     settings: createSettingsOperations(options),
     threads: createThreadOperations(options),
     chats: createChatOperations(options),

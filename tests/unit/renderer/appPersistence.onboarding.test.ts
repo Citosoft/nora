@@ -47,6 +47,19 @@ test("sidebar layout restores Memory and replaces the retired Context tab with F
   assert.equal(readStoredUiLayout().activeChangesPanelTab, "files");
 });
 
+test("ui layout defaults and clamps floating terminal dock width", () => {
+  const storage = new LocalStorageMock();
+  installWindowMock(storage);
+  storage.setItem("nora-ui-layout", JSON.stringify({ localTerminalDockHeight: 280 }));
+  assert.equal(readStoredUiLayout().localTerminalDockWidth, 560);
+  storage.setItem("nora-ui-layout", JSON.stringify({ localTerminalDockWidth: 120 }));
+  assert.equal(readStoredUiLayout().localTerminalDockWidth, 360);
+  storage.setItem("nora-ui-layout", JSON.stringify({ localTerminalDockWidth: 620.4 }));
+  assert.equal(readStoredUiLayout().localTerminalDockWidth, 620);
+  storage.setItem("nora-ui-layout", JSON.stringify({ localTerminalDockWidth: 1600 }));
+  assert.equal(readStoredUiLayout().localTerminalDockWidth, 960);
+});
+
 test("personal workspace introduction stays pending until explicitly dismissed and survives reloads", () => {
   const storage = new LocalStorageMock();
   installWindowMock(storage);

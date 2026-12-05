@@ -1,4 +1,5 @@
 import { normalizeUiFontSize } from "@shared/appearance/fontSize";
+import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import { parseAiSimpleTaskProvider, parseMemoryReviewSettings, parseRuntimeModelByProvider } from "@shared/ai/settings";
 import {
   DEFAULT_APP_SETTINGS,
@@ -16,6 +17,7 @@ import { parseDesktopLifecycleSettings } from "@shared/desktop-lifecycle/setting
 import { parseVoiceSettings } from "@shared/voice/settings";
 import { parseThreadBackdropSettings } from "@shared/thread-backdrop/settings";
 import { parseNotchIslandSettings } from "@shared/island/settings";
+import { parseComputerUseSettings } from "@shared/computer-use/settings";
 
 export class AppSettingsStore {
   constructor(private readonly filePath: string) {}
@@ -99,8 +101,10 @@ function parseAppSettings(raw: string): AppSettings {
           ? candidate.fileEditorThemeId
           : DEFAULT_APP_SETTINGS.fileEditorThemeId,
       uiFontSize: normalizeUiFontSize(candidate.uiFontSize),
+      glassIntensity: normalizeGlassIntensity(candidate.glassIntensity),
       threadBackdrop: parseThreadBackdropSettings(candidate.threadBackdrop),
       notchIsland: parseNotchIslandSettings(candidate.notchIsland),
+      computerUse: parseComputerUseSettings(candidate.computerUse),
       terminalQuickLaunchDefaults: parseTerminalQuickLaunchDefaults(candidate.terminalQuickLaunchDefaults),
       terminalPresets: parseTerminalPresets(candidate.terminalPresets),
       ai: decryptedAiSettings,

@@ -1,9 +1,16 @@
 import type { AiSettings, AiSimpleTaskProvider } from "@shared/appTypes";
-import type { TextGenerationRequest, TextGenerationResult, TextGenerators } from "@main/types/ai/textGeneration.types";
+import type {
+  StructuredGenerationRequest,
+  StructuredGenerationResult,
+  TextGenerationRequest,
+  TextGenerationResult,
+  TextGenerators
+} from "@main/types/ai/textGeneration.types";
 import { RUNTIME_TEXT_DEFAULT_MODEL } from "@shared/ai/settings";
 import { generateCloudText } from "./cloudTextGeneration";
 import { generateLocalText } from "./localTextGeneration";
 import { generateRuntimeText } from "./runtimeTextGeneration";
+import { parseStructuredOutput, StructuredOutputError, toStructuredOutputJsonSchema } from "./structuredOutput";
 
 const generators: TextGenerators = { cloud: generateCloudText, local: generateLocalText, runtime: generateRuntimeText };
 
@@ -19,15 +26,50 @@ async function generateFromSource(settings: AiSettings, source: AiSimpleTaskProv
   }
 }
 
+/**
+ * Generates structured output behind one typed interface: runtimes with native schema support enforce `outputSchema`
+ * and return `structuredOutput`, while other sources fall back to prompt-and-parse. Always validates with Zod.
+ */
+async function generateStructuredFromSource<T>(settings: AiSettings, source: AiSimpleTaskProvider, runtimeModel: string | null,
+  request: StructuredGenerationRequest<T>, sources: TextGenerators): Promise<StructuredGenerationResult<T>> {
+  const outputSchema = request.jsonSchema ?? toStructuredOutputJsonSchema(request.schema);
+  const result = await generateFromSource(settings, source, runtimeModel, {
+    system: request.system,
+    user: request.user,
+    signal: request.signal,
+    outputSchema
+  }, sources);
+  try {
+    const data = parseStructuredOutput(result, request.schema);
+    return { data, provider: result.provider, model: result.model, usage: result.usage };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Structured output failed validation.";
+    throw new StructuredOutputError(message, { provider: result.provider, model: result.model, usage: result.usage }, { cause: error });
+  }
+}
+
 /** Commit messages, thread names and group routing: the simple-task source and, for a runtime, its chosen model. */
 export function generateSimpleText(settings: AiSettings, request: TextGenerationRequest, sources: TextGenerators = generators): Promise<TextGenerationResult> {
   const source = settings.simpleTaskProvider;
   return generateFromSource(settings, source, source === "local" || source === "cloud" ? null : settings.runtimeModelByProvider[source], request, sources);
 }
 
+/** Structured simple-task generation (such as direct routing), using native schema output where supported and Zod validation everywhere. */
+export function generateSimpleStructured<T>(settings: AiSettings, request: StructuredGenerationRequest<T>,
+  sources: TextGenerators = generators): Promise<StructuredGenerationResult<T>> {
+  const source = settings.simpleTaskProvider;
+  return generateStructuredFromSource(settings, source, source === "local" || source === "cloud" ? null : settings.runtimeModelByProvider[source], request, sources);
+}
+
 /** Background memory reviews use their own source and model, which can never be an on-device model. */
 export function generateMemoryReviewText(settings: AiSettings, request: TextGenerationRequest, sources: TextGenerators = generators): Promise<TextGenerationResult> {
   return generateFromSource(settings, settings.memoryReview.provider, settings.memoryReview.runtimeModel, request, sources);
+}
+
+/** Structured background memory review generation, using native schema output where supported and Zod validation everywhere. */
+export function generateMemoryReviewStructured<T>(settings: AiSettings, request: StructuredGenerationRequest<T>,
+  sources: TextGenerators = generators): Promise<StructuredGenerationResult<T>> {
+  return generateStructuredFromSource(settings, settings.memoryReview.provider, settings.memoryReview.runtimeModel, request, sources);
 }
 
 /** A readable name for the simple-task source and its model, for developer views. */

@@ -1,9 +1,21 @@
 import type { ConversationInvocation } from "@main/types/execution/gateway.types";
 import type { BotConversationHost } from "@main/types/bots/conversations.types";
+import type { BotHomeStore } from "@main/types/bots/home.types";
+import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { Routine, RoutineCalendar, RoutineCalendarRange, RoutineInput, RoutineList, RoutineRun } from "@shared/types/bots/routines.types";
 import type { BotRoutineReply, RoutineCalendarReply } from "@shared/ipc/types/botRoutineGateway.types";
+
+export interface RoutinePollState {
+  seen: Record<string, string>;
+  lastPolledAt: string;
+}
+
+export type ConnectorPollResult =
+  | { kind: "baseline"; nextState: RoutinePollState; itemCount: number }
+  | { kind: "unchanged"; nextState: RoutinePollState }
+  | { kind: "changed"; nextState: RoutinePollState; count: number; summary: string; context: string };
 
 /** Durable routines and their run history, in `bot-routines.sqlite`. The store holds rows; the scheduler owns every rule. */
 export interface RoutineStore {
@@ -27,6 +39,9 @@ export interface RoutineStore {
   unfinishedRuns(routineId: string): RoutineRun[];
   /** Runs left queued or running by a previous app session. */
   allUnfinishedRuns(): RoutineRun[];
+  /** Persisted fingerprints for zero-LLM connector polling. */
+  getPollState(routineId: string): RoutinePollState | null;
+  putPollState(routineId: string, state: RoutinePollState): void;
   close(): void;
 }
 
@@ -50,6 +65,10 @@ export interface RoutineSchedulerDeps {
   onError(error: unknown): void;
   /** How long a run may take before it is interrupted; long so routines that wait for the user still finish. */
   runTimeoutMs?: number;
+  /** Optional bot home store used to read `HEARTBEAT.md` checklists for heartbeat routines. */
+  botHome?: Pick<BotHomeStore, "readFile">;
+  /** Direct-MCP connector access used for zero-LLM `connector-poll` event triggers. */
+  connectorTools?: ConnectorToolAccess;
 }
 
 export interface RoutineScheduler {

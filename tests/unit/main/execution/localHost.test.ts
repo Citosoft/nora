@@ -1,3 +1,4 @@
+import { noAttachments } from "../../helpers/attachments";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
@@ -34,7 +35,7 @@ test("local composition owns storage before recovery, runs the native protocol f
   const workspace = join(directory, "checkout"); await mkdir(workspace);
   await execFileAsync("git", ["init", "-b", "test-branch", workspace]);
   await writeFile(join(workspace, "note.md"), "Pre-existing note\n");
-  const options: LocalHostOptions = { databasePath: join(directory, "state", "execution.sqlite"), environmentId: "test-local", gitExecutable: "git",
+  const options: LocalHostOptions = { databasePath: join(directory, "state", "execution.sqlite"), environmentId: "test-local", gitExecutable: "git", attachments: noAttachments,
     registrations: () => [{ projectId: "project", checkoutId: "selected", path: workspace }], shutdownGraceMs: 100,
     instances: [{ kind: "codex", options: { instanceId: "fixture", executable: process.execPath, arguments: [server],
       environment: { NORA_CODEX_FIXTURE_MODE: "approval" }, policies: { safe: { approvalPolicy: "on-request", sandbox: "workspace-write" } } } }],
