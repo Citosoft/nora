@@ -48,6 +48,8 @@ export interface ChatMessageProps {
   onOpenThread(conversationId: string): void;
   /** Starts a branch from this bot message; absent where branching does not apply. */
   onBranch?(entry: Extract<ChatEntry, { kind: "message" }>): void;
+  /** Sends a one-click confirmation reply; supplied only on the latest idle assistant message. */
+  onQuickReply?(reply: string): Promise<void>;
   onLinkClick?: MarkdownRendererLinkClickHandler;
 }
 export interface ChatTranscriptProps {
@@ -56,6 +58,8 @@ export interface ChatTranscriptProps {
   workThreads: ReadonlyMap<string, ChatWorkThread>;
   onOpenThread(conversationId: string): void;
   onBranch?(entry: Extract<ChatEntry, { kind: "message" }>): void;
+  /** Sends a one-click confirmation reply for the trailing assistant message when the chat is idle. */
+  onQuickReply?(reply: string): Promise<void>;
   onLinkClick?: MarkdownRendererLinkClickHandler;
 }
 export interface ChatHeaderProps {
@@ -118,6 +122,8 @@ export interface ChatComposerProps {
   canSend: boolean;
   /** Stop replaces Send while a reply is underway and nothing new is typed. */
   stop: { label: string; disabled: boolean; onStop(): void } | null;
+  /** Present while a message's delivery is unconfirmed, offering Discard alongside Retry. */
+  pending?: { busy: boolean; onDiscard(): void } | null;
   sendLabel: string;
   mentions?: readonly ComposerSuggestionOption[];
   /** Controls under the input, such as where a direct chat works. */

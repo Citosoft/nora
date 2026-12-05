@@ -32,7 +32,7 @@ export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
   const time = useThreadTime();
   const waiting = useMemo(() => inboxCounts(state.snapshot.items, new Date(time).toISOString()).needsYou, [state.snapshot.items, time]);
   return <nav aria-label="Sidebar view" style={{ width: SIDEBAR_MODE_STRIP_WIDTH }}
-    className={`workspace-shell-surface workspace-chrome-surface flex h-full min-h-0 shrink-0 flex-col items-center gap-1 border-border/70 py-3 ${edge === "left" ? "border-r" : "border-l"}`}>
+    className="workspace-shell-surface workspace-chrome-surface flex h-full min-h-0 shrink-0 flex-col items-center gap-1 py-3">
     <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
       {MODES.map(({ mode: entry, label, icon }) => <SidebarIconButton key={entry} label={label} icon={icon}
         commandId={navigationShortcutCommand({ kind: "sidebar-mode", mode: entry })}

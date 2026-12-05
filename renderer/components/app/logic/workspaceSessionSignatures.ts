@@ -47,7 +47,8 @@ export const getWorkspaceContextSignature = (workspace: WorkspaceSummary | null)
         terminal.branch,
         String(terminal.pid ?? ""),
         String(terminal.detectedLocalPort ?? ""),
-        terminal.detectedLocalUrl ?? ""
+        terminal.detectedLocalUrl ?? "",
+        terminal.activeCommand ?? ""
       ].join("|")
     )
     .join("\n");
@@ -128,6 +129,7 @@ export const getTerminalRenderSignature = (terminal: TerminalSession | null): st
     String(terminal.pid ?? ""),
     String(terminal.detectedLocalPort ?? ""),
     terminal.detectedLocalUrl ?? "",
-    terminal.command
+    terminal.command,
+    terminal.activeCommand ?? ""
   ].join("\n");
 };

@@ -1,3 +1,4 @@
+import { createTurnAttachmentReader } from "@main/helpers/composerAttachments";
 import { execFile } from "node:child_process";
 import { chmod, copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ export async function prepareEnvironment(config: AcceptanceConfig): Promise<Acce
     } else { environment.CLAUDE_CONFIG_DIR = nativeHome; environment.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; }
     return { directory, workspacePath,
       selection: { projectId: "acceptance", environmentId: "acceptance", checkoutId: "registered", path: workspacePath, branch: "acceptance", access: "write" },
-      options: { databasePath: join(directory, "state", "execution.sqlite"), environmentId: "acceptance", gitExecutable: "git",
+      options: { databasePath: join(directory, "state", "execution.sqlite"), environmentId: "acceptance", gitExecutable: "git", attachments: createTurnAttachmentReader(directory),
         registrations: () => [{ projectId: "acceptance", checkoutId: "registered", path: workspacePath }], shutdownGraceMs: 5000,
         onFailure() { /* The observer reports failure without printing diagnostics or credentials. */ },
         instances: config.provider === "codex"

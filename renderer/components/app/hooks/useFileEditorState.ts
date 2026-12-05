@@ -7,6 +7,8 @@ import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainStat
 import { resolveWorkspaceFileViewKind } from "@shared/workspaceFileViewKind";
 import { useEffect, useState } from "react";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
+import { nextWorkspaceToolRequest } from "@/components/app/logic/workspace-navigation/toolRequests";
+import { isWorkspaceTaskMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
 
 export function useFileEditorState({
   safely,
@@ -43,6 +45,15 @@ export function useFileEditorState({
     });
   };
 
+  const showEditor = (pathName: string, options: OpenWorkspaceFileEditorOptions | undefined): void => {
+    onOpenEditor();
+    const projectId = snapshot?.project?.id;
+    // Task files open in the Tasks tool; every other file shows in Files mode unless the caller owns the view.
+    if (projectId && options?.reveal !== false && !isWorkspaceTaskMarkdownPath(pathName)) {
+      setUiState((current) => ({ ...current, workspaceToolRequest: nextWorkspaceToolRequest(current.workspaceToolRequest, projectId, "files") }));
+    }
+  };
+
   const openFileEditor = async (pathName: string, options?: OpenWorkspaceFileEditorOptions): Promise<void> => {
     if (!snapshot?.project) {
       return;
@@ -53,7 +64,7 @@ export function useFileEditorState({
       if (options.selectChange !== false) {
         void safely(() => noraWorkspaceClient.selectChange(pathName));
       }
-      onOpenEditor();
+      showEditor(pathName, options);
       upsertFileEditorTab({
         projectId: snapshot.project.id,
         path: pathName,
@@ -74,7 +85,7 @@ export function useFileEditorState({
     if (options?.selectChange !== false) {
       void safely(() => noraWorkspaceClient.selectChange(pathName));
     }
-    onOpenEditor();
+    showEditor(pathName, options);
 
     const baseTab: FileEditorTab = {
       projectId: snapshot.project.id,

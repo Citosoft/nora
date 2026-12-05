@@ -2,7 +2,7 @@
 
 This product includes third-party open-source software.
 
-Generated: 2026-12-01T08:55:13.378Z
+Generated: 2026-12-05T00:04:11.592Z
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -210,6 +210,7 @@ Generated: 2026-12-01T08:55:13.378Z
 | unist-util-stringify-position | 4.0.0 | MIT |
 | unist-util-visit | 5.1.0 | MIT |
 | unist-util-visit-parents | 6.0.2 | MIT |
+| unpdf | 2.2.3 | MIT |
 | update-electron-app | 3.2.0 | MIT |
 | use-callback-ref | 1.3.3 | MIT |
 | use-sidecar | 1.1.3 | MIT |

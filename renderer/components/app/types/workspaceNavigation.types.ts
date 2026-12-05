@@ -10,7 +10,7 @@ import type { BotsHomePage } from "./routineCalendar.types";
 import type { InboxView } from "./inbox.types";
 import type { NavigationKeybindingCommandId } from "@shared/types/keybindings/keybindings.types";
 
-export type WorkspaceToolId = "worktrees" | "merge-requests" | "issues" | "documents" | "library" | "tasks" | "workflows" | "terminals" | "browser";
+export type WorkspaceToolId = "worktrees" | "merge-requests" | "issues" | "files" | "documents" | "library" | "tasks" | "workflows" | "terminals" | "browser";
 export interface WorkspaceToolItem { id: WorkspaceToolId; label: string; icon: LucideIcon; }
 /**
  * Threads lists conversations; Bots lists the bots you can talk to; Inbox lists what needs you and what is new; Apps lists the apps agents built;

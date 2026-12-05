@@ -49,7 +49,17 @@ export const NORA_TOOLS = {
   run_with_secrets: {
     audience: ["nora", "bot", "worker"],
     title: "Run a command with secrets",
-    description: "Run a shell command in the workspace with saved secrets as env vars (user approves first). Reference as \"$NAME\" only; never print secrets. Use normal tools when no secret is needed."
+    description: "Run a shell command in the workspace with saved secrets as env vars (user approves first). Reference as \"$NAME\" only; never print secrets. Long commands stream progress and return a job_id if still running after wait_seconds (use wait_secret_command / stop_secret_command). Use normal tools when no secret is needed."
+  },
+  wait_secret_command: {
+    audience: ["nora", "bot", "worker"],
+    title: "Wait for a secret command",
+    description: "Wait for a running run_with_secrets job by job_id, streaming redacted progress and returning the latest output or final exit status."
+  },
+  stop_secret_command: {
+    audience: ["nora", "bot", "worker"],
+    title: "Stop a secret command",
+    description: "Stop a running run_with_secrets job by job_id and return any final redacted output."
   },
   delete_secret: {
     audience: ["nora", "bot", "worker"],
@@ -80,31 +90,57 @@ export const NORA_TOOLS = {
     title: "List Nora bots",
     description: "List the bots available in this thread's workspace, with their id, role, model and where they are available."
   },
+  read_bot_file: {
+    audience: ["bot"],
+    title: "Read a file from your bot home",
+    description: "Read one of your own home files (SOUL.md, USER.md, MEMORY.md, TOOLS.md, HEARTBEAT.md, BOOTSTRAP.md) or a daily log from memory/YYYY-MM-DD.md."
+  },
+  write_bot_file: {
+    audience: ["bot"],
+    title: "Update a file in your bot home",
+    description: "Create, update, or delete one of your own home files (SOUL.md, USER.md, MEMORY.md, TOOLS.md, HEARTBEAT.md, BOOTSTRAP.md). Use this to curate MEMORY.md, save user preferences in USER.md, refine SOUL.md when asked or during onboarding, and delete BOOTSTRAP.md once first-chat onboarding is done."
+  },
+  read_bot_skill: {
+    audience: ["bot"],
+    title: "Read one of your bot skills",
+    description: "Load the full SKILL.md instructions for one of the skills installed in your bot home directory when a task matches that skill."
+  },
+  read_bot_knowledge: {
+    audience: ["bot"],
+    title: "Read a bot knowledge file",
+    description: "Read the extracted text of a reference document attached to your knowledge/ folder (Markdown, TXT, JSON, CSV, code, or PDF)."
+  },
+  append_daily_log: {
+    audience: ["bot"],
+    title: "Append to your daily memory log",
+    description: "Record a concise timestamped bullet in your memory/YYYY-MM-DD.md episodic log so later threads, routines and chats know what happened today."
+  },
   list_routines: {
-    audience: ["nora"],
+    audience: ["nora", "bot"],
     title: "List a bot's routines",
-    description: "List the scheduled routines for a bot (from list_bots), with each routine's id, name, schedule, timezone, whether it is active, "
-      + "where runs land (chat or thread), missed-run policy and next run time."
+    description: "List the scheduled routines for a bot (from list_bots; bots may omit bot_id for their own), with each routine's id, name, schedule, timezone, whether it is active, "
+      + "where runs land (chat or thread), missed-run policy, quiet HEARTBEAT_OK setting and next run time."
   },
   create_routine: {
-    audience: ["nora"],
+    audience: ["nora", "bot"],
     title: "Add a bot routine",
-    description: "Add a scheduled routine to a bot (id from list_bots): a name, instruction for each run, schedule and where runs land. "
+    description: "Add a scheduled routine to a bot (bots manage their own routines and may omit bot_id): a name, instruction for each run, schedule and where runs land. "
       + "Defaults to this thread's workspace and the machine timezone; workspace bots always run in their own workspace. "
       + "Schedules use the routine's timezone (daily/weekdays/weekly/monthly/hourly/once/custom cron, or interval). "
+      + "Set quiet_when_ok true (and optionally use_heartbeat_file true) for periodic check-ins that stay silent on HEARTBEAT_OK. "
       + "Pass active false to save it paused. At most 20 routines per bot. Returns the new routine id."
   },
   update_routine: {
-    audience: ["nora"],
+    audience: ["nora", "bot"],
     title: "Update a bot routine",
-    description: "Change an existing routine by id (from list_routines); only the fields you pass change. "
+    description: "Change an existing routine by id (from list_routines; bots update only their own); only the fields you pass change. "
       + "Use it to rename, rewrite the instruction, change the schedule or timezone, move between chat and thread, "
-      + "change the missed-run policy, or pause/resume with active. The routine stays on the same bot."
+      + "change the missed-run policy, toggle quiet_when_ok/use_heartbeat_file, or pause/resume with active. The routine stays on the same bot."
   },
   remove_routine: {
-    audience: ["nora"],
+    audience: ["nora", "bot"],
     title: "Remove a bot routine",
-    description: "Delete one of a bot's routines by id (from list_routines). Stops unfinished runs of that routine. The bot itself is unchanged."
+    description: "Delete one of a bot's routines by id (from list_routines; bots remove only their own). Stops unfinished runs of that routine. The bot itself is unchanged."
   },
   get_settings: {
     audience: ["nora"],
@@ -300,6 +336,96 @@ export const NORA_TOOLS = {
     audience: ["nora"],
     title: "Read a Nora app",
     description: "Read an app's current spec, version and the state of each source (loaded, failing, or waiting on a sign-in), by id."
+  },
+  browser_list_pages: {
+    audience: ["nora", "bot", "worker"],
+    title: "List open browser pages",
+    description: "List Nora's open browser tabs and agent-managed offscreen pages with their page_id, kind (tab or offscreen), title and URL."
+  },
+  browser_open: {
+    audience: ["nora", "bot", "worker"],
+    title: "Open a browser page",
+    description: "Open an http://, https://, or about:blank URL in a visible Nora browser tab (falling back to offscreen only when no window is open) managed by Electron CDP and return its page_id."
+  },
+  browser_navigate: {
+    audience: ["nora", "bot", "worker"],
+    title: "Navigate a browser page",
+    description: "Navigate an open browser tab or offscreen page (by page_id) to a new URL and wait for it to finish loading."
+  },
+  browser_snapshot: {
+    audience: ["nora", "bot", "worker"],
+    title: "Inspect browser accessibility tree",
+    description: "Return a compact accessibility tree of the page with interactive element refs (@e1, @e2, ...) that can be passed to browser_click and browser_fill."
+  },
+  browser_click: {
+    audience: ["nora", "bot", "worker"],
+    title: "Click an element in a browser page",
+    description: "Click a browser element by @eN ref (from browser_snapshot), CSS selector, or x/y viewport coordinates."
+  },
+  browser_fill: {
+    audience: ["nora", "bot", "worker"],
+    title: "Fill a browser input",
+    description: "Focus an input by @eN ref (from browser_snapshot) or CSS selector, replace its text, and optionally press Enter."
+  },
+  browser_press: {
+    audience: ["nora", "bot", "worker"],
+    title: "Press a key in a browser page",
+    description: "Send a keyboard key press (with optional modifiers like Control, Meta, Shift, Alt) to a browser page."
+  },
+  browser_evaluate: {
+    audience: ["nora", "bot", "worker"],
+    title: "Evaluate JavaScript in a browser page",
+    description: "Evaluate a JavaScript expression in the page's main world and return its serialized value."
+  },
+  browser_screenshot: {
+    audience: ["nora", "bot", "worker"],
+    title: "Screenshot a browser page",
+    description: "Capture a PNG screenshot of the browser page viewport (or full page) via Electron CDP."
+  },
+  browser_console: {
+    audience: ["nora", "bot", "worker"],
+    title: "Read browser console logs",
+    description: "Return recent console messages and errors recorded on a browser page."
+  },
+  browser_close: {
+    audience: ["nora", "bot", "worker"],
+    title: "Close an agent-opened browser page",
+    description: "Close a visible browser tab or offscreen page opened via browser_open. User-opened tabs cannot be closed."
+  },
+  browser_pause_for_user: {
+    audience: ["nora", "bot", "worker"],
+    title: "Pause browser session for user input",
+    description: "Pause the current browser session for user help. Use mode=\"control\" (default) to expand the live interactive browser for sign-in, 2FA, CAPTCHA or manual clicks; use mode=\"input\" (with optional ref/selector, submit, and secret: true) to show an in-thread input card that injects the user's text directly into the browser field without exposing the value to the model."
+  },
+  desktop_list_windows: {
+    audience: ["nora", "bot"],
+    title: "List desktop windows",
+    description: "List open OS desktop windows (window_id, app name, title) when Computer Use is enabled in Settings. Returns metadata only."
+  },
+  desktop_window_state: {
+    audience: ["nora", "bot"],
+    title: "Inspect an authorized desktop window",
+    description: "Read the accessibility tree (and optional screenshot) of a desktop window. Prompts the user for per-window authorization if not yet approved."
+  },
+  desktop_click: {
+    audience: ["nora", "bot"],
+    title: "Click in an authorized desktop window",
+    description: "Click an element (by element_token from desktop_window_state or x/y coordinates) in a desktop window. Requires per-window authorization."
+  },
+  desktop_type: {
+    audience: ["nora", "bot"],
+    title: "Type text into an authorized desktop window",
+    description: "Type text into a desktop window (optionally targeting an element_token and submitting). Requires per-window authorization."
+  },
+  desktop_press_key: {
+    audience: ["nora", "bot"],
+    title: "Press a key in an authorized desktop window",
+    description: "Send a key press (with optional modifiers) to an authorized desktop window."
+  },
+  desktop_scroll: {
+    audience: ["nora", "bot"],
+    title: "Scroll an authorized desktop window",
+    description: "Scroll horizontally or vertically in an authorized desktop window."
   }
 } as const;
 

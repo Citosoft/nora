@@ -57,6 +57,9 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
           terminal.detectedLocalUrl = null;
           terminal.detectedLocalPort = null;
         }
+        if ((terminal.status === "stopped" || terminal.status === "error") && !("activeCommand" in partial)) {
+          terminal.activeCommand = null;
+        }
         nextTerminalSnapshot = terminal;
         const next = entries.slice();
         next[index] = terminal;
@@ -242,12 +245,15 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
         ""
       : (currentTerminal?.lastTerminalLine || "");
     const hasDetectedPort = !!(currentTerminal?.detectedLocalUrl || currentTerminal?.detectedLocalPort);
+    const hasInteractiveActiveCommand = Boolean(!currentTerminal?.command.trim() && currentTerminal?.activeCommand);
     const mayBeBusy = currentTerminal?.isBusy === true || currentTerminal?.status === "starting";
-    const chunkReturnedToPrompt = (hasDetectedPort || mayBeBusy) && deps.didReturnToShellPrompt(chunk);
+    const chunkReturnedToPrompt = (hasDetectedPort || hasInteractiveActiveCommand || mayBeBusy) && deps.didReturnToShellPrompt(chunk);
     const shouldClearDetectedPort = hasDetectedPort && chunkReturnedToPrompt;
+    const shouldClearActiveCommand = hasInteractiveActiveCommand && chunkReturnedToPrompt;
     const nextIsBusy = mayBeBusy && !chunkReturnedToPrompt && !deps.didReturnToShellPrompt(nextOutput.slice(-4000));
     const nextDetectedLocalUrl = shouldClearDetectedPort ? null : (detectedLocal.url || currentTerminal?.detectedLocalUrl || null);
     const nextDetectedLocalPort = shouldClearDetectedPort ? null : (detectedLocal.port || currentTerminal?.detectedLocalPort || null);
+    const nextActiveCommand = shouldClearActiveCommand ? null : (currentTerminal?.activeCommand ?? null);
     const nextCurrentWorkingDirectory =
       osc7Workspace || currentTerminal?.currentWorkingDirectory || currentTerminal?.workspace || null;
     const now = Date.now();
@@ -256,6 +262,7 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
       (currentTerminal?.lastTerminalLine ?? "") !== lastTerminalLine ||
       (currentTerminal?.detectedLocalUrl ?? null) !== nextDetectedLocalUrl ||
       (currentTerminal?.detectedLocalPort ?? null) !== nextDetectedLocalPort ||
+      (currentTerminal?.activeCommand ?? null) !== nextActiveCommand ||
       (currentTerminal?.currentWorkingDirectory ?? currentTerminal?.workspace ?? null) !== nextCurrentWorkingDirectory;
     const lastUpdatedAt = terminalLastStateUpdateAt.get(terminalId) || 0;
     if (shouldPublishThrottledTerminalStateUpdate({
@@ -271,6 +278,7 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
         lastTerminalLine,
         detectedLocalUrl: nextDetectedLocalUrl,
         detectedLocalPort: nextDetectedLocalPort,
+        ...(shouldClearActiveCommand ? { activeCommand: null } : {}),
         ...(nextCurrentWorkingDirectory &&
         nextCurrentWorkingDirectory !== (currentTerminal?.currentWorkingDirectory || currentTerminal?.workspace)
           ? { currentWorkingDirectory: nextCurrentWorkingDirectory }

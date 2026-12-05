@@ -4,11 +4,13 @@ import { RUNTIME_CAPABILITIES, runtimeInfoSchema, projectsResponseSchema, botsRe
   conversationDetailResponseSchema, timelineResponseSchema, timelineQuerySchema, tasksResponseSchema, eventsQuerySchema, eventsResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
 import { REMOTE_API_VERSION } from "@shared/remote-access/constants";
 import type { RuntimeApiOptions } from "@main/types/remote-access/http/runtime.types";
+import type { RuntimeCapability } from "@shared/types/remote-access/runtimeApi.types";
 import type { RuntimeRoute } from "@main/types/remote-access/http/routes.types";
 import { RuntimeFailure } from "./failure";
 import { REMOTE_INBOX_ITEM_KINDS } from "@shared/inbox/contracts";
 import { remoteEventPage, remoteHeader } from "./remoteRuns";
 import { listRemoteBots } from "./botChats";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 export function requireRemoteConversation(options: RuntimeApiOptions, id: string) {
   const header = options.host.header(id);
@@ -16,12 +18,18 @@ export function requireRemoteConversation(options: RuntimeApiOptions, id: string
   return header;
 }
 
+/** File sending needs upload storage; settings and bot management need the management service. */
+function offersCapability(options: RuntimeApiOptions, capability: RuntimeCapability): boolean {
+  if (capability === "attachments.upload" || capability === "messages.attachments") return Boolean(options.attachments);
+  return Boolean(options.management) || (capability !== "settings.manage" && capability !== "bots.manage");
+}
+
 /** Validates outbound shapes as well as incoming queries so provider additions cannot leak raw payloads. */
 export async function readRuntimeRoute(options: RuntimeApiOptions, route: RuntimeRoute, query: URLSearchParams): Promise<Response> {
   const host = options.host;
   switch (route.kind) {
     case "info": return Response.json(runtimeInfoSchema.parse({ apiVersion: REMOTE_API_VERSION, runtimeVersion: options.runtimeVersion,
-      name: options.name(), environment: options.environment, environmentId: host.environmentId, capabilities: RUNTIME_CAPABILITIES.filter((capability) => capability === "attachments.upload" ? Boolean(options.attachments) : options.management || (capability !== "settings.manage" && capability !== "bots.manage")), cursor: host.eventCursor() }));
+      name: options.name(), environment: options.environment, environmentId: host.environmentId, capabilities: RUNTIME_CAPABILITIES.filter((capability) => offersCapability(options, capability)), cursor: host.eventCursor() }));
     case "settings": case "bot-settings": return readRemoteManagement(options, route.kind);
     case "provider-options": return readProviderOptions(options, query);
     case "projects": return Response.json(projectsResponseSchema.parse({ projects: options.boot().workspaces.map(({ id, name, kind }) => ({ id, name, kind })) }));
@@ -53,7 +61,7 @@ export async function readRuntimeRoute(options: RuntimeApiOptions, route: Runtim
         const header = requireRemoteConversation(options, conversation.id);
         return [...header.activeRuns, ...header.queuedRuns].map((run) => ({ conversationId: conversation.id, conversationTitle: conversation.title,
           projectId: conversation.workspace.projectId, run: { id: run.id, state: run.state, createdAt: run.createdAt, updatedAt: run.updatedAt, failure: run.failure },
-          label: (run.chatText ?? run.instruction).slice(0, 240), pendingRequestCount: header.pendingRequests.filter((request) => request.runId === run.id).length }));
+          label: describeMessage(run.chatText ?? run.instruction, run).slice(0, 240), pendingRequestCount: header.pendingRequests.filter((request) => request.runId === run.id).length }));
       });
       return Response.json(tasksResponseSchema.parse({ tasks }));
     }

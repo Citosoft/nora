@@ -9,6 +9,7 @@ import { safeCapture } from "./checkpoints/safeCapture";
 import { reviewExecution } from "./checkpoints/review";
 import { undoExecution } from "./checkpoints/undo";
 import type { EffectWorkerOptions } from "@main/types/execution/worker.types";
+import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const CONTROL_TIMEOUT_MS = 15_000;
 
@@ -95,7 +96,7 @@ export class EffectWorker {
         const provider = this.providers.resolve(snapshot.conversation.provider.kind, snapshot.conversation.provider.instanceId);
         const result = run.state !== "running" || !provider.steer || !provider.capabilities.steering
           ? { status: "rejected" as const, message: "The turn is no longer available for steering. The message remains queued." }
-          : await boundedControl(provider.steer({ snapshot, run }, effect.action.instruction));
+          : await boundedControl(provider.steer({ snapshot, run }, { instruction: effect.action.instruction, ...pickMessageAttachments(effect.action) }));
         this.engine.finishSteering(effect.id, result);
       } catch {
         this.engine.finishSteering(effect.id, { status: "unconfirmed", message: "Steering delivery is unconfirmed. This message will not run automatically." });

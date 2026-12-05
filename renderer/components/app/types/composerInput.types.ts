@@ -1,5 +1,6 @@
 import type { ForgeWorkItemSummary } from "@shared/appTypes";
 import type { ComposerEditorHandle } from "./composerEditor.types";
+import type { ComposerSlashCommandSource } from "./composerSlashCommands.types";
 import type { ReactNode, RefObject } from "react";
 
 export interface PromptSuggestion { runId: string; text: string; }
@@ -26,6 +27,7 @@ export interface NativeComposerInputProps {
   /** People the user can @mention here, such as a group chat's members; absent turns mentions off. */
   mentions?: readonly ComposerSuggestionOption[];
   issueSource?: ComposerIssueSource;
+  slashCommandSource?: ComposerSlashCommandSource;
 }
 export interface ComposerSuggestionOption { id: string; name: string; detail?: string; icon: ReactNode; insertText?: string; }
 export interface ComposerIssueSource { projectId: string; read(): Promise<ForgeWorkItemSummary[]>; }

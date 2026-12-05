@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { openBotMemoryStore } from "@main/bots/memory/store";
 import { createRunContext } from "@main/nora-tools/runContext";
-import { instructionWithTurnNotes, runMcpServers } from "@main/nora-tools/endpoint";
+import { instructionWithTurnNotes, runMcpServers, runSessionGuidance } from "@main/nora-tools/endpoint";
 import { snapshotBot } from "@shared/bots/snapshot";
-import type { NoraToolServer, RunContextConnectors, RunMcpServer } from "@main/types/nora-tools/noraTools.types";
+import type { NoraRunContext, NoraToolServer, RunContextConnectors, RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 import type { ConnectorSubject } from "@shared/types/connectors/connectors.types";
 import { conversation } from "./fixture";
 import { bot } from "../../shared/bots/fixtures";
@@ -17,6 +17,9 @@ const connectors = (servers: RunMcpServer[] = [], subjects: ConnectorSubject[] =
   endpoints: async (subject, only, ids) => { subjects.push(subject); chosen.push(only); conversationIds.push(ids); return servers; },
   activeCount: (subject, only) => { subjects.push(subject); chosen.push(only); return servers.length; }
 });
+
+/** The guidance a runtime that mounts this run's servers receives. */
+const session = (context: NoraRunContext): string => runSessionGuidance(undefined, context, runMcpServers(context)) ?? "";
 
 function memoryFixture(t: test.TestContext) {
   let sequence = 0;
@@ -32,25 +35,26 @@ test("Nora threads get their own notes and the continuity guidance; bots get the
   const resolve = createRunContext(server(true), memory, connectors()).resolve;
   const nora = await resolve(conversation("plain"));
   assert.deepEqual(nora.tools, endpoint);
-  assert.match(nora.guidance ?? "", /You are Nora/);
-  assert.match(nora.guidance ?? "", /remember/);
-  assert.match(nora.guidance ?? "", /- \[n1\] Prefers dark mode/);
-  assert.doesNotMatch(nora.guidance ?? "", /Ada's note/);
+  assert.match(session(nora), /You are Nora/);
+  assert.match(session(nora), /remember/);
+  assert.match(session(nora), /- \[n1\] Prefers dark mode/);
+  assert.doesNotMatch(session(nora), /Ada's note/);
   const ada = await resolve(conversation("bot", { bot: snapshotBot(bot("ada")) }));
-  assert.match(ada.guidance ?? "", /- \[n2\] Ada's note/);
-  assert.doesNotMatch(ada.guidance ?? "", /You are Nora|Prefers dark mode/);
+  assert.match(session(ada), /- \[n2\] Ada's note/);
+  assert.doesNotMatch(session(ada), /You are Nora|Prefers dark mode/);
 });
 
 test("Nora threads are told to orchestrate; worker threads are briefed as workers instead, bot or not", async (t) => {
   const resolve = createRunContext(server(true), memoryFixture(t), connectors()).resolve;
-  assert.match((await resolve(conversation("plain"))).guidance ?? "", /start_thread[\s\S]*wait_for_threads/);
-  const worker = (await resolve(conversation("worker", { parentId: "plain", source: { kind: "worker" } }))).guidance ?? "";
+  assert.match(session(await resolve(conversation("plain"))), /start_thread[\s\S]*wait_for_threads/);
+  const worker = session(await resolve(conversation("worker", { parentId: "plain", source: { kind: "worker" } })));
   assert.match(worker, /You are a worker thread/);
   assert.doesNotMatch(worker, /You are Nora|start_thread/);
-  const botWorker = (await resolve(conversation("ada-worker", { parentId: "plain", source: { kind: "worker" }, bot: snapshotBot(bot("ada")) }))).guidance ?? "";
-  assert.match(botWorker, /You are a worker thread[\s\S]*ask_bot/);
+  const botWorker = session(await resolve(conversation("ada-worker", { parentId: "plain", source: { kind: "worker" }, bot: snapshotBot(bot("ada")) })));
+  assert.match(botWorker, /You are a worker thread/);
+  assert.match(botWorker, /ask_bot/);
   assert.doesNotMatch(botWorker, /start_thread/);
-  const botTask = (await resolve(conversation("ada-task", { bot: snapshotBot(bot("ada")) }))).guidance ?? "";
+  const botTask = session(await resolve(conversation("ada-task", { bot: snapshotBot(bot("ada")) })));
   assert.match(botTask, /start_thread[\s\S]*wait_for_threads[\s\S]*message_thread/);
 });
 
@@ -58,10 +62,10 @@ test("notes that do not fit are counted and pointed at recall; without tools onl
   const memory = memoryFixture(t);
   for (let index = 0; index < 12; index += 1) memory.add({ botId: "nora", workspaceId: null, text: `${index} ${"x".repeat(900)}`, source: { kind: "user" } });
   const withTools = await createRunContext(server(true), memory, connectors()).resolve(conversation("plain"));
-  assert.match(withTools.guidance ?? "", /\(8 older notes are not shown; search them with recall\.\)/);
+  assert.match(session(withTools), /\(8 older notes are not shown; search them with recall\.\)/);
   const offline = await createRunContext(server(false), memory, connectors()).resolve(conversation("plain"));
   assert.equal(offline.tools, null);
-  assert.match(offline.guidance ?? "", /^Your saved notes/);
+  assert.match(session(offline), /^Your saved notes/);
   assert.equal(await createRunContext(server(true), memory, connectors()).resolve(conversation("room", { group: { members: [], writer: null, lead: null, hopLimit: 4 } }))
     .then((context) => context.guidance), null);
 });
@@ -77,7 +81,7 @@ test("notes stay fixed in a thread's guidance; later changes ride with the next 
   const added = memory.add({ botId: "nora", workspaceId: null, text: "Calls the sidebar the rail", source: { kind: "review", conversationId: "other" } });
   memory.update(first.id, "Prefers light mode");
   const changed = await resolve(thread);
-  assert.equal(changed.guidance, opening.guidance, "the system guidance never changes within a thread");
+  assert.equal(session(changed), session(opening), "the system guidance never changes within a thread");
   assert.match(changed.turnNotes ?? "", /^<nora_note_update>\nYour saved notes changed since this thread began/);
   assert.match(changed.turnNotes ?? "", new RegExp(`- \\[${added.id}\\] Calls the sidebar the rail`));
   assert.match(changed.turnNotes ?? "", new RegExp(`- \\[${first.id}\\] Prefers light mode`));
@@ -89,7 +93,7 @@ test("notes stay fixed in a thread's guidance; later changes ride with the next 
   memory.update(first.id, "Prefers dark mode");
   assert.match((await resolve(thread)).turnNotes ?? "", /back to the ones in your instructions/);
   const other = await resolve(conversation("fresh"));
-  assert.match(other.guidance ?? "", /Prefers dark mode/);
+  assert.match(session(other), /Prefers dark mode/);
   assert.equal(other.turnNotes, null, "a new thread freezes the current notes");
   memory.remove(first.id);
   assert.match((await resolve(thread)).turnNotes ?? "", new RegExp(`No longer among your newest notes.*\\[${first.id}\\]`));
@@ -138,10 +142,10 @@ test("an app's builder thread is handed only the connectors chosen for it, and c
   const builder = await source.resolve(conversation("builder", { source: { kind: "app", appId: null, connectorIds: ["c-1", "c-2"] } }));
   source.preview(conversation("plain"));
   assert.deepEqual(chosen, [["c-1", "c-2"], undefined]);
-  assert.match(builder.guidance ?? "", /# Building apps/);
-  assert.match(builder.guidance ?? "", /then call create_app/);
+  assert.match(session(builder), /# Building apps/);
+  assert.match(session(builder), /then call create_app/);
   const editor = await source.resolve(conversation("editor", { source: { kind: "app", appId: "app-1" } }));
-  assert.match(editor.guidance ?? "", /existing app \(id app-1\).*Never call create_app/);
+  assert.match(session(editor), /existing app \(id app-1\).*Never call create_app/);
 });
 
 test("plain workers get no connectors by default; Nora's own threads stay unrestricted", async (t) => {
@@ -172,8 +176,8 @@ test("task-import threads get only the chosen connectors and carry direct-MCP ta
     source: { kind: "task-import", projectId: "shell-w", connectorIds: ["11111111-1111-4111-8111-111111111111"] }
   }));
   assert.deepEqual(chosen, [["11111111-1111-4111-8111-111111111111"]]);
-  assert.match(importer.guidance ?? "", /imports tasks from the user's selected connectors/);
-  assert.match(importer.guidance ?? "", /clarifying questions/);
-  assert.match(importer.guidance ?? "", /save_task_import_source/);
-  assert.match(importer.guidance ?? "", /without an LLM/);
+  assert.match(session(importer), /imports tasks from the user's selected connectors/);
+  assert.match(session(importer), /clarifying questions/);
+  assert.match(session(importer), /save_task_import_source/);
+  assert.match(session(importer), /without an LLM/);
 });

@@ -15,6 +15,7 @@ import { Banner } from "@/components/common/Banner";
 import { Inset } from "@/components/common/Inset";
 import { StateView } from "@/components/common/StateView";
 import { ChatView } from "@/components/chat/ChatView";
+import type { OutgoingMessage } from "@/types/composer.types";
 import { ChatTitle } from "@/components/shell/ChatTitle";
 import { ConversationShell } from "@/components/shell/ConversationShell";
 
@@ -51,7 +52,7 @@ interface ChatBodyProps {
   runtimeId: string;
   conversation: ConversationHandle;
   runner: CommandRunner;
-  onSend: (text: string, providerChange?: SendMessageRequest["providerChange"]) => Promise<void>;
+  onSend: (message: OutgoingMessage, providerChange?: SendMessageRequest["providerChange"]) => Promise<void>;
   stop: ComposerStop | null;
   stopError: string | null;
 }

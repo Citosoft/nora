@@ -1,11 +1,35 @@
+import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
+import type { WindowAppearancePayload, WindowAppearanceResult } from "@shared/types/appearance/glassIntensity.types";
 import { ipcMain, type BrowserWindow } from "electron";
 
 interface RegisterWindowIpcDeps {
   getMainWindow: () => BrowserWindow | null;
   getWindowState: () => { isMaximized: boolean; platform: NodeJS.Platform };
+  applyWindowAppearance: (payload: WindowAppearancePayload) => WindowAppearanceResult;
 }
 
-export function registerWindowIpc({ getMainWindow, getWindowState }: RegisterWindowIpcDeps): void {
+function parseWindowAppearancePayload(input: unknown): WindowAppearancePayload | null {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  const candidate = input as Partial<WindowAppearancePayload>;
+  const themeMode =
+    candidate.themeMode === "system" || candidate.themeMode === "light" || candidate.themeMode === "dark"
+      ? candidate.themeMode
+      : "system";
+  const resolvedTheme = candidate.resolvedTheme === "light" ? "light" : "dark";
+  return {
+    glassIntensity: normalizeGlassIntensity(candidate.glassIntensity),
+    themeMode,
+    resolvedTheme
+  };
+}
+
+export function registerWindowIpc({ getMainWindow, getWindowState, applyWindowAppearance }: RegisterWindowIpcDeps): void {
+  ipcMain.handle("window:set-appearance", (_event, payload: unknown): WindowAppearanceResult => {
+    const parsed = parseWindowAppearancePayload(payload);
+    return parsed ? applyWindowAppearance(parsed) : { requiresRestart: false };
+  });
   ipcMain.handle("window:minimize", () => {
     getMainWindow()?.minimize();
   });

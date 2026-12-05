@@ -4,7 +4,9 @@ import { AppMark } from "@/components/app/shared/AppMark";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
 import { ThreadRow } from "@/components/app/panels/threads/ThreadRow";
+import { BotHomeFilesSection } from "@/components/app/panels/settings/bots/BotHomeFilesSection";
 import { BotMemorySection } from "@/components/app/panels/settings/bots/BotMemorySection";
+import { BotSkillsSection } from "@/components/app/panels/settings/bots/BotSkillsSection";
 import { BOT_ORIGIN_LABELS } from "@/components/app/constants/botOrigins";
 import { BotInfoSection } from "./BotInfoSection";
 import { BotRoutinesSection } from "./routines/BotRoutinesSection";
@@ -58,10 +60,12 @@ export function BotInfoPanel({ info, workspace, workspaces, now, onStart, onOpen
               {details.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
             </dl>
           </BotInfoSection>
-          {info.kind === "bot" && <BotInfoSection title="Instructions">
-            {info.bot.bot.instructions ? <p className="whitespace-pre-wrap break-words text-sm">{info.bot.bot.instructions}</p>
-              : <p className="text-sm text-muted-foreground">No standing instructions.</p>}
-          </BotInfoSection>}
+          {info.kind === "bot" && <section className="border-t px-5 py-4">
+            <BotHomeFilesSection botId={info.bot.bot.id} workspaceId={workspace?.id ?? null} />
+          </section>}
+          {info.kind === "bot" && <section className="border-t px-5 py-4">
+            <BotSkillsSection botId={info.bot.bot.id} workspaceId={workspace?.id ?? null} />
+          </section>}
           {info.kind === "bot" && <BotRoutinesSection bot={info.bot.bot} workspaces={workspaces} currentWorkspace={workspace} openerFor={openerFor} />}
           <section className="border-t px-5 py-4">
             <BotMemorySection botId={item.id} botName={item.name} scope={{ kind: "all", workspaces, currentWorkspace: workspace }} disabled={false} />

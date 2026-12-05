@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ComposerAttachment } from "@shared/types/agentInput.types";
+import type { MessageAttachments } from "@shared/types/conversation/messageAttachments.types";
 
 export interface ComposerAttachmentsInput {
   attachments: readonly ComposerAttachment[];
@@ -17,4 +18,18 @@ export interface NativeComposerAttachmentsProps {
   onRemove(id: string): void;
 }
 
-export interface ComposerImageThumbnailProps { attachment: ComposerAttachment; }
+export interface AttachmentImageThumbnailProps { attachment: ComposerAttachment; }
+
+export interface AttachmentChipProps {
+  icon: ReactNode;
+  label: string;
+  title: string;
+  /** Present only where the chip can be removed (the composer). */
+  remove?: { label: string; disabled: boolean; onRemove(): void };
+}
+
+export interface AttachmentChipIconProps {
+  subject: { kind: "file"; file: ComposerAttachment } | { kind: "reference" };
+}
+
+export type MessageAttachmentChipsProps = MessageAttachments;

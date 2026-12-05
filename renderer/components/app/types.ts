@@ -103,6 +103,10 @@ export type BrowserTabState = {
   history: string[];
   historyIndex: number;
   status: BrowserTabStatus;
+  /** True when opened by an agent MCP tool; mounts a live `<webview>` even on `about:blank`. */
+  agentControlled?: boolean;
+  /** Correlation id assigned by `browser_open` so `browser_close` can close agent-opened visible tabs. */
+  agentTabId?: string;
 };
 
 export type ForgeViewerTabState = {
@@ -155,7 +159,7 @@ export type StoredUiLayout = {
   isSkillsSectionCollapsed: boolean;
   isSpecsSectionCollapsed: boolean;
   isLocalTerminalDockCollapsed: boolean;
-  localTerminalDockHeight: number;
+  localTerminalDockWidth: number;
 };
 
 export type UiState = {

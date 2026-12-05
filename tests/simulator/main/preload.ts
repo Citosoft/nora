@@ -1,8 +1,12 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { createConversationBridge } from "@main/preload/createConversationBridge";
-import { nativeBootSchema } from "@shared/personalization/gateway";
 import { createSecretBridge } from "@main/preload/createSecretBridge";
+import { createSlashCommandsBridge } from "@main/preload/createSlashCommandsBridge";
+import { nativeBootSchema } from "@shared/personalization/gateway";
 import type { SimulatorBridge } from "../types/bridge.types";
+
+const simulatedExtraDirectories = ["/simulated/shared-ui", "/simulated/api-service", "/simulated/infra-config"];
+let simulatedDirectoryIndex = 0;
 
 const bridge: SimulatorBridge = {
   async boot() { return nativeBootSchema.parse(await ipcRenderer.invoke("simulator:boot")); },
@@ -10,5 +14,24 @@ const bridge: SimulatorBridge = {
 };
 contextBridge.exposeInMainWorld("noraChatSimulator", bridge);
 
-/** Secrets use the production bridge: the simulator runs the real secret service behind it. Connectors are faked in the renderer. */
-contextBridge.exposeInMainWorld("nora", { secrets: createSecretBridge() });
+/** Secrets and slash commands use the production bridges; folder picker, connectors and external links are simulated locally. */
+contextBridge.exposeInMainWorld("nora", {
+  secrets: createSecretBridge(),
+  slashCommands: createSlashCommandsBridge(),
+  connectors: {
+    async request() { return []; },
+    onChanged() { return () => {}; },
+    authPrompts: {
+      async request() { return []; },
+      onChanged() { return () => {}; }
+    }
+  },
+  async chooseDirectory() {
+    const path = simulatedExtraDirectories[simulatedDirectoryIndex % simulatedExtraDirectories.length];
+    simulatedDirectoryIndex += 1;
+    return { ok: true, canceled: false, path };
+  },
+  async openExternalUrl() {
+    return { ok: true };
+  }
+});

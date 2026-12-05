@@ -12,6 +12,7 @@ export type AppSignedInWorkspaceViewProps = {
   areSidebarsSwapped: boolean;
   workspaceSidebarContextValue: WorkspaceSidebarProps;
   isWorkspaceSidebarCollapsed: boolean;
+  workspaceSidebarWidth: number;
   onStartWorkspaceSidebarResize: (event: PointerEvent<HTMLDivElement>) => void;
   appMainCenterContentValue: AppMainCenterContentValue;
   localTerminalDockProps: LocalTerminalDockProps;
@@ -19,5 +20,6 @@ export type AppSignedInWorkspaceViewProps = {
   hasActiveWorkspace: boolean;
   changesPanelSectionProps: ChangesPanelSectionProps;
   isChangesSidebarCollapsed: boolean;
+  changesSidebarWidth: number;
   onStartChangesSidebarResize: (event: PointerEvent<HTMLDivElement>) => void;
 };

@@ -6,6 +6,8 @@ export interface EngineDependencies {
   now: () => string;
   nextId: () => string;
   assertOwnership: () => void;
+  /** Called when an internal gate clears (such as final checkpoint capture) without emitting a timeline event. */
+  onEffectsUnblocked?: () => void;
 }
 export interface EventSubscription {
   after: number;

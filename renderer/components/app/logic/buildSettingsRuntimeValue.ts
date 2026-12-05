@@ -56,6 +56,11 @@ export const buildSettingsRuntimeValue = (d: BuildSettingsRuntimeValueDeps): Set
   updateUiFontSize: (size) => {
     void d.updateUiFontSize(size).catch(d.captureError);
   },
+  glassRestartRequired: d.glassRestartRequired,
+  previewGlassIntensity: d.previewGlassIntensity,
+  updateGlassIntensity: (intensity) => {
+    void d.updateGlassIntensity(intensity).catch(d.captureError);
+  },
   updateThreadBackdrop: (patch) => {
     void d.updateThreadBackdrop(patch).catch(d.captureError);
   },
@@ -121,6 +126,9 @@ export const buildSettingsRuntimeValue = (d: BuildSettingsRuntimeValueDeps): Set
   },
   updateNotchIsland: (patch) => {
     void d.updateNotchIsland(patch).catch(d.captureError);
+  },
+  updateComputerUse: (patch) => {
+    void d.updateComputerUse(patch).catch(d.captureError);
   },
   updateAnalyticsConsent: (enabled) => {
     void d.updateAnalyticsPreferences({ analyticsConsentStatus: enabled ? "granted" : "declined" }).catch(d.captureError);

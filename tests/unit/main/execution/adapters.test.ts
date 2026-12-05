@@ -1,3 +1,4 @@
+import { noAttachments } from "../../helpers/attachments";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -24,7 +25,7 @@ const now = () => "2026-10-21T10:00:00.000Z";
 
 test("Codex applies the compact native output ceiling on start and resume without increasing a stricter user limit", async (t) => {
   const f = fixture(t); f.create();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], compactToolOutput: () => true,
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], compactToolOutput: () => true,
     environment: { NORA_CODEX_FIXTURE_MODE: "guidance", NORA_CODEX_OUTPUT_LIMIT: "500", NORA_CODEX_EXPECT_OUTPUT_LIMIT: "500" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const providers = new ProviderRegistry(); providers.register(adapter); const worker = new EffectWorker(f.engine, providers);
@@ -43,7 +44,7 @@ test("Codex counts only this turn across requests, external work and a Nora rest
   const rollout = join(directory, "rollout.jsonl"); writeFileSync(rollout, "");
   const f = fixture(t); f.create();
   for (const runId of ["first", "resumed"]) {
-    const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+    const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
       environment: { NORA_CODEX_FIXTURE_MODE: "turn-usage", NORA_CODEX_FIXTURE_ROLLOUT_PATH: rollout },
       policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
     const registry = new ProviderRegistry(); registry.register(adapter);
@@ -69,7 +70,7 @@ test("Codex counts only this turn across requests, external work and a Nora rest
 
 test("resumed Codex turns without a native baseline retain live context but do not claim lifetime totals as turn usage", async (t) => {
   const f = fixture(t); f.create();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "context-cache" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
@@ -88,7 +89,7 @@ test("Claude receives the configured compaction threshold on each new turn and c
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" });
   let threshold: number | null = 300_000;
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     autoCompactTokens: () => threshold,
     open: singleTurnOpener((input) => {
       opened.push(input);
@@ -110,7 +111,7 @@ test("Claude receives the configured compaction threshold on each new turn and c
 
 test("Codex retains cache accounting when occupancy stays unchanged and cache reuse changes", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "context-cache" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
@@ -125,7 +126,7 @@ test("Codex retains cache accounting when occupancy stays unchanged and cache re
 
 test("Codex discovers steering support from the runtime and sends input to the exact active turn", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "hold" },
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "hold" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
   const worker = new EffectWorker(f.engine, registry);
@@ -134,13 +135,13 @@ test("Codex discovers steering support from the runtime and sends input to the e
     await worker.runNext(["start"]);
     assert.equal(adapter.capabilities.steering, true);
     const snapshot = f.store.execution("conversation", "run"); assert.ok(snapshot);
-    assert.deepEqual(await adapter.steer({ snapshot, run: snapshot.runs[0] }, "Focus on tests"), { status: "accepted" });
-    assert.equal((await adapter.steer({ snapshot, run: { ...snapshot.runs[0], nativeTurnId: "other" } }, "Wrong turn")).status, "rejected");
+    assert.deepEqual(await adapter.steer({ snapshot, run: snapshot.runs[0] }, { instruction: "Focus on tests" }), { status: "accepted" });
+    assert.equal((await adapter.steer({ snapshot, run: { ...snapshot.runs[0], nativeTurnId: "other" } }, { instruction: "Wrong turn" })).status, "rejected");
   } finally { await registry.close(); }
 });
 
 test("runtimes without turn/steer do not advertise steering", async () => {
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "no-steering" },
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "no-steering" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   try { const result = await adapter.catalog({ environmentId: "local", projectId: "p", checkoutId: "c", path: "/tmp", branch: "main", access: "read" });
     assert.equal(result.status, "available"); if (result.status === "available") assert.equal(result.catalog.capabilities.steering, false);
@@ -164,7 +165,7 @@ test("Codex sends the saved role through structured thread instructions on start
   const f = fixture(t); f.create("conversation", "checkout", provider, { id: "writing" });
   const guidance = f.snapshot().conversation.role?.guidance;
   assert.ok(guidance);
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "guidance", NORA_CODEX_EXPECT_GUIDANCE: questionGuidance("request_user_input", guidance) },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
@@ -182,7 +183,7 @@ test("Codex sends the saved role through structured thread instructions on start
 test("Claude receives a separate saved guidance field while the user's instruction stays unchanged", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }, { id: "research" });
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -204,8 +205,8 @@ test("Claude gets this turn's note changes in front of the instruction while its
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }, { id: "research" });
   const opened: ClaudeOpenInput[] = [];
   const turns = [null, "<nora_note_update>\n- [n1] Prefers tabs\n</nora_note_update>"];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
-    runContext: async () => ({ tools: null, connectors: [{ name: "linear", url: "http://127.0.0.1:2/connectors/a", token: "g" }], guidance: "Your saved notes: none", turnNotes: turns[opened.length] ?? null }),
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+    runContext: async () => ({ tools: null, connectors: [{ name: "linear", url: "http://127.0.0.1:2/connectors/a", token: "g" }], toolGuidance: null, guidance: "Your saved notes: none", turnNotes: turns[opened.length] ?? null }),
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -230,7 +231,7 @@ test("Claude receives a bot thread's guidance instead of the role's", async (t) 
   f.engine.execute({ kind: "create", commandId: "create", conversationId: "conversation", title: "Bot", parentId: null, botId: "ada", provider: { ...provider, kind: "claude" },
     workspace: { environmentId: "local", projectId: "project", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "write" } }, { bot, role: { id: "research" } });
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -255,8 +256,8 @@ test("a Claude bot thread skips account extras and connects only the account con
   const gmail = { type: "claudeai-proxy" as const, url: "https://gmail.example/mcp", id: "mcpsrv_gmail" };
   const resolved: string[][] = [];
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
-    runContext: async (conversation) => ({ tools: null, connectors: [], guidance: null, turnNotes: null,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+    runContext: async (conversation) => ({ tools: null, connectors: [], toolGuidance: null, guidance: null, turnNotes: null,
       accountConnectors: conversation.bot ? ["claude.ai Gmail"] : [] }),
     accountConnectors: { async resolve(_cwd, names) { resolved.push([...names]); return Object.fromEntries(names.filter((name) => name === "claude.ai Gmail").map((name) => [name, gmail])); } },
     open: singleTurnOpener((input) => {
@@ -296,7 +297,7 @@ test("Codex RPC correlates replies, preserves split UTF-8 and rejects malformed 
 for (const mode of ["approval", "question"]) {
   test(`Codex native ${mode}, streaming, final deduplication and confirmed completion`, async (t) => {
     const f = fixture(t); f.create(); f.submit();
-    const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+    const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
       environment: { NORA_CODEX_FIXTURE_MODE: mode }, policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
     const registry = new ProviderRegistry(); registry.register(adapter);
     const worker = new EffectWorker(f.engine, registry);
@@ -326,7 +327,7 @@ for (const mode of ["approval", "question"]) {
 
 test("Codex tool events persist activity, preserve streamed output and settle incomplete tools", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "tools" }, policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
   const worker = new EffectWorker(f.engine, registry);
@@ -352,7 +353,7 @@ test("Codex tool events persist activity, preserve streamed output and settle in
 
 test("Codex approval context falls back to its tool and returns the exact scoped decision", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "scoped-approval" }, policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
   const worker = new EffectWorker(f.engine, registry);
@@ -372,7 +373,7 @@ test("Codex approval context falls back to its tool and returns the exact scoped
 
 test("Codex offers to allow and switch to auto-review, and the next turn hands approvals to the reviewer", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "approval", NORA_CODEX_EXPECT_REVIEWERS: "user,auto_review" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" },
       "native-auto": { approvalPolicy: "on-request", sandbox: "workspace-write", approvalsReviewer: "auto_review" } }, now });
@@ -397,7 +398,7 @@ test("Codex offers to allow and switch to auto-review, and the next turn hands a
 
 test("Codex process loss remains recovering and exact native-turn recovery uses read rather than resubmit", async (t) => {
   const f = fixture(t); f.create(); f.submit();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "crash" },
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: "crash" },
     policies: { "native-default": { approvalPolicy: "on-request", sandbox: "read-only" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
   const worker = new EffectWorker(f.engine, registry);
@@ -414,7 +415,7 @@ test("Codex process loss remains recovering and exact native-turn recovery uses 
 for (const mode of ["auth", "usage", "hold"]) {
   test(`Codex ${mode} outcome is native-confirmed and pauses queued instructions`, async (t) => {
     const f = fixture(t); f.create(); f.submit(); f.submit("queued");
-    const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: mode },
+    const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], environment: { NORA_CODEX_FIXTURE_MODE: mode },
       policies: { "native-default": { approvalPolicy: "on-request", sandbox: "read-only" } }, now });
     const registry = new ProviderRegistry(); registry.register(adapter);
     const worker = new EffectWorker(f.engine, registry);
@@ -437,7 +438,7 @@ for (const mode of ["auth", "usage", "hold"]) {
 test("Claude SDK lifecycle preserves native continuation and serves approval through the engine", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }); f.submit();
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -481,7 +482,7 @@ test("Claude offers to allow and switch to auto in manual mode, and later turns 
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }); f.submit();
   const opened: ClaudeOpenInput[] = [];
   const answers: unknown[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default", "native-auto": "auto" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default", "native-auto": "auto" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -525,7 +526,7 @@ test("Claude offers no auto switch when its runtime has no auto policy", () => {
 test("Claude receives the thread's subagent model and stores reported agents with their model", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude", subagentModel: "haiku" }); f.submit();
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -546,7 +547,7 @@ test("Claude receives the thread's subagent model and stores reported agents wit
 test("Claude stream loss does not fabricate completion or resubmit during reconciliation", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }); f.submit();
   let opened = 0;
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => { opened++; return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
       yield { kind: "init", sessionId: input.sessionId, eventId: "init" };
     } }; }) });
@@ -565,7 +566,7 @@ test("a new Claude instruction closes a completed turn's pending prediction befo
   const tail = new Promise<void>((resolve) => { releaseTail = resolve; });
   let opened = 0;
   let firstClosed = false;
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       const first = opened++ === 0;
       if (!first) assert.equal(firstClosed, true);
@@ -595,7 +596,7 @@ test("a new Claude instruction closes a completed turn's pending prediction befo
 test("Claude interruption expires the native question, preserves the queue and waits for a result", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }); f.submit(); f.submit("queued");
   const controller = new AbortController();
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => { return { async interrupt() { controller.abort(); }, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
       yield { kind: "init", sessionId: input.sessionId, eventId: "init" };
       try { await input.onRequest({ kind: "question", nativeId: "question", title: "Choose", signal: controller.signal,
@@ -618,8 +619,8 @@ test("Claude interruption expires the native question, preserves the queue and w
 });
 
 test("provider instances remain distinct and cannot be overwritten", () => {
-  const first = new CodexAdapter({ instanceId: "first", executable: "not-started", policies: {}, now });
-  const second = new CodexAdapter({ instanceId: "second", executable: "not-started", policies: {}, now });
+  const first = new CodexAdapter({ attachments: noAttachments, instanceId: "first", executable: "not-started", policies: {}, now });
+  const second = new CodexAdapter({ attachments: noAttachments, instanceId: "second", executable: "not-started", policies: {}, now });
   const registry = new ProviderRegistry(); registry.register(first); registry.register(second);
   assert.equal(registry.resolve("codex", "first"), first);
   assert.equal(registry.resolve("codex", "second"), second);
@@ -629,7 +630,7 @@ test("provider instances remain distinct and cannot be overwritten", () => {
 
 test("Codex model discovery paginates and preserves advertised reasoning without invoking a turn", async (t) => {
   const f = fixture(t); f.create();
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server], policies: {
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server], policies: {
     "native-default": { approvalPolicy: "on-request", sandbox: "read-only" } }, now });
   try {
     const result = await adapter.catalog(f.snapshot().conversation.workspace);
@@ -645,7 +646,7 @@ test("Codex model discovery paginates and preserves advertised reasoning without
 
 test("Claude discovery exposes normalized models and configured permission choices", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" });
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default", unsafe: "bypassPermissions" }, now, nextId: randomUUID,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default", unsafe: "bypassPermissions" }, now, nextId: randomUUID,
     open: singleTurnOpener(() => { throw new Error("Discovery must not open an execution turn"); }), async discover(cwd) {
       assert.equal(cwd, f.snapshot().conversation.workspace.path);
       return { authentication: "unknown", models: [{ id: "model", name: "Model", description: "Catalog", reasoningEfforts: ["medium"], defaultReasoningEffort: null }] };
@@ -661,7 +662,7 @@ test("Codex read access overrides a configured full-access policy on start and r
   const f = fixture(t);
   f.command({ kind: "create", commandId: "create", conversationId: "conversation", title: "Review", parentId: null, provider,
     workspace: { projectId: "project", environmentId: "local", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "read" } });
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "guidance", NORA_CODEX_EXPECT_READ_ONLY: "true" },
     policies: { "native-default": { approvalPolicy: "never", sandbox: "danger-full-access" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
@@ -680,7 +681,7 @@ test("Claude read access requests inspection-only tools regardless of its config
     provider: { ...provider, kind: "claude" },
     workspace: { projectId: "project", environmentId: "local", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "read" } });
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "acceptEdits" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "acceptEdits" }, now, nextId: randomUUID, discover,
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -702,8 +703,8 @@ test("Claude read-only worker access selects sandboxed execution on both start a
     source: { kind: "worker" }, provider: { ...provider, kind: "claude" },
     workspace: { projectId: "project", environmentId: "local", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "read" } });
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "acceptEdits" }, now, nextId: randomUUID, discover,
-    runContext: async () => ({ tools: { url: "http://127.0.0.1:1/mcp", token: "nora" }, connectors: [], guidance: "Worker", turnNotes: null }),
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "acceptEdits" }, now, nextId: randomUUID, discover,
+    runContext: async () => ({ tools: { url: "http://127.0.0.1:1/mcp", token: "nora" }, connectors: [], toolGuidance: "Call start_thread", guidance: "Worker", turnNotes: null }),
     open: singleTurnOpener((input) => {
       opened.push(input);
       return { async interrupt() {}, close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<ClaudeFrame> {
@@ -720,6 +721,8 @@ test("Claude read-only worker access selects sandboxed execution on both start a
       assert.equal(input.toolScope, "read-worker");
       assert.equal(input.permissionMode, "default");
       assert.deepEqual(input.mcpServers, []);
+      assert.match(input.guidance ?? "", /Worker/);
+      assert.doesNotMatch(input.guidance ?? "", /start_thread/, "no Nora tool guidance without Nora's server");
     }
     assert.equal(opened[1].resume, true);
   } finally { await registry.close(); }
@@ -729,7 +732,7 @@ test("Codex read-only workers retain the native read-only sandbox on start and r
   const f = fixture(t);
   f.command({ kind: "create", commandId: "create", conversationId: "conversation", title: "Worker", parentId: null, provider,
     source: { kind: "worker" }, workspace: { projectId: "project", environmentId: "local", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "read" } });
-  const adapter = new CodexAdapter({ instanceId: "account-a", executable: process.execPath, arguments: [server],
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
     environment: { NORA_CODEX_FIXTURE_MODE: "guidance", NORA_CODEX_EXPECT_READ_ONLY: "true" }, policies: { "native-default": { approvalPolicy: "never", sandbox: "danger-full-access" } }, now });
   const registry = new ProviderRegistry(); registry.register(adapter);
   try {
@@ -742,7 +745,7 @@ test("Codex read-only workers retain the native read-only sandbox on start and r
 test("turning suggested replies off stops Claude predicting the next message in the user's own threads", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", { ...provider, kind: "claude" }, { id: "research" });
   const opened: ClaudeOpenInput[] = [];
-  const adapter = new ClaudeAdapter({ instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
+  const adapter = new ClaudeAdapter({ attachments: noAttachments, instanceId: "account-a", policies: { "native-default": "default" }, now, nextId: randomUUID, discover,
     promptSuggestions: () => false,
     open: singleTurnOpener((input) => {
       opened.push(input);

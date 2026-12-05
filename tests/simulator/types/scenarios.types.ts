@@ -1,8 +1,8 @@
 import type { JsonValue } from "@main/types/execution/rpc.types";
-import type { ApprovalDetails, ApprovalRequest, ExecutionFailure, QuestionRequest, RequestResponse, SubagentActivity, TimelineItem, ToolActivity, ToolDetails } from "@shared/types/conversation/contracts.types";
+import type { ApprovalDetails, ApprovalRequest, ContextReading, ExecutionFailure, QuestionRequest, RequestResponse, SubagentActivity, TimelineItem, ToolActivity, ToolDetails } from "@shared/types/conversation/contracts.types";
 import type { EmitProviderUpdate, ProviderExecution } from "@main/types/execution/provider.types";
 
-export type ScenarioId = "tour" | "thinking-orbs" | "tools" | "markdown" | "questions" | "approvals" | "approval-stack" | "background-requests" | "suggestions" | "connector-sign-in" | "failure" | "usage-limit" | "recovery" | "expired" | "long-output" | "slow" | "subagents" | "skills" | "provider-switch" | "output-budget" | "mcp-app" | "secrets";
+export type ScenarioId = "tour" | "thinking-orbs" | "tools" | "markdown" | "questions" | "approvals" | "approval-stack" | "background-requests" | "suggestions" | "connector-sign-in" | "url-elicitation" | "compaction" | "fork" | "budget-limit" | "slash-commands" | "failure" | "usage-limit" | "recovery" | "expired" | "long-output" | "slow" | "subagents" | "skills" | "provider-switch" | "output-budget" | "mcp-app" | "secrets";
 export interface SimulatorScenario { id: ScenarioId; label: string; description: string; }
 type SimulatorDisplayKind = "plan" | "subagent" | "changes" | "milestone" | "connector-sign-in" | "reasoning";
 export type SimulatorDisplayItem = { [Kind in SimulatorDisplayKind]: Omit<Extract<TimelineItem, { kind: Kind }>, "id" | "runId" | "createdAt"> }[SimulatorDisplayKind];
@@ -22,6 +22,7 @@ export type SimulatorStep =
   /** Asks to run a command with saved secrets, as run_with_secrets does; the command itself is never executed. */
   | { kind: "secret-run"; command: string; secrets: readonly string[] }
   | { kind: "pause"; milliseconds: number }
+  | { kind: "context"; context: Omit<ContextReading, "updatedAt"> }
   | { kind: "failure"; failure?: ExecutionFailure }
   | { kind: "recovery" };
 export interface SimulatorExecution extends ProviderExecution {

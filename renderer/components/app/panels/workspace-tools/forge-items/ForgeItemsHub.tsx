@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ArrowUpRight, CircleDot, GitBranch, GitPullRequest, KanbanSquare, Plus, RefreshCcw, Repeat2 } from "lucide-react";
+import { Activity, ArrowUpRight, CircleDot, GitBranch, GitPullRequest, KanbanSquare, Plus, RefreshCcw, Repeat2 } from "lucide-react";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import {
@@ -181,17 +181,20 @@ export function ForgeItemsHub({
                   Continue
                 </WorkspaceHomeHeading>
                 <div className="flex flex-wrap gap-1.5">
-                  {openTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => onFocusTab(tab.id)}
-                      className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-foreground/90 transition-colors hover:border-border hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <HeroIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span className="truncate">{tab.title}</span>
-                    </button>
-                  ))}
+                  {openTabs.map((tab) => {
+                    const TabIcon = tab.kind === "workflow_run" ? Activity : HeroIcon;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => onFocusTab(tab.id)}
+                        className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border border-border/60 px-2.5 text-xs text-foreground/90 transition-colors hover:border-border hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <TabIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span className="truncate">{tab.title}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             )}

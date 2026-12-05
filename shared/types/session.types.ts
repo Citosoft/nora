@@ -192,6 +192,11 @@ export interface TerminalLaunchConfig {
   packageManager?: "npm" | "pnpm" | "yarn";
 }
 
+export interface RestartTerminalOptions {
+  /** When true, re-run the terminal's last active interactive command after respawning a blank shell. */
+  rerunActiveCommand?: boolean;
+}
+
 export interface TerminalSession {
   id: string;
   projectId: string;
@@ -207,6 +212,7 @@ export interface TerminalSession {
   shellId: string;
   shellLabel: string;
   command: string;
+  activeCommand?: string | null;
   pid: number | null;
   lastEventAt: string;
   lastTerminalLine: string;

@@ -71,6 +71,9 @@ export type SettingsRuntimeValue = {
   appSettings: AppSettings;
   updateFileEditorThemeId: (themeId: AppSettings["fileEditorThemeId"]) => void;
   updateUiFontSize: (size: number) => void;
+  glassRestartRequired: boolean;
+  previewGlassIntensity: (intensity: number) => void;
+  updateGlassIntensity: (intensity: number) => void;
   updateThreadBackdrop: (patch: Partial<AppSettings["threadBackdrop"]>) => void;
   updateHardwareAcceleration: (enabled: boolean) => void;
   updateWorkspaceStateStorageMode: (mode: AppSettings["workspaceStateStorageMode"]) => void;
@@ -87,6 +90,7 @@ export type SettingsRuntimeValue = {
   updateAgentCompletionNotifications: (enabled: boolean) => void;
   updatePhonePushNotifications: (enabled: boolean) => void;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => void;
+  updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => void;
   updateAnalyticsConsent: (enabled: boolean) => void;
   updateUsageStatistics: (enabled: boolean) => void;
   analyticsAllowedInCurrentRun: boolean;
@@ -149,6 +153,7 @@ export type SettingsGroup =
   | "bots"
   | "mcp"
   | "vault"
+  | "computerUse"
   | "agentUsage"
   | "skills"
   | "integrations"

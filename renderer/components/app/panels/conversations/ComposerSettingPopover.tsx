@@ -27,13 +27,16 @@ export function ComposerSettingPopover({ name, choices, selectedId, placeholder,
   const selected = choices.find((choice) => choice.id === selectedId);
   const label = selected?.label ?? placeholder;
   const Icon = selected?.icon ?? choices[0]?.icon;
-  return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={disabled}
-      aria-label={`${name}: ${label}`} title={selected?.description ? `${label}: ${selected.description}` : label}
-      className={cn("h-8 max-w-56 shrink-0 gap-1.5 px-2 font-normal", selected?.caution ? "text-amber-600 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400" : "text-muted-foreground")}>
+  const blocked = disabled || locked;
+  const isOpen = !blocked && open;
+  return <Popover open={isOpen} onOpenChange={(value) => { if (blocked) { setOpen(false); return; } setOpen(value); }}>
+    <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={blocked}
+      aria-label={`${name}: ${label}${locked ? " (locked; press Change to edit)" : ""}`}
+      title={locked ? `${label} — press Change to edit` : selected?.description ? `${label}: ${selected.description}` : label}
+      className={cn("h-8 max-w-56 shrink-0 gap-1.5 px-2 font-normal disabled:cursor-default disabled:opacity-75", selected?.caution ? "text-amber-600 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400" : "text-muted-foreground")}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       <span className="truncate text-xs">{label}</span>
-      <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden="true" />
+      {!locked && <ChevronDown className="size-3 shrink-0 opacity-70" aria-hidden="true" />}
     </Button></PopoverTrigger>
     <PopoverContent side="top" align="start" className="w-[min(24rem,calc(100vw-1.5rem))] p-1.5"
       onOpenAutoFocus={(event) => {

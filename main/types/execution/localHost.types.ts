@@ -9,11 +9,12 @@ import type { WorkspaceRegistration } from "./workspace.types";
 import type { RoleSelection } from "@shared/types/personalization/roles.types";
 import type { IdleCompactionMode } from "@shared/types/personalization/compaction.types";
 import type { ThreadPreferences } from "@shared/types/personalization/threads.types";
+import type { TurnAttachmentReader } from "./turnInput.types";
 
 export type NativeInstance =
-  | { kind: "codex"; options: Omit<CodexOptions, "now"> }
+  | { kind: "codex"; options: Omit<CodexOptions, "now" | "attachments"> }
   | { kind: "claude"; instanceId: string; runtime: ClaudeRuntimeOptions; policies: ClaudeOptions["policies"] }
-  | { kind: "acp"; options: Omit<AcpOptions, "now"> };
+  | { kind: "acp"; options: Omit<AcpOptions, "now" | "attachments"> };
 export interface LocalHostOptions {
   threadPreferences?: () => ThreadPreferences;
   idleCompactionMode?: () => IdleCompactionMode;
@@ -27,6 +28,8 @@ export interface LocalHostOptions {
   registrations: () => readonly WorkspaceRegistration[];
   instances: readonly NativeInstance[];
   runContext?: NoraRunContextResolver;
+  /** Reads files attached to user messages for provider input. */
+  attachments: TurnAttachmentReader;
   onFailure: (failure: ExecutionFailure) => void;
   effectConcurrency?: number;
   shutdownGraceMs?: number;

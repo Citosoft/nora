@@ -41,7 +41,7 @@ test("preferred steering falls back to the queue when there is no confirmed acti
 
 test("steering consumes a queued message only after acknowledgement and retries never deliver twice", async (t) => {
   let calls = 0;
-  const { f, worker, command } = setup(t, async (_execution, instruction) => { calls++; assert.equal(instruction, "queued"); return { status: "accepted" }; });
+  const { f, worker, command } = setup(t, async (_execution, message) => { calls++; assert.deepEqual(message, { instruction: "queued" }); return { status: "accepted" }; });
   const receipt = f.command(command);
   assert.equal(f.snapshot().runs.find((run) => run.id === "queued")?.steering, "pending");
   assert.throws(() => f.command({ kind: "remove-queued", commandId: "remove", conversationId: "conversation", runId: "queued" }), /Confirm steering/);

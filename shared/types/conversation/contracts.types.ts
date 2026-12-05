@@ -1,8 +1,8 @@
 import type { z } from "zod";
 import type {
   backgroundTaskSchema, initialInstructionSchema, chatBranchOriginSchema, chatBranchSchema, conversationSourceSchema, commandReceiptSchema, conversationCommandSchema, conversationEventSchema, conversationSchema,
-  eventPayloadSchema, failureSchema, providerBindingSchema, requestResponseSchema, requestSchema,
-  runSchema, runActionSchema, contextUsageSchema, snapshotSchema, pinnedMessageSchema, timelineItemSchema, usageSchema, workspaceRefSchema, toolDetailsSchema, toolStateSchema, approvalDetailsSchema
+  eventPayloadSchema, failureSchema, pendingForkSchema, providerBindingSchema, requestResponseSchema, requestSchema,
+  runSchema, runActionSchema, contextUsageSchema, snapshotSchema, pinnedMessageSchema, subagentTranscriptEntrySchema, timelineItemSchema, usageSchema, workspaceRefSchema, toolDetailsSchema, toolStateSchema, approvalDetailsSchema
 } from "@shared/conversations/contracts";
 
 export type ProviderBinding = z.infer<typeof providerBindingSchema>;
@@ -17,11 +17,13 @@ export type ContextUsage = z.infer<typeof contextUsageSchema>;
 export type ContextReading = Omit<ContextUsage, "updatedAt">;
 export type RunAction = z.infer<typeof runActionSchema>;
 export type Conversation = z.infer<typeof conversationSchema>;
+export type PendingFork = z.infer<typeof pendingForkSchema>;
 export type PinnedMessage = z.infer<typeof pinnedMessageSchema>;
 export type ConversationRun = z.infer<typeof runSchema>;
 export type TimelineItem = z.infer<typeof timelineItemSchema>;
 export type ToolActivity = Extract<TimelineItem, { kind: "tool" }>;
 export type SubagentActivity = Extract<TimelineItem, { kind: "subagent" }>;
+export type SubagentTranscriptEntry = z.infer<typeof subagentTranscriptEntrySchema>;
 export type ConnectorSignInItem = Extract<TimelineItem, { kind: "connector-sign-in" }>;
 export type ToolDetails = z.infer<typeof toolDetailsSchema>;
 export type ToolOutputFile = NonNullable<ToolDetails["outputFiles"]>[number];

@@ -17,6 +17,7 @@ import { normalizeLoopDefinition } from "@main/loops/loopValidation";
 import type { LoopDefinition, LoopRun, LoopRunStatus, StartLoopRunPayload, ReportLoopStagePayload } from "@shared/appTypes";
 import { parseTaskDocument } from "@shared/tasks/taskSource";
 import { deriveTaskTitle } from "@shared/taskDraft";
+import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { NoraRoutineStore, NoraTerminalStore, NoraWorkflowRunPlacement, NoraWorkflowStore } from "@main/types/nora-tools/operations.types";
 
 /** An in-memory stand-in for the app's workflow runner that keeps its real definition validation. */
@@ -85,7 +86,7 @@ const message = (id: string, role: "user" | "assistant", text: string, complete 
 const codexCatalog = { status: "available", catalog: { models: [{ id: "gpt-6", name: "GPT-6" }], policies: [], capabilities: {} } } as unknown as ProviderCatalogResult;
 const offline: ProviderCatalogResult = { status: "unavailable", failure: { code: "provider", message: "offline", retryable: true } };
 
-export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: NoraRoutineStore } = {}) {
+export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: NoraRoutineStore; botHome?: BotHomeStore } = {}) {
   let boot: NativeBoot = { environmentId: "local", cursor: 0, noraTools: noraToolsStatus("idle"), sharedBots: [],
     personalization: { defaultRole: { id: "general" }, workspaceRoles: {}, bots: { global: [bot("ada")], workspaces: {} } },
     workspaces: [{ id: "w", name: "Web", kind: "repository", shellProjectId: "shell-w", workspace },
@@ -159,7 +160,8 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
       }
     },
     ...(extra.terminals ? { terminals: extra.terminals } : {}),
-    ...(extra.routines ? { routines: extra.routines } : {})
+    ...(extra.routines ? { routines: extra.routines } : {}),
+    ...(extra.botHome ? { botHome: extra.botHome } : {})
   });
   return { taskNotifications, workflows, secrets, deps, saved, conversations, items, memory, get settings() { return settings; }, get settingsNotifications() { return settingsNotifications; }, get board() { return board; }, get tasks() { return tasks; } };
 }

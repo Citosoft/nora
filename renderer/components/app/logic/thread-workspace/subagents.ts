@@ -11,10 +11,10 @@ export function summarizeThreadSubagents(items: readonly TimelineItem[]): Thread
   for (const item of items) {
     if (item.kind === "subagent") {
       const previous = agents.get(item.nativeId);
-      const { nativeId, label, state, agentType, prompt, progress, result, model, effort } = item;
+      const { nativeId, label, state, agentType, prompt, progress, result, model, effort, transcript } = item;
       agents.set(nativeId, { ...previous, nativeId, label, state, startedAt: previous?.startedAt ?? item.createdAt, activity: [],
         ...(agentType ? { agentType } : {}), ...(prompt ? { prompt } : {}), ...(progress ? { progress } : {}), ...(result ? { result } : {}),
-        ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
+        ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(transcript?.length ? { transcript } : {}) });
     } else if (item.kind === "tool" && item.details?.parentId) {
       const tools = activity.get(item.details.parentId) ?? [];
       tools.push(item);

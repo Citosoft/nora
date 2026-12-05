@@ -7,6 +7,7 @@ import type { ToolingBridge } from "./toolingGateway.types";
 import type { WorkspaceBridge } from "./workspaceGateway.types";
 import type { ConversationBridge } from "./conversationGateway.types";
 import type { PersonalizationBridge } from "./personalizationGateway.types";
+import type { BotHomeBridge } from "./botHomeGateway.types";
 import type { BotMemoryBridge } from "./botMemoryGateway.types";
 import type { BotRoutineBridge } from "./botRoutineGateway.types";
 import type { ConnectorBridge } from "./connectorGateway.types";
@@ -22,6 +23,8 @@ import type { KeybindingsBridge } from "./keybindingsGateway.types";
 import type { IslandAppBridge } from "@shared/types/island/island.types";
 import type { AppImportBridge } from "./appImportGateway.types";
 import type { TaskImportBridge } from "./taskImportGateway.types";
+import type { SlashCommandsBridge } from "@shared/types/conversation/slashCommands.types";
+import type { ComputerUseBridge } from "./computerUseGateway.types";
 
 export interface NoraBridge
   extends AppBridge,
@@ -35,6 +38,7 @@ export interface NoraBridge
   account: AccountBridge;
   conversations: ConversationBridge;
   personalization: PersonalizationBridge;
+  botHome: BotHomeBridge;
   botMemory: BotMemoryBridge;
   botRoutines: BotRoutineBridge;
   connectors: ConnectorBridge;
@@ -48,4 +52,6 @@ export interface NoraBridge
   island: IslandAppBridge;
   appImport: AppImportBridge;
   taskImports: TaskImportBridge;
+  slashCommands: SlashCommandsBridge;
+  computerUse: ComputerUseBridge;
 }

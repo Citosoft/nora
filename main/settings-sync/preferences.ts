@@ -15,6 +15,7 @@ export function captureSettings(settings: AppSettings, appearance: PortableAppea
     phonePushNotificationsEnabled: settings.phonePushNotificationsEnabled,
     openInternalBrowserOnNewPortDetection: settings.openInternalBrowserOnNewPortDetection, fileEditorThemeId: settings.fileEditorThemeId,
     uiFontSize: settings.uiFontSize,
+    glassIntensity: settings.glassIntensity,
     threadBackdrop: settings.threadBackdrop,
     defaultRole: settings.personalization.defaultRole, idleCompaction: settings.personalization.idleCompaction ?? "suggest",
     ...threads, threadModel: portableModel(settings.personalization.threadModel), subagentModel: portableModel(threads.subagentModel)
@@ -62,6 +63,7 @@ export function applySettings(settings: AppSettings, appearance: PortableAppeara
     openInternalBrowserOnNewPortDetection: values.openInternalBrowserOnNewPortDetection ?? settings.openInternalBrowserOnNewPortDetection,
     fileEditorThemeId: values.fileEditorThemeId ?? settings.fileEditorThemeId,
     uiFontSize: values.uiFontSize ?? settings.uiFontSize,
+    glassIntensity: values.glassIntensity ?? settings.glassIntensity,
     threadBackdrop: values.threadBackdrop ?? settings.threadBackdrop
   };
 }

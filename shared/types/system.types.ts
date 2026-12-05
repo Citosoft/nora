@@ -3,11 +3,14 @@ import type { AnalyticsConsentStatus } from "./analytics.types";
 import type { FileEditorThemeId } from "./fileEditorTheme.types";
 import type { ThreadBackdropSettings } from "./threadBackdrop.types";
 import type { NotchIslandSettings } from "./island/island.types";
+import type { ComputerUseSettings } from "./computer-use/settings.types";
+import { DEFAULT_COMPUTER_USE_SETTINGS } from "../computer-use/settings";
 import type { VoiceSettings } from "./voice.types";
 import { DEFAULT_VOICE_SETTINGS } from "../voice/settings";
 import type { Personalization } from "./personalization/roles.types";
 import type { UiFontSize } from "../appearance/fontSize";
 import { DEFAULT_UI_FONT_SIZE } from "../appearance/fontSize";
+import { DEFAULT_GLASS_INTENSITY } from "../appearance/glassIntensity";
 
 export type Screen = "project-selector" | "workspace";
 
@@ -313,9 +316,12 @@ export interface AppSettings {
   linuxAptSetupPromptDismissed: boolean;
   fileEditorThemeId: FileEditorThemeId;
   uiFontSize: UiFontSize;
+  glassIntensity: number;
   threadBackdrop: ThreadBackdropSettings;
   /** macOS only: the island around the MacBook notch that shows active threads. */
   notchIsland: NotchIslandSettings;
+  /** Opt-in OS desktop computer-use settings (per-window authorized via cua-driver). */
+  computerUse: ComputerUseSettings;
   terminalQuickLaunchDefaults: TerminalQuickLaunchDefaults;
   terminalPresets: TerminalPreset[];
   ai: AiSettings;
@@ -343,8 +349,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   linuxAptSetupPromptDismissed: false,
   fileEditorThemeId: "default",
   uiFontSize: DEFAULT_UI_FONT_SIZE,
+  glassIntensity: DEFAULT_GLASS_INTENSITY,
   threadBackdrop: { animated: true, scope: "all" },
   notchIsland: { enabled: true, alwaysShow: false, size: "notch" },
+  computerUse: DEFAULT_COMPUTER_USE_SETTINGS,
   terminalQuickLaunchDefaults: {
     name: "Terminal",
     target: "session-default"

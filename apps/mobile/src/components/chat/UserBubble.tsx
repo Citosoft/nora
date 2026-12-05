@@ -3,9 +3,13 @@ import { Text, View } from "react-native";
 import type { Theme } from "@/types/theme.types";
 import { radii, spacing, type } from "@/theme/tokens";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import type { MessageAttachments } from "@shared/types/conversation/messageAttachments.types";
+import { MessageAttachmentChips } from "./MessageAttachmentChips";
 
 interface UserBubbleProps {
   text: string;
+  /** Files and referenced chats sent with the message, shown above the text. */
+  attachments?: MessageAttachments;
   /** Sent messages are solid; unsent ones are faded until the computer confirms them, and outlined in red when delivery failed. */
   delivery?: "sent" | "pending" | "failed";
   /** Shown under the bubble, right-aligned (delivery status and actions). */
@@ -13,14 +17,16 @@ interface UserBubbleProps {
 }
 
 /** The user's own message: a right-aligned bubble with room on the left so it never spans the full column. */
-export function UserBubble({ text, delivery = "sent", children }: UserBubbleProps) {
+export function UserBubble({ text, attachments, delivery = "sent", children }: UserBubbleProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.row}>
-      <View style={[styles.bubble, delivery === "pending" && styles.pending, delivery === "failed" && styles.failed]}
+      {attachments ? <View style={delivery === "pending" && styles.pending}><MessageAttachmentChips {...attachments} /></View> : null}
+      {/* A message of only attachments has no text bubble. */}
+      {text.trim() ? <View style={[styles.bubble, delivery === "pending" && styles.pending, delivery === "failed" && styles.failed]}
         accessibilityLabel={delivery === "sent" ? `You said: ${text}` : undefined}>
         <Text style={styles.text} selectable>{text}</Text>
-      </View>
+      </View> : null}
       {children}
     </View>
   );

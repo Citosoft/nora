@@ -4,12 +4,13 @@ import { TitleBarRoleSwitcher } from "@/components/app/chrome/TitleBarRoleSwitch
 import { TitleBarWorkspaceQuickSearch } from "@/components/app/chrome/TitleBarWorkspaceQuickSearch";
 import { useTitleBarContentInset } from "@/components/app/hooks/useTitleBarContentInset";
 import { useTitleBarLayout } from "@/components/app/hooks/useTitleBarLayout";
+import { canShowTitleBarLeadingSlot } from "@/components/app/logic/titleBarContentInset";
 import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import type { TitleBarProps } from "@/components/app/types/component.types";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub } from "@/components/ui/dropdown-menu";
 import { menuItemDescriptionClass } from "@/components/ui/menu-styles";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronLeft, ChevronRight, Code2, FolderGit2, Globe, History, MessageSquarePlus, PanelBottom, PanelLeftClose, PanelRightClose, Plus, RefreshCcw, TerminalSquare, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Code2, FolderGit2, Globe, History, MessageSquarePlus, PanelLeftClose, PanelRight, PanelRightClose, Plus, RefreshCcw, TerminalSquare, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export function TitleBar({
@@ -45,6 +46,7 @@ export function TitleBar({
   const titleBarLayout = useTitleBarLayout();
   const [middleRegion, setMiddleRegion] = useState<HTMLDivElement | null>(null);
   const contentInset = useTitleBarContentInset(titleBarLayout?.contentColumn ?? null, middleRegion);
+  const showLeadingSlot = canShowTitleBarLeadingSlot(contentInset);
 
   useEffect(() => {
     const titleBarElement = titleBarRef.current;
@@ -81,7 +83,7 @@ export function TitleBar({
     <div
       ref={titleBarRef}
       className={[
-        "workspace-shell-surface workspace-chrome-surface app-drag relative flex h-12 min-h-12 max-h-12 shrink-0 items-center overflow-hidden border-b border-border/60 bg-background py-1.5",
+        "workspace-shell-surface workspace-chrome-surface app-drag relative flex h-12 min-h-12 max-h-12 shrink-0 items-center overflow-hidden bg-background py-1.5",
         useMacTitleBarChrome ? "pl-0" : "pl-1.5"
       ].join(" ")}
     >
@@ -193,7 +195,7 @@ export function TitleBar({
                 <span>Toggle changes sidebar</span>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={onToggleLocalTerminalDock}>
-                <PanelBottom className="size-4" />
+                <PanelRight className="size-4" />
                 <span>Toggle terminal dock</span>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={onFocusLocalTerminalDock}>
@@ -214,6 +216,14 @@ export function TitleBar({
         ) : null}
       </div>
       <div ref={setMiddleRegion} className="relative flex h-full min-w-0 flex-1 items-center">
+        {/* Docks the tab-strip leading control (mode switcher) on the sidebar side of the divider when the inset has room. */}
+        {showLeadingSlot ? (
+          <div
+            ref={titleBarLayout?.setLeadingSlot}
+            className="flex h-full shrink-0 items-center justify-end pr-3"
+            style={{ width: contentInset }}
+          />
+        ) : null}
         {/* Continues the content column's left border up into the chrome, stopping short of the top and bottom edges. */}
         {contentInset > 0 ? (
           <div aria-hidden className="pointer-events-none absolute -bottom-1.5 -top-1.5 py-2.5" style={{ left: contentInset }}>
@@ -221,7 +231,11 @@ export function TitleBar({
           </div>
         ) : null}
         {/* The active workspace surface portals its mode-specific tab row here; empty space around the tabs still drags the window. */}
-        <div ref={titleBarLayout?.setTabSlot} className="flex h-full min-w-0 flex-1 items-center" style={{ marginLeft: contentInset }} />
+        <div
+          ref={titleBarLayout?.setTabSlot}
+          className="flex h-full min-w-0 flex-1 items-center"
+          style={showLeadingSlot ? undefined : { marginLeft: contentInset }}
+        />
       </div>
       <div className="app-no-drag ml-auto flex shrink-0 items-center justify-end gap-0">
         {workspaceQuickSearch ? (

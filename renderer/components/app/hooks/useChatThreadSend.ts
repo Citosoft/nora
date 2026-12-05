@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConversationAccessError } from "@shared/conversations/errors";
 import { newBranchIds, sendBranchMessage } from "@/components/app/logic/chatBranchSend";
 import { chatBranchClient } from "@/components/app/clients/chatBranchClient";
 import { canForceEndThread } from "@/components/app/logic/threadStopControl";
@@ -20,9 +21,17 @@ export function useChatThreadSend({ client, target, chatId, composer, onComposer
       if (target.kind === "draft") onStarted?.(threadId);
       reload();
     } catch (cause) {
-      // The same identities are kept, so Retry repeats this message rather than sending a second one.
+      if (target.kind === "thread" && cause instanceof ConversationAccessError && ["invalid", "conflict", "missing", "environment"].includes(cause.code)) {
+        onComposerChange({ pending: null });
+      }
+      // The same identities are kept for uncertain delivery, so Retry repeats this message rather than sending a second one.
       setError(readIpcErrorMessage(cause, "Delivery was not confirmed. Retry sends the same message."));
     } finally { setSending(false); }
+  };
+  const discard = (): void => {
+    if (sending) return;
+    onComposerChange({ text: "", pending: null });
+    setError(null);
   };
   const forceEnd = active ? canForceEndThread(active.state) : false;
   const stop = active ? {
@@ -31,5 +40,5 @@ export function useChatThreadSend({ client, target, chatId, composer, onComposer
     onStop: () => void client.execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id })
       .catch((cause: unknown) => setError(readIpcErrorMessage(cause, "The reply could not be stopped.")))
   } : null;
-  return { sending, error, send, stop };
+  return { sending, error, send, discard, stop };
 }

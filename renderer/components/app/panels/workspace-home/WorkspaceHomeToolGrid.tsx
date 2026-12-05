@@ -4,11 +4,13 @@ import { PixelTile } from "@/components/app/shared/PixelTile";
 import type { WorkspaceHomeToolGridProps } from "@/components/app/types/workspace-home/home.types";
 import type { WorkspaceToolId } from "@/components/app/types/workspaceNavigation.types";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const toolDescriptions: Record<WorkspaceToolId, string> = {
   "merge-requests": "Review workspace merge requests",
   issues: "Browse workspace issues",
-  documents: "Notes, specs & project files",
+  files: "Browse, edit and diff project files",
+  documents: "Notes & specs",
   library: "Images and files agents made",
   tasks: "Plan what comes next",
   terminals: "Your command line",
@@ -40,10 +42,14 @@ export function WorkspaceHomeToolGrid({ tools, pins, onOpenTool, onTogglePin }: 
       </Button>}
     </div>
     <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-9 lg:grid-cols-5">
-      {tools.map(({ id, label, icon }, index) => <PixelTile key={id} icon={icon} active={pins.includes(id)} aria-label={`Open ${label}`}
-        aria-description={`${toolDescriptions[id]}${pins.includes(id) ? ". Pinned to the sidebar" : ""}`}
-        className="pixel-pop-in bg-popover/80" style={{ animationDelay: `${index * 35}ms` }}
-        onMouseEnter={() => setPreviewId(id)} onFocus={() => setPreviewId(id)} onClick={() => onOpenTool(id)} />)}
+      {tools.map(({ id, label, icon }, index) => {
+        const lit = pins.includes(id);
+        // Only unlit tiles take the opaque popover fill (to hide the dot grid); lit tiles keep PixelTile's primary fill.
+        return <PixelTile key={id} icon={icon} active={lit} aria-label={`Open ${label}`}
+          aria-description={`${toolDescriptions[id]}${lit ? ". Pinned to the sidebar" : ""}`}
+          className={cn("pixel-pop-in", !lit && "bg-popover/80")} style={{ animationDelay: `${index * 35}ms` }}
+          onMouseEnter={() => setPreviewId(id)} onFocus={() => setPreviewId(id)} onClick={() => onOpenTool(id)} />;
+      })}
     </div>
   </div>;
 }

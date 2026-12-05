@@ -116,11 +116,7 @@ export const buildChangesPanelSectionProps = (
         if (!next) {
           return;
         }
-        d.setTaskEditorState(null);
-        d.setIsTaskBoardOpen(false);
-        d.setIsCenterFullDiffExpanded(false);
-        d.setIsCenterDiffExpanded(true);
-        d.setActiveWorkspaceContentTab("diff");
+        d.openChangeDiff();
       },
       onDiscardChange: (pathName) => d.safely(() => noraWorkspaceClient.discardChange(pathName)),
       onOpenFullDiff: d.openWorkspaceFullDiff,

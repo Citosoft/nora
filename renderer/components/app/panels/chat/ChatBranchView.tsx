@@ -14,6 +14,7 @@ import { ChatTyping } from "./ChatTyping";
 import { ChatRequests } from "./ChatRequests";
 import { ChatComposer } from "./ChatComposer";
 import { ChatBranchInfoPanel } from "./ChatBranchInfoPanel";
+import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
 import type { ChatBranchViewProps, ChatWorkThread } from "@/components/app/types/chatPanels.types";
 
@@ -34,7 +35,7 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
   const threadLinks = useThreadLinks(workspace.workspace.path);
   const input = useRef<ComposerEditorHandle>(null);
   const active = view?.header.activeRuns[0];
-  const { sending, error, send, stop } = useChatThreadSend({ client, target, chatId, composer, onComposerChange, onStarted, reload, active });
+  const { sending, error, send, discard, stop } = useChatThreadSend({ client, target, chatId, composer, onComposerChange, onStarted, reload, active });
   const starting = target.kind === "draft" && !!target.draft.threadId;
   const settled = !!thread?.settled;
   const busy = sending || starting;
@@ -60,7 +61,12 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
         {loadError && <div role="alert" className="mt-4"><p>{loadError}</p><Button onClick={reload}>Reload branch</Button></div>}
         {view?.nextBefore && <div className="mt-4 flex justify-center"><Button variant="ghost" size="sm" onClick={() => void older()}>Load earlier messages</Button></div>}
         {conversationId && !view && !loadError && <p className="mt-4 text-muted-foreground">Loading…</p>}
-        <ChatTranscript entries={entries} workThreads={NO_THREADS} onOpenThread={onOpenThread} onLinkClick={onLinkClick ?? threadLinks} mentions={mentions} />
+        <ChatTranscript entries={entries} workThreads={NO_THREADS} onOpenThread={onOpenThread} onLinkClick={onLinkClick ?? threadLinks} mentions={mentions}
+          onQuickReply={view?.header && !working && !settled && !busy && !composer.pending && !view.header.pendingRequests.length && !view.header.queuedRuns.length
+            ? async (reply) => {
+              transcript.jumpToLatest();
+              await client.execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: view.header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
+            } : undefined} />
         {chatId && conversationId && <ChatRequests conversationId={chatId} threadId={conversationId} />}
         {working && <ChatTyping botId={bot.botId} name={bot.name} avatar={bot.avatar} workspaceName={thread?.workspaceName ?? null} waiting={waiting} />}
       </div>
@@ -70,9 +76,13 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
       <ArrowDown className="size-3.5" aria-hidden="true" />Jump to latest</Button>}
     <div className="mx-auto w-full max-w-[808px] space-y-2 px-4 pb-5 sm:px-6">
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <ChatComposer inputRef={input} value={composer.text} disabled={busy || settled} canSend={canSend}
+      {view?.header && <NativeQueue conversationId={view.header.conversation.id} runs={view.header.queuedRuns} paused={view.header.conversation.queuePaused} busy={busy}
+        priorityRunId={view.header.conversation.priorityRunId ?? null} canForceSteer={Boolean(active || view.header.conversation.queuePaused)}
+        execute={async (command) => { await client.execute(command); }} />}
+      <ChatComposer inputRef={input} value={composer.text} disabled={busy || !!composer.pending || settled} canSend={canSend}
         placeholder={settled ? "This thread is settled" : `Message ${bot.name} in this ${thread && !thread.branch ? "task" : "branch"}`}
-        sendLabel={composer.pending ? "Retry message" : active ? "Queue message" : "Send message"} stop={stop}
+        sendLabel={composer.pending ? "Retry message" : active ? "Queue message" : "Send message"}
+        pending={composer.pending ? { busy, onDiscard: discard } : null} stop={stop}
         onChange={(text) => onComposerChange({ text })} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void send(); } }} />
     </div>
     </div>

@@ -3,6 +3,7 @@ import { idleCompactionModeSchema, roleSelectionSchema, threadPreferencesSchema 
 import { providerKindSchema } from "@shared/providers/providerKinds";
 import { COLOR_THEME_IDS } from "@shared/appearance/colorThemes";
 import { ACCENT_COLOR_IDS } from "@shared/appearance/accentColors";
+import { MAX_GLASS_INTENSITY, MIN_GLASS_INTENSITY } from "@shared/appearance/glassIntensity";
 
 const model = z.object({ kind: providerKindSchema, model: z.string().min(1).max(512) }).strict().nullable();
 export const appearanceSchema = z.object({
@@ -20,6 +21,7 @@ export const portableSettingsSchema = appearanceSchema.extend({
   agentCompletionNotificationsEnabled: z.boolean(), phonePushNotificationsEnabled: z.boolean(), openInternalBrowserOnNewPortDetection: z.boolean(),
   fileEditorThemeId: z.enum(["default", "high-contrast"]),
   uiFontSize: z.union([z.literal(14), z.literal(16), z.literal(18), z.literal(20)]),
+  glassIntensity: z.number().int().min(MIN_GLASS_INTENSITY).max(MAX_GLASS_INTENSITY),
   threadBackdrop: z.object({ animated: z.boolean(), scope: z.enum(["new", "all"]) }).strict(),
   defaultRole: roleSelectionSchema.nullable(), idleCompaction: idleCompactionModeSchema,
   threadModel: model, subagentModel: model,

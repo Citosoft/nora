@@ -42,9 +42,15 @@ export function registerMemoryTools(server: McpServer, context: NoraToolContext,
   server.registerTool("recall", { ...NORA_TOOLS.recall,
     inputSchema: { query: z.string().trim().max(200).describe("Words to look for; empty lists your newest notes") },
     annotations: { readOnlyHint: true, openWorldHint: false }
-  }, (input) => runTool(() => {
+  }, (input) => runTool(async () => {
     const notes = deps.memory.recall(input.query, context);
-    return notes.length ? notes.map(recallLine).join("\n") : "No matching notes.";
+    const markdownHits = deps.memory.recallMarkdown ? await deps.memory.recallMarkdown(input.query, context) : [];
+    const parts: string[] = [];
+    if (notes.length) parts.push(notes.map(recallLine).join("\n"));
+    if (markdownHits.length) {
+      parts.push(`From your Markdown memory files:\n${markdownHits.map((hit) => `- [${hit.source}] ${hit.text}`).join("\n")}`);
+    }
+    return parts.length ? parts.join("\n\n") : "No matching notes.";
   }));
   server.registerTool("forget", { ...NORA_TOOLS.forget,
     inputSchema: { memory_id: z.string().trim().min(1).max(512).describe("The id of a note, from recall or your saved notes") },

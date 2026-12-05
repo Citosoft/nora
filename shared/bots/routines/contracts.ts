@@ -47,6 +47,27 @@ export const ROUTINE_RUN_PLACES = ["chat", "thread"] as const;
 /** What happens to occurrences that came due while Nora was closed: `skip` records and drops them, `run-once` runs the newest on start. */
 export const ROUTINE_MISSED_POLICIES = ["skip", "run-once"] as const;
 
+/** How a routine is triggered: wall-clock schedule, zero-LLM direct-MCP connector polling, or chaining after another routine. */
+export const routineTriggerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("schedule") }).strict(),
+  z.object({
+    kind: z.literal("connector-poll"),
+    connectorId: z.string().uuid(),
+    tool: z.string().trim().min(1).max(200),
+    args: z.record(z.string(), z.unknown()).default({}),
+    /** Optional JSONata expression returning items to watch for additions/changes. */
+    select: z.string().trim().max(2000).optional(),
+    /** Optional property name holding each item's stable id (defaults to `id` / `url` / JSON hash). */
+    idField: z.string().trim().min(1).max(120).optional(),
+    pollMinutes: z.number().int().min(ROUTINE_MINIMUM_INTERVAL_MINUTES).max(1440)
+  }).strict(),
+  z.object({
+    kind: z.literal("after-routine"),
+    sourceRoutineId: routineIdSchema,
+    onStatus: z.enum(["succeeded", "any"]).default("succeeded")
+  }).strict()
+]);
+
 export const routineSchema = z.object({
   id,
   botId: botIdSchema,
@@ -57,10 +78,20 @@ export const routineSchema = z.object({
   /** IANA zone the schedule is read in. */
   timezone: z.string().min(1).max(64),
   schedule: routineScheduleSchema,
+  /** Optional trigger override; absent means normal `schedule` trigger. */
+  trigger: routineTriggerSchema.optional(),
   /** The workspace runs work in; a workspace bot's routine always uses the bot's own workspace. */
   workspaceId: id,
   runIn: z.enum(ROUTINE_RUN_PLACES),
   missedPolicy: z.enum(ROUTINE_MISSED_POLICIES),
+  /** When true, replying `HEARTBEAT_OK` suppresses posting to chat and marks the check-in quietly succeeded. */
+  quietWhenOk: z.boolean().optional(),
+  /** When true, attaches the bot's `HEARTBEAT.md` checklist to each run. */
+  useHeartbeatFile: z.boolean().optional(),
+  /** Consecutive failed runs; resets to 0 on success or manual resume. */
+  consecutiveFailures: z.number().int().nonnegative().optional(),
+  /** Set when guardrails automatically paused this routine after repeated failures. */
+  autoPausedReason: z.string().max(500).nullable().optional(),
   /** Null while paused or after a one-time routine has run. */
   nextRunAt: time.nullable(),
   /** The routine's own thread, kept across runs when it runs in a thread. */
@@ -74,13 +105,15 @@ export const routineRunSchema = z.object({
   id,
   routineId: id,
   botId: botIdSchema,
-  kind: z.enum(["scheduled", "manual"]),
+  kind: z.enum(["scheduled", "manual", "event"]),
   /** The occurrence this run stands for; the time it was started for a manual run. */
   scheduledFor: time,
   /** The routine's name and instruction when the run was made, so history reads correctly after edits. */
   routineName: z.string().min(1).max(ROUTINE_NAME_MAX),
   status: z.enum(ROUTINE_RUN_STATUSES),
   error: z.string().max(500).nullable(),
+  /** Short note about what triggered this run (e.g. "2 new items from GitHub" or "Triggered after Morning brief"). */
+  triggerSummary: z.string().max(500).nullable().optional(),
   /** Set on a cancelled run that records occurrences missed while Nora was closed; `until` is the last of them. */
   missed: z.object({ count: z.number().int().min(1), until: time.nullable() }).strict().nullable(),
   /** The thread the run's work happened in, once it started. */
@@ -91,12 +124,25 @@ export const routineRunSchema = z.object({
 
 /** What the editor sends; main owns ids, timestamps, next run and the routine's thread. */
 export const routineInputSchema = routineSchema.pick({ botId: true, name: true, instruction: true, active: true, timezone: true,
-  schedule: true, workspaceId: true, runIn: true, missedPolicy: true }).strict();
+  schedule: true, trigger: true, workspaceId: true, runIn: true, missedPolicy: true, quietWhenOk: true, useHeartbeatFile: true }).strict();
 
 /** Template routines are installed paused; enabling them is a separate user action. */
 export const pausedRoutineInputSchema = routineInputSchema.extend({ active: z.literal(false) });
 
-export const routineListSchema = z.object({ routines: z.array(routineSchema), runs: z.array(routineRunSchema) }).strict();
+export const routineActivityStatsSchema = z.object({
+  runsLast24h: z.number().int().nonnegative(),
+  runsLast7d: z.number().int().nonnegative(),
+  succeededLast7d: z.number().int().nonnegative(),
+  failedLast7d: z.number().int().nonnegative(),
+  skippedLast7d: z.number().int().nonnegative(),
+  autoPausedCount: z.number().int().nonnegative()
+}).strict();
+
+export const routineListSchema = z.object({
+  routines: z.array(routineSchema),
+  runs: z.array(routineRunSchema),
+  stats: routineActivityStatsSchema.optional()
+}).strict();
 
 /** The longest range one calendar request may cover; a month grid shows at most six weeks. */
 export const ROUTINE_CALENDAR_MAX_DAYS = 62;

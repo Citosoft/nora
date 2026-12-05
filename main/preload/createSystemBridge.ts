@@ -22,6 +22,7 @@ export function createSystemBridge(): SystemBridge {
     minimizeWindow: () => invokeIpc("window:minimize"),
     toggleMaximizeWindow: () => invokeIpc("window:toggle-maximize"),
     getWindowState: () => invokeIpc("window:get-state"),
+    setWindowAppearance: (payload) => invokeIpc("window:set-appearance", payload),
     onWindowStateChanged: (listener) => subscribeToIpcEvent<WindowState>("window:state-changed", listener),
     getDetectedUserIdentity: () => invokeIpc("app:get-detected-user-identity"),
     getAppSettings: () => invokeIpc("app:get-app-settings"),
@@ -51,6 +52,7 @@ export function createSystemBridge(): SystemBridge {
     downloadReleaseAsset: (payload) => invokeIpc("app:download-release-asset", payload),
     runReleaseInstallerInLocalTerminal: () => invokeIpc("app:run-release-installer-in-local-terminal"),
     revealFileInFolder: (filePath) => invokeIpc("app:reveal-file-in-folder", filePath),
+    chooseDirectory: (options) => invokeIpc("app:choose-directory", options),
     onReleaseAssetDownloadProgress: (listener) =>
       subscribeToIpcEvent("release-asset-download:progress", listener),
     onAutoUpdateStatus: (listener) => subscribeToIpcEvent<AutoUpdateStatus>("auto-update:status", listener),

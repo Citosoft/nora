@@ -1,10 +1,11 @@
+import { noAttachments } from "../../helpers/attachments";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ProviderRegistry } from "@main/execution/providerRegistry";
 import { AcpAdapter } from "@main/providers/acp/adapter";
 
 const now = () => "2026-10-21T10:00:00.000Z";
-const acp = (kind: "grok" | "kimi") => new AcpAdapter({ kind, instanceId: "local", label: kind, executable: "unused", args: [], now });
+const acp = (kind: "grok" | "kimi") => new AcpAdapter({ attachments: noAttachments, kind, instanceId: "local", label: kind, executable: "unused", args: [], now });
 
 test("the registry adopts newly installed providers once and keeps existing instances", async () => {
   const registry = new ProviderRegistry();

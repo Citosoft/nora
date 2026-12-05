@@ -72,7 +72,7 @@ export function createLoopThreadRuntime(deps: LoopThreadRuntimeDeps): LoopThread
         } });
       try {
         const reply = await askBotThread({ host, nextId: deps.nextId }, { conversationId: input.conversationId,
-          instruction: input.prompt, timeoutMs: input.timeoutMs, signal: input.signal,
+          instruction: input.prompt, timeoutMs: input.timeoutMs, ...(input.budget ? { budget: input.budget } : {}), signal: input.signal,
           onWaiting: () => input.onOutput("\nThe stage needs input in its thread.\n\n") });
         return { status: reply.status, output: reply.text ?? "", failure: reply.failure };
       } finally { unsubscribe(); }

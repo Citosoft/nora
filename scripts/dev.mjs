@@ -282,13 +282,14 @@ function scheduleElectronStart() {
   }, 250);
 }
 
-function scheduleElectronRestart() {
+function scheduleElectronRestart(reason = "build-change") {
   if (restartTimer) {
     clearTimeout(restartTimer);
   }
 
   restartTimer = setTimeout(() => {
     restartTimer = null;
+    console.log(`[dev] Restarting Electron (${reason})`);
     void startElectron().catch((error) => {
       console.error(error);
     });
@@ -298,13 +299,13 @@ function scheduleElectronRestart() {
 /** Any emitted main-process or shared module restarts Electron, not only the entrypoints: a tool schema or service edit lands in a file main.js merely requires. */
 function watchMainBuild() {
   const cleanupFns = [
-    watchPolledFile(distMainPath, scheduleElectronRestart),
-    watchPolledFile(distPreloadPath, scheduleElectronRestart)
+    watchPolledFile(distMainPath, () => scheduleElectronRestart("dist/main/main.js")),
+    watchPolledFile(distPreloadPath, () => scheduleElectronRestart("dist/main/preload.js"))
   ];
   for (const dir of [path.dirname(distMainPath), path.join(root, "dist", "shared")]) {
     try {
       const watcher = fs.watch(dir, { recursive: true }, (eventType, filename) => {
-        if (typeof filename === "string" && /\.(?:c|m)?js$/.test(filename)) scheduleElectronRestart();
+        if (typeof filename === "string" && /\.(?:c|m)?js$/.test(filename)) scheduleElectronRestart(`${eventType}:${filename}`);
       });
       watcher.on("error", (error) => console.error(`Stopped watching ${dir}`, error));
       cleanupFns.push(() => watcher.close());

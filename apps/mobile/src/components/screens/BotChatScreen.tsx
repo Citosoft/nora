@@ -21,6 +21,7 @@ import { BotAvatar } from "@/components/common/BotAvatar";
 import { Inset } from "@/components/common/Inset";
 import { UnsentConversationRow } from "@/components/conversations/UnsentConversationRow";
 import { Composer } from "@/components/chat/Composer";
+import type { OutgoingMessage } from "@/types/composer.types";
 import { ComputerPill } from "@/components/shell/ComputerPill";
 import { ConversationShell } from "@/components/shell/ConversationShell";
 
@@ -53,7 +54,7 @@ function BotChatForm({ runtime, runtimeId, botId, workspaceId }: BotChatScreenPr
   const gate = capabilityGate(info, "bots.chat");
   const canEdit = capabilityGate(info, "bots.manage").enabled;
   const sendGate = capabilityGate(info, "messages.send");
-  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "attachments.upload"));
+  const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "messages.attachments"));
   const list = bots.state.status === "ready" ? bots.state.value : [];
   const bot: RemoteBot | null = findBot(list, botId, botScopeFromParam(workspaceId));
   const existingChat = bot?.chatConversationId ?? null;
@@ -67,9 +68,9 @@ function BotChatForm({ runtime, runtimeId, botId, workspaceId }: BotChatScreenPr
     : bots.state.status === "loading" ? "Loading bots…"
     : !bot ? "This bot isn't available on this computer." : null;
 
-  const submit = async (text: string): Promise<void> => {
+  const submit = async (message: OutgoingMessage): Promise<void> => {
     if (disabledReason || !bot) return;
-    await start({ bot, instruction: text });
+    await start({ bot, message });
   };
   return (
     <KeyboardAvoidingArea>

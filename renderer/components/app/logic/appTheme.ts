@@ -1,6 +1,7 @@
 import { getUiFontFamily } from "@/components/app/logic/appUiFonts";
 import type { AccentColor, ResolvedTheme, ThemeMode, UiFontId } from "@/components/app/types";
 import type { AppThemeSelection } from "@/components/app/types/appTheme.types";
+import { computeGlassSurfaceTokens } from "@shared/appearance/glassIntensity";
 import type { FixedAccentColor } from "@shared/types/appearance/accentColor.types";
 
 const ACCENT_PALETTES: Record<FixedAccentColor, Record<ResolvedTheme, {
@@ -227,6 +228,48 @@ export function applyTheme({ themeMode, colorTheme, accentColor }: AppThemeSelec
   root.classList.toggle("dark", resolved === "dark");
   applyAccentColor(accentColor, resolved);
   return resolved;
+}
+
+const GLASS_CSS_PROPERTIES = [
+  "--glass-chrome-alpha",
+  "--glass-shell-alpha",
+  "--glass-canvas-alpha",
+  "--glass-card-alpha",
+  "--glass-popover-alpha",
+  "--glass-muted-alpha",
+  "--glass-control-alpha",
+  "--glass-divider-alpha",
+  "--glass-highlight-alpha",
+  "--glass-scrim-alpha",
+  "--glass-blur",
+  "--glass-popover-blur",
+  "--glass-control-blur",
+  "--glass-saturate"
+] as const;
+
+export function applyGlassIntensity(intensity: number, resolvedTheme: ResolvedTheme): void {
+  const root = document.documentElement;
+  const tokens = computeGlassSurfaceTokens(intensity, resolvedTheme);
+  if (!tokens.enabled) {
+    delete root.dataset.glass;
+    for (const property of GLASS_CSS_PROPERTIES) root.style.removeProperty(property);
+    return;
+  }
+  root.dataset.glass = "true";
+  root.style.setProperty("--glass-chrome-alpha", String(tokens.chromeAlpha));
+  root.style.setProperty("--glass-shell-alpha", String(tokens.shellAlpha));
+  root.style.setProperty("--glass-canvas-alpha", String(tokens.canvasAlpha));
+  root.style.setProperty("--glass-card-alpha", String(tokens.cardAlpha));
+  root.style.setProperty("--glass-popover-alpha", String(tokens.popoverAlpha));
+  root.style.setProperty("--glass-muted-alpha", String(tokens.mutedAlpha));
+  root.style.setProperty("--glass-control-alpha", String(tokens.controlAlpha));
+  root.style.setProperty("--glass-divider-alpha", String(tokens.dividerAlpha));
+  root.style.setProperty("--glass-highlight-alpha", String(tokens.highlightAlpha));
+  root.style.setProperty("--glass-scrim-alpha", String(tokens.scrimAlpha));
+  root.style.setProperty("--glass-blur", `${tokens.blurPx}px`);
+  root.style.setProperty("--glass-popover-blur", `${tokens.popoverBlurPx}px`);
+  root.style.setProperty("--glass-control-blur", `${tokens.controlBlurPx}px`);
+  root.style.setProperty("--glass-saturate", String(tokens.saturate));
 }
 
 export function resolveThemeMode(mode: ThemeMode, currentResolvedTheme: ResolvedTheme): ResolvedTheme {

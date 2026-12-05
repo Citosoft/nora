@@ -1,8 +1,10 @@
 import type { z } from "zod";
-import type { ROUTINE_INTERVAL_UNITS, ROUTINE_MISSED_POLICIES, ROUTINE_RUN_PLACES, ROUTINE_RUN_STATUSES, routineCalendarEntrySchema, routineCalendarRangeSchema,
-  pausedRoutineInputSchema, routineCalendarRoutineSchema, routineCalendarSchema, routineInputSchema, routineListSchema, routineRunSchema, routineScheduleSchema, routineSchema } from "@shared/bots/routines/contracts";
+import type { ROUTINE_INTERVAL_UNITS, ROUTINE_MISSED_POLICIES, ROUTINE_RUN_PLACES, ROUTINE_RUN_STATUSES, routineActivityStatsSchema, routineCalendarEntrySchema, routineCalendarRangeSchema,
+  pausedRoutineInputSchema, routineCalendarRoutineSchema, routineCalendarSchema, routineInputSchema, routineListSchema, routineRunSchema, routineScheduleSchema, routineSchema, routineTriggerSchema } from "@shared/bots/routines/contracts";
 
 export type RoutineSchedule = z.infer<typeof routineScheduleSchema>;
+export type RoutineTrigger = z.infer<typeof routineTriggerSchema>;
+export type RoutineActivityStats = z.infer<typeof routineActivityStatsSchema>;
 export type RoutineScheduleKind = RoutineSchedule["kind"];
 export type RoutineIntervalUnit = (typeof ROUTINE_INTERVAL_UNITS)[number];
 export type RoutineRunPlace = (typeof ROUTINE_RUN_PLACES)[number];

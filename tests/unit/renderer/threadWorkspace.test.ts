@@ -5,6 +5,7 @@ import { createThreadLayoutPersistence } from "@/components/app/logic/thread-wor
 import { threadLayoutSchema } from "@/components/app/logic/thread-workspace/schema";
 import { buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
 import { threadBinding, threadSummary, threadWorkspaceFixture } from "./threadWorkspaceFixtures";
+import { ConversationAccessError } from "@shared/conversations/errors";
 import type { ThreadRunState } from "@/components/app/types/thread-workspace/ports.types";
 
 function openDraft(f: ReturnType<typeof threadWorkspaceFixture>, text = "Write a brief") {
@@ -349,4 +350,95 @@ test("unchanged text and equivalent ready bindings do not publish workspace upda
   assert.equal(store.snapshot(), before);
   assert.equal(notifications, 0);
   unsubscribe();
+});
+
+test("discarding an unconfirmed pending instruction unlocks the thread and allows settling", async () => {
+  const f = threadWorkspaceFixture(); const store = createThreadWorkspaceStore(f.deps); await store.refresh();
+  const id = store.openThread("existing"); assert.ok(id);
+  store.setBinding(id, threadBinding, "inherited");
+  store.setText(id, "carry on");
+  f.loseNextReply();
+  await store.submit(id);
+  assert.ok(store.snapshot().layout.documents.find((entry) => entry.id === id)?.pending);
+  await assert.rejects(store.setSettled({ kind: "thread", conversationId: "existing" }, true), /Retry or discard the pending instruction/);
+
+  store.discardPending(id);
+  const cleared = store.snapshot().layout.documents.find((entry) => entry.id === id);
+  assert.equal(cleared?.pending, null);
+  assert.equal(cleared?.text, "");
+  assert.equal(store.snapshot().runtime[id]?.error, null);
+  assert.equal(createThreadWorkspaceStore(f.deps).snapshot().layout.documents.find((entry) => entry.id === id)?.pending, null);
+
+  await store.setSettled({ kind: "thread", conversationId: "existing" }, true);
+  assert.equal(buildThreadNavigation(store.snapshot(), "personal", "settled")[0]?.id, "existing");
+});
+
+test("discarding a pending draft keeps uncreated drafts editable and promotes already-created threads", async () => {
+  const f = threadWorkspaceFixture(); const { store, id } = openDraft(f);
+  f.setUnavailable(true); await store.submit(id);
+  f.setUnavailable(false);
+  assert.ok(store.snapshot().layout.documents[0].pending);
+  store.discardPending(id);
+  assert.equal(store.snapshot().layout.documents[0].target.kind, "draft");
+  assert.equal(store.snapshot().layout.documents[0].pending, null);
+  assert.equal(store.snapshot().layout.documents[0].text, "");
+  store.discardDraft(id);
+  assert.equal(store.snapshot().layout.documents.length, 0);
+
+  const createdId = store.openDraft({ workspaceId: "personal", text: "Start fresh" }); assert.ok(createdId);
+  store.setBinding(createdId, threadBinding, "chosen");
+  f.loseNextReply(); await store.submit(createdId);
+  await store.refresh();
+  const pendingConversationId = store.snapshot().layout.documents[0].pending?.submit.conversationId; assert.ok(pendingConversationId);
+  store.discardPending(createdId);
+  const promoted = store.snapshot().layout.documents.find((entry) => entry.id === createdId);
+  assert.deepEqual(promoted?.target, { kind: "thread", conversationId: pendingConversationId });
+  assert.equal(promoted?.pending, null);
+  assert.equal(promoted?.text, "");
+  assert.equal(buildThreadNavigation(store.snapshot(), "personal", "all").filter((row) => row.id === pendingConversationId).length, 1);
+});
+
+test("definitive host rejections clear pending delivery without locking the composer", async () => {
+  const f = threadWorkspaceFixture(); const store = createThreadWorkspaceStore(f.deps); await store.refresh();
+  const id = store.openThread("existing"); assert.ok(id);
+  store.setBinding(id, threadBinding, "inherited");
+  store.setText(id, "carry on");
+  f.deps.client.execute = async () => { throw new ConversationAccessError({ code: "conflict", message: "Execution host is not accepting instructions" }); };
+  await store.submit(id);
+  const document = store.snapshot().layout.documents.find((entry) => entry.id === id);
+  assert.equal(document?.pending, null);
+  assert.equal(document?.text, "carry on");
+  assert.match(store.snapshot().runtime[id]?.error ?? "", /not accepting instructions/);
+
+  const draftId = store.openDraft({ workspaceId: "personal", text: "New thread" }); assert.ok(draftId);
+  store.setBinding(draftId, threadBinding, "chosen");
+  let call = 0;
+  f.deps.client.execute = async (command) => {
+    if (++call === 1 && command.kind === "create") {
+      return { commandId: command.commandId, conversationId: command.conversationId, acceptedAt: f.deps.now(), cursor: 1 };
+    }
+    throw new ConversationAccessError({ code: "conflict", message: "Thread rejected submit" });
+  };
+  await store.submit(draftId);
+  const promoted = store.snapshot().layout.documents.find((entry) => entry.id === draftId);
+  assert.equal(promoted?.target.kind, "thread");
+  assert.equal(promoted?.pending, null);
+  assert.equal(promoted?.text, "New thread");
+});
+
+test("refresh reconciles pending instructions once host summaries confirm the run", async () => {
+  const f = threadWorkspaceFixture(); const store = createThreadWorkspaceStore(f.deps); await store.refresh();
+  const id = store.openThread("existing"); assert.ok(id);
+  store.setBinding(id, threadBinding, "inherited");
+  store.setText(id, "carry on");
+  f.loseNextReply();
+  await store.submit(id);
+  const pending = store.snapshot().layout.documents.find((entry) => entry.id === id)?.pending; assert.ok(pending);
+  f.summaries[0].latestRun = { id: pending.submit.runId, state: "running", createdAt: f.deps.now(), updatedAt: f.deps.now(), failure: null };
+  await store.refresh();
+  const reconciled = store.snapshot().layout.documents.find((entry) => entry.id === id);
+  assert.equal(reconciled?.pending, null);
+  assert.equal(reconciled?.text, "");
+  assert.equal(store.snapshot().runtime[id]?.error, null);
+  assert.equal(createThreadWorkspaceStore(f.deps).snapshot().layout.documents.find((entry) => entry.id === id)?.pending, null);
 });

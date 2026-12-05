@@ -48,7 +48,7 @@ export function acpDiffPatch(path: string, oldText: string | null | undefined, n
     ...before.map((line) => `-${line}`), ...after.map((line) => `+${line}`)].join("\n");
 }
 
-function contentText(block: ContentBlock): string {
+export function acpContentBlockText(block: ContentBlock): string {
   switch (block.type) {
     case "text": return block.text;
     case "resource_link": return `[${block.title ?? block.name}]`;
@@ -57,23 +57,26 @@ function contentText(block: ContentBlock): string {
   }
 }
 
-function toolOutput(content: readonly ToolCallContent[]): { output: string; patch: string | null } {
+function toolOutput(content: readonly ToolCallContent[], resolveTerminalOutput?: (terminalId: string) => string | null): { output: string; patch: string | null } {
   const outputs: string[] = [];
   const patches: string[] = [];
   for (const entry of content) {
-    if (entry.type === "content") outputs.push(contentText(entry.content));
+    if (entry.type === "content") outputs.push(acpContentBlockText(entry.content));
     else if (entry.type === "diff") patches.push(acpDiffPatch(entry.path, entry.oldText, entry.newText));
-    else outputs.push("[Terminal output]");
+    else {
+      const terminalOutput = resolveTerminalOutput?.(entry.terminalId);
+      outputs.push(terminalOutput && terminalOutput.length > 0 ? terminalOutput : "[Terminal output]");
+    }
   }
   return { output: outputs.join("\n"), patch: patches.length ? patches.join("\n") : null };
 }
 
 /** Merges a tool call or partial update into the previous activity; a settled tool never returns to running. */
 export function applyAcpToolUpdate(previous: ToolActivity | undefined, update: ToolCall | ToolCallUpdate,
-  identity: Pick<ToolActivity, "id" | "runId" | "createdAt">): ToolActivity | null {
+  identity: Pick<ToolActivity, "id" | "runId" | "createdAt">, resolveTerminalOutput?: (terminalId: string) => string | null): ToolActivity | null {
   const nextState = update.status ? acpToolState(update.status) : previous?.state ?? "running";
   if (previous && previous.state !== "running" && nextState === "running") return null;
-  const rendered = update.content ? toolOutput(update.content) : null;
+  const rendered = update.content ? toolOutput(update.content, resolveTerminalOutput) : null;
   const rawOutput = update.rawOutput === undefined || update.rawOutput === null ? null : asJson(update.rawOutput);
   const rawInput = update.rawInput === undefined || update.rawInput === null ? null : asJson(update.rawInput);
   const paths = update.locations?.map((location) => location.path) ?? [];

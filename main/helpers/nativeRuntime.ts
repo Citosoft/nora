@@ -1,7 +1,7 @@
 import { createFileSourceReader } from "@main/apps/fileSource";
 import { generateThreadName } from "@main/ai/threadNameGenerator";
 import { generateBranchName } from "@main/ai/branchNameGenerator";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { openLocalHost } from "@main/execution/localHost";
 import { createExecutionProvider } from "@main/execution/providerFactory";
 import { LocalWorkspaceAuthority } from "@main/execution/localWorkspace";
@@ -17,10 +17,16 @@ import { noraChatModel } from "@shared/bots/noraChat";
 import { defaultProviderBinding } from "@main/execution/defaultBinding";
 import type { ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import { createSharedBotLibrary } from "@main/bots/sharedBotLibrary";
+import { createBotHomeStore } from "@main/bots/home/store";
 import { createNoraToolServer } from "@main/nora-tools/server";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
 import { createRunContext } from "@main/nora-tools/runContext";
 import { createConnectorAuthPrompts } from "@main/connectors/authPrompts";
+import { createComputerUseAuthPrompts } from "@main/computer-use/authPrompts";
+import { createComputerUseAuthStore } from "@main/computer-use/authorizationStore";
+import { createCuaComputerUseDriver } from "@main/computer-use/cuaDriver";
+import { createComputerUseService } from "@main/computer-use/service";
+import { conversationIdsFor } from "@main/nora-tools/runContext";
 import { createConnectorService } from "@main/connectors/service";
 import { openConnectorStore } from "@main/connectors/store";
 import { openAppStore } from "@main/apps/appStore";
@@ -44,7 +50,7 @@ import { openRoutineStore } from "@main/bots/routines/store";
 import { createRoutineScheduler } from "@main/bots/routines/scheduler";
 import { startChatBranch } from "@main/bots/chats/branch";
 import type { ChatBranchRequest } from "@shared/ipc/types/chatBranchGateway.types";
-import { generateMemoryReviewText, simpleTaskModelLabel } from "@main/ai/simpleTextGeneration";
+import { generateMemoryReviewStructured, simpleTaskModelLabel } from "@main/ai/simpleTextGeneration";
 import { previewDirectContext } from "@main/bots/direct/contextPreview";
 import type { DirectContextRequest } from "@shared/ipc/types/directContextGateway.types";
 import { randomUUID } from "node:crypto";
@@ -52,6 +58,12 @@ import type { BotConversationHost } from "@main/types/bots/conversations.types";
 import type { ExecutionHost } from "@main/execution/host";
 import { threadPreferences } from "@shared/personalization/threads";
 import { restoreWorkspaceSelection } from "@main/helpers/restoreWorkspaceSelection";
+import { AcpAdapter } from "@main/providers/acp/adapter";
+import { normalizeAcpSlashCommands } from "@main/providers/acp/commands";
+import { createClaudeSlashCommands } from "@main/providers/claude/commands";
+import { isAcpProviderKind } from "@shared/providers/providerKinds";
+import type { SlashCommandEntry, SlashCommandsRequest } from "@shared/types/conversation/slashCommands.types";
+import type { NativeInstance } from "@main/types/execution/localHost.types";
 import type { NativeRuntimeOptions, NativeRuntime } from "@main/types/native-runtime/runtime.types";
 import type { WorkspaceCatalog } from "@main/types/personalization/services.types";
 
@@ -90,6 +102,13 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const now = (): string => new Date().toISOString();
   const instances = discovered.map((entry) => entry.instance);
   const providers = discovered.map((entry) => entry.provider);
+  const claudeSlashReaders = new Map<string, (cwd: string) => Promise<SlashCommandEntry[]>>();
+  const registerClaudeSlashReader = (instance: NativeInstance): void => {
+    if (instance.kind === "claude" && !claudeSlashReaders.has(instance.instanceId)) {
+      claudeSlashReaders.set(instance.instanceId, createClaudeSlashCommands(instance.runtime));
+    }
+  };
+  for (const instance of instances) registerClaudeSlashReader(instance);
   const readThreadPreferences = () => threadPreferences(options.readSettings().personalization);
   const bots = createSharedBotLibrary();
   // The tool server and the services it calls reference each other; tools only run after startup finishes.
@@ -102,6 +121,10 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     eventCursor: () => started(host).eventCursor(), catalog: (kind, instanceId, workspace) => started(host).catalog(kind, instanceId, workspace)
   };
   const memory = openBotMemoryStore(join(options.stateDirectory, "bot-memory.sqlite"), { now: () => new Date().toISOString(), nextId: randomUUID });
+  const botHome = createBotHomeStore({
+    noraRoot: options.noraRoot ?? dirname(options.stateDirectory),
+    onChanged: (botId) => options.onBotHomeChanged?.(botId)
+  });
   const secrets = createSecretService({ runCommand: runSecretCommand,
     store: openSecretStore({ path: join(options.stateDirectory, "secrets.json"), now, onChanged: options.onSecretVaultChanged, codec: createKeychainOnlyCodec({
       unavailable: "Secure storage is unavailable, so the secret was not saved. Unlock or set up your system keychain and try again.",
@@ -110,6 +133,13 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     // Lapses a minute before the runtimes' tool-call limit, so the model is told the prompt went unanswered.
     prompts: createSecretPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000, onChanged: options.onSecretPromptsChanged }) });
   const botIn = (workspaceId: string, botId: string) => findEffectiveBot(options.readSettings().personalization.bots, workspaceId, bots.list(), botId);
+  const sharedBotWorkspacePath = (workspaceId: string, botId: string): string | null => {
+    const bot = botIn(workspaceId, botId);
+    if (!bot || bot.scope.kind !== "workspace" || bot.scope.storage !== "shared") return null;
+    const targetWorkspaceId = bot.scope.workspaceId;
+    const workspace = catalog.list().find((entry) => entry.id === targetWorkspaceId);
+    return workspace?.workspace.path ?? null;
+  };
   // Lapses a minute before the runtimes' tool-call limit, so the model is told the prompt went unanswered.
   const connectorAuthPrompts = createConnectorAuthPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000,
     onChanged: options.onConnectorAuthPromptsChanged });
@@ -131,12 +161,32 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   });
   taskImportSources.start();
   const routineStore = openRoutineStore(join(options.stateDirectory, "bot-routines.sqlite"));
-  const routines = createRoutineScheduler({ store: routineStore, host: lazyHost, bot: botIn, nextId: randomUUID,
+  const routines = createRoutineScheduler({ store: routineStore, host: lazyHost, bot: botIn, botHome, connectorTools: connectors.tools, nextId: randomUUID,
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })),
     onChanged: options.onRoutinesChanged, onError: (error) => console.error("Bot routine failed", error) });
+  const computerUsePrompts = createComputerUseAuthPrompts({
+    nextId: randomUUID,
+    now,
+    timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000,
+    onChanged: (prompts) => options.onComputerUsePromptsChanged?.(prompts)
+  });
+  const computerUseAuthStore = createComputerUseAuthStore({ now });
+  const computerUseDriver = createCuaComputerUseDriver({
+    getConfiguredPath: () => options.readSettings().computerUse.driverPath
+  });
+  const computerUse = createComputerUseService({
+    getSettings: () => options.readSettings().computerUse,
+    driver: computerUseDriver,
+    authStore: computerUseAuthStore,
+    prompts: computerUsePrompts,
+    conversationIdsFor: (context) => conversationIdsFor(context.conversation, (id) => lazyHost.header(id)?.conversation.parentId ?? null),
+    onStatusChanged: (status) => options.onComputerUseStatusChanged?.(status)
+  });
   const noraTools = createNoraToolServer(createNoraToolOperations({
     workerWorkspaces: options.workerWorkspaces,
-    host: lazyHost, nextId: randomUUID, memory, secrets, apps, taskImportSources, connectorTools: connectors.tools,
+    host: lazyHost, nextId: randomUUID, memory, botHome, secrets, apps, taskImportSources, connectorTools: connectors.tools,
+    ...(options.browser ? { browser: options.browser } : {}),
+    computerUse,
     readSettings: options.readSettings, updateSettings: options.updateSettings,
     windowSettings: options.windowSettings, settingsSync: options.settingsSync,
     onSettingsChanged: (settings) => { started(personalization).publish(); options.onSettingsChanged(settings); },
@@ -155,10 +205,11 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   }), () => personalization?.publish());
   const runContextSource = createRunContext(noraTools, memory, connectors,
     (subject) => accountConnectorsForBot(options.readSettings().personalization.bots, bots.list(), subject),
-    (id) => lazyHost.header(id)?.conversation.parentId ?? null);
+    (id) => lazyHost.header(id)?.conversation.parentId ?? null,
+    { store: botHome, sharedWorkspacePath: sharedBotWorkspacePath });
   const runContext = runContextSource.resolve;
   await bots.refresh(catalog.list());
-  host = await openLocalHost({ runContext, environmentId, databasePath: join(options.stateDirectory, "execution.sqlite"), gitExecutable: "git", instances,
+  host = await openLocalHost({ runContext, attachments: options.attachments, environmentId, databasePath: join(options.stateDirectory, "execution.sqlite"), gitExecutable: "git", instances,
     idleCompactionMode: () => options.readSettings().personalization.idleCompaction ?? "suggest",
     threadPreferences: readThreadPreferences,
     generateThreadName: (instruction, signal) => generateThreadName(options.readSettings().ai, instruction, signal),
@@ -180,11 +231,14 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     update: options.updateSettings }, catalog, { environmentId, providers, cursor: () => host.eventCursor(),
     refreshProviders: async () => {
       const found = await discoverNativeProviders(buildProcessEnv(process.env));
-      for (const entry of found) started(host).adoptProvider(createExecutionProvider(entry.instance, { now, preferences: readThreadPreferences,
-        toolOutputDirectory: join(options.stateDirectory, "tool-outputs"), runContext }));
+      for (const entry of found) {
+        registerClaudeSlashReader(entry.instance);
+        started(host).adoptProvider(createExecutionProvider(entry.instance, { now, preferences: readThreadPreferences,
+          toolOutputDirectory: join(options.stateDirectory, "tool-outputs"), runContext, attachments: options.attachments }));
+      }
       return found.map((entry) => entry.provider);
     },
-    chooseFolder: options.chooseFolder, openFolder: options.openFolder, activateWorkspace, bots, noraToolsRunning: noraTools.running,
+    chooseFolder: options.chooseFolder, openFolder: options.openFolder, activateWorkspace, bots, botHome, noraToolsRunning: noraTools.running,
     createRoutines: (inputs) => { routines.createMany(inputs); },
     projectCheckouts: options.projectCheckouts,
     resolveProject: (id) => {
@@ -192,8 +246,8 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       return project ? { path: project.rootPath, name: project.name } : null;
     } });
   const memoryReviewLog = openMemoryReviewLog(join(options.stateDirectory, "memory-reviews.sqlite"), { nextId: randomUUID, now: () => new Date() });
-  const memoryReview = createMemoryReviewScheduler({ host: lazyHost, memory, log: memoryReviewLog,
-    generate: (request) => generateMemoryReviewText(options.readSettings().ai, request),
+  const memoryReview = createMemoryReviewScheduler({ host: lazyHost, memory, botHome, log: memoryReviewLog,
+    generate: (request) => generateMemoryReviewStructured(options.readSettings().ai, request),
     source: () => { const { provider, runtimeModel } = options.readSettings().ai.memoryReview; return { provider, model: runtimeModel }; },
     enabled: () => readThreadPreferences().automaticMemory,
     onError: (error) => console.error("Background memory review failed", error) });
@@ -205,6 +259,22 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const previewContext = (request: DirectContextRequest) => previewDirectContext({ host: lazyHost, bot: botIn, noraModel, workspaces: chatWorkspaces, now,
     runContext: runContextSource.preview, routerModel: () => simpleTaskModelLabel(options.readSettings().ai) }, request);
   const openedHost = host;
-  return { host: openedHost, personalization, catalog, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, taskImportSources, startBranch, nameBranch, previewDirectContext: previewContext,
-    async shutdown() { memoryReview.stop(); routines.stop(); taskImportSources.stop(); apps.close(); await openedHost.shutdown(); await noraTools.close(); await connectors.close(); memory.close(); memoryReviewLog.close(); routineStore.close(); appStore.close(); } };
+  const listSlashCommands = async (request: SlashCommandsRequest): Promise<SlashCommandEntry[]> => {
+    const header = request.conversationId ? openedHost.header(request.conversationId) : null;
+    const instanceId = request.instanceId ?? header?.conversation.provider.instanceId ?? "local";
+    const workspacePath = header?.conversation.workspace.path ?? request.workspacePath;
+    if (request.providerKind === "claude") {
+      const reader = claudeSlashReaders.get(instanceId);
+      return reader ? reader(workspacePath) : [];
+    }
+    if (isAcpProviderKind(request.providerKind)) {
+      const sessionId = request.nativeConversationId ?? header?.conversation.nativeConversationId ?? null;
+      if (!sessionId) return [];
+      const provider = openedHost.provider(request.providerKind, instanceId);
+      return provider instanceof AcpAdapter ? normalizeAcpSlashCommands(provider.availableCommands(sessionId)) : [];
+    }
+    return [];
+  };
+  return { host: openedHost, personalization, catalog, botHome, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, taskImportSources, computerUse, startBranch, nameBranch, previewDirectContext: previewContext, listSlashCommands,
+    async shutdown() { memoryReview.stop(); routines.stop(); taskImportSources.stop(); apps.close(); await computerUse.close(); await options.browser?.closeAllOffscreen(); await openedHost.shutdown(); await noraTools.close(); await connectors.close(); memory.close(); memoryReviewLog.close(); routineStore.close(); appStore.close(); } };
 }

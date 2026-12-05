@@ -1,5 +1,6 @@
 import type { RoutineInput } from "@shared/types/bots/routines.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
+import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { SharedBotLibrary } from "@main/types/bots/sharedBots.types";
 
 export interface PersonalizationServiceOptions {
@@ -18,6 +19,8 @@ export interface PersonalizationServiceOptions {
   projectCheckouts?(projectId: string): readonly string[];
   /** Shared workspace bot files; absent where bots are not supported. */
   bots?: SharedBotLibrary;
+  /** File-backed bot home store (`SOUL.md`, `MEMORY.md`, `skills/`, etc.). */
+  botHome?: BotHomeStore;
   /** Whether Nora's own tool server is running; absent means it is not available here. */
   noraToolsRunning?(): boolean;
 }

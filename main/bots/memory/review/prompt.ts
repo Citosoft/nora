@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BOT_MEMORY_TEXT_MAX } from "@shared/bots/contracts";
-import type { TextGenerationRequest } from "@main/types/ai/textGeneration.types";
+import { parseStructuredText, toStructuredOutputJsonSchema } from "@main/ai/structuredOutput";
+import type { StructuredGenerationRequest } from "@main/types/ai/textGeneration.types";
 import type { MemoryReviewInput, MemoryReviewOperation } from "@main/types/bots/memoryReview.types";
 
 /** The most changes one review may make; most reviews make none. */
@@ -41,7 +42,7 @@ function newestWithin<T>(items: readonly T[], budget: number, size: (item: T) =>
 }
 
 /** The request for one review. Notes arrive newest first; messages oldest first. */
-export function memoryReviewRequest(input: MemoryReviewInput, signal?: AbortSignal): TextGenerationRequest {
+export function memoryReviewRequest(input: MemoryReviewInput, signal?: AbortSignal): StructuredGenerationRequest<MemoryReviewOperation[]> {
   const notes = newestWithin([...input.notes].reverse(), NOTES_CHARS, (note) => note.text.length + 60).reverse()
     .map((note) => ({ id: note.id, text: note.text, by: note.source.kind === "user" ? "user" : "assistant", scope: note.workspaceId ? "workspace" : "bot" }));
   const messages = newestWithin(input.messages.map((message) => ({ ...message, text: clip(message.text, MESSAGE_CHARS) })), TRANSCRIPT_CHARS,
@@ -52,6 +53,8 @@ export function memoryReviewRequest(input: MemoryReviewInput, signal?: AbortSign
       + "only these notes carry over. Read the new part of a conversation and decide which notes to add, update or forget. You cannot use tools.\n" + RULES,
     user: [`<notes count="${input.notes.length}" shown="${notes.length}">`, JSON.stringify(notes), "</notes>",
       "<conversation>", JSON.stringify(messages), "</conversation>"].join("\n"),
+    schema: memoryReviewSchema,
+    jsonSchema: memoryReviewJsonSchema,
     ...(signal ? { signal } : {})
   };
 }
@@ -63,19 +66,28 @@ const operationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("update"), id, text }),
   z.object({ type: z.literal("forget"), id })
 ]);
-const resultSchema = z.object({ operations: z.array(z.unknown()).max(REVIEW_OPERATION_LIMIT * 2) });
+const memoryReviewWireSchema = z.object({
+  operations: z.array(z.union([
+    z.object({ type: z.literal("add"), text: z.string().min(1).max(BOT_MEMORY_TEXT_MAX), scope: z.enum(["bot", "workspace"]) }),
+    z.object({ type: z.literal("update"), id: z.string().min(1).max(512), text: z.string().min(1).max(BOT_MEMORY_TEXT_MAX) }),
+    z.object({ type: z.literal("forget"), id: z.string().min(1).max(512) })
+  ])).max(REVIEW_OPERATION_LIMIT)
+});
+const memoryReviewJsonSchema = toStructuredOutputJsonSchema(memoryReviewWireSchema);
+
+export const memoryReviewSchema = z.object({
+  operations: z.array(z.unknown()).max(REVIEW_OPERATION_LIMIT * 2)
+}).transform((result): MemoryReviewOperation[] =>
+  result.operations.flatMap((entry) => {
+    const parsed = operationSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  }).slice(0, REVIEW_OPERATION_LIMIT)
+);
 
 /**
  * The operations in a model's answer: the first JSON object in it, code fences allowed. An operation that does not parse is
  * dropped and the rest still apply; an answer with no readable object is an error, so the caller can log it.
  */
 export function parseMemoryReview(answer: string): MemoryReviewOperation[] {
-  const start = answer.indexOf("{");
-  const end = answer.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The memory review answer had no JSON object.");
-  const result = resultSchema.parse(JSON.parse(answer.slice(start, end + 1)));
-  return result.operations.flatMap((entry) => {
-    const parsed = operationSchema.safeParse(entry);
-    return parsed.success ? [parsed.data] : [];
-  }).slice(0, REVIEW_OPERATION_LIMIT);
+  return parseStructuredText(answer, memoryReviewSchema);
 }

@@ -1,7 +1,7 @@
-import { buildComposerInstruction } from "@shared/conversations/composerInstruction";
+import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import { applyThreadSettlement } from "./settlement";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
-import type { ThreadWorkspaceStore } from "@/components/app/types/thread-workspace/state.types";
+import type { ThreadDocumentRuntime, ThreadLayout, ThreadWorkspaceStore } from "@/components/app/types/thread-workspace/state.types";
 import { createDraftIntent, deliverDraftIntent } from "@/components/app/logic/nativeDraftIntent";
 import { compactContextCommand } from "@/components/app/logic/contextUsage";
 import { ConversationAccessError } from "@shared/conversations/errors";
@@ -9,8 +9,26 @@ import { directDraft } from "@/components/app/logic/directChats";
 import { workspaceForThread } from "./checkouts";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
+/** Clear saved pending intents whose run already appears in host summaries, proving delivery succeeded. */
+export function reconcilePendingDocuments(layout: ThreadLayout, summaries: readonly ConversationSummary[],
+  runtimes: Readonly<Record<string, ThreadDocumentRuntime>>, now: string): { layout: ThreadLayout; clearedIds: readonly string[] } | null {
+  const byConversation = new Map(summaries.map((summary) => [summary.conversation.id, summary]));
+  const clearedIds: string[] = [];
+  const documents = layout.documents.map((document) => {
+    const intent = document.pending;
+    if (!intent || runtimes[document.id]?.busy) return document;
+    const summary = byConversation.get(intent.submit.conversationId);
+    if (!summary || summary.latestRun?.id !== intent.submit.runId) return document;
+    clearedIds.push(document.id);
+    const provider = intent.create?.provider ?? intent.submit.providerChange?.next ?? document.provider;
+    return { ...document, target: { kind: "thread" as const, conversationId: intent.submit.conversationId },
+      provider, text: "", attachments: [], threadReferences: [], pending: null, updatedAt: now };
+  });
+  return clearedIds.length ? { layout: { ...layout, documents }, clearedIds } : null;
+}
+
 /** Persist exact command identities before IPC, retaining them after uncertain or lost replies. */
-export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "execute" | "compact"> {
+export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "discardPending" | "execute" | "compact"> {
   const { deps } = internal;
   return {
     async submit(id) {
@@ -19,6 +37,7 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
       const runtime = internal.runtime(id);
       if (!document || runtime.busy) return;
       internal.setRuntime(id, { busy: true, error: null });
+      let created = false;
       try {
         const owner = state.boot.workspaces.find((entry) => entry.id === document.workspaceId);
         if (!owner || owner.workspace.environmentId !== state.boot.environmentId) throw new Error("The owning workspace is unavailable. Your draft has been retained.");
@@ -34,27 +53,57 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
           const currentProvider = target.kind === "thread" ? state.summaries.find((entry) => entry.conversation.id === target.conversationId)?.conversation.provider : undefined;
           if (document.target.kind === "thread" && !currentProvider) throw new Error("Reload this chat before sending. Its provider could not be confirmed.");
           intent = createDraftIntent({ conversationId: document.target.kind === "thread" ? document.target.conversationId : null, currentProvider,
-            source: document.source, workspace, provider: binding, role: document.role, ...(document.group ? { group: document.group } : {}), ...(directDraft(state, document, workspace) ?? {}), text: buildComposerInstruction(document.text, document.attachments, document.threadReferences) }, deps.nextId);
+            source: document.source, workspace, ...(document.additionalDirectories?.length ? { additionalDirectories: document.additionalDirectories } : {}), provider: binding, role: document.role, ...(document.group ? { group: document.group } : {}), ...(directDraft(state, document, workspace) ?? {}), text: document.text, attachments: document.attachments, threadReferences: document.threadReferences }, deps.nextId);
         }
+        created = !intent.create;
         if (!internal.save({ ...state.layout, documents: state.layout.documents.map((entry) => entry.id === id ? { ...entry, pending: intent } : entry) })) return;
-        const conversationId = await deliverDraftIntent(deps.client, intent);
+        const conversationId = await deliverDraftIntent(deps.client, intent, () => { created = true; });
         const latest = internal.snapshot();
         const submittedProvider = intent.create?.provider ?? intent.submit.providerChange?.next ?? binding;
         internal.save({ ...latest.layout, documents: latest.layout.documents.map((entry) => entry.id === id
-          ? { ...entry, target: { kind: "thread", conversationId }, provider: submittedProvider ?? entry.provider, text: "", attachments: [], threadReferences: [], pending: null, updatedAt: deps.now() } : entry) });
+          ? { ...entry, target: { kind: "thread", conversationId }, additionalDirectories: undefined, provider: submittedProvider ?? entry.provider, text: "", attachments: [], threadReferences: [], pending: null, updatedAt: deps.now() } : entry) });
         internal.refresh();
       } catch (cause) {
-        // These typed rejections guarantee no transition was admitted. Keep the editable draft; uncertain delivery keeps its identity.
+        // These typed rejections guarantee no transition was admitted for the rejected command.
+        // Keep the editable draft (promoting to the created thread if create already succeeded); uncertain delivery keeps its identity.
         if (cause instanceof ConversationAccessError && ["invalid", "conflict", "missing", "environment"].includes(cause.code)) {
           const latest = internal.snapshot();
-          if (latest.layout.documents.find((entry) => entry.id === id)?.pending?.submit.providerChange) {
-            internal.save({ ...latest.layout, documents: latest.layout.documents.map((entry) => entry.id === id ? { ...entry, pending: null } : entry) });
+          const current = latest.layout.documents.find((entry) => entry.id === id);
+          if (current?.pending) {
+            const promoted = current.target.kind === "draft" && created;
+            const nextDocument = {
+              ...current,
+              ...(promoted ? { target: { kind: "thread" as const, conversationId: current.pending.submit.conversationId },
+                provider: current.pending.create?.provider ?? current.provider } : {}),
+              pending: null
+            };
+            internal.save({ ...latest.layout, documents: latest.layout.documents.map((entry) => entry.id === id ? nextDocument : entry) });
             internal.refresh();
           }
         }
         internal.setRuntime(id, { error: readIpcErrorMessage(cause, "Delivery was not confirmed. Retry checks the saved instruction identity.") });
       }
       finally { internal.setRuntime(id, { busy: false }); }
+    },
+    discardPending(id) {
+      const state = internal.snapshot();
+      const document = state.layout.documents.find((entry) => entry.id === id);
+      if (!document?.pending || internal.runtime(id).busy) return;
+      const conversationId = document.pending.submit.conversationId;
+      const created = document.target.kind === "draft"
+        && state.summaries.some((entry) => entry.conversation.id === conversationId);
+      const nextDocument = {
+        ...document,
+        ...(created ? { target: { kind: "thread" as const, conversationId }, provider: document.pending.create?.provider ?? document.provider } : {}),
+        text: "",
+        attachments: [],
+        threadReferences: [],
+        pending: null,
+        updatedAt: deps.now()
+      };
+      internal.save({ ...state.layout, documents: state.layout.documents.map((entry) => entry.id === id ? nextDocument : entry) });
+      internal.setRuntime(id, { error: null });
+      internal.refresh();
     },
     /** Queues a context compaction run; it carries no draft text, so it bypasses the saved-instruction flow. */
     async compact(id) {

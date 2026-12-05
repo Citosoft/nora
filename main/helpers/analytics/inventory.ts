@@ -34,6 +34,7 @@ export function buildAnalyticsInventory(sources: AnalyticsInventorySources): Rec
     simpleTaskProvider: settings.ai.simpleTaskProvider,
     dictationProvider: settings.voice.dictationProvider,
     uiFontSize: settings.uiFontSize,
+    glassIntensity: settings.glassIntensity,
     fileEditorTheme: toAnalyticsIdentifier(settings.fileEditorThemeId) ?? "default",
     terminalPresets: settings.terminalPresets.length
   };

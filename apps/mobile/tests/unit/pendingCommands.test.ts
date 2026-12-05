@@ -26,7 +26,7 @@ describe("pending commands", () => {
   it("saves the command before sending and retries a lost send with the same IDs", async () => {
     const storage = memoryStorage();
     const store = createPendingCommandStore(storage);
-    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", instruction: "  Summarise the report " });
+    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", message: { instruction: "  Summarise the report " } });
     const { fetch, calls } = fakeFetch(() => {
       expect(storage.data.has(PENDING_COMMANDS_STORAGE_KEY)).toBe(true);
       return networkError();
@@ -51,7 +51,7 @@ describe("pending commands", () => {
 
   it("survives a reload: a command saved by one store is retried by the next with its IDs", async () => {
     const storage = memoryStorage();
-    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", instruction: "Hello" });
+    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", message: { instruction: "Hello" } });
     await createPendingCommandStore(storage).put(command);
     const reloaded = createPendingCommandStore(storage);
     await reloaded.load();
@@ -71,7 +71,7 @@ describe("pending commands", () => {
 
   it("keeps the command when the runtime is temporarily unavailable or rate limited", async () => {
     const store = createPendingCommandStore(memoryStorage());
-    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", instruction: "Hi" });
+    const command = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", message: { instruction: "Hi" } });
     const { fetch } = fakeFetch(() => json(503, { error: { code: "unavailable", message: "Paused" } }));
     expect((await executePendingCommand(runtimeClient(fetch), store, command)).status).toBe("uncertain");
     expect(store.get(command.key)).toBeDefined();
@@ -79,7 +79,7 @@ describe("pending commands", () => {
 
   it("creates a conversation once and only resends the first message on retry", async () => {
     const store = createPendingCommandStore(memoryStorage());
-    const command = buildCreateConversation(idSequence(), { runtimeId: "rt", projectId: "proj-1", title: "Launch", instruction: "Draft a plan" });
+    const command = buildCreateConversation(idSequence(), { runtimeId: "rt", projectId: "proj-1", title: "Launch", message: { instruction: "Draft a plan" } });
     const { fetch, calls } = fakeFetch(receiptFor, networkError, receiptFor);
     const client = runtimeClient(fetch);
     expect((await executePendingCommand(client, store, command)).status).toBe("uncertain");
@@ -96,7 +96,7 @@ describe("pending commands", () => {
   it("starts a bot chat through the bot's own route, then sends the first message once on retry", async () => {
     const store = createPendingCommandStore(memoryStorage());
     const bot = { id: "reviewer", name: "Reviewer", scope: { kind: "workspace" as const, workspaceId: "proj-1" } };
-    const command = buildCreateBotChat(idSequence(), { runtimeId: "rt", bot, instruction: " Review my diff " });
+    const command = buildCreateBotChat(idSequence(), { runtimeId: "rt", bot, message: { instruction: " Review my diff " } });
     const { fetch, calls } = fakeFetch(receiptFor, networkError, receiptFor);
     const client = runtimeClient(fetch);
     expect((await executePendingCommand(client, store, command)).status).toBe("uncertain");
@@ -111,7 +111,7 @@ describe("pending commands", () => {
   });
 
   it("drops malformed entries read back from storage", async () => {
-    const valid = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", instruction: "Hi" });
+    const valid = buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv-1", message: { instruction: "Hi" } });
     const storage = memoryStorage({ [PENDING_COMMANDS_STORAGE_KEY]: JSON.stringify([{ kind: "send-message", key: "x" }, valid]) });
     const store = createPendingCommandStore(storage);
     await store.load();
@@ -122,8 +122,8 @@ describe("pending commands", () => {
 it("persists selected settings and provider changes through reloads and uncertain retries", async () => {
   const provider = { kind: "codex" as const, instanceId: "account", model: "model", reasoning: "high", permissionPolicy: "full" };
   const commands = [
-    buildCreateConversation(idSequence(), { runtimeId: "rt", projectId: "proj", title: "Title", instruction: "Hi", provider }),
-    buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv", instruction: "Hi",
+    buildCreateConversation(idSequence(), { runtimeId: "rt", projectId: "proj", title: "Title", message: { instruction: "Hi" }, provider }),
+    buildSendMessage(idSequence(), { runtimeId: "rt", conversationId: "conv", message: { instruction: "Hi" },
       providerChange: { expected: { ...provider, reasoning: null }, next: provider } })
   ];
   for (const command of commands) {

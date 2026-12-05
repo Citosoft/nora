@@ -132,6 +132,7 @@ import { createToolingHelpers } from "./orchestrator/tooling";
 import { createProviderUpdateChecker } from "./provider-updates/checkProviderUpdates";
 import { readCliVersion } from "./provider-updates/cliVersion";
 import { createNpmLatestVersionReader } from "./provider-updates/npmRegistry";
+import { getAntigravityUsageStatus } from "./agent-usage/antigravityUsageStatus";
 import { getClaudeUsageStatus } from "./agent-usage/claudeUsageStatus";
 import { getCursorUsageStatus } from "./agent-usage/cursorUsageStatus";
 import { createToolStatusHelpers } from "./orchestrator/toolStatus";
@@ -428,7 +429,8 @@ export class Orchestrator implements OrchestratorFacade {
       getExecStdout,
       getInteractiveCodexStatus: (tool) => this.toolingRuntimeService.getInteractiveCodexStatus(tool),
       getClaudeUsageStatus,
-      getCursorUsageStatus
+      getCursorUsageStatus,
+      getAntigravityUsageStatus
     });
     this.sessionLifecycleHelpers = createSessionLifecycleHelpers({
       nowIso,

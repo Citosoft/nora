@@ -45,10 +45,12 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
     setText: (text: string) => store.setText(documentId, text),
     setBinding: (...[binding, origin]: Parameters<NativeConversationPorts["setBinding"]>) => store.setBinding(documentId, binding, origin),
     submit: () => store.submit(documentId),
+    discardPending: () => store.discardPending(documentId),
     execute: (command: Parameters<NativeConversationPorts["execute"]>[0]) => store.execute(documentId, command),
     compact: () => store.compact(documentId),
     selectWorkspace: (workspaceId: string) => store.selectWorkspace(documentId, workspaceId),
     selectCheckout: (id: string | null) => store.selectCheckout(documentId, id),
+    setAdditionalDirectories: (directories: readonly string[]) => store.setAdditionalDirectories(documentId, directories),
     createWorktree: shellProjectId && request ? async (branch: string) => {
       const checkout = await createThreadWorktree(shellProjectId, branch, {
         createWorktree: (payload) => noraSessionClient.createWorktree(payload),
@@ -57,6 +59,12 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
       store.selectCheckout(documentId, checkout.checkoutId);
     } : null,
     openThread: (id: string) => store.openThread(id),
+    forkThread: async (sourceConversationId: string, itemId: string) => {
+      const forkedId = crypto.randomUUID();
+      await store.client.execute({ kind: "fork", commandId: crypto.randomUUID(), conversationId: forkedId, sourceConversationId, itemId });
+      await store.refresh();
+      store.openThread(forkedId);
+    },
     settleThread: (id: string) => store.setSettled({ kind: "thread", conversationId: id }, true),
     resetDirectChat: () => store.resetDirectChat(documentId)
   }), [store, documentId, shellProjectId, request]);

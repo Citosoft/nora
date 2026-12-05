@@ -5,6 +5,8 @@ import type { InboxService } from "@main/types/inbox/inbox.types";
 
 export interface DesktopRemoteAccessOptions {
   directory: string;
+  /** Where phone uploads are stored: the same folder as desktop attachments, so providers and thumbnails trust one place. */
+  attachmentDirectory: string;
   runtimeVersion: string;
   name: string;
   account: Pick<AccountRuntime, "config" | "session" | "sessionToken">;

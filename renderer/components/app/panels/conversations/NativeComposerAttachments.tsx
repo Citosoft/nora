@@ -1,6 +1,7 @@
 import { useRef } from "react";
-import { File, Loader2, Paperclip, X } from "lucide-react";
-import { NativeComposerImageThumbnail } from "./NativeComposerImageThumbnail";
+import { Loader2, Paperclip } from "lucide-react";
+import { AttachmentChip } from "./AttachmentChip";
+import { AttachmentChipIcon } from "./AttachmentChipIcon";
 import { Button } from "@/components/ui/button";
 import type { NativeComposerAttachmentsProps } from "@/components/app/types/composerAttachments.types";
 
@@ -8,12 +9,8 @@ export function NativeComposerAttachments({ attachments, disabled, saving, error
   const picker = useRef<HTMLInputElement>(null);
   return <div className="space-y-2">
     {!!attachments.length && <ul aria-label="Attached files" className="flex flex-wrap gap-2">
-      {attachments.map((file) => <li key={file.id} className="flex min-w-0 max-w-full items-center gap-1 rounded-md border bg-muted/40 py-1 pl-2 pr-1 text-xs" title={file.name}>
-        {file.mimeType.startsWith("image/") ? <NativeComposerImageThumbnail attachment={file} /> : <File className="size-3.5 shrink-0" aria-hidden="true" />}
-        <span className="max-w-48 truncate">{file.name}</span>
-        <Button type="button" variant="ghost" size="icon" className="size-5 shrink-0" disabled={disabled || saving}
-          aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}><X className="size-3" aria-hidden="true" /></Button>
-      </li>)}
+      {attachments.map((file) => <AttachmentChip key={file.id} icon={<AttachmentChipIcon subject={{ kind: "file", file }} />} label={file.name} title={file.name}
+        remove={{ label: `Remove ${file.name}`, disabled: disabled || saving, onRemove: () => onRemove(file.id) }} />)}
     </ul>}
     <input ref={picker} type="file" multiple hidden disabled={disabled || saving} aria-label="Choose attachments"
       onChange={(event) => { onFiles(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />

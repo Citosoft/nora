@@ -14,6 +14,10 @@ export const capabilitiesSchema = z.object({ resume: z.boolean(), interrupt: z.b
   contextUsage: z.boolean().optional(),
   /** Compacts native context on request. */
   compaction: z.boolean().optional(),
+  /** Forks a native session into a new thread, optionally from a specific message. */
+  fork: z.boolean().optional(),
+  /** Accepts additional workspace directory roots alongside the primary working directory. */
+  additionalDirectories: z.boolean().optional(),
   /** Renders MCP Apps widgets; `toolCalls` says whether a widget's own tool calls can run. */
   mcpApps: z.object({ toolCalls: z.boolean() }).strict().optional() }).strict();
 export const modelSchema = z.object({ id: z.string().min(1), name: z.string(), description: z.string(),

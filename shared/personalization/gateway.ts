@@ -32,7 +32,9 @@ export const personalizationRequestSchema = z.discriminatedUnion("kind", [
   /** Creates (no previous scope) or updates a bot where its scope says; moving between scopes keeps its id and bumps its revision. */
   z.object({ kind: z.literal("save-bot"), bot: botDefinitionSchema, previousScope: botScopeSchema.nullable(),
     expectedRevision: z.number().int().positive().optional(),
-    initialRoutines: z.array(pausedRoutineInputSchema).max(ROUTINES_PER_BOT_MAX).optional() }).strict(),
+    initialRoutines: z.array(pausedRoutineInputSchema).max(ROUTINES_PER_BOT_MAX).optional(),
+    /** When true on creation, seeds `BOOTSTRAP.md` so the bot guides its own first-chat onboarding. */
+    seedBootstrap: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal("delete-bot"), botId: botIdSchema, scope: botScopeSchema }).strict(),
   z.object({ kind: z.literal("set-bot-hidden"), workspaceId: z.string().min(1), botId: botIdSchema, hidden: z.boolean() }).strict(),
   /** Re-reads shared bot files after they change outside Nora. */

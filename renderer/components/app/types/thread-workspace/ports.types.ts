@@ -118,6 +118,8 @@ export interface ThreadNavigationProps {
   onNew?(): void;
   query?: string;
   unified?: boolean;
+  collapsed?: boolean;
+  onExpandSidebar?(): void;
   onNavigate?(): void;
   sort?: ThreadSort;
   onSortChange?(sort: ThreadSort): void;

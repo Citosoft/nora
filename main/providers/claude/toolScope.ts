@@ -1,3 +1,4 @@
+import type { BotCapabilities } from "@shared/types/bots/bots.types";
 import type { RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 import type { ThreadToolScope } from "@main/types/execution/toolScope.types";
 import { readWorkerSandbox } from "./readWorkerSandbox";
@@ -13,14 +14,23 @@ const AGENT_SETTING_SOURCES = ["project", "local"] as const;
 export function isClaudeInspectionTool(name: string): boolean { return INSPECTION_TOOLS.includes(name) || name === "mcp__nora__report_workflow_stage"; }
 
 /** Whether a scoped thread may call a built-in or MCP tool at all; the normal approval flow still applies to what passes. */
-export function claudeToolAllowed(scope: ThreadToolScope, name: string): boolean {
-  switch (scope) {
-    case "full":
-    case "agent": return true;
-    case "inspect": return isClaudeInspectionTool(name);
-    case "read-worker": return INSPECTION_TOOLS.includes(name) || name === "Bash";
-    case "apps": return BUILDER_TOOLS.includes(name) || name.startsWith("mcp__");
+export function claudeToolAllowed(scope: ThreadToolScope, name: string, botCapabilities?: BotCapabilities): boolean {
+  const scopeAllowed = (() => {
+    switch (scope) {
+      case "full":
+      case "agent": return true;
+      case "inspect": return isClaudeInspectionTool(name);
+      case "read-worker": return INSPECTION_TOOLS.includes(name) || name === "Bash";
+      case "apps": return BUILDER_TOOLS.includes(name) || name.startsWith("mcp__");
+    }
+  })();
+  if (!scopeAllowed) return false;
+  if (!botCapabilities || name === "AskUserQuestion" || name.startsWith("mcp__nora__")) return true;
+  if (botCapabilities.disallowedTools?.includes(name)) return false;
+  if (botCapabilities.allowedTools?.length && !name.startsWith("mcp__")) {
+    return botCapabilities.allowedTools.includes(name);
   }
+  return true;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "./avatarOptions";
 import { botAccountConnectorsSchema, botConnectorIdsSchema } from "./connectorSelection";
+import { botGuardrailsSchema } from "./guardrails";
 import { providerKindSchema } from "@shared/providers/providerKinds";
 
 export { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES };
@@ -12,7 +13,18 @@ const botAvatarPaletteSchema = z.preprocess(
 );
 export const BOT_NAME_MAX = 40;
 export const BOT_ROLE_MAX = 80;
-export const BOT_INSTRUCTIONS_MAX = 8000;
+export const BOT_INSTRUCTIONS_MAX = 32_000;
+export const BOT_TOOL_LIST_MAX = 50;
+
+export const botAccessSchema = z.enum(["write", "read"]);
+const botToolNameSchema = z.string().trim().min(1).max(64);
+/** Per-bot capability profile: default workspace access, built-in tool restrictions and routine self-management. */
+export const botCapabilitiesSchema = z.object({
+  defaultAccess: botAccessSchema.optional(),
+  allowedTools: z.array(botToolNameSchema).max(BOT_TOOL_LIST_MAX).refine((items) => new Set(items).size === items.length, "Duplicate tool names").optional(),
+  disallowedTools: z.array(botToolNameSchema).max(BOT_TOOL_LIST_MAX).refine((items) => new Set(items).size === items.length, "Duplicate tool names").optional(),
+  canManageRoutines: z.boolean().optional()
+}).strict();
 
 const id = z.string().min(1).max(512);
 /** Bot ids double as shared file stems, so they stay lowercase slugs. */
@@ -44,7 +56,15 @@ export const botDefinitionSchema = z.object({
   connectorIds: botConnectorIdsSchema.optional(),
   /** Live like `connectorIds`: the runtime account's connectors this bot may use. */
   accountConnectors: botAccountConnectorsSchema.optional(),
+  /** Per-bot capability profile (default access, built-in tool allow/deny lists, routine self-management). */
+  capabilities: botCapabilitiesSchema.optional(),
+  /** Guardrails for autonomous routines (quiet hours, auto-pause on repeated failures, max runs/day). */
+  guardrails: botGuardrailsSchema.optional(),
   binding: botBindingSchema,
+  /** Optional automatic fallback when the primary provider/model is unavailable. */
+  fallbackBinding: botBindingSchema.optional(),
+  /** Optional lighter/faster model tier used for scheduled routines and heartbeats. */
+  routineBinding: botBindingSchema.optional(),
   avatar: botAvatarSchema,
   scope: botScopeSchema,
   revision: z.number().int().positive()
@@ -72,6 +92,7 @@ export const botSnapshotSchema = z.object({
   role: z.string().max(BOT_ROLE_MAX),
   avatar: botAvatarSchema,
   binding: botBindingSchema,
+  capabilities: botCapabilitiesSchema.optional(),
   guidance: z.string().min(1).max(BOT_INSTRUCTIONS_MAX + 1000)
 }).strict();
 

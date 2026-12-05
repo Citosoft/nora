@@ -8,6 +8,7 @@ type TerminalGateway = Pick<
   | "createTerminal"
   | "focusTerminal"
   | "restartTerminal"
+  | "stopTerminal"
   | "clearTerminal"
   | "destroyTerminal"
   | "openLocalTerminal"

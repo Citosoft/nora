@@ -2,7 +2,29 @@ import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types"
 import type { SidebarMode, WorkspaceToolId } from "@/components/app/types/workspaceNavigation.types";
 import type { ReactNode } from "react";
 
-export type TitleBarTabMode = "threads" | "bots" | "terminals" | "browser" | "documents" | "tasks" | "issues" | "merge-requests";
+export type TitleBarTabMode = "threads" | "bots" | "terminals" | "browser" | "files" | "documents" | "tasks" | "issues" | "merge-requests";
+
+export type TabbedWorkspaceToolId = Exclude<TitleBarTabMode, "threads" | "bots">;
+
+export type TitleBarTabModeTarget =
+  | { kind: "sidebar-mode"; sidebarMode: "threads" | "bots" }
+  | { kind: "workspace-tool"; tool: TabbedWorkspaceToolId };
+
+export type TabModeRecencyMap = Readonly<Partial<Record<TitleBarTabMode, readonly string[]>>>;
+
+export type ActiveTabIdsByMode = Readonly<Record<TitleBarTabMode, string | null>>;
+
+export type UseTabModeRecencyArgs = {
+  projectId: string | null;
+  activeMode: TitleBarTabMode | null;
+  activeTabId: string | null;
+  activeTabIdsByMode: ActiveTabIdsByMode;
+};
+
+export type UseTabModeRecencyResult = {
+  getRecentTabIds: (mode: TitleBarTabMode) => readonly string[] | undefined;
+  recordSelection: (mode: TitleBarTabMode, tabId: string) => void;
+};
 
 export type TitleBarTabStripProps = {
   tabs: WorkspaceSessionTab[];
@@ -25,6 +47,7 @@ export type TitleBarTabStripProps = {
 
 export type TitleBarTabModeToggleProps = {
   activeMode: TitleBarTabMode | null;
+  availableModes?: readonly TitleBarTabMode[];
   counts: Readonly<Record<TitleBarTabMode, number>>;
   onSelect: (mode: TitleBarTabMode) => void;
 };

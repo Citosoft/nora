@@ -79,7 +79,7 @@ export function getSubmittedCommandsFromInput(input: string, bufferedInput = "")
       continue;
     }
 
-    if (char === "\u0015") {
+    if (char === "\u0015" || char === "\u0003") {
       currentCommand = "";
       continue;
     }

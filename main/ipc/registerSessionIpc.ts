@@ -1,5 +1,5 @@
 import { parseCreateWorktreePayload } from "@shared/worktreeCreation";
-import type { AppState, CreateAgentPayload, CreateTerminalPayload } from "@shared/appTypes";
+import type { AppState, CreateAgentPayload, CreateTerminalPayload, RestartTerminalOptions } from "@shared/appTypes";
 import { ipcMain } from "electron";
 import type { MainServices } from "@main/services/mainServices";
 import { normalizeCreateAgentPayload, validateCreateAgentPayload } from "@main/helpers/ipcValidation";
@@ -71,8 +71,11 @@ export function registerSessionIpc({ services, withSnapshot }: RegisterSessionIp
   ipcMain.handle("app:restart-agent", (_event, agentId: string) =>
     withSnapshot(() => services.session.restartAgent(agentId))
   );
-  ipcMain.handle("app:restart-terminal", (_event, sessionId: string) =>
-    withSnapshot(() => services.session.restartTerminal(sessionId))
+  ipcMain.handle("app:restart-terminal", (_event, sessionId: string, options?: RestartTerminalOptions) =>
+    withSnapshot(() => services.session.restartTerminal(sessionId, options))
+  );
+  ipcMain.handle("app:stop-terminal", (_event, sessionId: string) =>
+    withSnapshot(() => services.session.stopTerminal(sessionId))
   );
   ipcMain.handle("app:restart-local-terminal", () =>
     services.session.restartLocalTerminal()

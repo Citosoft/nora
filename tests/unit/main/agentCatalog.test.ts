@@ -65,8 +65,13 @@ test("agent definitions expose footer management capabilities only where support
     usageDashboardUrl: "https://www.cursor.com/dashboard",
     supportsAccountSwitch: true
   });
+  assert.deepEqual(capabilitiesByTool.get("antigravity"), {
+    supportsUsageStatus: true,
+    usageDashboardUrl: null,
+    supportsAccountSwitch: false
+  });
 
-  for (const toolId of expectedAgentIds.filter((id) => !["codex", "claude", "cursor"].includes(id))) {
+  for (const toolId of expectedAgentIds.filter((id) => !["codex", "claude", "cursor", "antigravity"].includes(id))) {
     assert.deepEqual(capabilitiesByTool.get(toolId), {
       supportsUsageStatus: false,
       usageDashboardUrl: null,

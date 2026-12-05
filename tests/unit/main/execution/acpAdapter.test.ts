@@ -1,3 +1,4 @@
+import { noAttachments } from "../../helpers/attachments";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,8 +9,11 @@ import { AcpAdapter } from "@main/providers/acp/adapter";
 import { EffectWorker } from "@main/execution/effectWorker";
 import { ProviderRegistry } from "@main/execution/providerRegistry";
 import type { ConversationEngine } from "@main/execution/engine";
+import type { McpServer } from "@agentclientprotocol/sdk";
 import type { AcpContinuationTiming } from "@main/types/execution/acp.types";
+import type { NoraRunContextResolver } from "@main/types/nora-tools/noraTools.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
+import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
 import { timelineItemSchema } from "@shared/conversations/contracts";
 import { fixture } from "./fixture";
 
@@ -18,12 +22,12 @@ const now = () => "2026-10-21T10:00:00.000Z";
 const binding: ProviderBinding = { kind: "opencode", instanceId: "local", model: "m2", reasoning: "high", permissionPolicy: "code" };
 const workspace = { environmentId: "local", projectId: "p", checkoutId: "c", path: "/tmp", branch: "main", access: "read" as const };
 
-function harness(t: TestContext, mode: string, continuation?: AcpContinuationTiming) {
+function harness(t: TestContext, mode: string, continuation?: AcpContinuationTiming, kind: AcpProviderKind = "opencode", runContext?: NoraRunContextResolver) {
   const directory = mkdtempSync(join(tmpdir(), "nora-acp-"));
   const log = join(directory, "calls.log");
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const adapter = new AcpAdapter({ kind: "opencode", instanceId: "local", label: "OpenCode", executable: process.execPath, args: [agent],
-    environment: { NORA_ACP_FIXTURE_MODE: mode, NORA_ACP_FIXTURE_LOG: log }, now, setupTimeoutMs: 5000, ...(continuation ? { continuation } : {}) });
+  const adapter = new AcpAdapter({ attachments: noAttachments, kind, instanceId: "local", label: kind === "cursor" ? "Cursor" : "OpenCode", executable: process.execPath, args: [agent],
+    environment: { NORA_ACP_FIXTURE_MODE: mode, NORA_ACP_FIXTURE_LOG: log }, now, setupTimeoutMs: 5000, ...(continuation ? { continuation } : {}), ...(runContext ? { runContext } : {}) });
   const calls = (): string[] => { try { return readFileSync(log, "utf8").trim().split("\n").filter(Boolean); } catch { return []; } };
   return { adapter, calls };
 }
@@ -49,7 +53,7 @@ test("ACP catalog reads models, reasoning and modes from a probe session without
     assert.deepEqual(result.catalog.models.map((model) => [model.id, model.reasoningEfforts]), [["m1", ["low", "high"]], ["m2", ["low", "high"]]]);
     assert.deepEqual(result.catalog.policies, [{ id: "ask", label: "Ask" }, { id: "code", label: "Code" }]);
     assert.equal(result.catalog.authentication, "present");
-    assert.equal(result.catalog.capabilities.questions, false);
+    assert.equal(result.catalog.capabilities.questions, true, "ACP form elicitation gives every agent structured questions");
     assert.equal(result.catalog.capabilities.resume, false, "the fixture agent cannot load or resume sessions");
     assert.ok(!calls().includes("session/prompt"));
   } finally { await adapter.close(); }
@@ -123,6 +127,42 @@ for (const [optionId, expected] of [["yes", "completed"], ["no", "failed"]] as c
   });
 }
 
+for (const interrupt of [false, true]) {
+  test(`Cursor ACP questions ${interrupt ? "are cancelled when interrupted" : "return the selected option IDs"}`, async (t) => {
+    const f = fixture(t); f.create("conversation", "checkout", { ...binding, kind: "cursor" }); f.submit();
+    const { adapter } = harness(t, "cursor-question", undefined, "cursor");
+    const registry = new ProviderRegistry(); registry.register(adapter);
+    const worker = new EffectWorker(f.engine, registry);
+    try {
+      assert.equal(adapter.capabilities.questions, true);
+      const awaiting = waitFor(f.engine, "awaiting-input");
+      const turn = worker.runNext(["start"]);
+      await awaiting;
+      const request = f.snapshot().requests[0];
+      assert.ok(request.kind === "question");
+      assert.equal(request.title, "Choose an approach");
+      assert.deepEqual(request.questions, [
+        { id: "approach", text: "Which approach?", options: ["Keep it simple"], multiple: false, allowOther: false },
+        { id: "targets", text: "Which targets?", options: ["CLI", "Web"], multiple: true, allowOther: false }
+      ]);
+      const finished = waitFor(f.engine, interrupt ? "interrupted" : "completed");
+      if (interrupt) {
+        f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId: "run" });
+        await worker.runNext(["interrupt"]);
+      } else {
+        f.command({ kind: "respond", commandId: "answer", conversationId: "conversation", requestId: request.id,
+          response: { kind: "question", answers: { approach: ["Keep it simple"], targets: ["CLI", "Web"] } } });
+        await worker.runNext(["respond"]);
+      }
+      await turn; await finished;
+      const expected = interrupt ? { outcome: "cancelled" } : { outcome: "answered", answers: [
+        { questionId: "approach", selectedOptionIds: ["simple"] }, { questionId: "targets", selectedOptionIds: ["cli", "web"] }
+      ] };
+      assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text === JSON.stringify({ outcome: expected })));
+    } finally { await registry.close(); }
+  });
+}
+
 test("ACP interrupt answers pending permissions as cancelled and finishes interrupted", async (t) => {
   const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
   const { adapter } = harness(t, "approval-hold");
@@ -183,7 +223,7 @@ test("ACP auth-required during setup fails the run with an authentication failur
   } finally { await registry.close(); }
 });
 
-test("workflow stages fail before prompting when their ACP provider cannot expose the reporting MCP tool", async (t) => {
+test("workflow stages fail before prompting when Nora's reporting tools are unavailable for the run", async (t) => {
   const f = fixture(t);
   f.command({ kind: "create", commandId: "create", conversationId: "conversation", title: "Work", parentId: null, provider: binding,
     source: { kind: "workflow", projectId: "project", runId: "workflow", stageId: "implementation" }, workspace: { ...workspace, access: "write" } });
@@ -191,9 +231,44 @@ test("workflow stages fail before prompting when their ACP provider cannot expos
   const { adapter, calls } = harness(t, "stream"); const registry = new ProviderRegistry(); registry.register(adapter);
   try {
     const failed = waitFor(f.engine, "failed"); await new EffectWorker(f.engine, registry).runNext(["start"]); await failed;
-    assert.match(f.snapshot().runs[0].failure?.message ?? "", /HTTP MCP reporting/);
+    assert.match(f.snapshot().runs[0].failure?.message ?? "", /workflow reporting tools are unavailable/);
     assert.equal(calls().includes("session/prompt"), false);
   } finally { await registry.close(); }
+});
+
+const runContext = (tools: boolean): NoraRunContextResolver => async () => ({
+  tools: tools ? { url: "http://127.0.0.1:1/mcp", token: "secret-token" } : null, connectors: [],
+  toolGuidance: "Call start_thread to delegate.", guidance: "Your saved notes: tabs over spaces", turnNotes: null });
+
+async function runOnce(t: TestContext, tools: boolean): Promise<{ servers: McpServer[]; prompt: string }> {
+  const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
+  const { adapter, calls } = harness(t, "stream", undefined, "opencode", runContext(tools));
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  try {
+    const done = waitFor(f.engine, "completed");
+    await new EffectWorker(f.engine, registry).runNext(["start"]); await done;
+  } finally { await registry.close(); }
+  const logged = (prefix: string): string => calls().find((line) => line.startsWith(prefix))?.slice(prefix.length) ?? "null";
+  return { servers: JSON.parse(logged("mcp-servers:")) as McpServer[], prompt: JSON.parse(logged("prompt-text:")) as string };
+}
+
+test("ACP agents without HTTP MCP get Nora's tools through a stdio bridge, with the token only in its environment", async (t) => {
+  const { servers, prompt } = await runOnce(t, true);
+  assert.equal(servers.length, 1);
+  const nora = servers[0];
+  assert.ok(!("type" in nora), "a stdio server");
+  if ("type" in nora) return;
+  assert.equal(nora.name, "nora");
+  assert.ok(!JSON.stringify([nora.command, ...nora.args]).includes("secret-token"), "the token never reaches argv");
+  assert.deepEqual(nora.env.find((variable) => variable.name === "NORA_MCP_BRIDGE_TOKEN")?.value, "secret-token");
+  assert.match(prompt, /Call start_thread to delegate\.[\s\S]*Your saved notes: tabs over spaces/);
+});
+
+test("ACP sessions without Nora's server keep the saved context but drop Nora's tool guidance", async (t) => {
+  const { servers, prompt } = await runOnce(t, false);
+  assert.deepEqual(servers, []);
+  assert.match(prompt, /Your saved notes: tabs over spaces/);
+  assert.doesNotMatch(prompt, /start_thread/);
 });
 
 test("ACP does not silently run a read-only worker through an agent whose tools Nora cannot sandbox", async (t) => {
@@ -264,8 +339,186 @@ test("ACP interrupt cancels waiting on background continuation and sends session
     f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId: "run" });
     await worker.runNext(["interrupt"]); await turn; await interrupted;
     assert.equal(f.snapshot().runs[0].state, "interrupted");
+    const cancelDeadline = Date.now() + 500;
+    while (!calls().includes("session/cancel") && Date.now() < cancelDeadline) await new Promise((resolve) => setTimeout(resolve, 15));
     assert.ok(calls().includes("session/cancel"));
     const tool = f.snapshot().items.find((item) => item.kind === "tool");
     assert.equal(tool?.kind === "tool" && tool.state, "interrupted");
   } finally { await registry.close(); }
+});
+
+test("ACP elicitation/create confirmation form becomes a Confirm/Decline approval and returns accept", async (t) => {
+  const f = fixture(t); f.create("conversation", "checkout", binding); f.submit();
+  const { adapter } = harness(t, "elicitation-confirm");
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const awaiting = waitFor(f.engine, "awaiting-approval");
+    const turn = worker.runNext(["start"]);
+    await awaiting;
+    const request = f.snapshot().requests[0];
+    assert.equal(request.kind, "approval");
+    assert.equal(request.title, "Send draft message to @rpage?");
+    const completed = waitFor(f.engine, "completed");
+    f.command({ kind: "respond", commandId: "confirm", conversationId: "conversation", requestId: request.id, response: { kind: "approval", optionId: "accept" } });
+    await worker.runNext(["respond"]); await turn; await completed;
+    assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text === JSON.stringify({ action: "accept", content: {} })));
+  } finally { await registry.close(); }
+});
+
+test("Every ACP agent reports structured question support, not only Cursor", (t) => {
+  for (const kind of ["opencode", "antigravity", "cursor"] as const) assert.equal(harness(t, "stream", undefined, kind).adapter.capabilities.questions, true, kind);
+});
+
+for (const interrupt of [false, true]) {
+  test(`Antigravity ACP elicitation questions get question-mode guidance and ${interrupt ? "cancel only when interrupted" : "return the selected values"}`, async (t) => {
+    const f = fixture(t); f.create("conversation", "checkout", { ...binding, kind: "antigravity" }); f.submit();
+    const { adapter, calls } = harness(t, "elicitation-question", undefined, "antigravity");
+    const registry = new ProviderRegistry(); registry.register(adapter);
+    const worker = new EffectWorker(f.engine, registry);
+    try {
+      const awaiting = waitFor(f.engine, "awaiting-input");
+      const turn = worker.runNext(["start"]);
+      await awaiting;
+      const promptLine = calls().find((line) => line.startsWith("prompt-text:"));
+      assert.ok(promptLine);
+      const promptText: unknown = JSON.parse(promptLine.slice("prompt-text:".length));
+      assert.equal(typeof promptText, "string");
+      assert.match(String(promptText), /interactive question widgets from ACP form elicitation/, "agents without an ACP system prompt get the guidance in the first message");
+      const request = f.snapshot().requests[0];
+      assert.ok(request.kind === "question");
+      assert.equal(request.status, "pending");
+      assert.deepEqual(request.questions, [
+        { id: "plan", text: "Which plan?", options: ["Small", "Large"], multiple: false, allowOther: false },
+        { id: "extras", text: "Extras", options: ["tests", "docs"], multiple: true, allowOther: false }
+      ]);
+      const finished = waitFor(f.engine, interrupt ? "interrupted" : "completed");
+      if (interrupt) {
+        f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId: "run" });
+        await worker.runNext(["interrupt"]);
+      } else {
+        f.command({ kind: "respond", commandId: "answer", conversationId: "conversation", requestId: request.id,
+          response: { kind: "question", answers: { plan: ["Large"], extras: ["tests", "docs"] } } });
+        await worker.runNext(["respond"]);
+      }
+      await turn; await finished;
+      const expected = interrupt ? { action: "cancel" } : { action: "accept", content: { plan: "large", extras: ["tests", "docs"] } };
+      assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text === JSON.stringify(expected)));
+    } finally { await registry.close(); }
+  });
+}
+
+test("ACP adapter handles usage_update, mode/config sync, session_info_update, compaction, available_commands and set_title", async (t) => {
+  const f = fixture(t);
+  f.command({
+    kind: "create", commandId: "create-rich", conversationId: "conversation", title: "Run analysis", parentId: null, provider: binding,
+    workspace: { environmentId: "local", projectId: "project", checkoutId: "checkout", path: "/test/checkout", branch: "main", access: "write" }
+  });
+  f.command({ kind: "submit", commandId: "submit-rich", conversationId: "conversation", runId: "run", instruction: "Run analysis" });
+  const { adapter, calls } = harness(t, "rich-updates");
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const done = waitFor(f.engine, "completed");
+    await worker.runNext(["start"]); await done;
+    const snap = f.snapshot();
+    assert.equal(snap.conversation.context?.usedTokens, 4096);
+    assert.equal(snap.conversation.context?.windowTokens, 128000);
+    assert.equal(snap.conversation.provider.permissionPolicy, "ask");
+    assert.equal(snap.conversation.provider.model, "m1");
+    assert.equal(snap.conversation.provider.reasoning, "low");
+    assert.equal(snap.conversation.title, "Agent Generated Title");
+    const milestone = snap.items.find((item) => item.kind === "milestone");
+    assert.ok(milestone?.kind === "milestone" && milestone.text === "Context compacted: Kept summary.");
+    assert.deepEqual(adapter.availableCommands("session-1"), [
+      { name: "review", description: "Review changes", inputHint: "file" },
+      { name: "compact", description: "Compact context", inputHint: null }
+    ]);
+    // Echo of agent's own title is suppressed; a new user rename is pushed via session/set_title.
+    await adapter.setTitle("session-1", "Agent Generated Title");
+    assert.ok(!calls().some((line) => line.startsWith("set-title:")));
+    await adapter.setTitle("session-1", "User Renamed Thread");
+    assert.ok(calls().some((line) => line === `set-title:${JSON.stringify({ sessionId: "session-1", title: "User Renamed Thread" })}`));
+  } finally { await registry.close(); }
+});
+
+test("ACP adapter serves workspace-contained fs and terminal capabilities and surfaces terminal output in tool items", async (t) => {
+  const workDir = mkdtempSync(join(tmpdir(), "nora-acp-work-"));
+  t.after(() => rmSync(workDir, { recursive: true, force: true }));
+  const f = fixture(t);
+  f.command({
+    kind: "create", commandId: "create-fs", conversationId: "conversation", title: "FS test", parentId: null, provider: binding,
+    workspace: { environmentId: "local", projectId: "project", checkoutId: "checkout", path: workDir, branch: "main", access: "write" }
+  });
+  f.submit();
+  const directory = mkdtempSync(join(tmpdir(), "nora-acp-log-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const adapter = new AcpAdapter({
+    attachments: noAttachments, kind: "opencode", instanceId: "local", label: "OpenCode",
+    executable: process.execPath, args: [agent],
+    environment: { NORA_ACP_FIXTURE_MODE: "fs-and-terminal", NORA_ACP_FIXTURE_LOG: join(directory, "calls.log"), NORA_ACP_FIXTURE_WORK_PATH: workDir },
+    now, setupTimeoutMs: 5000
+  });
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const done = waitFor(f.engine, "completed");
+    await worker.runNext(["start"]); await done;
+    const snap = f.snapshot();
+    const msg = snap.items.find((item) => item.kind === "message" && item.role === "assistant");
+    assert.ok(msg?.kind === "message");
+    assert.deepEqual(JSON.parse(msg.text), { writeOk: true, read: "beta", term: "hello-terminal" });
+    const tool = snap.items.find((item) => item.kind === "tool");
+    assert.ok(tool?.kind === "tool" && tool.state === "completed" && tool.output === "hello-terminal");
+  } finally { await registry.close(); }
+});
+
+test("ACP adapter sends $/cancel_request when a setup request times out", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "nora-acp-timeout-"));
+  const log = join(directory, "calls.log");
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const adapter = new AcpAdapter({
+    attachments: noAttachments, kind: "opencode", instanceId: "local", label: "OpenCode",
+    executable: process.execPath, args: [agent],
+    environment: { NORA_ACP_FIXTURE_MODE: "hang-new", NORA_ACP_FIXTURE_LOG: log },
+    now, setupTimeoutMs: 600
+  });
+  try {
+    const result = await adapter.catalog(workspace);
+    assert.equal(result.status, "unavailable");
+    // Give the fixture process a brief moment to flush the $/cancel_request log line under load.
+    let lines: string[] = [];
+    const deadline = Date.now() + 500;
+    while (Date.now() < deadline) {
+      try {
+        lines = readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
+        if (lines.some((line) => line.startsWith("cancel-request:"))) break;
+      } catch {
+        // Log file not flushed yet.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.ok(lines.some((line) => line.startsWith("cancel-request:")), `expected $/cancel_request in log, got: ${lines.join(", ")}`);
+  } finally { await adapter.close(); }
+});
+
+test("ACP adapter lists external sessions when agent advertises sessionCapabilities.list", async (t) => {
+  const listDir = mkdtempSync(join(tmpdir(), "nora-acp-list-"));
+  t.after(() => rmSync(listDir, { recursive: true, force: true }));
+  const listWorkspace = { ...workspace, path: listDir };
+  const listed = harness(t, "list-sessions");
+  const unsupported = harness(t, "stream");
+  try {
+    const sessions = await listed.adapter.externalSessions.list(listWorkspace);
+    assert.equal(sessions.length, 1);
+    assert.equal(sessions[0].id, "ext-1");
+    assert.equal(sessions[0].title, "External ACP Thread");
+    assert.equal(sessions[0].providerKind, "opencode");
+
+    const empty = await unsupported.adapter.externalSessions.list(listWorkspace);
+    assert.deepEqual(empty, []);
+  } finally {
+    await listed.adapter.close();
+    await unsupported.adapter.close();
+  }
 });

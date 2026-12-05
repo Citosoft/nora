@@ -44,6 +44,22 @@ test("update_bot changes only the given fields, keeps the bot's model unless ask
   await assert.rejects(f.deps.bots.update({ id: "nobody" }, context), /No bot with id "nobody"/);
 });
 
+test("bot tools set, keep and clear the fallback model, routine model and guardrails", async () => {
+  const f = noraFixture();
+  const context = contextOf(f);
+  const guardrails = { quietHours: { enabled: true, start: "22:00", end: "07:00", timezone: "UTC", policy: "defer" as const }, autoPauseAfterFailures: 5 };
+  const created = await f.deps.bots.create({ name: "Night", fallbackModel: { provider: "codex" }, routineModel: { model: "claude-haiku-5-5" }, guardrails }, context);
+  assert.deepEqual([created.fallbackBinding?.kind, created.fallbackBinding?.model], ["codex", "gpt-6"]);
+  assert.deepEqual([created.routineBinding?.kind, created.routineBinding?.model], ["claude", "claude-haiku-5-5"]);
+  assert.deepEqual(created.guardrails, guardrails);
+  await assert.rejects(f.deps.bots.create({ name: "Empty", fallbackModel: {} }, context), /Pass a provider, a model or both/);
+
+  const renamed = await f.deps.bots.update({ id: created.id, role: "Night shift" }, context);
+  assert.deepEqual([renamed.fallbackBinding?.model, renamed.routineBinding?.model, renamed.guardrails], ["gpt-6", "claude-haiku-5-5", guardrails], "omitted fields are kept");
+  const cleared = await f.deps.bots.update({ id: created.id, fallbackModel: null, routineModel: null, guardrails: null }, context);
+  assert.deepEqual([cleared.fallbackBinding, cleared.routineBinding, cleared.guardrails], [undefined, undefined, undefined]);
+});
+
 test("app tools describe workspaces and every provider's models", async () => {
   const f = noraFixture();
   const workspaces = f.deps.app.workspaces(contextOf(f));
@@ -261,9 +277,10 @@ test("worker threads are not served the orchestration tools, so delegation never
     assert.ok(plain.includes(name), name);
     assert.ok(!worker.includes(name), name);
   }
-  // Bots no longer get terminals or routine listing; those stay on Nora.
+  // Bots stay off Nora admin/terminal surfaces, but manage their own routines and home files.
   assert.ok(plain.includes("list_terminals") && !botTools.includes("list_terminals"));
-  assert.ok(plain.includes("list_routines") && !botTools.includes("list_routines"));
+  assert.ok(plain.includes("list_routines") && botTools.includes("list_routines") && botTools.includes("create_routine"));
+  assert.ok(!plain.includes("read_bot_file") && botTools.includes("read_bot_file") && botTools.includes("write_bot_file") && botTools.includes("read_bot_skill") && botTools.includes("append_daily_log"));
   // The builder's guidance already holds the whole guide, so offering the tool only invites re-reading it.
   const builder = await names("builder");
   assert.ok(builder.includes("update_app") && !builder.includes("app_builder_guide"));

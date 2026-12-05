@@ -16,6 +16,8 @@ import { NativeThreadReferenceChips } from "./NativeThreadReferenceChips";
 import { useComposerAttachments } from "@/components/app/hooks/useComposerAttachments";
 import { BackgroundTasksIndicator } from "./BackgroundTasksIndicator";
 import { NativeComposerInput } from "./NativeComposerInput";
+import { slashCommandsClient } from "@/components/app/clients/slashCommandsClient";
+import { supportsSlashCommands } from "@/components/app/logic/slashCommands";
 import { VoiceInputButton } from "./VoiceInputButton";
 import { useComposerVoiceInput } from "@/components/app/hooks/useComposerVoiceInput";
 import { rememberPrompt } from "@/components/app/logic/composer-prompts/promptHistory";
@@ -25,6 +27,7 @@ import { useNativeConversation } from "@/components/app/hooks/useNativeConversat
 import { useThreadInsights } from "@/components/app/hooks/useThreadInsights";
 import { useThreadLinks } from "@/components/app/hooks/useThreadLinks";
 import { useMessagePins } from "@/components/app/hooks/useMessagePins";
+import { useForkThread } from "@/components/app/hooks/useForkThread";
 import { useThreadConnectors } from "@/components/app/hooks/useThreadConnectors";
 import { threadConnectorsTarget } from "@/components/app/logic/threadConnectors";
 import { useThreadSkills } from "@/components/app/hooks/useThreadSkills";
@@ -45,6 +48,8 @@ import { NativeTimeline } from "./NativeTimeline";
 import { useTurnUndo } from "@/components/app/hooks/useTurnUndo";
 import { NativeRequestStack } from "./NativeRequestStack";
 import { ConnectorAuthPromptStack } from "./ConnectorAuthPromptStack";
+import { ComputerUseAuthPromptStack } from "./ComputerUseAuthPromptStack";
+import { BrowserPausePromptStack } from "./BrowserPausePromptStack";
 import { SecretPromptStack } from "./SecretPromptStack";
 import { NativeQueue } from "./NativeQueue";
 import type { ProviderCapabilities } from "@shared/types/provider/capabilities.types";
@@ -58,6 +63,7 @@ import { botModelRevertSeed, isBotModelOverride } from "@/components/app/logic/b
 import { botConversationState } from "@/components/app/logic/botConversationState";
 import { ThreadBotBadge } from "../threads/ThreadBotBadge";
 import { ThreadAccessBadge } from "../threads/ThreadAccessBadge";
+import { ThreadAdditionalDirectories } from "./ThreadAdditionalDirectories";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { ProviderSetupPanel } from "./ProviderSetupPanel";
@@ -90,11 +96,35 @@ export function NativeConversationPanel() {
   const turnUndo = useTurnUndo({ conversationId: header?.conversation.id ?? null, items: view?.items ?? NO_ITEMS, runs: view?.runHistory.runs ?? NO_RUNS, execute });
   const hasThread = !!header;
   const pinControls = useMemo(() => hasThread ? { isPinned, toggle: togglePin } : undefined, [hasThread, isPinned, togglePin]);
+  const canFork = !!header && !!capabilities?.fork && !!header.conversation.nativeConversationId && !header.conversation.group && !header.conversation.direct;
+  const fork = useForkThread(header?.conversation.id ?? null, canFork, ports.forkThread);
   // Restored tabs stay mounted while hidden; each discovery starts a provider runtime, so only shown threads discover.
   const discover = useOnceVisible(ports.visible);
   // Drafts discover too, so the composer shows the runtime's connectors before the first message.
   const connectorTarget = threadConnectorsTarget(header?.conversation ?? null,
     { provider: document.provider ?? null, readyBinding: runtime.readyBinding, workspace: workspace.workspace });
+  const slashProvider = connectorTarget?.provider ?? null;
+  const slashWorkspacePath = connectorTarget?.workspace.path ?? workspace.workspace.path;
+  const slashNativeConversationId = header?.conversation.nativeConversationId ?? null;
+  const slashCommandSource = useMemo(() => {
+    if (!slashProvider || !supportsSlashCommands(slashProvider.kind)) return undefined;
+    const providerKind = slashProvider.kind;
+    const instanceId = slashProvider.instanceId;
+    return {
+      conversationId: conversationId ?? undefined,
+      providerKind,
+      instanceId,
+      workspacePath: slashWorkspacePath,
+      nativeConversationId: slashNativeConversationId,
+      read: () => slashCommandsClient.list({
+        conversationId: conversationId ?? undefined,
+        providerKind,
+        instanceId,
+        workspacePath: slashWorkspacePath,
+        nativeConversationId: slashNativeConversationId
+      })
+    };
+  }, [conversationId, slashProvider, slashWorkspacePath, slashNativeConversationId]);
   const connectorProviderLabel = connectorTarget ? nativeProviderLabel(ports.state.providers, connectorTarget.provider) : null;
   const accountConnectorAccess = useThreadAccountConnectorAccess(header?.conversation ?? null);
   const connectors = useThreadConnectors(client, discover && connectorTarget && connectorProviderLabel !== null
@@ -164,6 +194,18 @@ export function NativeConversationPanel() {
     ? () => void execute({ kind: "set-access", commandId: crypto.randomUUID(), conversationId: header.conversation.id,
       access: header.conversation.workspace.access === "read" ? "write" : "read" })
     : undefined;
+  const additionalDirs = header?.conversation.additionalDirectories ?? document.additionalDirectories ?? [];
+  const showAdditionalDirs = Boolean(capabilities?.additionalDirectories) && !header?.conversation.group && !header?.conversation.direct && header?.conversation.source?.kind !== "workflow";
+  const updateAdditionalDirs = (next: readonly string[]): void => {
+    if (header) {
+      void execute({ kind: "set-additional-directories", commandId: crypto.randomUUID(), conversationId: header.conversation.id, additionalDirectories: [...next] });
+    } else {
+      ports.setAdditionalDirectories(next);
+    }
+  };
+  const failureMessage = executionFailure ? executionFailureMessage(executionFailure) : null;
+  const deliveryMessage = runtime.error ?? ports.storageError ?? (pending && !busy
+    ? "Delivery of this instruction wasn't confirmed. Retry to send it, or discard it to unlock this thread." : null);
   return <section className={cn("thread-conversation relative isolate flex min-h-0 min-w-0 flex-1 flex-col", !conversationId && "justify-center pb-[12vh]")} aria-label={conversationId ? "Thread" : "New thread"}
     data-thread-insights={header ? insightsExpanded ? "expanded" : "collapsed" : undefined}>
     {ports.threadBackdrop && showsThreadBackdrop(ports.threadBackdrop, !!conversationId) && <ThreadBackdrop variant={conversationId ? "conversation" : "greeting"} working={!!active || !!pending} />}
@@ -182,7 +224,12 @@ export function NativeConversationPanel() {
         {view?.nextBefore && <Button variant="ghost" onClick={() => void older()}>Load older messages</Button>}
         {conversationId && !view && !loadError && <p className="text-muted-foreground">Loading thread…</p>}
         {view && <NativeTimeline items={view.items} runs={view.runHistory.runs} onLinkClick={onLinkClick} connectors={connectors} mentions={mentionOptions}
-          resolveBot={resolveBot} onOpenThread={openThread} mcpApps={mcpApps} toolOutputs={toolOutputs} onOpenOutput={openOutput} pins={pinControls} turnUndo={turnUndo} />}
+          resolveBot={resolveBot} onOpenThread={openThread} mcpApps={mcpApps} toolOutputs={toolOutputs} onOpenOutput={openOutput} pins={pinControls} fork={fork.controls} turnUndo={turnUndo}
+          onQuickReply={header && !active && !settled && !busy && !pending && !header.pendingRequests.length && !header.queuedRuns.length
+            ? async (reply) => {
+              transcript.jumpToLatest();
+              await execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
+            } : undefined} />}
         {!conversationId && <div className="mx-auto flex w-full flex-col items-center gap-7 pb-2 text-center">
           <NoraGlyph className="size-10" />
           <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">What would you like to work on in <span className="text-primary">{workspace.name}</span>{firstName && <>, <span className="whitespace-nowrap text-primary">{firstName}</span></>}?</h1>
@@ -199,6 +246,8 @@ export function NativeConversationPanel() {
       {header && <BackgroundTasksIndicator tasks={header.backgroundTasks} />}
       {header && <NativeRequestStack key={header.conversation.id} requests={header.pendingRequests} busy={busy} visible={ports.visible} onRespond={(requestId, response) => execute({ kind: "respond", commandId: crypto.randomUUID(), conversationId: header.conversation.id, requestId, response })} />}
       {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
+      {conversationId && <ComputerUseAuthPromptStack conversationId={conversationId} />}
+      {conversationId && <BrowserPausePromptStack conversationId={conversationId} />}
       {conversationId && <SecretPromptStack conversationId={conversationId} />}
       {endTurn && <div className="flex flex-wrap items-center gap-2">
         {active?.state === "recovering" && <Button type="button" size="sm" variant="outline" disabled={busy}
@@ -207,9 +256,13 @@ export function NativeConversationPanel() {
           aria-label={active?.state === "stopping" ? "End turn that is still stopping" : "End turn whose outcome is unconfirmed"}>End turn</Button>
       </div>}
       {voice.error && <p role="alert" className="text-sm text-destructive">{voice.error}</p>}
-      {(runtime.error || ports.storageError || executionFailure || (pending && !busy)) && <p role="alert" className="text-sm text-destructive">{runtime.error ?? ports.storageError ?? (executionFailure ? executionFailureMessage(executionFailure) : "Delivery is unconfirmed. Retry checks the same saved instruction.")}</p>}
+      {fork.error && <p role="alert" className="text-sm text-destructive">{fork.error}</p>}
+      {failureMessage && <p role="alert" className="text-sm text-destructive">{failureMessage}</p>}
+      {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
       {!ports.state.providers.length ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={!conversationId} /> : <div>
       {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}
+        priorityRunId={header.conversation.priorityRunId ?? null}
+        canForceSteer={Boolean(active || header.conversation.queuePaused)}
         steerTarget={capabilities?.steering && active?.state === "running" && active.nativeTurnId && !header.pendingRequests.length && !header.queuedRuns.some((run) => run.steering === "pending") ? active.id : null} />}
       <form className={cn("relative space-y-2 rounded-lg border p-3 shadow-sm focus-within:ring-1 focus-within:ring-ring/30",
         // A new thread's composer lets the pixel terrain show through faintly.
@@ -221,7 +274,7 @@ export function NativeConversationPanel() {
             aria-label="Open thread settings" tooltip="Thread settings" onClick={ports.openThreadSettings}><Settings className="size-4" aria-hidden="true" /></Button> : undefined}
           placeholder={settled ? "Reopen this settled thread to continue" : active ? "Queue your next instruction…" : "Ask, plan, or start something…"}
           suggestion={hasContent || attachmentInput.saving || busy || pending || loadError || runtime.error ? null : selectPromptSuggestion(view, capabilities)}
-          onFiles={(files) => void attachmentInput.addFiles(files)} onChange={setText} onSubmit={send} mentions={currentBot ? undefined : mentionOptions} issueSource={issueSource} />
+          onFiles={(files) => void attachmentInput.addFiles(files)} onChange={setText} onSubmit={send} mentions={currentBot ? undefined : mentionOptions} issueSource={issueSource} slashCommandSource={slashCommandSource} />
         <NativeComposerAttachments attachments={attachments} disabled={!!pending || settled || busy} saving={attachmentInput.saving}
           error={attachmentInput.error} onFiles={(files) => void attachmentInput.addFiles(files)} onRemove={ports.removeAttachment}
           trailingAction={<>
@@ -239,6 +292,8 @@ export function NativeConversationPanel() {
           <ThreadCheckoutPicker workspace={ports.baseWorkspace} selectedCheckoutId={workspace.workspace.checkoutId} disabled={!!conversationId || !!pending || busy}
             onSelect={ports.selectCheckout} onCreateWorktree={ports.createWorktree} />
           <ThreadAccessBadge access={access} disabled={!canToggleAccess} onToggle={toggleAccess} />
+          {showAdditionalDirs && <ThreadAdditionalDirectories primaryPath={header?.conversation.workspace.path ?? workspace.workspace.path}
+            directories={additionalDirs} disabled={settled || busy || !!pending} onChange={updateAdditionalDirs} />}
           <span className="ml-auto truncate px-2 text-xs text-muted-foreground" title={workspace.workspace.environmentId}>{workspace.workspace.environmentId}</span>
         </div>
         <div className="flex items-end justify-between gap-3">
@@ -249,6 +304,8 @@ export function NativeConversationPanel() {
           <VoiceInputButton voice={voice} className="rounded-md" />
           {stopTurn && !endTurn && !showStop && <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-md"
             aria-label={stopLabel} tooltip={stopLabel} disabled={busy} onClick={stopTurn}><Square className="size-3.5 fill-current" aria-hidden="true" /></Button>}
+          {pending && <Button type="button" variant="outline" size="sm" className="shrink-0 rounded-md" disabled={busy}
+            aria-label="Discard saved instruction" onClick={ports.discardPending}>Discard</Button>}
           <Button type={showStop ? "button" : "submit"} size={pending ? "sm" : "icon"} className="shrink-0 rounded-md" disabled={showStop ? busy : !canSend}
             onClick={showStop ? stopTurn ?? undefined : undefined}
             aria-label={actionLabel}>

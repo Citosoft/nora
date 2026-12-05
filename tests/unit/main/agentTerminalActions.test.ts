@@ -72,4 +72,44 @@ test("sendTerminalInput updates live cwd without changing the terminal workspace
   assert.equal(writtenInput, "cd ..\r");
   assert.equal(terminal?.workspace, "/repo/project");
   assert.equal(terminal?.currentWorkingDirectory, "/repo");
+  assert.equal(terminal?.activeCommand ?? null, null);
+});
+
+test("sendTerminalInput tracks submitted active commands and clears on exit", async () => {
+  let state: AppState = {
+    ...createInitialState(),
+    terminals: [createTerminal()]
+  };
+  const session = {
+    write: (_input: string) => undefined
+  };
+  const deps: Parameters<typeof sendTerminalInput>[0] = {
+    nowIso: () => "2026-06-04T00:00:01.000Z",
+    getSnapshot: () => state,
+    getPtySession: () => session,
+    getContextWriteChain: () => null,
+    setContextWriteChain: () => undefined,
+    setTerminalBuffer: () => undefined,
+    deleteTerminalActivity: () => undefined,
+    updateAgent: () => undefined,
+    updateTerminal: (terminalId, partial) => {
+      state = {
+        ...state,
+        terminals: state.terminals.map((terminal) =>
+          terminal.id === terminalId ? { ...terminal, ...partial } : terminal
+        )
+      };
+    },
+    resetTerminalTranscript: async () => undefined,
+    clearAgentContextFile: async (_agent: AgentSession) => undefined
+  };
+
+  await sendTerminalInput(deps, "terminal-1", "npm run dev\r");
+  assert.equal(state.terminals[0]?.activeCommand, "npm run dev");
+
+  await sendTerminalInput(deps, "terminal-1", "clear\r");
+  assert.equal(state.terminals[0]?.activeCommand, "npm run dev");
+
+  await sendTerminalInput(deps, "terminal-1", "exit\r");
+  assert.equal(state.terminals[0]?.activeCommand, null);
 });

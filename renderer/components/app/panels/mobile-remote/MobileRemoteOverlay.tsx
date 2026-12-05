@@ -15,7 +15,7 @@ export function MobileRemoteOverlay({ edge }: MobileRemoteOverlayProps) {
     if (mobile && activeId) setPreferences((current) => ({ ...current, sidebarMode: "threads" }));
   }, [mobile, activeId, setPreferences]);
   if (!mobile || route || activeId) return null;
-  return <div className="absolute inset-y-0 z-30" style={edge === "left" ? { left: SIDEBAR_MODE_STRIP_WIDTH, right: 0 } : { left: 0, right: SIDEBAR_MODE_STRIP_WIDTH }}>
+  return <div className="absolute inset-y-0 z-30" data-chrome-edge={edge} style={edge === "left" ? { left: SIDEBAR_MODE_STRIP_WIDTH, right: 0 } : { left: 0, right: SIDEBAR_MODE_STRIP_WIDTH }}>
     <MobileRemotePage />
   </div>;
 }

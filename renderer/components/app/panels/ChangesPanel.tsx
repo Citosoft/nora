@@ -20,7 +20,7 @@ import { SidebarIconAction } from "@/components/app/panels/changes-panel/Sidebar
 import { SidebarSectionHeader } from "@/components/app/panels/changes-panel/SidebarSectionHeader";
 import { useStatusBar } from "@/components/app/logic/statusBarContext";
 import { getBranchCheckoutBlockedReason, getCheckoutableBranches } from "@/components/app/logic/branchCheckout";
-import { FileTreePanel } from "@/components/app/panels/FileTreePanel";
+import { WorkspaceFileTree } from "@/components/app/panels/files/WorkspaceFileTree";
 import { ForgePanel } from "@/components/app/panels/ForgePanel";
 import { DiffReviewCountBadge, DiffReviewTray } from "@/components/app/panels/diff-annotation/DiffReviewTray";
 import { VercelMark, VercelPanel } from "@/components/app/panels/VercelPanel";
@@ -34,8 +34,7 @@ import type {
   AppState,
   ChangeEntry,
   CommitHistoryEntry,
-  GithubBranchPullRequestState,
-  WorkspaceSearchResult
+  GithubBranchPullRequestState
 } from "@shared/appTypes";
 import {
   ArrowDown,
@@ -80,19 +79,7 @@ const CHANGES_PANEL_TAB_PRESENTATION: Record<ChangesPanelTab, ChangesPanelTabPre
 
 function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
   const { tools } = useChangesPanelWorkspace();
-  const {
-    paths: filePaths,
-    directoryPaths: fileDirectoryPaths,
-    changeCounts: fileChangeCounts,
-    loading: fileTreeLoading,
-    errorMessage: fileTreeErrorMessage,
-    onOpenFile,
-    onImportImageToDirectory,
-    onCreateFile,
-    onCreateDirectory,
-    onRenameFile,
-    onDeleteFile
-  } = useChangesPanelFiles();
+  const files = useChangesPanelFiles();
   const {
     overview: forgeOverview,
     branchPullRequestStatus: forgeBranchPullRequestStatus,
@@ -174,10 +161,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
   const [gitStatusIsDirty, setGitStatusIsDirty] = useState(false);
   const [isSettingUpstream, setIsSettingUpstream] = useState(false);
   const [isCheckingOutBranch, setIsCheckingOutBranch] = useState(false);
-  const [fileSearchQuery, setFileSearchQuery] = useState("");
-  const [fileSearchResults, setFileSearchResults] = useState<WorkspaceSearchResult[]>([]);
-  const [isSearchingFiles, setIsSearchingFiles] = useState(false);
-  const [isCaseSensitiveFileSearch, setIsCaseSensitiveFileSearch] = useState(false);
   const [isRecentCommitsCollapsed, setIsRecentCommitsCollapsed] = useState(false);
   const [isChangedFilesCollapsed, setIsChangedFilesCollapsed] = useState(false);
   const [isRefreshingChanges, setIsRefreshingChanges] = useState(false);
@@ -222,45 +205,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
     setGeneratedCommitProvider(null);
   }, [snapshot.changesRoot, snapshot.project?.rootPath, snapshot.selectedCommitHash]);
 
-  useEffect(() => {
-    if (activeTab !== "files") {
-      setIsSearchingFiles(false);
-      return;
-    }
-
-    const trimmedQuery = fileSearchQuery.trim();
-    if (!trimmedQuery || !snapshot.project) {
-      setFileSearchResults([]);
-      setIsSearchingFiles(false);
-      return;
-    }
-
-    let cancelled = false;
-    const timeoutId = window.setTimeout(() => {
-      setIsSearchingFiles(true);
-      void noraWorkspaceClient.searchWorkspaceFiles({
-        projectId: snapshot.project!.id,
-        query: trimmedQuery,
-        rootPath: snapshot.changesRoot || undefined,
-        caseSensitive: isCaseSensitiveFileSearch
-      }).then((results) => {
-        if (!cancelled) {
-          setFileSearchResults(results);
-          setIsSearchingFiles(false);
-        }
-      }).catch(() => {
-        if (!cancelled) {
-          setFileSearchResults([]);
-          setIsSearchingFiles(false);
-        }
-      });
-    }, 180);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, [activeTab, fileSearchQuery, isCaseSensitiveFileSearch, snapshot.changesRoot, snapshot.project]);
 
   const formatCommitTimestamp = (timestamp: string) =>
     new Intl.DateTimeFormat(undefined, {
@@ -287,7 +231,7 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
         checkoutableBranchCount: checkoutableBranches.length
       })
     : "Open a project to switch branches";
-  const fileCount = filePaths.length;
+  const fileCount = files.paths.length;
   const additionsTotal = snapshot.changes.reduce((total, change) => total + change.additions, 0);
   const deletionsTotal = snapshot.changes.reduce((total, change) => total + change.deletions, 0);
   const requiresPublishedBranchForPullRequest = forgeOverview?.repo?.provider === "github";
@@ -616,7 +560,7 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
   );
 
   return (
-    <section className="workspace-shell-surface flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card">
+    <section className="workspace-shell-surface flex h-full min-h-0 min-w-0 flex-col overflow-hidden border-t border-border/70 bg-card">
       {!collapsed ? (
         <div className="min-w-0 shrink-0">
           <SidebarTabBar
@@ -779,26 +723,7 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
       {!collapsed ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {activeTab === "files" ? (
-              <FileTreePanel
-                files={filePaths}
-                directoryPaths={fileDirectoryPaths}
-                changesByPath={fileChangeCounts}
-                activePath={activeFilePath}
-                isLoading={fileTreeLoading}
-                errorMessage={fileTreeErrorMessage}
-                searchQuery={fileSearchQuery}
-                searchResults={fileSearchResults}
-                isSearching={isSearchingFiles}
-                isCaseSensitiveSearch={isCaseSensitiveFileSearch}
-                onSearchQueryChange={setFileSearchQuery}
-              onCaseSensitiveSearchChange={setIsCaseSensitiveFileSearch}
-              onOpenFile={onOpenFile}
-              onImportImageToDirectory={onImportImageToDirectory}
-              onCreateFile={onCreateFile}
-              onCreateDirectory={onCreateDirectory}
-              onRenameFile={onRenameFile}
-              onDeleteFile={onDeleteFile}
-              />
+              <WorkspaceFileTree files={files} activePath={activeFilePath} searchEnabled={!collapsed} />
           ) : activeTab === "instructions" ? (
             <WorkspaceInstructionsPanel />
           ) : activeTab === "memory" ? (

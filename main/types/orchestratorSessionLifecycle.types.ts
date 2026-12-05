@@ -2,6 +2,7 @@ import type {
   AgentSession,
   AppState,
   ProjectSummary,
+  RestartTerminalOptions,
   TerminalSession,
   TerminalShellOption,
   WorktreeRecord
@@ -64,7 +65,8 @@ export interface SessionLifecycleHelpers {
   focusTerminal: (terminalId: string) => Promise<AppState>;
   focusWorktree: (worktreeId: string) => Promise<AppState>;
   restartAgent: (agentId: string) => Promise<AppState>;
-  restartTerminal: (terminalId: string) => Promise<AppState>;
+  restartTerminal: (terminalId: string, options?: RestartTerminalOptions) => Promise<AppState>;
+  stopTerminal: (terminalId: string) => Promise<AppState>;
   destroyAgent: (agentId: string) => Promise<AppState>;
   destroyTerminal: (terminalId: string) => Promise<AppState>;
   removeWorktree: (worktreeId: string) => Promise<AppState>;

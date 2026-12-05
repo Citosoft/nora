@@ -210,7 +210,22 @@ Routines appear in the bot's info panel in Bots mode. The panel lists each routi
 
 **Calendar.** Routines in the Bots sidebar, or the Routines tab of the Bots home, shows every bot's routines on a calendar. It has month, week (the default) and day views, on the viewer's clock. Past days show runs from history, placed at the occurrence they stood for and coloured by outcome. Later days show occurrences planned from each schedule by the same code the scheduler uses (`shared/bots/routines/calendar.ts`). Requests over IPC are capped at 62 days (`bot-routines:calendar`), and each routine plans at most 500 occurrences per range. Clicking a run opens a popover with its details and actions: open the run's thread, edit, run now, and pause or resume.
 
-Not adopted from OpenBot (yet): webhook and local-script triggers, routine flows between agents, usage-limit policies, and Nora tools for bots to create their own routines.
+**Event triggers (2026-12-04).** A routine's optional `trigger` replaces its clock (the `schedule` field is kept but unused while it is set):
+
+- `connector-poll` calls one of the bot's connector tools directly every `pollMinutes` (`main/bots/routines/connectorPoll.ts`), with no model call. An optional JSONata `select` picks the items and `idField` names their stable id (otherwise `id`, `url`, `key`, `sha`, `slug` or a hash). The first poll stores fingerprints in `routine_poll_state` as a silent baseline. Later polls wake the bot with an `event` run only for new or changed items, and the run prompt lists them (up to 12). **Run now** polls and sends the current items even when nothing changed.
+- `after-routine` runs when `sourceRoutineId` finishes, either on success only or `onStatus: "any"`, with the upstream report or error in the prompt. Chains that would cycle are refused, and a chain stops after 4 hops.
+
+**Guardrails.** A bot's `guardrails` (`shared/bots/guardrails.ts`) apply to all of its routines:
+
+- `quietHours`: a wall-clock window in its own timezone. `skip` records a due run as cancelled, and `defer` moves it to the end of the window.
+- `autoPauseAfterFailures`: pauses a routine after N consecutive failures (3 by default, 0 turns it off) and records `autoPausedReason`. A success, or resuming the routine, resets the count.
+- `maxRunsPerDay`: caps the bot's routine runs in any rolling 24 hours, and runs over the cap are recorded as skipped.
+
+`list` returns 24-hour and 7-day activity stats for the panel.
+
+**Models.** A bot may set a `routineBinding`, a lighter model that routine threads try first, and a `fallbackBinding` that is used when the earlier choice's provider is unavailable or no longer offers the model (`resolveBotRunnableBinding` in `main/bots/conversations/runner.ts`). A bot with neither keeps the single-binding path.
+
+Not adopted from OpenBot (yet): webhook and local-script triggers.
 
 ## Group chat turn policy
 
@@ -230,9 +245,12 @@ Each member receives, per turn, the group messages since its last reply (up to 4
 
 - **Global bots:** stored in app settings via the existing settings store, under a `bots` key validated with the same untyped-boundary pattern as `readPersonalization()`.
 - **Workspace bots (B1)** are either shared or private, chosen per bot in the editor:
-  - **Shared:** a file at `.nora/bots/<slug>.md` in the workspace (front matter for name, role, binding, avatar; body for instructions), so teams can review and share it in version control. Plain-folder and Personal workspaces use the same path.
+  - **Shared:** a directory at `.nora/bots/<slug>/` (`bot.json`, `SOUL.md`, optional `TOOLS.md`, `HEARTBEAT.md`, `BOOTSTRAP.md`, and `skills/<id>/SKILL.md`) or legacy single-file `.nora/bots/<slug>.md` in the workspace, so teams can review and share it in version control. Plain-folder and Personal workspaces use the same path.
   - **Private:** stored in local settings per workspace ID; nothing is written to the workspace.
   - Switching a bot between shared and private moves its definition and keeps its `id`, so threads and memory stay attached. Making a bot shared shows which file will be created; making it private asks whether to delete the repo file, since others may rely on it.
+- **Bot home directory (`~/.nora/bots/<id>/`):** Every bot has a local file-backed home directory holding `SOUL.md`, `USER.md` (layered on top of global `~/.nora/USER.md`), `MEMORY.md`, `TOOLS.md`, `HEARTBEAT.md`, `BOOTSTRAP.md`, daily episodic logs under `memory/YYYY-MM-DD.md`, and bot-owned skills under `skills/<skill-id>/SKILL.md`. For workspace-shared bots, repo-safe files (`SOUL.md`, `TOOLS.md`, `HEARTBEAT.md`, `BOOTSTRAP.md`, shared `skills/`) live in `.nora/bots/<id>/` while personal files (`MEMORY.md`, `USER.md`, `memory/YYYY-MM-DD.md`) stay strictly local. Changes to bot home files travel to long-lived threads via prompt-cache-safe `<nora_bot_home_update>` turn deltas (`main/bots/home/delivery.ts`).
+- **Knowledge files (`~/.nora/bots/<id>/knowledge/`):** reference files the user attaches in the bot editor (Markdown, text, JSON/YAML/TOML, CSV/TSV, code and PDF; up to the limits in `shared/bots/home.ts`). PDF text is extracted with pdf.js (the `unpdf` package, `main/bots/home/pdfExtract.ts`) and cached under `knowledge/.extracted/`. A bot's `recall` searches its knowledge files alongside its Markdown memory, and `read_bot_knowledge` reads one in full. Knowledge is always local and never written to the repository.
+- **Bot self-management & heartbeat:** Bot threads get `read_bot_file`, `write_bot_file`, `read_bot_skill`, `append_daily_log`, and self-scoped `list_routines` / `create_routine` / `update_routine` / `remove_routine` (respecting `capabilities.canManageRoutines`). Routines can opt into `useHeartbeatFile` (attaching `HEARTBEAT.md`) and `quietWhenOk` (suppressing chat posts when the bot replies `HEARTBEAT_OK`). Bots also support per-bot `capabilities` (`defaultAccess`, `allowedTools`, `disallowedTools`, `canManageRoutines`).
 - **Workspace hides of global or shared bots:** stored locally per workspace ID alongside `workspaceRoles`.
 - **Memory:** always local to the machine, never written to the repository.
 - Invalid bot files surface as a non-blocking error on the bot list with the parse message; they never break the catalog.

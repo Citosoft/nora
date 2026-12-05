@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
-import { buildComposerInstruction } from "@shared/conversations/composerInstruction";
 import { threadWorkspaceFixture, threadBinding } from "./threadWorkspaceFixtures";
 
 test("chat references persist independently across drafts and retries send only the saved index reference", async () => {
@@ -18,8 +17,8 @@ test("chat references persist independently across drafts and retries send only 
   assert.deepEqual(restored.snapshot().layout.documents.find((entry) => entry.id === id)?.threadReferences, document.threadReferences);
   f.loseNextReply(); await store.submit(id);
   const pending = store.snapshot().layout.documents.find((entry) => entry.id === id)?.pending; assert.ok(pending);
-  assert.equal(pending.submit.instruction, buildComposerInstruction("", [], document.threadReferences));
-  assert.ok(pending.submit.instruction.includes("/references/existing/index.md"));
+  assert.equal(pending.submit.instruction, "");
+  assert.deepEqual(pending.submit.threadReferences, document.threadReferences);
   store.removeThreadReference(id, document.threadReferences![0].id);
   assert.equal(store.snapshot().layout.documents.find((entry) => entry.id === id)?.threadReferences?.length, 1);
   await store.submit(id);

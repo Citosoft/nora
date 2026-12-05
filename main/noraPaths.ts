@@ -20,6 +20,14 @@ export function getStateDir(): string {
   return path.join(getNoraRoot(), "state");
 }
 
+export function getBotsDir(): string {
+  return path.join(getNoraRoot(), "bots");
+}
+
+export function getGlobalUserFilePath(): string {
+  return path.join(getNoraRoot(), "USER.md");
+}
+
 export function getProjectsDir(): string {
   return path.join(getNoraRoot(), "projects");
 }

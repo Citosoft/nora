@@ -2,9 +2,11 @@ import type { Connector } from "@shared/types/connectors/connectors.types";
 import type { ConnectorGalleryEntry } from "@shared/types/connectors/gallery.types";
 import type { RoleId } from "@shared/types/personalization/roles.types";
 import type { z } from "zod";
-import type { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES, botAvatarSchema, botBindingSchema, botDefinitionSchema,
+import type { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES, botAccessSchema, botAvatarSchema, botBindingSchema, botCapabilitiesSchema, botDefinitionSchema,
   botFileProblemSchema, botScopeSchema, botAuthorSchema, groupMemberSchema, groupSchema, groupRequestSchema, directSchema, directRequestSchema, botMemoryEntrySchema, botSettingsSchema, botSnapshotSchema, sharedBotSetSchema, workspaceBotSettingsSchema } from "@shared/bots/contracts";
 
+export type BotAccess = z.infer<typeof botAccessSchema>;
+export type BotCapabilities = z.infer<typeof botCapabilitiesSchema>;
 export type BotAvatarShape = (typeof BOT_AVATAR_SHAPES)[number];
 export type BotAvatarPalette = (typeof BOT_AVATAR_PALETTES)[number];
 export type BotAvatarEyes = (typeof BOT_AVATAR_EYES)[number];
@@ -28,7 +30,7 @@ export interface ResolvedBotAvatar {
  * Who a direct chat can be with: a configured bot, or Nora, which has no definition but chats on its own model setting.
  * Only what the chat itself needs; starting work threads is up to the runtime.
  */
-export type ChatBotProfile = Pick<BotDefinition, "id" | "name" | "role" | "avatar" | "scope">;
+export type ChatBotProfile = Pick<BotDefinition, "id" | "name" | "role" | "avatar" | "scope" | "capabilities">;
 /** Where a bot in the effective catalog came from, for settings and override explanations. */
 export type BotOrigin = "global" | "shared" | "private";
 export interface EffectiveBot {

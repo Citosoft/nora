@@ -8,7 +8,8 @@ import type {
   CreateAgentPayload,
   CreateTerminalPayload,
   CreateWorktreePayload,
-  LocalTerminalState
+  LocalTerminalState,
+  RestartTerminalOptions
 } from "../../appTypes";
 
 export interface SessionBridge {
@@ -30,7 +31,8 @@ export interface SessionBridge {
   createTerminal: (payload: CreateTerminalPayload) => Promise<AppState>;
   renameTerminal: (sessionId: string, name: string) => Promise<AppState>;
   focusTerminal: (sessionId: string) => Promise<AppState>;
-  restartTerminal: (sessionId: string) => Promise<AppState>;
+  restartTerminal: (sessionId: string, options?: RestartTerminalOptions) => Promise<AppState>;
+  stopTerminal: (sessionId: string) => Promise<AppState>;
   clearTerminal: (sessionId: string) => Promise<AppState>;
   destroyTerminal: (sessionId: string) => Promise<AppState>;
   removeWorktree: (worktreeId: string) => Promise<AppState>;

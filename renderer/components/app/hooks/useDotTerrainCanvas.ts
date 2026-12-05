@@ -4,7 +4,7 @@ import type { DotTerrainCanvasOptions, DotTerrainGlows } from "@/components/app/
 
 const LIT = Number.POSITIVE_INFINITY;
 
-export function useDotTerrainCanvas({ intensity, clearing, drifting }: DotTerrainCanvasOptions) {
+export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifting }: DotTerrainCanvasOptions) {
   const ref = useRef<HTMLCanvasElement>(null);
   // Read through refs so toggling the drift pauses or resumes in place instead of rebuilding the canvas.
   const driftingRef = useRef(drifting);
@@ -30,7 +30,7 @@ export function useDotTerrainCanvas({ intensity, clearing, drifting }: DotTerrai
     const active = () => onScreen && focused && !document.hidden;
     const draw = (time: number) => {
       drawDotTerrainFrame(context, { grid, time: motion.matches ? 0 : drift, color });
-      drawDotTerrainGlows(context, glows, time, color);
+      drawDotTerrainGlows(context, glows, time, color, glowIntensity);
     };
     const moving = () => !motion.matches && driftingRef.current;
     const fading = () => !motion.matches && [...glows.values()].some((litAt) => litAt !== LIT);
@@ -128,7 +128,7 @@ export function useDotTerrainCanvas({ intensity, clearing, drifting }: DotTerrai
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", motionChange);
     };
-  }, [intensity, clearing]);
+  }, [intensity, glowIntensity, clearing]);
 
   useEffect(() => {
     driftingRef.current = drifting;

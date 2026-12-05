@@ -1,3 +1,4 @@
+import { clampSidebarWidth } from "@/components/app/constants/uiLayout";
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 export type UseSidebarResizeArgs = {
@@ -16,10 +17,6 @@ export type UseSidebarResizeArgs = {
   /** When true, workspace is on the right and Changes on the left; drag deltas are inverted per edge. */
   sidebarsSwapped: boolean;
 };
-
-function clampSidebarWidth(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, Math.round(value)));
-}
 
 export function useSidebarResize({
   workspaceSidebarWidth,
@@ -108,11 +105,14 @@ export function useSidebarResize({
       resizeCleanupRef.current = null;
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
+      delete document.documentElement.dataset.sidebarResizing;
     };
 
     resizeCleanupRef.current = stopResizing;
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
+    // Drag resizing tracks the pointer directly; this flag switches off the open/close slide meanwhile.
+    document.documentElement.dataset.sidebarResizing = "true";
     window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", stopResizing);
     window.addEventListener("pointercancel", stopResizing);

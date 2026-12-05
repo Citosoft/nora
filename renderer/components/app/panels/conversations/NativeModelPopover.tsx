@@ -36,10 +36,12 @@ export function NativeModelPopover({ providers, store, selectedConnection, selec
   const modelLabel = selectedModel?.name || selectedModelId || "Choose model";
   const subagentLabel = settings.subagentModel
     ? settings.catalog?.models.find((model) => model.id === settings.subagentModel)?.name || settings.subagentModel : null;
-  return <Popover open={open} onOpenChange={(value) => { if (value) setBrowsingKey(selectedIsFavorite ? FAVORITES_VIEW : selectedKey); setOpen(value); }}>
-    <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost"
-      aria-label={`Choose provider and model: ${modelLabel}${subagentLabel ? `; Subagents: ${subagentLabel}` : ""}`}
-      className="h-auto min-h-8 max-w-full gap-2 px-2 py-1 font-normal">
+  const isOpen = !locked && open;
+  return <Popover open={isOpen} onOpenChange={(value) => { if (locked) { setOpen(false); return; } if (value) setBrowsingKey(selectedIsFavorite ? FAVORITES_VIEW : selectedKey); setOpen(value); }}>
+    <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={locked}
+      aria-label={`Choose provider and model: ${modelLabel}${subagentLabel ? `; Subagents: ${subagentLabel}` : ""}${locked ? " (locked; press Change to edit)" : ""}`}
+      title={locked ? `${modelLabel} — press Change to switch provider or model` : modelLabel}
+      className="h-auto min-h-8 max-w-full gap-2 px-2 py-1 font-normal disabled:cursor-default disabled:opacity-75">
       {selectedProvider && <AgentToolIcon connection={selectedConnection} toolId={selectedProvider.kind} label="" className="size-4 shrink-0" imageClassName="size-3.5" />}
       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="min-w-0 truncate" title={modelLabel}>{modelLabel}</span>
@@ -49,7 +51,7 @@ export function NativeModelPopover({ providers, store, selectedConnection, selec
           </span>}
         </span>
       </span>
-      <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {!locked && <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
     </Button></PopoverTrigger>
     <PopoverContent side="top" align="start" aria-labelledby={headingId} className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(28rem,calc(100vw-1.5rem))] flex-col overflow-hidden bg-popover p-0"
       onOpenAutoFocus={(event) => { if (providerFocus.current) { event.preventDefault(); providerFocus.current.focus(); } }}>

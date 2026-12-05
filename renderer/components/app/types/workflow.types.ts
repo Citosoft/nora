@@ -21,6 +21,9 @@ WorkspaceLoadingState
 import type { NotificationPreferencesUpdate } from "@/components/app/types/settings.types";
 import type { ThreadLaunchInput } from "@/components/app/types/thread-workspace/runtime.types";
 import type { ChatParticipants } from "@/components/app/types/chatPanels.types";
+import type { BotSnapshot } from "@shared/types/bots/bots.types";
+import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
+import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
 import type {
 AgentCatalogEntry,
 AgentSession,
@@ -276,8 +279,12 @@ export type AppPreferences = {
   updateVercelAccountLabel: (nextLabel: string | null) => void;
   updateFileEditorThemeId: (themeId: AppSettings["fileEditorThemeId"]) => Promise<void>;
   updateUiFontSize: (size: number) => Promise<void>;
+  glassRestartRequired: boolean;
+  previewGlassIntensity: (intensity: number) => void;
+  updateGlassIntensity: (intensity: number) => Promise<void>;
   updateThreadBackdrop: (patch: Partial<AppSettings["threadBackdrop"]>) => Promise<void>;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => Promise<void>;
+  updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => Promise<void>;
   updateHardwareAccelerationEnabled: (enabled: boolean) => Promise<void>;
   updateWorkspaceStateStorageMode: (mode: AppSettings["workspaceStateStorageMode"]) => Promise<void>;
   updateDefaultAgentLaunchTarget: (launchTarget: AppSettings["defaultAgentLaunchTarget"]) => Promise<void>;
@@ -321,6 +328,8 @@ export type UseFileEditorStateArgs = {
 
 export type OpenWorkspaceFileEditorOptions = {
   selectChange?: boolean;
+  /** Set to false when the caller already shows the file in its own view (restores, Documents, Tasks); otherwise opening switches to Files mode. */
+  reveal?: boolean;
   rootPath?: string | null;
   /**
    * When set, skips the workspace read and opens the tab with this content immediately, e.g. for files
@@ -408,7 +417,18 @@ export type UseWorkspaceSessionViewsArgs = {
 };
 
 export type WorkspaceSessionTab =
-  | { id: string; kind: "thread"; name: string; status: "running" | "idle" | "error"; participants: ChatParticipants | null; isBotChat?: boolean }
+  | {
+      id: string;
+      kind: "thread";
+      name: string;
+      status: "running" | "idle" | "error";
+      participants: ChatParticipants | null;
+      isBotChat?: boolean;
+      bot?: Pick<BotSnapshot, "botId" | "name" | "avatar"> | null;
+      providerKind?: ProviderBinding["kind"] | null;
+      providerLabel?: string;
+      providerConnection?: ProviderConnectionKind;
+    }
   | {
       id: string;
       kind: "agent";

@@ -4,6 +4,7 @@ import type { RuntimeClient } from "@/types/runtimeClient.types";
 import type { DemoStore } from "@/types/demo.types";
 import { RemoteRequestError } from "@/api/http/remoteRequestError";
 import { demoConversation, demoRun, demoView } from "./seed";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]): Pick<RuntimeClient,
   "createConversation" | "createBotChat" | "sendMessage" | "decideAction" | "cancelTask"> {
@@ -39,15 +40,16 @@ export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]
     sendMessage: async (conversationId, request) => once(request.commandId, conversationId, () => {
       const conversation = store.find(conversationId).header.conversation;
       store.emit(conversationId, { kind: "conversation", conversation: { ...conversation, ...(request.providerChange ? { provider: request.providerChange.next } : {}), updatedAt: store.now() } });
-      store.emit(conversationId, { kind: "run", run: demoRun(request.runId, conversationId, request.instruction, "running", store.now()) });
-      store.emit(conversationId, { kind: "item", item: { id: `${request.runId}-user`, runId: request.runId, createdAt: store.now(), kind: "message", role: "user", text: request.instruction, complete: true } });
+      const attachments = request.attachments?.length ? { attachments: request.attachments } : {};
+      store.emit(conversationId, { kind: "run", run: { ...demoRun(request.runId, conversationId, request.instruction, "running", store.now()), ...attachments } });
+      store.emit(conversationId, { kind: "item", item: { id: `${request.runId}-user`, runId: request.runId, createdAt: store.now(), kind: "message", role: "user", text: request.instruction, complete: true, ...attachments } });
       store.schedule(() => {
         const run = store.find(conversationId).runHistory.runs.find(r => r.id === request.runId);
         if (run?.state !== "running") return;
         store.emit(conversationId, { kind: "item", item: { id: `${request.runId}-reply`, runId: request.runId, createdAt: store.now(), kind: "message", role: "assistant", text: "Simulating a response…", complete: false } });
       }, 350);
       store.schedule(() => finish(conversationId, request.runId,
-        `Demo response to: “${request.instruction.slice(0, 180)}”\n\nYour message was received locally. In a connected account, your agent would carry out this request on your computer. No AI model or computer is running in this demo.\n\nTry the Inbox to approve a sample command or answer a question, or open Settings to edit a demo bot.`), 1100);
+        `Demo response to: “${describeMessage(request.instruction, request).slice(0, 180)}”\n\nYour message was received locally. In a connected account, your agent would carry out this request on your computer. No AI model or computer is running in this demo.\n\nTry the Inbox to approve a sample command or answer a question, or open Settings to edit a demo bot.`), 1100);
     }),
     decideAction: async (requestId, request) => once(request.commandId, request.conversationId, () => {
       const pending = store.find(request.conversationId).header.pendingRequests.find(r => r.id === requestId);

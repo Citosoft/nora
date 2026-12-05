@@ -4,9 +4,10 @@ import type { ConversationView } from "@shared/types/conversation/conversationVi
 function mergeById<T extends { id: string }>(existing: readonly T[], incoming: readonly T[]): T[] {
   if (!incoming.length) return existing.slice();
   if (incoming.length === 1) {
-    const nextItem = incoming[0];
+    const [nextItem] = incoming;
+    if (!nextItem) return existing.slice();
     for (let index = existing.length - 1; index >= 0; index -= 1) {
-      if (existing[index].id === nextItem.id) {
+      if (existing[index]?.id === nextItem.id) {
         const copy = existing.slice();
         copy[index] = nextItem;
         return copy;

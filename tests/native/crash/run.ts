@@ -13,7 +13,7 @@ export async function crashAcceptance(config: AcceptanceConfig, environment: Acc
     report.checks.push({ name: "crash-acceptance", status: "unverified", detail: "requires-local-POSIX-Codex-runtime" }); return;
   }
   const instance = environment.options.instances[0]; assert.ok(instance?.kind === "codex");
-  const adapter = new CodexAdapter({ ...instance.options, now: () => new Date().toISOString() });
+  const adapter = new CodexAdapter({ ...instance.options, attachments: environment.options.attachments, now: () => new Date().toISOString() });
   const catalog = await adapter.catalog(environment.selection);
   await adapter.close();
   if (catalog.status !== "available") throw new Error("Crash acceptance catalog unavailable");

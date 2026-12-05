@@ -19,7 +19,7 @@ async function directChat(deps: BotRunnerDeps, bot: BotDefinition, workspace: Ro
 async function routineThread(deps: BotRunnerDeps, routine: Routine, bot: BotDefinition, workspace: RoutineWorkspace): Promise<string> {
   const existing = routine.threadId ? deps.host.header(routine.threadId)?.conversation : null;
   if (existing && !existing.archivedAt) return existing.id;
-  return createBotThread(deps, null, bot, { ...workspace.workspace, access: "write" }, routine.name);
+  return createBotThread(deps, null, bot, { ...workspace.workspace, access: bot.capabilities?.defaultAccess ?? "write" }, routine.name, { modelTier: "routine" });
 }
 
 /**

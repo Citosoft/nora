@@ -16,7 +16,7 @@ export async function applyThreadSettlement(internal: ThreadWorkspaceInternals,
   const hides = command.kind !== "unarchive";
   const documents = internal.snapshot().layout.documents.filter((document) => (document.target.kind === "thread" && document.target.conversationId === command.conversationId)
     || document.pending?.submit.conversationId === command.conversationId);
-  if (hides && documents.some((document) => document.pending)) throw new Error("Confirm pending delivery before settling this thread.");
+  if (hides && documents.some((document) => document.pending)) throw new Error("Retry or discard the pending instruction before settling this thread.");
   await internal.deps.client.execute(command);
   if (hides) {
     const layout = internal.snapshot().layout;

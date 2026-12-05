@@ -9,9 +9,10 @@ import { workspaceAvatarColors } from "./avatar";
 export const SIDEBAR_PREFERENCES_KEY = "nora-sidebar-navigation";
 /** Bots' work threads stay out of thread lists until someone chooses to show them. */
 export const DEFAULT_WORK_THREAD_VISIBILITY: WorkThreadVisibility = "hidden";
-const toolSchema = z.enum(["worktrees", "merge-requests", "issues", "documents", "library", "tasks", "workflows", "terminals", "browser"]);
-// Discard retired tool pins without resetting unrelated sidebar preferences.
-const storedToolSchema = z.union([toolSchema, z.enum(["files", "changes", "development"]).transform(() => null)]);
+const toolSchema = z.enum(["worktrees", "merge-requests", "issues", "files", "documents", "library", "tasks", "workflows", "terminals", "browser"]);
+// Discard retired tool pins without resetting unrelated sidebar preferences. Pins and views saved for the
+// pre-2.0 Files tool carry over to Files mode, which replaced it.
+const storedToolSchema = z.union([toolSchema, z.enum(["changes", "development"]).transform(() => null)]);
 const storedToolsSchema = z.array(storedToolSchema).transform((tools) =>
   [...new Set(tools.filter((tool) => tool !== null))]);
 const viewSchema = z.object({

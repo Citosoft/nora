@@ -103,7 +103,7 @@ export const buildSessionCenterPortsFromAssembly = (
 
 export const buildChangesColumnPortsFromAssembly = (
   a: AppShellSignedInAssemblySources,
-  centerDiff: Pick<CenterDiffPorts, "openWorkspaceDiff">,
+  centerDiff: Pick<CenterDiffPorts, "openWorkspaceDiff" | "openChangeDiff">,
   memoryWorkspace: ChangesColumnPorts["memoryWorkspace"]
 ): ChangesColumnPorts => ({
   memoryWorkspace,

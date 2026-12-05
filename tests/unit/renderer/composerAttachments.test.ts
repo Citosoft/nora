@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handoffThread } from "@/components/app/logic/thread-workspace/handoff";
 import { buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
-import { buildComposerInstruction } from "@shared/conversations/composerInstruction";
 import { COMPOSER_ATTACHMENT_MAX_COUNT } from "@shared/composerAttachments";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { threadBinding, threadWorkspaceFixture } from "./threadWorkspaceFixtures";
@@ -18,16 +17,6 @@ function fixture() {
   store.setBinding(id, threadBinding, "chosen");
   return { ...f, store, id };
 }
-
-test("instructions include image and file references, quoting unusual names and paths", () => {
-  assert.equal(buildComposerInstruction("  hello  "), "hello");
-  assert.equal(buildComposerInstruction("", []), "");
-  const instruction = buildComposerInstruction("Check these", [image, file]);
-  assert.match(instruction, /^Check these\n\nAttached files/);
-  assert.ok(instruction.includes(JSON.stringify(image.path)));
-  assert.ok(instruction.includes(JSON.stringify(file.path)));
-  assert.ok(buildComposerInstruction("", [{ ...file, name: 'a\n"b.txt' }]).includes(JSON.stringify('a\n"b.txt')));
-});
 
 test("attachments persist independently across drafts, removal, closing and restart", () => {
   const { store, id, deps } = fixture();
@@ -45,7 +34,10 @@ test("an attachment-only instruction survives uncertain delivery and retries the
   store.addAttachments(id, [image, file]);
   loseNextReply(); await store.submit(id);
   const pending = store.snapshot().layout.documents[0].pending; assert.ok(pending);
-  assert.equal(pending.submit.instruction, buildComposerInstruction("", [image, file]));
+  // Files travel beside the (empty) text rather than being written into it; the new thread is named after them.
+  assert.equal(pending.submit.instruction, "");
+  assert.deepEqual(pending.submit.attachments, [image, file]);
+  assert.equal(pending.create?.title, "Attached Screenshot.png, notes.txt");
   store.removeAttachment(id, image.id);
   store.addAttachments(id, [{ ...file, id: "ignored" }]);
   assert.deepEqual(store.snapshot().layout.documents[0].attachments, [image, file]);

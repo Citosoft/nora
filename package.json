@@ -3,7 +3,7 @@
   "productName": "Nora",
   "displayName": "Nora",
   "desktopName": "nora.desktop",
-  "version": "2.0.10",
+  "version": "2.1.0",
   "description": "A desktop workspace for your AI team: Claude, Codex and ACP agents and bots, working side by side.",
   "main": "dist/main/main.js",
   "scripts": {
@@ -88,6 +88,7 @@
     "react": "^19.2.3",
     "sharp": "^0.34.5",
     "undici": "7.27.0",
+    "unpdf": "^2.2.3",
     "update-electron-app": "^3.1.2",
     "ws": "8.21.0",
     "yaml": "^2.9.1",

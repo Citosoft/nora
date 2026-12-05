@@ -1,6 +1,7 @@
 import type { BotBinding, BotDefinition, BotSnapshot } from "@shared/types/bots/bots.types";
 import type { Conversation, ConversationRun, ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
-import type { BotAskInput, BotReply, BotRunnerDeps, BotThreadOptions, ConversationWatchInput } from "@main/types/bots/conversations.types";
+import type { BotAskInput, BotModelTier, BotReply, BotRunnerDeps, BotThreadOptions, ConversationWatchInput } from "@main/types/bots/conversations.types";
+import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const TERMINAL = new Set<ConversationRun["state"]>(["completed", "failed", "interrupted"]);
 const CHAIN_LIMIT = 32;
@@ -16,13 +17,50 @@ export function conversationChain(deps: BotRunnerDeps, conversation: Conversatio
   return chain;
 }
 
+type BindingCheck = { kind: "ready"; provider: ProviderBinding } | { kind: "unavailable"; message: string };
+
+/** Resolves `binding`'s permission policy; with `verifyModel` it also confirms the provider is up and still offers the model. */
+async function checkBinding(deps: BotRunnerDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string, verifyModel: boolean): Promise<BindingCheck> {
+  if (binding.permissionPolicy && !verifyModel) return { kind: "ready", provider: { ...binding, permissionPolicy: binding.permissionPolicy } };
+  const catalog = await deps.host.catalog(binding.kind, binding.instanceId, workspace);
+  if (catalog.status !== "available") return { kind: "unavailable", message: `${owner} provider is unavailable: ${catalog.failure.message}` };
+  const models = catalog.catalog.models;
+  if (verifyModel && models.length && !models.some((entry) => entry.id === binding.model)) {
+    return { kind: "unavailable", message: `${owner} model "${binding.model}" is unavailable on ${binding.kind}.` };
+  }
+  const policy = binding.permissionPolicy ?? catalog.catalog.policies[0]?.id;
+  return policy ? { kind: "ready", provider: { ...binding, permissionPolicy: policy } } : { kind: "unavailable", message: `${owner} provider is unavailable.` };
+}
+
 /** A runnable binding: a saved permission policy, or the provider's default one for this workspace. `owner` names whose provider it is in errors. */
 export async function runnableBinding(deps: BotRunnerDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string): Promise<ProviderBinding> {
-  if (binding.permissionPolicy) return { ...binding, permissionPolicy: binding.permissionPolicy };
-  const catalog = await deps.host.catalog(binding.kind, binding.instanceId, workspace);
-  const policy = catalog.status === "available" ? catalog.catalog.policies[0]?.id : undefined;
-  if (!policy) throw new Error(`${owner} provider is unavailable${catalog.status === "unavailable" ? `: ${catalog.failure.message}` : "."}`);
-  return { ...binding, permissionPolicy: policy };
+  const checked = await checkBinding(deps, binding, workspace, owner, false);
+  if (checked.kind === "unavailable") throw new Error(checked.message);
+  return checked.provider;
+}
+
+const sameBinding = (left: BotBinding, right: BotBinding): boolean =>
+  left.kind === right.kind && left.instanceId === right.instanceId && left.model === right.model;
+
+/**
+ * The binding a bot thread runs on: `routineBinding` first for routine runs, then the primary binding, then
+ * `fallbackBinding` when an earlier choice's provider or model is unavailable. A bot with one choice keeps the plain path.
+ */
+export async function resolveBotRunnableBinding(deps: BotRunnerDeps, bot: Pick<BotDefinition, "name" | "binding" | "fallbackBinding" | "routineBinding">,
+  workspace: WorkspaceRef, tier: BotModelTier = "default"): Promise<ProviderBinding> {
+  const owner = `${bot.name}'s`;
+  const candidates = [tier === "routine" ? bot.routineBinding : undefined, bot.binding, bot.fallbackBinding]
+    .filter((candidate): candidate is BotBinding => !!candidate)
+    .filter((candidate, index, all) => all.findIndex((other) => sameBinding(other, candidate)) === index);
+  if (candidates.length === 1) return runnableBinding(deps, candidates[0], workspace, owner);
+  let firstFailure: string | null = null;
+  for (const candidate of candidates) {
+    const checked = await checkBinding(deps, candidate, workspace, owner, true)
+      .catch((error: unknown): BindingCheck => ({ kind: "unavailable", message: error instanceof Error ? error.message : `${owner} provider is unavailable.` }));
+    if (checked.kind === "ready") return checked.provider;
+    firstFailure ??= checked.message;
+  }
+  throw new Error(firstFailure ?? `${owner} provider is unavailable.`);
 }
 
 /** Creates a child of `parent` (top-level when null); without `botId` it is an ordinary Nora thread. Callers that must survive a retry pass their own `ids`. */
@@ -41,7 +79,8 @@ async function createChildThread(deps: BotRunnerDeps, parent: Conversation | nul
  */
 export async function createBotThread(deps: BotRunnerDeps, parent: Conversation | null, bot: BotDefinition, workspace: WorkspaceRef, title: string,
   options: BotThreadOptions = {}): Promise<string> {
-  return createChildThread(deps, parent, workspace, title.slice(0, 100) || bot.name, await runnableBinding(deps, bot.binding, workspace, `${bot.name}'s`), options, bot.id);
+  return createChildThread(deps, parent, workspace, title.slice(0, 100) || bot.name,
+    await resolveBotRunnableBinding(deps, bot, workspace, options.modelTier ?? "default"), options, bot.id);
 }
 
 /** Creates an ordinary Nora thread under `parent` on the given binding, for work Nora's direct chat takes on. */
@@ -95,12 +134,13 @@ export function watchConversation<T>(deps: BotRunnerDeps, input: ConversationWat
 }
 
 /** Starts one instruction on a bot thread and returns the run id and event cursor to watch from. */
-export async function startBotAsk(deps: BotRunnerDeps, input: Pick<BotAskInput, "conversationId" | "instruction" | "workspaceId" | "chatText" | "signal">): Promise<{ runId: string; after: number }> {
+export async function startBotAsk(deps: BotRunnerDeps, input: Pick<BotAskInput, "conversationId" | "instruction" | "workspaceId" | "chatText" | "budget" | "attachments" | "threadReferences" | "signal">): Promise<{ runId: string; after: number }> {
   input.signal.throwIfAborted();
   const runId = deps.nextId();
   const after = deps.host.eventCursor();
   await deps.host.execute({ kind: "submit", commandId: deps.nextId(), conversationId: input.conversationId, runId, instruction: input.instruction,
-    ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}), ...(input.chatText ? { chatText: input.chatText } : {}) });
+    ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}), ...(input.chatText ? { chatText: input.chatText } : {}),
+    ...(input.budget ? { budget: input.budget } : {}), ...pickMessageAttachments(input) });
   return { runId, after };
 }
 

@@ -24,8 +24,8 @@ export type UseAppUiLayoutStateResult = {
   setIsWorkspaceSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   sidebarsSwapped: boolean;
   setSidebarsSwapped: Dispatch<SetStateAction<boolean>>;
-  localTerminalDockHeight: number;
-  setLocalTerminalDockHeight: Dispatch<SetStateAction<number>>;
+  localTerminalDockWidth: number;
+  setLocalTerminalDockWidth: Dispatch<SetStateAction<number>>;
   workspaceSidebarWidth: number;
   setWorkspaceSidebarWidth: Dispatch<SetStateAction<number>>;
 };

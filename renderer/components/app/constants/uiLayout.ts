@@ -4,6 +4,9 @@ export const COLLAPSED_SIDEBAR_WIDTH = 52;
 /** The Threads/Bots mode strip on the sidebar's outer edge; it stays visible when the sidebar collapses. */
 export const SIDEBAR_MODE_STRIP_WIDTH = 52;
 
+/** How long a sidebar takes to slide open or shut; the grid's CSS transition reads this inline. */
+export const SIDEBAR_SLIDE_DURATION_MS = 240;
+
 export const DEFAULT_WORKSPACE_SIDEBAR_WIDTH = 320;
 export const DEFAULT_CHANGES_SIDEBAR_WIDTH = 440;
 

@@ -61,8 +61,9 @@ export interface ComposerSettingPopoverProps {
   selectedId: string;
   /** Shown on the trigger when no choice matches `selectedId`. */
   placeholder: string;
-  /** True when the choices can't be loaded yet; `locked` still lets the user look without changing anything. */
+  /** True when the choices can't be loaded yet. */
   disabled: boolean;
+  /** True when the session binding is locked; blocks opening the picker until Change is pressed. */
   locked: boolean;
   continuation: boolean;
   onSelect(id: string): void;

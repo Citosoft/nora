@@ -3,6 +3,7 @@ import { ACCENT_COLOR_OPTIONS } from "@/components/app/logic/accentColors";
 import { getUiFontFamily, UI_FONT_OPTIONS } from "@/components/app/logic/appUiFonts";
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
 import { ColorThemePicker } from "@/components/app/panels/settings/ColorThemePicker";
+import { GlassIntensityControl } from "@/components/app/panels/settings/GlassIntensityControl";
 import { SettingRow, SettingsSectionHeader, TerminalThemePreview, ToggleButton } from "@/components/app/panels/settings/settingsUi";
 import type { AccentColor, TerminalFontId, TerminalThemeId, UiFontId } from "@/components/app/types";
 import { Select } from "@/components/ui/select";
@@ -22,6 +23,10 @@ export function AppearanceSettingsSection() {
     uiFontId,
     updateUiFont,
     updateUiFontSize,
+    glassRestartRequired,
+    previewGlassIntensity,
+    updateGlassIntensity,
+    relaunchApplication,
     terminalThemeId,
     updateTerminalTheme,
     terminalFontId,
@@ -69,6 +74,20 @@ export function AppearanceSettingsSection() {
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </Select>
+        }
+      />
+      <SettingRow
+        title="Glass transparency"
+        description={`Blend frosted translucency across ${APP_SHORT_NAME}'s chrome, sidebars, workspace panels, and dialogs. Keep at 0% for a solid opaque window.`}
+        control={
+          <GlassIntensityControl
+            value={appSettings.glassIntensity}
+            onPreview={previewGlassIntensity}
+            onCommit={updateGlassIntensity}
+            hardwareAccelerationEnabled={appSettings.hardwareAccelerationEnabled}
+            restartRequired={glassRestartRequired}
+            onRestart={relaunchApplication}
+          />
         }
       />
       <SettingRow

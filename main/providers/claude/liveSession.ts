@@ -43,7 +43,9 @@ function startsTurn(message: SDKMessage): boolean {
 }
 
 function userMessage(sessionId: string, input: ClaudeTurnInput): SDKUserMessage {
-  return { type: "user", uuid: input.nativeTurnId, session_id: sessionId, message: { role: "user", content: input.instruction }, parent_tool_use_id: null };
+  const content = input.images.length ? [...input.images.map((image) => ({ type: "image" as const, source: { type: "base64" as const, media_type: image.mimeType, data: image.data } })),
+    ...(input.instruction ? [{ type: "text" as const, text: input.instruction }] : [])] : input.instruction;
+  return { type: "user", uuid: input.nativeTurnId, session_id: sessionId, message: { role: "user", content }, parent_tool_use_id: null };
 }
 
 /** What woke Claude, for the follow-up run's opening milestone. */

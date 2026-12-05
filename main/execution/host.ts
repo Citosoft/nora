@@ -29,10 +29,12 @@ import { IdleCompaction } from "./idleCompaction";
 import { DEFAULT_THREAD_PREFERENCES } from "@shared/personalization/threads";
 import { IdleSettlement } from "./idleSettlement";
 import { prepareProviderTransition } from "./provider-transition/prepare";
+import { prepareConversationFork } from "./forkConversation";
 import { snapshotBot } from "@shared/bots/snapshot";
 import type { BotSnapshot, ChatBotProfile, DirectDescriptor, DirectRequest, GroupDescriptor, GroupRequest } from "@shared/types/bots/bots.types";
 import { chatBotFor } from "@shared/bots/noraChat";
 import { GROUP_HOP_LIMIT_DEFAULT } from "@shared/bots/contracts";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 /** The environment owner, independent of Electron windows, views and SSH connections. */
 export class ExecutionHost {
@@ -66,7 +68,7 @@ export class ExecutionHost {
     if (!Number.isSafeInteger(this.concurrency) || this.concurrency < 1) throw new Error("Effect concurrency must be a positive integer");
     this.ownership = new ExecutionOwnership({ store: deps.store, owner: deps.owner, isProcessAlive: deps.isProcessAlive });
     this.engine = new ConversationEngine({ store: deps.store, now: deps.now, nextId: deps.nextId,
-      assertOwnership: () => this.ownership.assertCurrent() });
+      assertOwnership: () => this.ownership.assertCurrent(), onEffectsUnblocked: () => this.schedule() });
     this.naming = deps.generateThreadName ? new ConversationNaming({ generate: deps.generateThreadName,
       apply: (id, expected, title) => { if (this.lifecycle === "running" && (deps.threadPreferences?.().automaticTitles ?? true)) this.engine.applyGeneratedTitle(id, expected, title); } }) : null;
     this.worker = new EffectWorker(this.engine, deps.providers, (update) => {
@@ -163,6 +165,9 @@ export class ExecutionHost {
     const providerConnection = command.kind === "create"
       ? await captureProviderConnection(this.deps.providers, command.provider, workspace ?? command.workspace, !!command.externalSessionId) : undefined;
     const providerTransition = command.kind === "submit" ? await prepareProviderTransition(command, this.deps) : undefined;
+    const fork = command.kind === "fork"
+      ? await prepareConversationFork(command, { store: this.deps.store, providers: this.deps.providers, workspaces: this.deps.workspaces, now: this.deps.now })
+      : undefined;
     if (this.lifecycle !== "running") throw new ExecutionCommandError("conflict", "Execution host is not accepting instructions");
     if (command.kind === "create") this.deps.providers.resolve(command.provider.kind, command.provider.instanceId);
     const bot = command.kind === "create" && command.botId ? (frozenBot ? botSnapshotSchema.parse(frozenBot) : this.resolveBot(command.workspace.projectId, command.botId)) : undefined;
@@ -183,11 +188,11 @@ export class ExecutionHost {
     const provider = owner && preferences.followUp === "steer" && !(command.kind === "submit" && command.action)
       ? this.deps.providers.resolve(owner.provider.kind, owner.provider.instanceId) : null;
     const steerFollowUp = preferences.followUp === "steer" && !!provider?.capabilities.steering && !!provider.steer;
-    const receipt = this.engine.execute(command, { workspace, role, bot, group, direct, importedHistory, steerFollowUp, providerTransition, providerConnection });
+    const receipt = this.engine.execute(command, { workspace, role, bot, group, direct, importedHistory, fork, steerFollowUp, providerTransition, providerConnection });
     if (firstInstruction && command.kind === "submit" && preferences.automaticTitles && !command.action) {
       const conversation = this.deps.store.header(command.conversationId)?.conversation;
       // A direct chat keeps its bot's name as its title.
-      if (conversation && !conversation.direct) this.naming?.start(command.conversationId, conversation.title, command.instruction);
+      if (conversation && !conversation.direct) this.naming?.start(command.conversationId, conversation.title, describeMessage(command.instruction, command));
     }
     this.schedule();
     return receipt;
@@ -359,6 +364,12 @@ export class ExecutionHost {
   adoptProvider(provider: ExecutionProvider): boolean {
     if (this.lifecycle !== "running") return false;
     return this.deps.providers.adopt(provider);
+  }
+
+  /** Resolves a registered provider adapter on this host, or null when unavailable. */
+  provider(kind: ProviderBinding["kind"], instanceId: string): ExecutionProvider | null {
+    try { return this.deps.providers.resolve(kind, instanceId); }
+    catch { return null; }
   }
 
   async account(request: ProviderAccountRequest): Promise<ProviderAccountResult> {

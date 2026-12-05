@@ -1,7 +1,9 @@
 import { isReadOnlyToolScope, threadLoadsAccountExtras, threadToolScope } from "@main/execution/toolScope";
 import { isBotOrChatThread } from "@shared/conversations/accountExtras";
-import { instructionWithTurnNotes, joinGuidance, optionalRunContext, runMcpServers, workflowReviewMcpServers } from "@main/nora-tools/endpoint";
+import { buildProviderTurnInput, encodedImages } from "@main/execution/turnInput";
+import { instructionWithTurnNotes, optionalRunContext, runMcpServers, runSessionGuidance, workflowReviewMcpServers } from "@main/nora-tools/endpoint";
 import { conversationGuidance } from "@shared/conversations/guidance";
+import { normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
 import type { McpAction, McpResult } from "@shared/types/provider/mcp.types";
 import type { SkillsResult } from "@shared/types/provider/skills.types";
 import type { ProviderAccountAction, ProviderAccountResult } from "@shared/types/provider/account.types";
@@ -15,6 +17,7 @@ import { nativeCapabilities } from "@main/execution/providerCapabilities";
 import { z } from "zod";
 import type { PermissionMode } from "@anthropic-ai/claude-agent-sdk";
 import { CLAUDE_ALLOW_AND_AUTO, claudeAutoSwitchPolicy, claudePermissionPolicy } from "./permissionPolicies";
+import { claudePlanModeInstructions } from "./planMode";
 import type { ProviderMcpAppAction, ProviderMcpAppResult } from "@main/types/execution/mcpApp.types";
 import type { RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 
@@ -28,7 +31,7 @@ export class ClaudeAdapter implements ExecutionProvider {
   get externalSessions() { return this.options.externalSessions; }
   readonly instanceId: string;
   // The SDK reads widget resources but has no public call for a widget's own tool calls.
-  readonly capabilities = { ...nativeCapabilities, readOnlyCommands: process.platform !== "win32", subagentDetails: true, subagentModel: true, promptSuggestions: true, contextUsage: true, compaction: true,
+  readonly capabilities = { ...nativeCapabilities, readOnlyCommands: process.platform !== "win32", subagentDetails: true, subagentModel: true, promptSuggestions: true, contextUsage: true, compaction: true, fork: true, additionalDirectories: true,
     mcpApps: { toolCalls: false } };
   private readonly active = new Map<string, ClaudeActive>();
   /** Each conversation's open process, kept between turns while it has background work. */
@@ -109,12 +112,12 @@ export class ClaudeAdapter implements ExecutionProvider {
     const nativeTurnId = this.options.nextId();
     const autoCompactTokens = this.options.autoCompactTokens?.();
     const runContext = await optionalRunContext(this.options.runContext, snapshot.conversation);
-    const guidance = joinGuidance(conversationGuidance(snapshot.conversation), runContext.guidance);
     // Reserve the SDK-supported caller-supplied session ID durably before spawning.
     const toolScope = threadToolScope(snapshot.conversation);
     const mcpServers = isReadOnlyToolScope(toolScope)
       ? snapshot.conversation.source?.kind === "workflow" ? workflowReviewMcpServers(runContext) : []
       : runMcpServers(runContext);
+    const guidance = runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers);
     this.runServers.set(snapshot.conversation.id, mcpServers);
     const accountExtras = threadLoadsAccountExtras(snapshot.conversation);
     // Agent threads (bots/chats/write workers) may reconnect only the account connectors the bot named; other scopes do not.
@@ -126,10 +129,21 @@ export class ClaudeAdapter implements ExecutionProvider {
       return;
     }
     emit({ ...base, eventId: "native-binding", kind: "bound", nativeConversationId: sessionId });
-    const turnInput = { nativeTurnId, instruction: run.action === "compact" ? CLAUDE_COMPACT_COMMAND : instructionWithTurnNotes(run.instruction, runContext),
+    const message = run.action === "compact" ? { text: CLAUDE_COMPACT_COMMAND, images: [] }
+      : await buildProviderTurnInput(instructionWithTurnNotes(run.instruction, runContext), run, this.options.attachments, encodedImages(this.options.attachments));
+    const turnInput = { nativeTurnId, instruction: message.text, images: message.images,
       model: snapshot.conversation.provider.model, permissionMode: toolScope === "inspect" ? "plan" as const : toolScope === "read-worker" ? "default" as const : mode };
+    const planModeInstructions = claudePlanModeInstructions(snapshot.conversation);
+    const additionalDirectories = normalizeAdditionalDirectories(snapshot.conversation.additionalDirectories, snapshot.conversation.workspace.path);
+    const maxBudgetUsd = run.budget?.maxBudgetUsd;
+    const taskBudget = run.budget?.taskBudget;
     const fixed = { cwd: snapshot.conversation.workspace.path, ...(guidance ? { guidance } : {}), mcpServers, toolScope, accountExtras, accountConnectors,
+      ...(additionalDirectories.length ? { additionalDirectories } : {}),
+      ...(maxBudgetUsd !== undefined ? { maxBudgetUsd } : {}),
+      ...(taskBudget ? { taskBudget } : {}),
+      ...(snapshot.conversation.bot?.capabilities ? { botCapabilities: snapshot.conversation.bot.capabilities } : {}),
       promptSuggestions: !isBotOrChatThread(snapshot.conversation) && (this.options.promptSuggestions?.() ?? true),
+      ...(planModeInstructions ? { planModeInstructions } : {}),
       ...(snapshot.conversation.provider.subagentModel ? { subagentModel: snapshot.conversation.provider.subagentModel } : {}),
       ...(autoCompactTokens ? { autoCompactTokens } : {}), effort: effort.data };
     const conversationId = snapshot.conversation.id;
@@ -143,7 +157,9 @@ export class ClaudeAdapter implements ExecutionProvider {
       item: { kind: "milestone", id: JSON.stringify([run.id, "background-work-stopped"]), runId: run.id, createdAt: this.options.now(),
         text: "Background work from an earlier turn was stopped because this thread's settings changed." } }));
     const followUps = new Map<string, ClaudeTurn>();
+    const pendingFork = !snapshot.conversation.nativeConversationId ? snapshot.conversation.pendingFork : undefined;
     const session = this.options.open({ ...fixed, ...turnInput, sessionId, resume: !!snapshot.conversation.nativeConversationId,
+      ...(pendingFork ? { forkFrom: { sessionId: pendingFork.sourceNativeConversationId, ...(pendingFork.resumeSessionAt ? { resumeSessionAt: pendingFork.resumeSessionAt } : {}) } } : {}),
       onRequest: (prompt) => this.routeRequest(conversationId, prompt),
       onFollowUp: (turn, summary) => this.announceFollowUp(conversationId, live, turn, summary),
       onBackgroundTasksChanged: (tasks) => this.announceBackgroundTasks(conversationId, tasks) });
@@ -202,7 +218,8 @@ export class ClaudeAdapter implements ExecutionProvider {
           case "reasoning":
             emit({ ...base, eventId: frame.eventId, kind: "item", item: frame.kind === "text"
               ? { kind: "message", role: "assistant", id: JSON.stringify([run.id, frame.nativeId, "text"]), runId: run.id,
-                createdAt: itemTime(frame.nativeId, "text"), text: frame.text, complete: frame.complete }
+                createdAt: itemTime(frame.nativeId, "text"), text: frame.text, complete: frame.complete,
+                ...(frame.nativeMessageId ? { nativeMessageId: frame.nativeMessageId } : {}) }
               : { kind: "reasoning", id: JSON.stringify([run.id, frame.nativeId, "reasoning"]), runId: run.id,
                 createdAt: itemTime(frame.nativeId, "reasoning"), text: frame.text, complete: frame.complete } }); break;
           case "tool": {
@@ -296,7 +313,8 @@ export class ClaudeAdapter implements ExecutionProvider {
     const common = { id, runId: run.id, attemptId: run.attemptId, nativeId: prompt.nativeId, title: prompt.title,
       status: "pending" as const, createdAt: this.options.now(), expiresAt: new Date(Date.parse(this.options.now()) + (this.options.requestLifetimeMs ?? 30 * 60_000)).toISOString() };
     const request: RuntimeRequest = prompt.kind === "question" ? { ...common, kind: "question", questions: prompt.questions }
-      : { ...common, kind: "approval", ...(prompt.details ? { details: prompt.details } : {}), options: this.approvalOptions(prompt.permissionMode) };
+      : { ...common, kind: "approval", ...(prompt.details ? { details: prompt.details } : {}),
+          options: prompt.options ?? this.approvalOptions(prompt.permissionMode ?? "default") };
     return new Promise<RequestResponse>((resolve, reject) => {
       const expire = (): void => {
         cleanup(); this.requests.delete(id);

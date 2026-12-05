@@ -193,14 +193,35 @@ function TitleBarTabStripContent({
 /**
  * Shared horizontal tab strip portaled into the window title bar for the active mode
  * (threads, browser, terminals, documents). Empty space around the controls stays draggable.
+ * When the title bar exposes a leading slot left of the content divider, `leadingAction`
+ * docks there so the tabs start flush with the content column; otherwise it stays inline.
  */
-export function TitleBarTabStrip({ portal = true, ...rest }: TitleBarTabStripProps) {
-  const titleBarTabSlot = useTitleBarLayout()?.tabSlot ?? null;
+export function TitleBarTabStrip({ portal = true, leadingAction, ...rest }: TitleBarTabStripProps) {
+  const titleBarLayout = useTitleBarLayout();
+  const titleBarTabSlot = titleBarLayout?.tabSlot ?? null;
+  const titleBarLeadingSlot = titleBarLayout?.leadingSlot ?? null;
   if (!portal) {
-    return <TitleBarTabStripContent {...rest} />;
+    return <TitleBarTabStripContent {...rest} leadingAction={leadingAction} />;
   }
   if (!titleBarTabSlot) {
     return null;
   }
-  return createPortal(<TitleBarTabStripContent {...rest} />, titleBarTabSlot);
+  const useExternalLeadingSlot = Boolean(leadingAction && titleBarLeadingSlot);
+  return (
+    <>
+      {useExternalLeadingSlot && titleBarLeadingSlot
+        ? createPortal(
+            <div className="app-no-drag flex shrink-0 items-center">{leadingAction}</div>,
+            titleBarLeadingSlot
+          )
+        : null}
+      {createPortal(
+        <TitleBarTabStripContent
+          {...rest}
+          leadingAction={useExternalLeadingSlot ? undefined : leadingAction}
+        />,
+        titleBarTabSlot
+      )}
+    </>
+  );
 }

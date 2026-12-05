@@ -2,6 +2,7 @@ import { REMOTE_ATTACHMENT_ROUTE } from "./attachments";
 import { z } from "zod";
 import { catalogResultSchema } from "@shared/conversations/catalog";
 import { botAvatarSchema, botIdSchema, BOT_NAME_MAX, BOT_ROLE_MAX } from "@shared/bots/contracts";
+import { messageAttachmentsShape } from "@shared/conversations/messageAttachments";
 import { submitConversationCommandSchema, commandReceiptSchema, conversationEventSchema, providerBindingSchema, requestResponseSchema, runSchema } from "@shared/conversations/contracts";
 import { conversationSummarySchema, eventPageSchema, headerSchema, timelinePageSchema } from "@shared/conversations/gateway";
 import { REMOTE_LIMITS } from "./constants";
@@ -16,7 +17,7 @@ const id = z.string().min(1).max(512);
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const RUNTIME_CAPABILITIES = ["conversations.read", "conversations.create", "messages.send", "actions.decide",
-  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "settings.manage", "bots.manage", "providers.configure", "attachments.upload"] as const;
+  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments"] as const;
 /** Unknown capabilities from newer runtimes are tolerated by clients; they only act on the ones they know. */
 export const runtimeCapabilitySchema = z.string().min(1).max(64);
 
@@ -66,8 +67,11 @@ export const createConversationRequestSchema = z.object({
 }).strict();
 /** Body for `POST /v1/bots/:botId/chat`; the runtime resolves the bot's home workspace, provider and title. */
 export const createBotChatRequestSchema = z.object({ commandId: id, conversationId: id, scope: remoteBotScopeSchema }).strict();
-export const sendMessageRequestSchema = z.object({ commandId: id, runId: id, instruction: z.string().trim().min(1).max(100_000),
-  providerChange: submitConversationCommandSchema.shape.providerChange }).strict();
+/** `attachments` are files returned by `/v1/attachments`; sent only to runtimes that list `messages.attachments`. */
+export const sendMessageRequestSchema = z.object({ commandId: id, runId: id, instruction: z.string().trim().max(100_000),
+  attachments: messageAttachmentsShape.attachments,
+  providerChange: submitConversationCommandSchema.shape.providerChange }).strict()
+  .refine((request) => !!request.instruction || !!request.attachments?.length, "Enter a message or attach a file.");
 export const actionDecisionRequestSchema = z.object({ commandId: id, conversationId: id, response: requestResponseSchema }).strict();
 export const cancelTaskRequestSchema = z.object({ commandId: id, conversationId: id }).strict();
 export const commandResponseSchema = z.object({ receipt: commandReceiptSchema }).strict();

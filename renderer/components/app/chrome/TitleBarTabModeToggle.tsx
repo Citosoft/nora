@@ -1,4 +1,4 @@
-import { Bot, Check, ChevronDown, CircleDot, FileText, GitPullRequest, Globe, Layers, ListTodo, MessagesSquare, TerminalSquare } from "lucide-react";
+import { Bot, Check, ChevronDown, CircleDot, FileText, FolderTree, GitPullRequest, Globe, Layers, ListTodo, MessagesSquare, TerminalSquare } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { TitleBarTabMode, TitleBarTabModeToggleProps } from "@/components/app/types/titleBarTabStrip.types";
@@ -11,6 +11,7 @@ const MODE_OPTIONS: readonly { mode: TitleBarTabMode; label: string; icon: Lucid
   { mode: "bots", label: "Bots", icon: Bot },
   { mode: "terminals", label: "Terminals", icon: TerminalSquare },
   { mode: "browser", label: "Browser", icon: Globe },
+  { mode: "files", label: "Files", icon: FolderTree },
   { mode: "documents", label: "Documents", icon: FileText },
   { mode: "tasks", label: "Tasks", icon: ListTodo },
   { mode: "issues", label: "Issues", icon: CircleDot },
@@ -18,14 +19,17 @@ const MODE_OPTIONS: readonly { mode: TitleBarTabMode; label: string; icon: Lucid
 ];
 
 /**
- * Compact popout toggle at the start of the title-bar tab strip so the user can preview
- * and jump to another mode's open tabs without giving up horizontal tab space.
+ * Compact mode switcher at the start of the title-bar tab strip so the user can jump to
+ * another workspace mode (updating the sidebar) and focus its most recent tab.
  */
-export function TitleBarTabModeToggle({ activeMode, counts, onSelect }: TitleBarTabModeToggleProps) {
+export function TitleBarTabModeToggle({ activeMode, availableModes, counts, onSelect }: TitleBarTabModeToggleProps) {
   const [open, setOpen] = useState(false);
-  const current = MODE_OPTIONS.find((option) => option.mode === activeMode) ?? null;
+  const options = availableModes
+    ? MODE_OPTIONS.filter((option) => availableModes.includes(option.mode))
+    : MODE_OPTIONS;
+  const current = options.find((option) => option.mode === activeMode) ?? null;
   const ActiveIcon = current?.icon ?? Layers;
-  const triggerLabel = current ? `Showing ${current.label} tabs — switch tab strip` : "Show tabs from another mode";
+  const triggerLabel = current ? `${current.label} — switch mode` : "Switch mode";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -35,7 +39,7 @@ export function TitleBarTabModeToggle({ activeMode, counts, onSelect }: TitleBar
           variant="ghost"
           size="sm"
           aria-label={triggerLabel}
-          tooltip={current ? `${current.label} tabs` : "Switch tab strip"}
+          tooltip={current ? `${current.label} tabs` : "Switch mode"}
           className={cn(
             "app-no-drag h-8 shrink-0 gap-1 rounded-md border border-border/50 bg-foreground/[0.03] px-2 text-xs transition",
             open
@@ -48,7 +52,7 @@ export function TitleBarTabModeToggle({ activeMode, counts, onSelect }: TitleBar
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-52 p-1" aria-label="Tab strip mode">
-        {MODE_OPTIONS.map(({ mode, label, icon: Icon }) => {
+        {options.map(({ mode, label, icon: Icon }) => {
           const count = counts[mode];
           const selected = activeMode === mode;
           return (

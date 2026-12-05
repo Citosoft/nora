@@ -210,7 +210,8 @@ export interface SessionService {
   focusAgent: (agentId: string) => Promise<AppState>;
   focusTerminal: (sessionId: string) => Promise<AppState>;
   restartAgent: (agentId: string) => Promise<AppState>;
-  restartTerminal: (sessionId: string) => Promise<AppState>;
+  restartTerminal: (sessionId: string, options?: import("@shared/appTypes").RestartTerminalOptions) => Promise<AppState>;
+  stopTerminal: (sessionId: string) => Promise<AppState>;
   restartLocalTerminal: () => Promise<LocalTerminalState>;
   destroyAgent: (agentId: string) => Promise<AppState>;
   destroyTerminal: (sessionId: string) => Promise<AppState>;

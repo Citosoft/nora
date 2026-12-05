@@ -19,6 +19,19 @@ export function getDiffWorkspaceSessionTabId(pathName: string): string {
   return `diff:${pathName}`;
 }
 
+/** The tab for an open diff: one file's, or every change when the path is the all-changes marker. */
+export function buildDiffWorkspaceSessionTab(expandedDiffPath: string, expandedDiffCount?: number): WorkspaceSessionTab {
+  return {
+    id: getDiffWorkspaceSessionTabId(expandedDiffPath),
+    kind: "diff",
+    path: expandedDiffPath,
+    name: expandedDiffPath === "__all_changes__"
+      ? `Diff: All Changes (${expandedDiffCount ?? 0})`
+      : `Diff: ${getFileName(expandedDiffPath)}`,
+    status: "idle"
+  };
+}
+
 export function getWorkspaceSessionTabId(tab: WorkspaceSessionTab): string {
   if (tab.kind === "file") {
     return getFileWorkspaceSessionTabId(tab.path);
@@ -168,18 +181,7 @@ export function getWorkspaceSessionTabs(
         name: getFileName(tab.path),
         status: tab.content !== tab.savedContent ? "starting" as const : "idle" as const
     })),
-    ...(expandedDiffPath
-      ? [{
-          id: getDiffWorkspaceSessionTabId(expandedDiffPath),
-          kind: "diff" as const,
-          path: expandedDiffPath,
-          name:
-            expandedDiffPath === "__all_changes__"
-              ? `Diff: All Changes (${expandedDiffCount ?? 0})`
-              : `Diff: ${getFileName(expandedDiffPath)}`,
-          status: "idle" as const
-      }]
-      : [])
+    ...(expandedDiffPath ? [buildDiffWorkspaceSessionTab(expandedDiffPath, expandedDiffCount)] : [])
     
   ].sort((left, right) => left.name.localeCompare(right.name));
 }

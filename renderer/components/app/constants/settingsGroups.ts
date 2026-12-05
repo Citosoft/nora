@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Mic2,
   MessagesSquare,
+  Monitor,
   Palette,
   PanelTop,
   Plug,
@@ -58,6 +59,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       { value: "mcp", label: "MCP Servers", icon: Server },
       { value: "skills", label: "Skills", icon: ScrollText },
       { value: "vault", label: "Vault", icon: Vault },
+      { value: "computerUse", label: "Computer Use", icon: Monitor },
       { value: "remoteAccess", label: "Nora Relay", icon: Smartphone }
     ]
   },

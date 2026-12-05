@@ -22,6 +22,8 @@ export interface RoutineCalendarState {
 export interface RoutineCalendarEntryActions {
   /** Opens the thread a past run worked in, or null when it is not listed in this window. */
   openerFor(conversationId: string): (() => void) | null;
+  /** A routine's name by id, so a chained routine names the one it runs after. */
+  routineName(id: string): string | null;
   onEdit(routine: Routine): void;
   onRunNow(routine: Routine): void;
   onToggle(routine: Routine): void;

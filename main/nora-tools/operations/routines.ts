@@ -1,6 +1,7 @@
 import { findEffectiveBot } from "@shared/bots/catalog";
+import { describeRoutineWhen } from "@shared/bots/routines/describe";
 import { localTimezone } from "@shared/bots/routines/schedule";
-import type { Routine, RoutineInput, RoutineSchedule } from "@shared/types/bots/routines.types";
+import type { Routine, RoutineInput } from "@shared/types/bots/routines.types";
 import type {
   CreateNoraRoutineInput,
   NoraRoutineInfo,
@@ -14,20 +15,8 @@ function unavailable(): never {
   throw new Error("Bot routines are unavailable in this environment.");
 }
 
-export function describeRoutineSchedule(schedule: RoutineSchedule): string {
-  switch (schedule.kind) {
-    case "hourly": return `hourly at minute ${schedule.minute}`;
-    case "daily": return `daily at ${schedule.time}`;
-    case "weekdays": return `weekdays at ${schedule.time}`;
-    case "weekly": return `weekly on weekday ${schedule.weekday} at ${schedule.time}`;
-    case "monthly": return `monthly on day ${schedule.day} at ${schedule.time}`;
-    case "interval": return `every ${schedule.amount} ${schedule.unit} from ${schedule.anchorAt}`;
-    case "custom": return `cron ${schedule.expression}`;
-    case "once": return `once on ${schedule.date} at ${schedule.time}`;
-  }
-}
-
-export function toRoutineInfo(routine: Routine): NoraRoutineInfo {
+/** The model-facing view of a routine; `routineName` names a chained routine's source. */
+export function toRoutineInfo(routine: Routine, routineName: (id: string) => string | null = () => null): NoraRoutineInfo {
   return {
     id: routine.id,
     botId: routine.botId,
@@ -35,10 +24,13 @@ export function toRoutineInfo(routine: Routine): NoraRoutineInfo {
     instruction: routine.instruction,
     active: routine.active,
     timezone: routine.timezone,
-    schedule: describeRoutineSchedule(routine.schedule),
+    schedule: describeRoutineWhen(routine, routineName),
     workspaceId: routine.workspaceId,
     runIn: routine.runIn,
     missedPolicy: routine.missedPolicy,
+    ...(routine.quietWhenOk ? { quietWhenOk: true } : {}),
+    ...(routine.useHeartbeatFile ? { useHeartbeatFile: true } : {}),
+    ...(routine.autoPausedReason ? { autoPausedReason: routine.autoPausedReason } : {}),
     nextRunAt: routine.nextRunAt
   };
 }
@@ -53,6 +45,9 @@ export function formatRoutineList(routines: readonly NoraRoutineInfo[]): string 
       `timezone ${routine.timezone}`,
       `run in ${routine.runIn}`,
       `missed ${routine.missedPolicy}`,
+      ...(routine.quietWhenOk ? ["quiet on HEARTBEAT_OK"] : []),
+      ...(routine.useHeartbeatFile ? ["uses HEARTBEAT.md"] : []),
+      ...(routine.autoPausedReason ? [routine.autoPausedReason] : []),
       routine.nextRunAt ? `next ${routine.nextRunAt}` : "no next run",
       `workspace ${routine.workspaceId}`
     ];
@@ -60,9 +55,19 @@ export function formatRoutineList(routines: readonly NoraRoutineInfo[]): string 
   }).join("\n");
 }
 
-function resolveBotId(botId: string | undefined, context: NoraToolContext): string {
+const nameIn = (routines: readonly Routine[]) => (id: string): string | null => routines.find((routine) => routine.id === id)?.name ?? null;
+
+function resolveBotId(botId: string | undefined, context: NoraToolContext, mutating = false): string {
+  if (context.audience === "bot" && context.conversation.bot) {
+    if (mutating && context.conversation.bot.capabilities?.canManageRoutines === false) {
+      throw new Error("This bot is not configured to manage its own routines.");
+    }
+    if (botId && botId !== context.conversation.bot.botId) {
+      throw new Error("A bot can only view or manage its own routines.");
+    }
+    return context.conversation.bot.botId;
+  }
   if (botId) return botId;
-  if (context.audience === "bot" && context.conversation.bot) return context.conversation.bot.botId;
   throw new Error("Pass bot_id from list_bots.");
 }
 
@@ -95,14 +100,16 @@ export function createRoutineOperations(options: NoraToolOperationOptions): Nora
       if (!store) unavailable();
       const id = resolveBotId(botId, context);
       requireBot(options, id, context);
-      return store.list(id).routines.map(toRoutineInfo);
+      const routines = store.list(id).routines;
+      return routines.map((routine) => toRoutineInfo(routine, nameIn(routines)));
     },
     create(input: CreateNoraRoutineInput, context) {
       if (!store) unavailable();
-      const bot = requireBot(options, input.botId, context);
+      const botId = resolveBotId(input.botId, context, true);
+      const bot = requireBot(options, botId, context);
       const workspaceId = resolveWorkspaceId(options, bot, context, input.workspaceId);
       return toRoutineInfo(store.create({
-        botId: input.botId,
+        botId,
         name: input.name,
         instruction: input.instruction,
         schedule: input.schedule,
@@ -110,15 +117,22 @@ export function createRoutineOperations(options: NoraToolOperationOptions): Nora
         timezone: input.timezone ?? localTimezone(),
         workspaceId,
         runIn: input.runIn ?? "thread",
-        missedPolicy: input.missedPolicy ?? "skip"
-      }));
+        missedPolicy: input.missedPolicy ?? "skip",
+        ...(input.quietWhenOk !== undefined ? { quietWhenOk: input.quietWhenOk } : {}),
+        ...(input.useHeartbeatFile !== undefined ? { useHeartbeatFile: input.useHeartbeatFile } : {}),
+        ...(input.trigger ? { trigger: input.trigger } : {})
+      }), nameIn(store.list(botId).routines));
     },
     update(input: UpdateNoraRoutineInput, context) {
       if (!store) unavailable();
-      const bot = requireBot(options, input.botId, context);
-      const current = store.list(input.botId).routines.find((routine) => routine.id === input.id);
+      const botId = resolveBotId(input.botId, context, true);
+      const bot = requireBot(options, botId, context);
+      const current = store.list(botId).routines.find((routine) => routine.id === input.id);
       if (!current) throw new Error("This routine no longer exists. Call list_routines for the ids.");
       const workspaceId = resolveWorkspaceId(options, bot, context, input.workspaceId ?? current.workspaceId);
+      const quietWhenOk = input.quietWhenOk ?? current.quietWhenOk;
+      const useHeartbeatFile = input.useHeartbeatFile ?? current.useHeartbeatFile;
+      const trigger = input.trigger ?? current.trigger;
       const next: RoutineInput = {
         botId: current.botId,
         name: input.name ?? current.name,
@@ -128,13 +142,16 @@ export function createRoutineOperations(options: NoraToolOperationOptions): Nora
         timezone: input.timezone ?? current.timezone,
         workspaceId,
         runIn: input.runIn ?? current.runIn,
-        missedPolicy: input.missedPolicy ?? current.missedPolicy
+        missedPolicy: input.missedPolicy ?? current.missedPolicy,
+        ...(quietWhenOk !== undefined ? { quietWhenOk } : {}),
+        ...(useHeartbeatFile !== undefined ? { useHeartbeatFile } : {}),
+        ...(trigger ? { trigger } : {})
       };
-      return toRoutineInfo(store.update(input.id, next));
+      return toRoutineInfo(store.update(input.id, next), nameIn(store.list(botId).routines));
     },
     remove(id, botId, context) {
       if (!store) unavailable();
-      const ownerId = resolveBotId(botId, context);
+      const ownerId = resolveBotId(botId, context, true);
       requireBot(options, ownerId, context);
       const current = store.list(ownerId).routines.find((routine) => routine.id === id);
       if (!current) throw new Error("This routine no longer exists. Call list_routines for the ids.");

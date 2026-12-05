@@ -38,6 +38,7 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
       areSidebarsSwapped: layout.sidebarsSwapped,
       workspaceSidebarContextValue,
       isWorkspaceSidebarCollapsed: layout.isWorkspaceSidebarCollapsed,
+      workspaceSidebarWidth: layout.workspaceSidebarWidth,
       onStartWorkspaceSidebarResize: (event: PointerEvent<HTMLDivElement>) =>
         layout.startSidebarResize("left", event),
       appMainCenterContentValue,
@@ -46,14 +47,14 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
         resolvedTheme: sessionCenter.resolvedTheme,
         terminalThemeId: sessionCenter.terminalThemeId,
         terminalFontId: sessionCenter.terminalFontId,
-        height: layout.localTerminalDockHeight,
+        width: layout.localTerminalDockWidth,
         isCollapsed: layout.isLocalTerminalDockCollapsed,
         isCreating: layout.isCreatingLocalTerminal,
         focusVersion: layout.localTerminalDockFocusVersion,
         onEnsureOpen: () => {
           void layout.ensureLocalTerminalOpen();
         },
-        onHeightChange: layout.setLocalTerminalDockHeight,
+        onWidthChange: layout.setLocalTerminalDockWidth,
         onToggleCollapsed: () => layout.setIsLocalTerminalDockCollapsed((current) => !current)
       },
       workspaceSessionLoadingOverlayProps: {
@@ -65,6 +66,7 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
       hasActiveWorkspace: layout.hasActiveWorkspace,
       changesPanelSectionProps,
       isChangesSidebarCollapsed: layout.isChangesSidebarCollapsed,
+      changesSidebarWidth: layout.changesSidebarWidth,
       onStartChangesSidebarResize: (event: PointerEvent<HTMLDivElement>) =>
         layout.startSidebarResize("right", event)
     };
@@ -91,10 +93,10 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
     layout.sidebarsSwapped,
     layout.localTerminalDockFocusVersion,
     layout.ensureLocalTerminalOpen,
-    layout.localTerminalDockHeight,
+    layout.localTerminalDockWidth,
     layout.localTerminalState,
     layout.setIsLocalTerminalDockCollapsed,
-    layout.setLocalTerminalDockHeight,
+    layout.setLocalTerminalDockWidth,
     layout.startSidebarResize,
     layout.workspaceLoading,
     layout.workspaceRuntimeValue,

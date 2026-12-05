@@ -11,6 +11,7 @@ import type {
 } from "@shared/appTypes";
 import type { LoopStore } from "./loopStore.types";
 import type { PreparedLoopRunWorktree, PrepareLoopRunWorktreeInput } from "./prepareLoopRunWorktree.types";
+import type { RunBudget } from "@shared/types/conversation/budget.types";
 
 export interface LoopStageResult {
   outcome: import("@shared/appTypes").LoopRoleOutcome;
@@ -51,7 +52,7 @@ export interface LoopRunner {
 export interface ResolvedLoopStage extends LoopRoleDefinition { botSnapshot?: BotSnapshot; }
 export interface LoopThreadRuntime {
   prepare(run: LoopRun, signal: AbortSignal): Promise<LoopRunRole[]>;
-  execute(input: { conversationId: string; prompt: string; timeoutMs: number; signal: AbortSignal; onOutput(text: string): void }): Promise<LoopThreadResult>;
+  execute(input: { conversationId: string; prompt: string; timeoutMs: number; budget?: RunBudget; signal: AbortSignal; onOutput(text: string): void }): Promise<LoopThreadResult>;
 }
 
 export interface LoopThreadResult {

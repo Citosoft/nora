@@ -6,3 +6,9 @@ export interface ImagePreviewOptions {
   /** WebP quality, 1–100. */
   quality: number;
 }
+/** A decoded image re-encoded as bounded WebP bytes. */
+export interface EncodedImage {
+  data: Buffer;
+  width: number;
+  height: number;
+}

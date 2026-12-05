@@ -32,6 +32,7 @@ export function RoutineCalendarPage() {
   const actions: RoutineCalendarEntryActions = {
     busy: calendar.busy,
     openerFor: (conversationId) => state.summaries.some((entry) => entry.conversation.id === conversationId) ? () => { store.openThread(conversationId); } : null,
+    routineName: (id) => calendar.calendar?.routines.find((entry) => entry.routine.id === id)?.routine.name ?? null,
     onEdit: setEditing,
     onRunNow: (routine) => void calendar.runNow(routine),
     onToggle: (routine) => void calendar.setActive(routine, !routine.active)

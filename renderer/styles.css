@@ -56,6 +56,7 @@
   --ring: var(--theme-accent);
   --radius: 8px;
   --radius-control: 5px;
+  --workspace-sidebar-radius: 0.75rem;
   --app-system-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --app-ui-font: var(--app-system-font);
   --button-default-bg: 220 10% 91%;
@@ -75,38 +76,38 @@
 :root[data-theme="dark"],
 [data-color-theme="nora"][data-theme="dark"] {
   --theme-accent: 220 11% 74%;
-  --theme-swatch: 0 0% 20%;
-  --background: 0 0% 10%;
-  --shell-background: 0 0% 11.5%;
-  --chrome-background: 0 0% 9.5%;
+  --theme-swatch: 0 0% 10%;
+  --background: 0 0% 3%;
+  --shell-background: 0 0% 5.5%;
+  --chrome-background: 0 0% 2%;
   --foreground: 210 20% 94%;
-  --card: 0 0% 14%;
+  --card: 0 0% 9%;
   --card-foreground: 210 20% 94%;
-  --popover: 0 0% 14%;
+  --popover: 0 0% 9%;
   --popover-foreground: 210 20% 94%;
   --primary: var(--theme-accent);
   --primary-foreground: 220 35% 11%;
-  --secondary: 0 0% 14%;
+  --secondary: 0 0% 9%;
   --secondary-foreground: 210 20% 94%;
-  --muted: 0 0% 15%;
+  --muted: 0 0% 10.5%;
   --muted-foreground: 215 10% 64%;
-  --accent: 220 14% 10%;
+  --accent: 220 14% 3%;
   --accent-foreground: 210 20% 94%;
   --destructive: 349 89% 60%;
   --destructive-foreground: 210 24% 98%;
-  --border: 0 0% 22%;
-  --input: 0 0% 22%;
+  --border: 0 0% 15%;
+  --input: 0 0% 15%;
   --ring: var(--theme-accent);
-  --button-default-bg: 220 16% 12%;
-  --button-default-border: 220 12% 23%;
-  --button-default-hover: 220 17% 16%;
-  --button-default-active: 220 16% 19%;
-  --button-outline-bg: 0 0% 12%;
-  --button-outline-border: 0 0% 24%;
-  --button-outline-hover: 0 0% 16%;
-  --form-control-bg: 0 0% 12%;
-  --form-control-border: 0 0% 25%;
-  --form-control-hover: 0 0% 15%;
+  --button-default-bg: 220 16% 6.5%;
+  --button-default-border: 220 12% 16%;
+  --button-default-hover: 220 17% 11.5%;
+  --button-default-active: 220 16% 15%;
+  --button-outline-bg: 0 0% 6.5%;
+  --button-outline-border: 0 0% 17%;
+  --button-outline-hover: 0 0% 11.5%;
+  --form-control-bg: 0 0% 6.5%;
+  --form-control-border: 0 0% 18%;
+  --form-control-hover: 0 0% 10.5%;
   --body-gradient-a: rgba(148, 163, 184, 0.06);
   --body-gradient-b: rgba(255, 255, 255, 0.015);
 }
@@ -1173,6 +1174,35 @@
     background-color: hsl(var(--chrome-background)) !important;
   }
 
+  /* Curved chrome-facing corners on the main sidebar (and overlays replacing it) where it meets the title bar and mode strip. */
+  .workspace-sidebar-frame {
+    background-color: hsl(var(--chrome-background));
+  }
+
+  /* Sidebars slide open and shut by animating the workbench grid tracks (duration set inline from SIDEBAR_SLIDE_DURATION_MS). */
+  .workbench-grid { transition-property: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .workbench-grid {
+      transition-property: grid-template-columns;
+      transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+  }
+  :root[data-sidebar-resizing] .workbench-grid { transition-property: none; }
+
+  [data-chrome-edge="left"] > .workspace-sidebar-panel {
+    border-style: solid;
+    border-width: 1px 0 1px 1px;
+    border-top-left-radius: var(--workspace-sidebar-radius);
+    border-bottom-left-radius: var(--workspace-sidebar-radius);
+  }
+
+  [data-chrome-edge="right"] > .workspace-sidebar-panel {
+    border-style: solid;
+    border-width: 1px 1px 1px 0;
+    border-top-right-radius: var(--workspace-sidebar-radius);
+    border-bottom-right-radius: var(--workspace-sidebar-radius);
+  }
+
   :root[data-theme="dark"] .chat-pane-message-bubble {
     border-width: 0;
     background-color: hsl(var(--muted) / 0.96);
@@ -1438,4 +1468,222 @@
 @keyframes noraRelayPacket { 0% { offset-distance: 0%; opacity: 0; } 10%, 90% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .nora-relay-packet { animation: noraRelayPacket 2.8s linear infinite both; }
+}
+
+/*
+ * Whole-app frosted glass theme layer. Activated only when html[data-glass="true"] (glass intensity > 0);
+ * at 0% the app renders identically to the solid theme with zero backdrop compositing overhead.
+ * Shell & center containers rely on the OS window backdrop (macOS vibrancy / Windows acrylic) so we never
+ * create backdrop-filter containing blocks around fixed descendants; floating cards, dialogs and popovers
+ * add CSS backdrop-filter + specular top-edge highlights on top.
+ */
+:root[data-glass="true"],
+:root[data-glass="true"] body {
+  background-color: transparent !important;
+}
+
+:root[data-glass="true"] .workspace-shell-surface,
+:root[data-glass="true"] .workspace-sidebar-collapsed-surface {
+  background-color: hsl(var(--shell-background) / var(--glass-shell-alpha, 0.72)) !important;
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14)) !important;
+}
+
+:root[data-glass="true"] .workspace-shell-surface.workspace-chrome-surface {
+  background-color: hsl(var(--chrome-background) / var(--glass-chrome-alpha, 0.62)) !important;
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14)) !important;
+}
+
+/* In glass mode, paint only the exterior concave corner wedges so the translucent sidebar does not double-composite over the chrome layer. */
+:root[data-glass="true"] .workspace-sidebar-frame {
+  background-color: transparent;
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame::before,
+:root[data-glass="true"] .workspace-sidebar-frame::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  width: var(--workspace-sidebar-radius);
+  height: var(--workspace-sidebar-radius);
+  pointer-events: none;
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame[data-chrome-edge="left"]::before {
+  top: 0;
+  left: 0;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--workspace-sidebar-radius) - 0.5px),
+    hsl(var(--chrome-background) / var(--glass-chrome-alpha, 0.62)) var(--workspace-sidebar-radius)
+  );
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame[data-chrome-edge="left"]::after {
+  bottom: 0;
+  left: 0;
+  background: radial-gradient(
+    circle at 100% 0%,
+    transparent calc(var(--workspace-sidebar-radius) - 0.5px),
+    hsl(var(--chrome-background) / var(--glass-chrome-alpha, 0.62)) var(--workspace-sidebar-radius)
+  );
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame[data-chrome-edge="right"]::before {
+  top: 0;
+  right: 0;
+  background: radial-gradient(
+    circle at 0% 100%,
+    transparent calc(var(--workspace-sidebar-radius) - 0.5px),
+    hsl(var(--chrome-background) / var(--glass-chrome-alpha, 0.62)) var(--workspace-sidebar-radius)
+  );
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame[data-chrome-edge="right"]::after {
+  bottom: 0;
+  right: 0;
+  background: radial-gradient(
+    circle at 0% 0%,
+    transparent calc(var(--workspace-sidebar-radius) - 0.5px),
+    hsl(var(--chrome-background) / var(--glass-chrome-alpha, 0.62)) var(--workspace-sidebar-radius)
+  );
+}
+
+:root[data-glass="true"] .workspace-shell-control-border,
+:root[data-glass="true"] .center-column-host {
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14)) !important;
+}
+
+:root[data-glass="true"] .center-column-host {
+  background-color: hsl(var(--background) / var(--glass-canvas-alpha, 0.78)) !important;
+}
+
+:root[data-glass="true"] .center-column-surface,
+:root[data-glass="true"] .workspace-centers-content-surface,
+:root[data-glass="true"] .settings-page-surface {
+  background-color: transparent !important;
+}
+
+:root[data-glass="true"] .setup-window-shell {
+  background: hsl(var(--background) / var(--glass-canvas-alpha, 0.78));
+}
+
+:root[data-glass="true"] .bg-card:not(.workspace-shell-surface):not(.center-column-surface),
+:root[data-glass="true"] .bg-card\/95:not(.workspace-shell-surface):not(.center-column-surface) {
+  background-color: hsl(var(--card) / var(--glass-card-alpha, 0.72));
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14));
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(var(--glass-saturate, 1.4));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(var(--glass-saturate, 1.4));
+}
+
+:root[data-glass="true"] .glass-modal-overlay {
+  background-color: hsl(var(--background) / var(--glass-scrim-alpha, 0.35)) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+:root[data-glass="true"] .glass-modal-surface {
+  background-color: hsl(var(--card) / var(--glass-card-alpha, 0.72)) !important;
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14)) !important;
+  backdrop-filter: blur(var(--glass-popover-blur, 22px)) saturate(var(--glass-saturate, 1.5)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-popover-blur, 22px)) saturate(var(--glass-saturate, 1.5)) !important;
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / var(--glass-highlight-alpha, 0.12)),
+    0 28px 80px rgba(0, 0, 0, 0.32) !important;
+}
+
+:root[data-glass="true"] .bg-popover,
+:root[data-glass="true"] .bg-popover\/95 {
+  background-color: hsl(var(--popover) / var(--glass-popover-alpha, 0.76)) !important;
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14));
+  backdrop-filter: blur(var(--glass-popover-blur, 22px)) saturate(var(--glass-saturate, 1.5)) !important;
+  -webkit-backdrop-filter: blur(var(--glass-popover-blur, 22px)) saturate(var(--glass-saturate, 1.5)) !important;
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / var(--glass-highlight-alpha, 0.1)),
+    0 12px 38px -10px rgb(0 0 0 / 0.35);
+}
+
+:root[data-glass="true"] .bg-muted {
+  background-color: hsl(var(--muted) / var(--glass-muted-alpha, 0.68));
+}
+
+:root[data-glass="true"] .bg-secondary {
+  background-color: hsl(var(--secondary) / var(--glass-muted-alpha, 0.68));
+}
+
+:root[data-glass="true"] .form-control-surface {
+  background-color: hsl(var(--form-control-bg) / var(--glass-control-alpha, 0.72));
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14));
+  backdrop-filter: blur(var(--glass-control-blur, 8px));
+  -webkit-backdrop-filter: blur(var(--glass-control-blur, 8px));
+}
+
+:root[data-glass="true"] .form-control-surface:hover:not(:disabled) {
+  background-color: hsl(var(--form-control-hover) / var(--glass-control-alpha, 0.72));
+}
+
+:root[data-glass="true"] .button-outline-surface {
+  background-color: hsl(var(--button-outline-bg) / var(--glass-control-alpha, 0.72));
+  border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14));
+}
+
+:root[data-glass="true"] .button-outline-surface:hover {
+  background-color: hsl(var(--button-outline-hover) / var(--glass-control-alpha, 0.72));
+}
+
+:root[data-glass="true"] .button-default-surface {
+  background-color: hsl(var(--button-default-bg) / var(--glass-control-alpha, 0.78));
+}
+
+:root[data-glass="true"] .button-default-surface:hover {
+  background-color: hsl(var(--button-default-hover) / var(--glass-control-alpha, 0.84));
+}
+
+:root[data-glass="true"] .button-default-surface:active {
+  background-color: hsl(var(--button-default-active) / var(--glass-control-alpha, 0.88));
+}
+
+/* Tactile slider for glass intensity in Appearance settings. */
+.glass-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--primary)) 0%,
+    hsl(var(--primary)) var(--range-progress, 0%),
+    hsl(var(--border)) var(--range-progress, 0%),
+    hsl(var(--border)) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.glass-range-slider:focus-visible {
+  box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
+}
+
+.glass-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  border: 2px solid hsl(var(--background));
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.glass-range-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.glass-range-slider::-webkit-slider-thumb:active {
+  transform: scale(1.04);
+}
+
+.glass-range-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }

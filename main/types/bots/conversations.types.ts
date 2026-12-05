@@ -4,6 +4,8 @@ import type { CommandReceipt, ConversationCommand, ProviderBinding, WorkspaceRef
 import type { ConversationHeader, ConversationHistoryPage, ConversationSummary, HistoryQuery } from "@shared/types/conversation/queries.types";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { EventSubscription } from "@main/types/execution/engine.types";
+import type { MessageAttachments } from "@shared/types/conversation/messageAttachments.types";
+import type { RunBudget } from "@shared/types/conversation/budget.types";
 
 /** The narrow slice of the execution host that bot-to-bot work needs. */
 export interface BotConversationHost {
@@ -15,8 +17,18 @@ export interface BotConversationHost {
   eventCursor(): number;
   catalog(kind: ProviderBinding["kind"], instanceId: string, workspace: WorkspaceRef): Promise<ProviderCatalogResult>;
 }
+/** Which of a bot's model choices a thread prefers: `routine` tries `routineBinding` before the primary binding. */
+export type BotModelTier = "default" | "routine";
 export interface BotRunnerDeps { host: BotConversationHost; nextId(): string; }
-export interface BotThreadOptions { initialInstruction?: InitialInstruction; chatBranch?: ChatBranch; done?: string; ids?: { commandId: string; conversationId: string }; source?: ConversationSource; }
+export interface BotThreadOptions {
+  initialInstruction?: InitialInstruction;
+  chatBranch?: ChatBranch;
+  done?: string;
+  ids?: { commandId: string; conversationId: string };
+  source?: ConversationSource;
+  /** `routine` prefers `bot.routineBinding` when configured before falling back to `bot.binding` and `bot.fallbackBinding`. */
+  modelTier?: BotModelTier;
+}
 /** Watches a conversation's events after `after`; `settle` returns a value to stop watching, or undefined to keep going. */
 export interface ConversationWatchInput<T> {
   conversationId: string;
@@ -32,7 +44,8 @@ export interface BotReply {
   text: string | null;
   failure: string | null;
 }
-export interface BotAskInput {
+/** `attachments` and `threadReferences` are the user's own, passed on so the bot's thread receives them natively. */
+export interface BotAskInput extends MessageAttachments {
   conversationId: string;
   instruction: string;
   signal: AbortSignal;
@@ -43,6 +56,8 @@ export interface BotAskInput {
   workspaceId?: string;
   /** The user's own words behind `instruction`, shown in place of it when the thread is viewed as a chat. */
   chatText?: string;
+  /** Optional spending / token budget caps for this run when the provider supports them. */
+  budget?: RunBudget;
   /** Called once if the bot stops to wait for the user (an approval or question in its thread). */
   onWaiting?(): void;
 }

@@ -25,7 +25,20 @@ export function createSecretOperations(options: Pick<NoraToolOperationOptions, "
     run(input, context, signal) {
       const { access, path } = context.conversation.workspace;
       if (access !== "write") throw new Error("This thread has read-only access to its workspace, so it cannot run commands with secrets.");
-      return options.secrets.run({ command: input.command, secrets: input.secrets, timeoutMs: input.timeoutSeconds * 1000, cwd: path }, originOf(context), signal);
+      return options.secrets.run({
+        command: input.command,
+        secrets: input.secrets,
+        timeoutMs: input.timeoutSeconds * 1000,
+        ...(input.waitSeconds !== undefined ? { waitMs: input.waitSeconds * 1000 } : {}),
+        cwd: path,
+        onProgress: input.onProgress
+      }, originOf(context), signal);
+    },
+    wait(input, context, signal) {
+      return options.secrets.waitJob({ jobId: input.jobId, waitMs: input.waitSeconds * 1000, onProgress: input.onProgress }, context.conversation.id, signal);
+    },
+    stop(jobId, context) {
+      return options.secrets.stopJob(jobId, context.conversation.id);
     }
   };
 }

@@ -1,5 +1,6 @@
 import { NORA_PROVIDER_KIND } from "@shared/providers/providerKinds";
 import { DIRECT_BINDING } from "@shared/bots/chats";
+import { HEARTBEAT_OK_TOKEN, isHeartbeatOkReply } from "@shared/bots/heartbeat";
 import { askBotThread, authorOf } from "@main/bots/conversations/runner";
 import { chatBotFor } from "@shared/bots/noraChat";
 import { directWorker } from "./worker";
@@ -11,6 +12,7 @@ import { directRouterRecent } from "./router";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { DirectCoordinatorOptions } from "@main/types/bots/chats.types";
+import { describeMessage, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const REPLY_TIMEOUT_MS = 15 * 60_000;
 
@@ -50,21 +52,24 @@ export class DirectCoordinator implements ExecutionProvider {
       const threads = openDirectThreads(this.options.host.summaries(), conversation, workspaces);
       const page = this.options.host.conversationHistory({ conversationId: conversation.id, scope: "timeline", limit: 200 });
       const items = page.scope === "timeline" ? page.items : [];
-      const proposal = await this.options.route({ message: execution.run.instruction, bot: direct, signal: controller.signal,
+      const message = describeMessage(execution.run.instruction, execution.run);
+      const proposal = await this.options.route({ message, bot: direct, signal: controller.signal,
         recent: directRouterRecent(items), threads, workspaces, defaultWorkspaceId }).catch(() => null);
-      const route = resolveDirectRoute({ route: proposal, message: execution.run.instruction, threads, workspaces, defaultWorkspaceId });
+      const route = resolveDirectRoute({ route: proposal, message, threads, workspaces, defaultWorkspaceId });
       const workspaceId = route.kind === "new" ? route.workspaceId : threads.find((thread) => thread.id === route.threadId)?.workspaceId ?? defaultWorkspaceId;
       const workspace = workspaces.find((entry) => entry.id === workspaceId) ?? workspaces[0];
       const worker = directWorker(this.options, workspace.id, direct.botId);
       if (!worker) { chat.milestone(`${direct.name} is no longer available in ${workspace.name}.`); chat.finish("completed"); return; }
       const bot = worker.profile;
+      const defaultAccess = bot.capabilities?.defaultAccess ?? "write";
       const threadId = route.kind === "continue" ? route.threadId
-        : await worker.start(conversation, { ...workspace.workspace, access: "write" }, route.title, route.done ? { done: route.done } : {});
+        : await worker.start(conversation, { ...workspace.workspace, access: defaultAccess }, route.title, route.done ? { done: route.done } : {});
       const reply = await askBotThread(this.options, { conversationId: threadId, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
-        instruction: directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null), chatText: execution.run.instruction,
+        instruction: directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null), ...(execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run),
         onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });
-      if (reply.text) chat.reply(authorOf({ botId: bot.id, name: bot.name, avatar: bot.avatar }), reply.text, threadId);
-      else if (reply.status !== "interrupted") chat.milestone(`${bot.name} could not reply${reply.failure ? `: ${reply.failure}` : reply.status === "timed-out" ? " in time" : ""}.`);
+      const quietHeartbeatOk = execution.run.instruction.includes(HEARTBEAT_OK_TOKEN) && isHeartbeatOkReply(reply.text);
+      if (reply.text && !quietHeartbeatOk) chat.reply(authorOf({ botId: bot.id, name: bot.name, avatar: bot.avatar }), reply.text, threadId);
+      else if (!quietHeartbeatOk && reply.status !== "interrupted") chat.milestone(`${bot.name} could not reply${reply.failure ? `: ${reply.failure}` : reply.status === "timed-out" ? " in time" : ""}.`);
       chat.finish(controller.signal.aborted ? "interrupted" : "completed");
     } catch (error) {
       chat.finish(controller.signal.aborted ? "interrupted" : "failed", error instanceof Error ? error.message : undefined);

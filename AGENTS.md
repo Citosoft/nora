@@ -151,37 +151,45 @@ These rules apply to **first-party** source under `main/`, `renderer/`, `shared/
 - Preserve styling consistency. Reuse design tokens, shared primitives, and established patterns before introducing new visual variants.
 - Judge solutions by readability, correctness, extensibility, and boundary design, not only by whether they appear to work.
 
+## Versioning (SemVer)
+
+Nora uses Semantic Versioning (`MAJOR.MINOR.PATCH`). Determine the next release version from the accumulated changes in `changelogs/unreleased.md` relative to root `package.json` `version` when cutting a release, rather than defaulting to a patch bump:
+
+- **Major (`X.0.0`)** — Breaking changes or generational milestones: breaking config/workspace/data migrations, breaking Nora MCP/CLI/protocol contracts, dropped OS or runtime support, or a major product overhaul (for example `0.2.x → 2.0.0`). **Requires explicit user approval**; never bump major unprompted.
+- **Minor (`X.Y.0`)** — Backwards-compatible new user-visible capabilities: any release with one or more `### Features` entries (new workflows, integrations, tools, providers, settings, or major UX surfaces). Resets `PATCH` to `0` (for example `2.0.10 → 2.1.0`).
+- **Patch (`X.Y.Z`)** — Bug fixes (`### Fixes`) and backwards-compatible polish, performance tweaks, or small `### Improvements` with no new features and no breaking changes (for example `2.1.0 → 2.1.1`).
+
+If the user explicitly specifies a target version when asking for a release, use that version.
+
 ## Changelog Process
 
-- Maintain versioned changelog files as a first-class release artifact.
-- For every agent-made change, add one concise changelog line describing that specific change.
+- Maintain changelog files under `changelogs/` as a first-class release artifact: `changelogs/unreleased.md` holds all upcoming changes, and shipped versions live in `changelogs/vX.Y.Z.md`.
+- Never write upcoming changes into a shipped `changelogs/vX.Y.Z.md` file or pre-create a versioned changelog file before release; all unreleased changes go in `changelogs/unreleased.md`.
+- For every agent-made user-visible change, add one concise changelog line describing that specific change to `changelogs/unreleased.md`.
 - When iterating on the same user-visible change within a task, update the existing changelog line for that change instead of adding additional superseded tweak-by-tweak lines.
-- Group lines in each changelog file by **kind of change**, using markdown `###` headings so readers and automation can scan quickly. Use at least **Features** (user-visible additions or meaningful capability) and **Fixes** (bug fixes and broken-behavior corrections). Add **Improvements** when useful for polish, UX, or refactors that are not strictly fixes or net-new features. Place each new line under the correct section; add the section heading if the file does not have it yet. Keep a blank line after each heading and between sections.
-- Do not batch changelog updates; update the changelog incrementally as changes are made.
-- Use one changelog file per **upcoming** release version—the SemVer of the **next** release that will include the change—not a version that has already shipped. For example, if `1.4.0` is already released, new lines belong in `changelogs/v1.4.1.md` (or whatever the next release number is), not in `v1.4.0.md`.
-- Derive that changelog filename from the **next** version after root `package.json` `version`, not the current `package.json` version itself. In practice, if `package.json` says `1.4.0`, agent-made changes go in `changelogs/v1.4.1.md` unless the repo already carries a different pre-created upcoming-release changelog file for a larger planned bump.
-- When creating a new tag for a release version, also create a blank changelog file for the following planned version in the same commit or release workflow step.
-- Keep this workflow consistent so automation can reliably read changelog files and publish website updates.
-- Don't write changelog info for internal changes such as documentation generation; it should only be updated for user-visible features, fixes, and improvements.
+- Group lines in each changelog file by **kind of change**, using markdown `###` headings so readers and automation can scan quickly. Use **Features** (user-visible additions or meaningful new capabilities—triggers at least a minor bump), **Improvements** (polish, UX refinements, performance, or refactors that are not strictly fixes or net-new features), and **Fixes** (bug fixes and broken-behavior corrections). Place each new line under the correct section; add the section heading if the file does not have it yet. Keep a blank line after each heading and between sections.
+- Do not batch changelog updates; update `changelogs/unreleased.md` incrementally as changes are made.
+- Keep shipped `changelogs/vX.Y.Z.md` files consistent so automation can reliably read released changelogs and publish website updates.
+- Don't write changelog info for internal changes such as documentation generation, tests, or repo-only process updates; it should only be updated for user-visible features, fixes, and improvements.
 
 ## Changelog Enforcement
 
-- Update changelog files automatically as part of each agent-made change.
-- Add exactly one line per change, with wording that is specific and user-visible, under the correct **Features**, **Fixes**, or **Improvements** section (or whichever sections the file already uses, extended consistently).
-- If the changelog file for that **upcoming** release version does not exist, create it before completing the change, including any `###` section headings required for the lines you add.
+- Update `changelogs/unreleased.md` automatically as part of each agent-made user-visible change.
+- Add exactly one line per change, with wording that is specific and user-visible, under the correct **Features**, **Improvements**, or **Fixes** section.
+- If `changelogs/unreleased.md` does not exist, create it before completing the change, including any `###` section headings required for the lines you add.
 - Before final response, run a completion check:
-  1. Confirm the changelog file exists for the **upcoming** release version (next ship), and that its version is newer than root `package.json` `version`.
-  2. Confirm each agent-made change in the task has exactly one changelog line in the appropriate group.
+  1. Confirm `changelogs/unreleased.md` exists and contains the update, and that no shipped `changelogs/vX.Y.Z.md` file was modified.
+  2. Confirm each agent-made user-visible change in the task has exactly one changelog line in the appropriate group.
   3. Confirm changelog lines are concise and map to user-visible behavior.
-  4. Confirm each line sits under the correct change-type section (Features vs Fixes vs Improvements).
-  5. If releasing or tagging, also create the blank changelog file for the version after that.
+  4. Confirm each line sits under the correct change-type section (Features vs Improvements vs Fixes).
+  5. If releasing or tagging, confirm `changelogs/unreleased.md` was finalized into `changelogs/vX.Y.Z.md` and a fresh blank `changelogs/unreleased.md` was created.
 
 ## Release Process
 
 Only cut a release when explicitly asked. Each release reaches `main` on `Citosoft/nora` as **one squash commit per version**, so the public history reads as one commit per release.
 
 1. **Verify first.** Typecheck, run the full `npm run test:unit` suite and the `check:*` scripts on the development branch. Commit any work the release should include.
-2. **Bump the version.** Set root `package.json` (and `package-lock.json`) to the release version via `npm version X.Y.Z --no-git-tag-version`, keep `changelogs/vX.Y.Z.md` as the release notes, and add a blank `changelogs/vX.Y.(Z+1).md` with empty `### Features`, `### Improvements` and `### Fixes` headings.
+2. **Choose the version and finalize the changelog.** Review `changelogs/unreleased.md` against the **Versioning (SemVer)** rules above (unless the user specified the exact version): bump **minor** if `### Features` is non-empty, **patch** if only `### Improvements` / `### Fixes` are present, and confirm explicitly with the user before any **major** bump. Set root `package.json` (and `package-lock.json`) to `X.Y.Z` via `npm version X.Y.Z --no-git-tag-version`, rename `changelogs/unreleased.md` to `changelogs/vX.Y.Z.md` as the release notes, and create a fresh blank `changelogs/unreleased.md` with empty `### Features`, `### Improvements` and `### Fixes` headings.
 3. **Build the squash commit** on top of public `main` with the development branch's exact tree: `git commit-tree 'HEAD^{tree}' -p <public>/main` titled `Release Nora X.Y.Z`, with a short summary that points to the changelog. Put it on a `release/vX.Y.Z` branch and confirm that `git diff --quiet HEAD release/vX.Y.Z` passes.
 4. **Check for secret-shaped strings before pushing.** GitHub push protection rejects pushes containing strings that look like credentials, including fake keys in test fixtures. Split such literals (for example `"sk_" + "live_…"`) rather than allowlisting them.
 5. **Push the release branch and open a PR** titled `Release Nora X.Y.Z` against `main`. CI runs unit tests on Node 22 across Ubuntu, macOS and Windows, which can differ from a newer local Node. If CI fails, fix it on the development branch, rebuild the squash commit and force-push the release branch.
@@ -194,3 +202,30 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 - Before adding a new abstraction, make sure it reduces real duplication or clarifies a boundary.
 - Every change should leave the surrounding code cleaner, clearer, or more reusable than it was before.
 - When there are multiple valid approaches, choose the one that is easiest to extend and hardest to misuse.
+
+## Recording Project Knowledge
+
+- If you had to spend real time and effort working out how part of this project works, summarise what you learned in the **Project Knowledge** section below before you finish the task, so later agents don't have to work it out again.
+- Record only knowledge that was hard to find: non-obvious data flows, where a feature is actually wired up, hidden coupling between modules, surprising build, test or tooling behaviour, and gotchas that caused wasted effort. Do not record anything that is quick to find by reading the code, a file listing or git history.
+- Keep each entry short (a few lines at most) and point to the key files or entrypoints instead of restating the code.
+- Before adding an entry, check for an existing one on the same topic and update it rather than adding a duplicate. If you find an entry is wrong or out of date, correct or remove it.
+- Group entries under a `###` heading per area (for example `### Agent sessions` or `### Build and packaging`).
+
+## Project Knowledge
+
+<!-- Add hard-won, non-obvious knowledge about how the project works here, grouped by area. See "Recording Project Knowledge" above. -->
+
+### Workspace navigation (sidebar rail, tools, title-bar tabs)
+
+- Rail tools (Files, Documents, Terminals, …) are `WorkspaceToolId` routes, not `SidebarMode`s. Adding one touches `constants/workspaceTools.ts`, `logic/workspace-navigation/{tools,preferences,toolSidebars}.ts`, `WorkspaceToolSidebar.tsx`, `WorkspaceToolContent.tsx`, the primary action switch in `sidebar/WorkspaceSidebar.tsx`, and `WorkspaceHomeToolGrid.tsx`. Several of these switches are not exhaustive, so `tsc` will not flag a missed case.
+- Code outside the navigation provider (file opens, browser and forge launches, diffs) switches tools by setting `uiState.workspaceToolRequest` via `logic/workspace-navigation/toolRequests.ts`; `hooks/useWorkspaceToolNavigation.ts` applies it.
+- `chrome/WorkspaceTitleBarTabs.tsx` coordinates every title-bar tab mode. A new tab mode needs entries in its per-mode records plus `TITLE_BAR_TAB_MODES` and `resolveNaturalTabStripMode` in `logic/titleBarTabStrip.ts`.
+- Files and diffs render only in Files mode (`panels/workspace-tools/WorkspaceFilesTool.tsx`, `logic/filesCenter.ts`), not in the thread center. `openFileEditor` switches to Files unless called with `reveal: false` (restores, Documents, Tasks). Diff opens go through `hooks/useCenterDiffController.ts`.
+- The workspace file tree is shared by the changes column and the Files sidebar through `context/workspaceFilesContext.tsx`, which is mounted in `views/AppSignedInWorkspaceView.tsx`.
+- Saved preferences retire old tool ids in `storedToolSchema` (`preferences.ts`); `files` was a retired pre-2.0 id that now maps to Files mode.
+
+### Message attachments
+
+- Files and referenced chats ride beside the text as `attachments` / `threadReferences` on the submit command, run, steer effect and user timeline item (`shared/conversations/messageAttachments.ts`); `instruction` may be empty when they are present (checked in `decideCommand`, not the schema, because `runSchema.pick` breaks on refined objects).
+- Each adapter builds its native input through `main/execution/turnInput.ts`: Claude and image-capable ACP get re-encoded base64 WebP, Codex gets `localImage` paths, and everything else becomes a path line. Attachment files are read only through `createTurnAttachmentReader` (`main/helpers/composerAttachments.ts`), which refuses paths outside `userData/chat-attachments`; phone uploads are saved there too (`attachmentDirectory`).
+- Phones send structured attachments only to runtimes listing the `messages.attachments` capability.

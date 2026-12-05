@@ -1,10 +1,11 @@
 import { PINNED_MESSAGE_TEXT_LIMIT, PINNED_MESSAGES_LIMIT } from "@shared/conversations/contracts";
 import type { Conversation, PinnedMessage, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { MessagePinChange, MessagePinOutcome } from "@main/types/execution/messagePins.types";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 /** The words a pin shows: a chat message's own words rather than the instruction wrapping them, cut to the stored limit. */
 function pinnedText(item: Extract<TimelineItem, { kind: "message" }>): string {
-  const text = (item.chatText ?? item.text).trim();
+  const text = describeMessage(item.chatText ?? item.text, item);
   return text.length > PINNED_MESSAGE_TEXT_LIMIT ? `${text.slice(0, PINNED_MESSAGE_TEXT_LIMIT - 1).trimEnd()}…` : text;
 }
 

@@ -74,10 +74,14 @@ export interface ThreadWorkspaceStore {
   selectWorkspace(documentId: string, workspaceId: string): void;
   /** Runs a new thread in one of its workspace's checkouts; null returns it to the primary checkout. */
   selectCheckout(documentId: string, checkoutId: string | null): void;
+  /** Updates the additional directory roots attached to a draft before creation. */
+  setAdditionalDirectories(documentId: string, directories: readonly string[]): void;
   /** Chooses the bot a new thread runs as; null talks to Nora. */
   togglePin(conversationId: string): void;
   setPinned(conversationId: string, pinned: boolean): void;
   submit(documentId: string): Promise<void>;
+  /** Clears an unconfirmed saved instruction without sending it, unlocking the composer and settlement. */
+  discardPending(documentId: string): void;
   /** Commands other than instructions; `submit` is reserved for the composer's saved-instruction flow. */
   execute(documentId: string, command: ConversationCommand): Promise<void>;
   compact(documentId: string): Promise<void>;

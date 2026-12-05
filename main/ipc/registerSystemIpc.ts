@@ -34,7 +34,7 @@ import type {
 } from "@shared/appTypes";
 import type { StartupDependencyId } from "@shared/types/startupDependency.types";
 import type { VoiceInputTranscriptionPayload } from "@shared/ipc/types/systemGateway.types";
-import { app, clipboard, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from "electron";
 import {
   getAutoUpdateStatus,
   getAutoUpdateTestSupport,
@@ -142,6 +142,17 @@ export function registerSystemIpc({
   });
   ipcMain.handle("app:reveal-file-in-folder", (_event, filePath: string) => {
     shell.showItemInFolder(filePath);
+  });
+  ipcMain.handle("app:choose-directory", async (event, options?: { title?: string; defaultPath?: string }) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const dialogOptions: Electron.OpenDialogOptions = {
+      properties: ["openDirectory"],
+      ...(options?.title ? { title: options.title } : {}),
+      ...(options?.defaultPath ? { defaultPath: options.defaultPath } : {})
+    };
+    const selection = window ? await dialog.showOpenDialog(window, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
+    if (selection.canceled || !selection.filePaths[0]) return null;
+    return selection.filePaths[0];
   });
   ipcMain.handle("app:save-app-settings", (_event, nextSettings: AppSettings, baseline: AppSettings) => saveAppSettings(nextSettings, baseline));
   ipcMain.handle("app:show-agent-completion-notification", (_event, payload: AgentCompletionNotificationPayload) =>

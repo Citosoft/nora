@@ -1,4 +1,5 @@
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
+import { describeMessage } from "@shared/conversations/messageAttachments";
 
 /**
  * Bound for chat handoffs (new tasks, continue deltas, group "since last spoke"). Session resume and `chat_history` keep
@@ -12,7 +13,7 @@ type MessageItem = Extract<TimelineItem, { kind: "message" }>;
  * Anything cut from the oldest end stays reachable through the reader's `chat_history` tool, so the bound costs context, not information.
  */
 export function chatTranscript(messages: readonly MessageItem[], since: number, maxChars = TRANSCRIPT_MAX_CHARS): string {
-  const transcript = messages.slice(since + 1).map((item) => `[${item.role === "user" ? "User" : item.author?.name ?? "Nora"}]: ${item.text}`).join("\n\n");
+  const transcript = messages.slice(since + 1).map((item) => `[${item.role === "user" ? "User" : item.author?.name ?? "Nora"}]: ${describeMessage(item.text, item)}`).join("\n\n");
   return transcript.length > maxChars ? `[…earlier messages omitted; call chat_history to read them]\n${transcript.slice(-maxChars)}` : transcript;
 }
 
@@ -21,7 +22,7 @@ export function openingChatTranscript(messages: readonly MessageItem[]): string 
   return chatTranscript(messages, -1, TRANSCRIPT_MAX_CHARS);
 }
 
-/** The complete, non-empty messages of a chat timeline, oldest first. */
+/** The complete, non-empty messages of a chat timeline (a message of only attachments counts), oldest first. */
 export function chatMessages(items: readonly TimelineItem[]): MessageItem[] {
-  return items.filter((item): item is MessageItem => item.kind === "message" && item.complete && !!item.text.trim());
+  return items.filter((item): item is MessageItem => item.kind === "message" && item.complete && !!describeMessage(item.text, item));
 }

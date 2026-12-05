@@ -1,7 +1,8 @@
 import type { BotMemoryEntry } from "@shared/types/bots/bots.types";
 import type { MemoryReviewActivity, MemoryReviewRecord } from "@shared/types/bots/memoryReview.types";
-import type { TextGenerationRequest, TextGenerationResult } from "@main/types/ai/textGeneration.types";
+import type { StructuredGenerationRequest, StructuredGenerationResult } from "@main/types/ai/textGeneration.types";
 import type { BotConversationHost } from "./conversations.types";
+import type { BotHomeStore } from "./home.types";
 import type { BotMemoryStore } from "./memory.types";
 
 /** One change a review proposes; `id`s refer to notes shown to it. */
@@ -25,8 +26,10 @@ export interface MemoryReviewOutcome { added: number; updated: number; forgotten
 export interface MemoryReviewSchedulerDeps {
   host: Pick<BotConversationHost, "header" | "conversationHistory" | "subscribe" | "eventCursor">;
   memory: BotMemoryStore;
+  /** Optional bot home store; when set, background reviews also record episodic bullets in `memory/YYYY-MM-DD.md`. */
+  botHome?: Pick<BotHomeStore, "appendDailyLog">;
   /** The memory review source and model chosen in Settings → AI. */
-  generate(request: TextGenerationRequest): Promise<TextGenerationResult>;
+  generate(request: StructuredGenerationRequest<MemoryReviewOperation[]>): Promise<StructuredGenerationResult<MemoryReviewOperation[]>>;
   /** Every review that calls a model is recorded, so background use of a subscription stays visible. */
   log: Pick<MemoryReviewLog, "record">;
   /** The configured source, recorded when a review fails before the source answers. */

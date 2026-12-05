@@ -6,6 +6,7 @@ import type { ProviderCapabilities } from "@shared/types/provider/capabilities.t
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { SteeringResult } from "./steering.types";
+import type { UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 import type { ExternalSessionReader } from "./externalSessions.types";
 import type { ProviderFollowUpSource } from "./followUp.types";
 import type { ProviderBackgroundTasksSource } from "./backgroundTasks.types";
@@ -37,9 +38,11 @@ export interface ExecutionProvider {
   readonly kind: ProviderBinding["kind"];
   readonly instanceId: string;
   readonly capabilities: ProviderCapabilities;
-  steer?(execution: ProviderExecution, instruction: string): Promise<SteeringResult>;
+  steer?(execution: ProviderExecution, message: UserMessageInput): Promise<SteeringResult>;
   /** Reads the context occupancy of an idle native session from the runtime's saved history; null when unknown. */
   readContext?(conversation: Conversation): Promise<ContextReading | null>;
+  /** Forks a native session immediately (for providers like ACP with a `session/fork` RPC); null when unsupported. */
+  forkSession?(conversation: Conversation): Promise<{ nativeConversationId: string } | null>;
   catalog(workspace: WorkspaceRef): Promise<ProviderCatalogResult>;
   close(): Promise<void>;
   /** Check the saved attempt again before submitting after asynchronous runtime setup. */

@@ -41,3 +41,16 @@ export interface ThreadRowIdentityProps {
   providerLabel?: string;
   size?: "sm" | "md";
 }
+
+export type ThreadRowStatusDotTone = "destructive" | "warning" | "primary" | "success";
+export interface ThreadRowStatusDot {
+  tone: ThreadRowStatusDotTone;
+  pulse: boolean;
+  label: string;
+}
+export interface ThreadRowPresentation {
+  requestLabel: string | null;
+  activityDate: string | null;
+  ariaLabel: string;
+  statusDot: ThreadRowStatusDot | null;
+}

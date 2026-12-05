@@ -1,16 +1,23 @@
+import { useMemo } from "react";
 import { GitBranch, SquareArrowOutUpRight } from "lucide-react";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
 import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";
 import { BotInfoTrigger } from "@/components/app/shared/BotInfoTrigger";
+import { QuickConfirmActions } from "@/components/app/shared/QuickConfirmActions";
 import { cn } from "@/lib/utils";
 import { chatTime } from "@/components/app/logic/chatTimeline";
+import { detectQuickConfirmActions } from "@/components/app/logic/quickConfirmActions";
 import type { ChatMessageProps } from "@/components/app/types/chatPanels.types";
 
 const AVATAR = 32;
 const ACTION = "flex items-center gap-1 rounded px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** A chat bubble: the user's on the right; a bot's on the left under its face and name, linking to the work behind it. */
-export function ChatMessage({ entry, workThread, onOpenThread, onBranch, onLinkClick, mentions }: ChatMessageProps) {
+export function ChatMessage({ entry, workThread, onOpenThread, onBranch, onQuickReply, onLinkClick, mentions }: ChatMessageProps) {
+  const quickActions = useMemo(
+    () => entry.from === "bot" && entry.complete && onQuickReply ? detectQuickConfirmActions(entry.text) : null,
+    [entry.from, entry.complete, entry.text, onQuickReply]
+  );
   const time = chatTime(entry.createdAt);
   if (entry.from === "user") {
     return <div data-history-prompt={entry.id} data-history-text={entry.text} className={cn("flex flex-col items-end", entry.continued ? "mt-1" : "mt-4")}>
@@ -30,6 +37,7 @@ export function ChatMessage({ entry, workThread, onOpenThread, onBranch, onLinkC
       <article aria-label={`${name} message`} className="native-prose max-w-full rounded-2xl rounded-tl-md bg-muted px-4 py-2">
         <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions}>{entry.text}</MarkdownRenderer>
       </article>
+      {quickActions && onQuickReply && <QuickConfirmActions actions={quickActions} onSelect={onQuickReply} />}
       {(entry.workThreadId || (onBranch && entry.author && entry.complete)) && <div className="flex items-center gap-1">
         {entry.workThreadId && <button type="button" onClick={() => entry.workThreadId && onOpenThread(entry.workThreadId)} className={ACTION}
           aria-label={`Show the work ${name} did for this${workThread?.workspaceName ? ` in ${workThread.workspaceName}` : ""}`}>

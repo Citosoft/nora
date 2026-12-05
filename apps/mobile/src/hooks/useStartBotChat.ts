@@ -3,12 +3,13 @@ import type { CommandRunner, PendingCreateBotChat } from "@/types/pendingCommand
 import { buildCreateBotChat } from "@/commands/commandBuilders";
 import { useRemoteAccess } from "./useRemoteAccess";
 import { useStartCreate } from "./useStartCreate";
+import type { OutgoingMessage } from "@/types/composer.types";
 
 /** Starts a bot's direct chat with the user's first message as one saved command, then opens the chat. */
 export function useStartBotChat(runner: CommandRunner, runtimeId: string) {
   const { commandDeps } = useRemoteAccess();
   const { submit, retry, unsent, error } = useStartCreate<PendingCreateBotChat>(runner, runtimeId, "create-bot-chat");
-  const start = (input: { bot: Pick<RemoteBot, "id" | "name" | "scope">; instruction: string }): Promise<void> =>
+  const start = (input: { bot: Pick<RemoteBot, "id" | "name" | "scope">; message: OutgoingMessage }): Promise<void> =>
     submit(buildCreateBotChat(commandDeps, { runtimeId, ...input }));
   return { start, retry, unsent, error };
 }
