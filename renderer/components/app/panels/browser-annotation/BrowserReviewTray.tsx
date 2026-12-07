@@ -156,8 +156,7 @@ export function BrowserReviewTray({ reviewState }: BrowserReviewTrayProps) {
                       <AgentToolIcon
                         toolId={tool.id}
                         label={tool.label}
-                        className="size-4 shrink-0 rounded-sm"
-                        imageClassName="size-3.5 rounded-sm"
+                        className="size-4"
                       />
                       Spawn {tool.label}
                     </Button>

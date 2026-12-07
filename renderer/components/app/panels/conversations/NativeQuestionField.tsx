@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { questionOffersOther } from "@shared/conversations/questionAnswers";
+import { isQuestionRequired, questionOffersOther } from "@shared/conversations/questionAnswers";
 import { selectQuestionOption, setOtherQuestionAnswer } from "@/components/app/logic/nativeQuestionAnswers";
 import type { NativeQuestionFieldProps } from "@/components/app/types/nativeQuestions.types";
 
@@ -9,9 +9,13 @@ export function NativeQuestionField({ question, answers, disabled, onChange }: N
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
   const offersOther = questionOffersOther(question);
+  const optional = !isQuestionRequired(question);
   const otherAnswer = answers.find((answer) => !question.options.includes(answer));
   return <fieldset disabled={disabled} aria-describedby={hintId} className="min-w-0 space-y-2">
-    <legend className="text-sm font-medium leading-relaxed">{question.text}</legend>
+    <legend className="text-sm font-medium leading-relaxed">
+      {question.text}
+      {optional && <span className="ml-1.5 text-xs font-normal text-muted-foreground">(Optional)</span>}
+    </legend>
     <p id={hintId} className="text-xs text-muted-foreground">
       {question.options.length ? question.multiple ? "Select all that apply." : "Select one option." : "Enter your answer."}
     </p>

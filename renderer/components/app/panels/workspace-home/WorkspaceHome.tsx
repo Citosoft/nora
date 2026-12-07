@@ -6,7 +6,7 @@ import type { WorkspaceHomeProps } from "@/components/app/types/workspace-home/h
 
 export function WorkspaceHome({ workspace, activity, requests, providerLabels, loading, error, onNewThread, onOpenThread, onRetry, onOpenTool, branchStatus, commands, tasks }: WorkspaceHomeProps) {
   const hasSideColumn = Boolean(tasks || commands || onOpenTool);
-  const projectId = workspace?.shellProjectId ?? null;
+  const projectId = workspace && workspace.kind !== "personal" ? workspace.id : null;
   return <section aria-label="Workspace home" className="workspace-home min-h-0 flex-1 overflow-y-auto">
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-6 sm:px-8 sm:py-8">
       <header className="relative overflow-hidden rounded-xl border bg-card/60">

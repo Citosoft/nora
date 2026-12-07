@@ -18,6 +18,8 @@ import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { isAgentBusyAt } from "@/components/app/logic/agentBusy";
 import { matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
 import { performWorkspaceSessionTabClose } from "@/components/app/logic/performWorkspaceSessionTabClose";
+import { popClosedTab, pushClosedTab } from "@/components/app/logic/tabNavigationHistory";
+import type { ClosedTabRecord } from "@/components/app/types/tabNavigationHistory.types";
 import { isRunnableTerminalPreset } from "@/components/app/logic/terminalPresets";
 import { createQuickTerminalDialogDefaults, createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
 import { resolvePreferredTerminalShellId } from "@/components/app/logic/terminalShellPreferences";
@@ -144,7 +146,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const expandedDiffPath = data.isDiffExpanded
     ? (data.isFullDiffExpanded ? "__all_changes__" : (data.selectedDiffChange ? data.selectedDiffChange.path : null))
     : null;
-  const nativeWorkspaceId = threadState.boot.workspaces.find((entry) => entry.shellProjectId === projectId)?.id;
+  const nativeWorkspaceId = threadState.boot.workspaces.find((entry) => entry.id === projectId)?.id;
   const openDocuments = useMemo(
     () => threadState.layout.documents.filter((entry) => entry.workspaceId === nativeWorkspaceId && threadState.layout.openIds.includes(entry.id)),
     [nativeWorkspaceId, threadState.layout.documents, threadState.layout.openIds]
@@ -814,9 +816,60 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     updateView
   ]);
 
+  const closedTabsRef = useRef<ClosedTabRecord[]>([]);
+
+  const recordClosedTabs = useCallback((targets: WorkspaceSessionTab[]): void => {
+    for (const tab of targets) {
+      if (tab.kind === "thread") {
+        const doc = threadState.layout.documents.find((entry) => entry.id === tab.id);
+        const conversationId = doc?.target.kind === "thread" ? doc.target.conversationId : undefined;
+        if (conversationId) {
+          closedTabsRef.current = pushClosedTab(closedTabsRef.current, { kind: "native-thread", id: conversationId, label: tab.name, conversationId });
+        }
+      } else if (tab.kind === "file") {
+        closedTabsRef.current = pushClosedTab(closedTabsRef.current, { kind: "file", id: tab.path, label: tab.name, path: tab.path });
+      } else if (tab.kind === "browser") {
+        const browserTab = data.browserTabs.find((entry) => entry.id === tab.id);
+        const url = browserTab ? browserTab.history[browserTab.historyIndex] : undefined;
+        closedTabsRef.current = pushClosedTab(closedTabsRef.current, { kind: "browser", id: tab.id, label: tab.name, url });
+      } else if (tab.kind === "terminal") {
+        closedTabsRef.current = pushClosedTab(closedTabsRef.current, { kind: "terminal", id: tab.id, label: tab.name });
+      }
+    }
+  }, [threadState.layout.documents]);
+
+  const handleReopenClosedTab = useCallback((): void => {
+    const popped = popClosedTab(closedTabsRef.current);
+    closedTabsRef.current = popped.stack;
+    const record = popped.record;
+    if (!record || !projectId) return;
+    if (record.kind === "native-thread" && record.conversationId) {
+      native.store.openThread(record.conversationId);
+      closeTool();
+      setPreferences((current) => ({ ...current, sidebarMode: "threads" }));
+      return;
+    }
+    if (record.kind === "file" && record.path) {
+      void actions.onOpenFileEditor(record.path);
+      return;
+    }
+    if (record.kind === "browser") {
+      sidebarActions.onOpenWorkspaceBrowser(projectId, record.url ?? "about:blank");
+      return;
+    }
+    if (record.kind === "terminal") {
+      const preferredShellId = resolvePreferredTerminalShellId(data.terminalShells);
+      void sidebarActions.onLaunchWorkspaceTerminal(
+        projectId,
+        createQuickTerminalPayload(preferredShellId, terminalQuickLaunchDefaults)
+      );
+    }
+  }, [actions, closeTool, data.terminalShells, native.store, projectId, setPreferences, sidebarActions, terminalQuickLaunchDefaults]);
+
   const handleCloseTab = useCallback((tab: WorkspaceSessionTab): void => {
+    recordClosedTabs([tab]);
     handleCloseMany([tab]);
-  }, [handleCloseMany]);
+  }, [handleCloseMany, recordClosedTabs]);
 
   const hideMobileOverlay = preferences.sidebarMode === "mobile" && !routeTool && !hasActiveSessionItem;
   const mustShowToolStrip =
@@ -834,7 +887,8 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     tabs: displayedTabs,
     activeTabId: displayedActiveTabId,
     onSelect: handleSelectTab,
-    onClose: handleCloseTab
+    onClose: handleCloseTab,
+    onReopenClosed: handleReopenClosedTab
   });
 
   if (!shouldRenderStrip || !workspace || !projectId) {

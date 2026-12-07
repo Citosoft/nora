@@ -15,7 +15,7 @@ export function UsageDetails({ tool, usageInfo, isUsageLoading, isActionLoading,
 
   return <section className="space-y-3 py-3" aria-label={`${tool.label} usage`} aria-busy={isUsageLoading}>
     <div className="flex items-center gap-2">
-      <AgentToolIcon toolId={tool.id} label="" className="size-5 shrink-0" imageClassName="size-4" />
+      <AgentToolIcon toolId={tool.id} label="" className="size-5" />
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-xs font-medium">{tool.label}</h3>
         {usageInfo?.account && <p className="truncate text-[10px] text-muted-foreground" title={usageInfo.account}>{usageInfo.account}</p>}

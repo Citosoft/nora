@@ -91,6 +91,9 @@ export type SettingsRuntimeValue = {
   updatePhonePushNotifications: (enabled: boolean) => void;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => void;
   updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => void;
+  updateObsidian: (patch: Partial<AppSettings["obsidian"]>) => void;
+  updateProviderProfiles: (providerProfiles: AppSettings["providerProfiles"]) => Promise<void>;
+  updateExternalSecrets: (patch: Partial<AppSettings["externalSecrets"]>) => void;
   updateAnalyticsConsent: (enabled: boolean) => void;
   updateUsageStatistics: (enabled: boolean) => void;
   analyticsAllowedInCurrentRun: boolean;
@@ -154,6 +157,7 @@ export type SettingsGroup =
   | "mcp"
   | "vault"
   | "computerUse"
+  | "obsidian"
   | "agentUsage"
   | "skills"
   | "integrations"
@@ -171,3 +175,12 @@ export type SettingsPageToolSkillSearch = (toolId: string, query: string) => Pro
 export type WorkspaceLayoutPatch = Partial<SettingsRuntimeValue["workbenchLayout"]>;
 export type SettingsPageGroup = SettingsGroup;
 export type DevSettingsSectionProps = Pick<SettingsRuntimeValue, "openOnboardingFlow" | "triggerDevToast">;
+
+export interface ProviderProfilesCardProps {
+  installedProviderKinds: readonly import("@shared/types/provider/providerKind.types").ProviderKind[];
+  onChanged?: () => void;
+}
+
+export interface ExternalSecretProvidersCardProps {
+  workspaces: readonly { id: string; name: string }[];
+}

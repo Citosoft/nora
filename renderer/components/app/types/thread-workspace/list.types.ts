@@ -18,14 +18,20 @@ export type ThreadListRow = ThreadNavigationRow | ResumableThreadRow;
 /** A group's rows after its preview limit; `limited` means the group has more threads than the preview holds. */
 export interface ThreadGroupPreview { rows: ThreadListRow[]; hidden: number; limited: boolean; }
 export interface ThreadAgeProps { updatedAt: string; now: number; className?: string; }
-/** The row's trailing slot: the age, swapped for the pin control while the row is hovered or focused. */
+/** The row's trailing slot: the age, swapped for hover/focus actions (pin and settle/reopen) without shifting the row. */
 export interface ThreadAgePinSlotProps {
   updatedAt: string;
   now: number;
   title: string;
   pinned: boolean;
+  selected?: boolean;
+  settled?: boolean;
   /** Absent for rows that cannot be pinned, which keep showing their age. */
   onTogglePin: (() => void) | null;
+  /** Absent for rows that cannot be settled (such as drafts or surfaces without settlement). */
+  onToggleSettled?: (() => void) | null;
+  /** True while settling is unavailable (e.g. the thread is active or has queued work). */
+  settleDisabled?: boolean;
   /** True while an outside thread is importing, when another import cannot start. */
   disabled?: boolean;
 }

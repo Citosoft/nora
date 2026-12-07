@@ -2,8 +2,12 @@ import { useThreadAccountConnectorAccess } from "@/components/app/hooks/useThrea
 import { TranscriptHistory } from "@/components/app/shared/TranscriptHistory";
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
 import { executionFailureMessage } from "@/components/app/logic/executionFailureMessage";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ArrowDown, Settings, Square } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useKeybinding } from "@/components/app/hooks/useKeybindings";
+import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybindingMatching";
+import { ArrowUp, ArrowDown, MessageSquareDashed, Settings, Square } from "lucide-react";
+import { mergeNoraSlashCommands, parseNoraSlashCommand } from "@shared/conversations/noraSlashCommands";
+import { SideChatDrawer } from "./SideChatDrawer";
 import { canForceEndThread, threadStopLabel } from "@/components/app/logic/threadStopControl";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -75,16 +79,24 @@ export function NativeConversationPanel() {
   const ports = useNativeConversationPorts();
   const { client, document, workspace, runtime, setText, setBinding, submit, execute } = ports;
   const issueSource = useMemo(() => {
-    const projectId = workspace.shellProjectId;
+    const projectId = workspace.kind === "personal" ? undefined : workspace.id;
     const forge = ports.threadForge;
     return projectId && workspace.workspace.versionControl !== "none" && forge && ports.visible
       ? { projectId, read: () => forge.readIssues(projectId) } : undefined;
-  }, [workspace.shellProjectId, workspace.workspace.versionControl, ports.threadForge, ports.visible]);
+  }, [workspace.id, workspace.kind, workspace.workspace.versionControl, ports.threadForge, ports.visible]);
   const conversationId = document.target.kind === "thread" ? document.target.conversationId : null;
   const { view, error: loadError, older, reload } = useNativeConversation({ client, conversationId });
   const composer = useRef<ComposerEditorHandle>(null);
   const [insightsExpanded, setInsightsExpanded] = useState(true);
   const [capabilities, setCapabilities] = useState<ProviderCapabilities | null>(null);
+  const [pickerTriggers, setPickerTriggers] = useState({ model: 0, policy: 0, effort: 0 });
+  const [sideChatOpen, setSideChatOpen] = useState(false);
+  const [sideChatPrompt, setSideChatPrompt] = useState<{ id: number; text: string } | null>(null);
+  const sideChatCounterRef = useRef(0);
+  const openModelPickerBinding = useKeybinding("composer-open-model-picker");
+  const openEffortPickerBinding = useKeybinding("composer-open-effort-picker");
+  const openModePickerBinding = useKeybinding("composer-open-mode-picker");
+  const sendAndNewThreadBinding = useKeybinding("composer-send-and-new-thread");
   const header = view?.header;
   const transcript = useTranscriptFollow(view?.items);
   const onLinkClick = useThreadLinks(header?.conversation.workspace.path ?? workspace.workspace.path);
@@ -106,25 +118,31 @@ export function NativeConversationPanel() {
   const slashProvider = connectorTarget?.provider ?? null;
   const slashWorkspacePath = connectorTarget?.workspace.path ?? workspace.workspace.path;
   const slashNativeConversationId = header?.conversation.nativeConversationId ?? null;
+  const canCompactThread = Boolean(capabilities?.compaction && header?.conversation.nativeConversationId);
   const slashCommandSource = useMemo(() => {
-    if (!slashProvider || !supportsSlashCommands(slashProvider.kind)) return undefined;
-    const providerKind = slashProvider.kind;
-    const instanceId = slashProvider.instanceId;
+    const providerKind = slashProvider?.kind ?? "claude";
+    const instanceId = slashProvider?.instanceId ?? "local";
+    const canFetchProvider = Boolean(slashProvider && supportsSlashCommands(slashProvider.kind));
     return {
       conversationId: conversationId ?? undefined,
       providerKind,
       instanceId,
       workspacePath: slashWorkspacePath,
       nativeConversationId: slashNativeConversationId,
-      read: () => slashCommandsClient.list({
-        conversationId: conversationId ?? undefined,
-        providerKind,
-        instanceId,
-        workspacePath: slashWorkspacePath,
-        nativeConversationId: slashNativeConversationId
-      })
+      read: async () => {
+        const providerEntries = canFetchProvider
+          ? await slashCommandsClient.list({
+              conversationId: conversationId ?? undefined,
+              providerKind,
+              instanceId,
+              workspacePath: slashWorkspacePath,
+              nativeConversationId: slashNativeConversationId
+            })
+          : [];
+        return mergeNoraSlashCommands(providerEntries, { canCompact: canCompactThread });
+      }
     };
-  }, [conversationId, slashProvider, slashWorkspacePath, slashNativeConversationId]);
+  }, [canCompactThread, conversationId, slashProvider, slashWorkspacePath, slashNativeConversationId]);
   const connectorProviderLabel = connectorTarget ? nativeProviderLabel(ports.state.providers, connectorTarget.provider) : null;
   const accountConnectorAccess = useThreadAccountConnectorAccess(header?.conversation ?? null);
   const connectors = useThreadConnectors(client, discover && connectorTarget && connectorProviderLabel !== null
@@ -177,11 +195,47 @@ export function NativeConversationPanel() {
   const stopTurn = active ? () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id }) : null;
   const endTurn = active && canForceEndThread(active.state) ? stopTurn : null;
   const send = (): void => {
+    if (!pending) {
+      const noraCommand = parseNoraSlashCommand(document.text);
+      if (noraCommand.kind === "side-chat") {
+        setText("");
+        setSideChatOpen(true);
+        if (noraCommand.prompt) {
+          sideChatCounterRef.current += 1;
+          setSideChatPrompt({ id: sideChatCounterRef.current, text: noraCommand.prompt });
+        }
+        return;
+      }
+      if (noraCommand.kind === "compact") {
+        if (canCompactThread && !busy && !settled) {
+          setText("");
+          void ports.compact();
+        }
+        return;
+      }
+      if (noraCommand.kind === "new-thread") {
+        setText("");
+        ports.openNewThread?.();
+        return;
+      }
+      if (noraCommand.kind === "model-picker") {
+        setText("");
+        setPickerTriggers((current) => ({ ...current, model: current.model + 1 }));
+        return;
+      }
+    }
     if (!canSend) return;
     transcript.jumpToLatest();
     rememberPrompt(pending?.submit.instruction ?? document.text);
     void submit();
   };
+  const sideChatRecentMessages = useMemo(
+    () => (view?.items ?? NO_ITEMS)
+      .filter((item): item is Extract<TimelineItem, { kind: "message" }> => item.kind === "message")
+      .slice(-6)
+      .map((item) => ({ role: item.role, text: item.chatText ?? item.text })),
+    [view?.items]
+  );
   const voice = useComposerVoiceInput({ value: document.text, disabled: !!pending || settled, inputRef: composer, onChange: setText });
   const chooseStarter = (text: string): void => { setText(text); composer.current?.focus(); };
   const mcpApps = useMcpAppHost(client, header ? { id: header.conversation.id, environmentId: header.conversation.workspace.environmentId } : null, chooseStarter);
@@ -206,12 +260,13 @@ export function NativeConversationPanel() {
   const failureMessage = executionFailure ? executionFailureMessage(executionFailure) : null;
   const deliveryMessage = runtime.error ?? ports.storageError ?? (pending && !busy
     ? "Delivery of this instruction wasn't confirmed. Retry to send it, or discard it to unlock this thread." : null);
-  return <section className={cn("thread-conversation relative isolate flex min-h-0 min-w-0 flex-1 flex-col", !conversationId && "justify-center pb-[12vh]")} aria-label={conversationId ? "Thread" : "New thread"}
+  return <div className="flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden">
+  <section className={cn("thread-conversation relative isolate flex min-h-0 min-w-0 flex-1 flex-col", !conversationId && "justify-center pb-[12vh]")} aria-label={conversationId ? "Thread" : "New thread"}
     data-thread-insights={header ? insightsExpanded ? "expanded" : "collapsed" : undefined}>
     {ports.threadBackdrop && showsThreadBackdrop(ports.threadBackdrop, !!conversationId) && <ThreadBackdrop variant={conversationId ? "conversation" : "greeting"} working={!!active || !!pending} />}
     {/* A new thread sizes the transcript to its greeting so the composer sits directly beneath it. */}
     <div className={cn("relative flex min-h-0 flex-col", conversationId ? "flex-1" : "flex-initial")}>
-    {header && providerLabel !== null && <ThreadInsightsPanel header={header} providerLabel={providerLabel} connectors={connectors} skills={skills} changes={insights.changes} subagents={insights.subagents} outputs={insights.outputs} branch={insights.branch} pins={pins} expanded={insightsExpanded} busy={busy}
+    {header && providerLabel !== null && <ThreadInsightsPanel header={header} providerLabel={providerLabel} connectors={connectors} skills={skills} changes={insights.changes} subagents={insights.subagents} outputs={insights.outputs} webSources={insights.webSources} branch={insights.branch} pins={pins} expanded={insightsExpanded} busy={busy}
       canSettle={!active && !header.queuedRuns.length} hasOlderHistory={!!view?.nextBefore}
       onToggle={() => setInsightsExpanded((current) => !current)} onLoadHistory={() => void older()} onOpenOutput={openOutput}
       onSettleChange={() => void execute({ kind: settled ? "unarchive" : "archive", commandId: crypto.randomUUID(), conversationId: header.conversation.id })}
@@ -228,7 +283,7 @@ export function NativeConversationPanel() {
           onQuickReply={header && !active && !settled && !busy && !pending && !header.pendingRequests.length && !header.queuedRuns.length
             ? async (reply) => {
               transcript.jumpToLatest();
-              await execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
+              await ports.quickReply(reply);
             } : undefined} />}
         {!conversationId && <div className="mx-auto flex w-full flex-col items-center gap-7 pb-2 text-center">
           <NoraGlyph className="size-10" />
@@ -267,6 +322,30 @@ export function NativeConversationPanel() {
       <form className={cn("relative space-y-2 rounded-lg border p-3 shadow-sm focus-within:ring-1 focus-within:ring-ring/30",
         // A new thread's composer lets the pixel terrain show through faintly.
         conversationId ? "bg-card" : "bg-card/80 backdrop-blur-sm")} onSubmit={(event) => { event.preventDefault(); send(); }}
+        onKeyDownCapture={(event: KeyboardEvent<HTMLFormElement>) => {
+          if (keybindingMatchesEvent(openModelPickerBinding, event.nativeEvent)) {
+            event.preventDefault(); event.stopPropagation();
+            setPickerTriggers((current) => ({ ...current, model: current.model + 1 }));
+            return;
+          }
+          if (keybindingMatchesEvent(openEffortPickerBinding, event.nativeEvent)) {
+            event.preventDefault(); event.stopPropagation();
+            setPickerTriggers((current) => ({ ...current, effort: current.effort + 1 }));
+            return;
+          }
+          if (keybindingMatchesEvent(openModePickerBinding, event.nativeEvent)) {
+            event.preventDefault(); event.stopPropagation();
+            setPickerTriggers((current) => ({ ...current, policy: current.policy + 1 }));
+            return;
+          }
+          if (keybindingMatchesEvent(sendAndNewThreadBinding, event.nativeEvent)) {
+            event.preventDefault(); event.stopPropagation();
+            if (canSend) {
+              send();
+              ports.openNewThread?.();
+            }
+          }
+        }}
         onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.dataTransfer.dropEffect = pending || settled || busy || attachmentInput.saving ? "none" : "copy"; } }}
         onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); void attachmentInput.addFiles(Array.from(event.dataTransfer.files)); } }}>
         <NativeComposerInput inputRef={composer} value={pending?.submit.instruction ?? document.text} disabled={!!pending || settled}
@@ -298,9 +377,13 @@ export function NativeConversationPanel() {
         </div>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1"><NativeProviderPicker key={`${workspace.id}:${workspace.workspace.checkoutId}:${threadProviderKey}:${botModelRevert}`} state={ports.state} workspace={workspace} client={client}
-            allowChange={canChangeModel} startEditing={botModelRevert > 0}
+            allowChange={canChangeModel} pickerTriggers={pickerTriggers}
             initial={botModelRevert && botModelSeed ? botModelSeed : document.provider} inheritedBinding={ports.inheritedBinding} locked={threadProvider} onBinding={setBinding} onCapabilities={setCapabilities} /></div>
           <ThreadContextUsage header={header ?? null} capabilities={capabilities} ready={!busy && !pending && !settled} compact={ports.compact} client={client} />
+          <Button type="button" variant={sideChatOpen ? "secondary" : "ghost"} size="icon" className="size-8 shrink-0 rounded-md text-muted-foreground"
+            aria-label="Toggle side chat" tooltip="Side chat (/btw)" onClick={() => setSideChatOpen((open) => !open)}>
+            <MessageSquareDashed className="size-4" aria-hidden="true" />
+          </Button>
           <VoiceInputButton voice={voice} className="rounded-md" />
           {stopTurn && !endTurn && !showStop && <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-md"
             aria-label={stopLabel} tooltip={stopLabel} disabled={busy} onClick={stopTurn}><Square className="size-3.5 fill-current" aria-hidden="true" /></Button>}
@@ -315,5 +398,20 @@ export function NativeConversationPanel() {
       </div>}
     </div>
     </div>
-  </section>;
+  </section>
+  <SideChatDrawer
+    open={sideChatOpen}
+    client={client}
+    parentConversationId={conversationId}
+    parentTitle={header?.conversation.title ?? null}
+    workspace={header?.conversation.workspace ?? workspace.workspace}
+    provider={threadProvider ?? runtime.readyBinding}
+    role={role}
+    recentMessages={sideChatRecentMessages}
+    pendingPrompt={sideChatPrompt}
+    onConsumePendingPrompt={() => setSideChatPrompt(null)}
+    onPromoteToThread={openThread}
+    onClose={() => setSideChatOpen(false)}
+  />
+  </div>;
 }

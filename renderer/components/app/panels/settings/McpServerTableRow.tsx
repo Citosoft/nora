@@ -29,7 +29,7 @@ export function McpServerTableRow({ server, source, logins }: McpServerTableRowP
         </div>
       </td>
       <td className={`${CELL_CLASS_NAME} text-muted-foreground`}>
-        <div className="flex items-center gap-2"><AgentToolIcon toolId={source.kind} label="" className="size-4 shrink-0" imageClassName="size-3.5" />{source.label}</div>
+        <div className="flex items-center gap-2"><AgentToolIcon toolId={source.kind} label="" className="size-4" />{source.label}</div>
       </td>
       <td className={`${CELL_CLASS_NAME} text-muted-foreground`}>{SCOPE_LABELS[server.scope]}</td>
       <td className={CELL_CLASS_NAME}><Badge variant={status.variant} className="whitespace-nowrap">{status.label}</Badge></td>

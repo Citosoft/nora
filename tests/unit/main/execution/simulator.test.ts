@@ -65,7 +65,7 @@ test("provider-switch scenario continues from Codex to Claude and back with real
     assert.equal(host.header("switch")?.conversation.provider.kind, "codex");
     assert.notEqual(host.header("switch")?.conversation.nativeConversationId, originalSession);
     const timeline = host.conversationHistory({ conversationId: "switch", scope: "timeline", limit: 100 }); assert.ok(timeline.scope === "timeline");
-    assert.equal(timeline.items.filter((item) => item.kind === "milestone" && item.text.includes("fresh session")).length, 2);
+    assert.equal(timeline.items.filter((item) => item.kind === "milestone" && item.text.includes("with saved context")).length, 2);
     assert.ok(timeline.items.some((item) => item.kind === "tool" && item.label.includes("Read saved chat index")));
     assert.ok(timeline.items.some((item) => item.kind === "message" && item.text.includes("src/parser.ts")));
   } finally { await host.shutdown(); rmSync(directory, { recursive: true, force: true }); }

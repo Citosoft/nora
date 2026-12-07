@@ -19,7 +19,7 @@ export function useNativeShellNavigation({ projectId, focusWorkspace, showThread
     void native.request({ kind: "register-workspace", projectId }).then((boot) => {
       if (disposed) return;
       native.store.updateBoot(boot);
-      const workspace = boot.workspaces.find((entry) => entry.shellProjectId === projectId);
+      const workspace = boot.workspaces.find((entry) => entry.id === projectId);
       if (!workspace) return;
       native.store.focusWorkspace(workspace.id);
       if (!native.store.snapshot().layout.openIds.length) native.store.openDraft({ workspaceId: workspace.id });

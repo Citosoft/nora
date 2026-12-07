@@ -18,9 +18,13 @@ const FRAMEWORK_DETECTORS: Array<{
   label: WorkspaceFramework["label"];
   logoUrl: WorkspaceFramework["logoUrl"];
 }> = [
+  // Desktop app shells take precedence over embedded web renderer frameworks (e.g. Electron + Next.js/Vite).
+  { packageName: "electron", id: "electron", label: "Electron", logoUrl: "https://cdn.simpleicons.org/electron" },
+  { packageName: "electron-nightly", id: "electron", label: "Electron", logoUrl: "https://cdn.simpleicons.org/electron" },
+  { packageName: "electron-vite", id: "electron", label: "Electron", logoUrl: "https://cdn.simpleicons.org/electron" },
+  { packageName: "@electron-forge/cli", id: "electron", label: "Electron", logoUrl: "https://cdn.simpleicons.org/electron" },
   { packageName: "next", id: "nextjs", label: "Next.js", logoUrl: "https://cdn.simpleicons.org/nextdotjs" },
   { packageName: "astro", id: "astro", label: "Astro", logoUrl: "https://cdn.simpleicons.org/astro" },
-  { packageName: "electron", id: "electron", label: "Electron", logoUrl: "https://cdn.simpleicons.org/electron" },
   { packageName: "@sveltejs/kit", id: "sveltekit", label: "SvelteKit", logoUrl: "https://cdn.simpleicons.org/svelte" },
   { packageName: "nuxt", id: "nuxt", label: "Nuxt", logoUrl: "https://cdn.simpleicons.org/nuxt" },
   { packageName: "@remix-run/react", id: "remix", label: "Remix", logoUrl: "https://cdn.simpleicons.org/remix" },

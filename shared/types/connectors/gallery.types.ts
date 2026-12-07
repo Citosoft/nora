@@ -1,7 +1,7 @@
 import type { McpServerLogo } from "@shared/types/provider/mcp.types";
 
 /** How the user groups the gallery; the order here is the order shown. */
-export type ConnectorGalleryCategory = "email" | "documents" | "calendar" | "chat" | "projects" | "crm" | "support" | "finance" | "design" | "engineering";
+export type ConnectorGalleryCategory = "email" | "documents" | "calendar" | "chat" | "projects" | "crm" | "support" | "finance" | "analytics" | "design" | "engineering";
 
 /**
  * A service's official hosted MCP server, ready to add as a connector. `registration` says whether the server registers Nora as an

@@ -92,6 +92,6 @@ export function resolveModelBinding(input: ModelBindingInput): ProviderBindingRe
 
 /** Explains when a model, permission or reasoning change takes effect, shared by the composer's pickers. */
 export function bindingChangeHint(locked: boolean, continuation: boolean): string {
-  if (locked) return "Use Change beside the model picker when the chat is idle.";
-  return continuation ? "Changes apply with your next send in a fresh session with saved context." : "Settings apply to this new thread.";
+  if (locked) return "Available once the current turn finishes.";
+  return continuation ? "Changes apply on your next send with saved context." : "Settings apply to this new thread.";
 }

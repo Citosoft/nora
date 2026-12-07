@@ -100,8 +100,7 @@ export function ForgeReviewHandoffPopover({
                 <AgentToolIcon
                   toolId={tool.id}
                   label={tool.label}
-                  className="size-5 rounded-sm bg-transparent"
-                  imageClassName="size-4 rounded-sm"
+                  className="size-5"
                 />
               </Button>
             ))}

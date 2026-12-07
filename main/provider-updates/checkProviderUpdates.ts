@@ -1,4 +1,4 @@
-import { isNewerVersion } from "@main/helpers/semanticVersion";
+import { isNewerVersion } from "@shared/semanticVersion";
 import type { CheckProviderUpdates, ProviderUpdateCheckerDeps } from "@main/types/providerUpdates.types";
 import type { ProviderUpdateNotice } from "@shared/types/provider/update.types";
 

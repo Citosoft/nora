@@ -7,7 +7,7 @@ import type { FileEditorAgentSendTarget } from "@/components/app/types/fileEdito
 export function useFileEditorAgentSendTargets(projectId: string | null): FileEditorAgentSendTarget[] {
   const native = useNativeRuntimePorts();
   const threadState = useThreadWorkspaceSnapshot(native.store);
-  const nativeWorkspaceId = threadState.boot.workspaces.find((entry) => entry.shellProjectId === projectId)?.id;
+  const nativeWorkspaceId = threadState.boot.workspaces.find((entry) => entry.id === projectId)?.id;
   return useMemo(() => threadState.summaries
     .filter((entry) => !entry.conversation.archivedAt && entry.conversation.workspace.projectId === nativeWorkspaceId)
     .map((entry) => ({ id: entry.conversation.id, label: entry.conversation.title })), [threadState.summaries, nativeWorkspaceId]);

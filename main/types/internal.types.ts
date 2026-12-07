@@ -101,12 +101,6 @@ export type GithubLatestReleaseApiResponse = GithubReleaseResponse & {
   assets?: unknown;
 };
 
-export type ParsedVersion = {
-  major: number;
-  minor: number;
-  patch: number;
-};
-
 export type WorkspaceTarget = {
   path: string;
   location?: WorkspaceLocation;
@@ -123,6 +117,7 @@ export type RuntimeSession = {
   write(data: string): void;
   resize(cols: number, rows: number): void;
   kill(): void;
+  getForegroundProcess?: () => string | null;
 };
 
 export type VercelTeamRecord = {

@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { LibraryGrouping } from "./library.types";
 import type { SidebarPreferences, WorkspaceNavigationValue, WorkspaceToolId } from "./workspaceNavigation.types";
 
-export type WorkspaceDocumentKind = "notes" | "specs";
+export type WorkspaceDocumentKind = "notes" | "specs" | "obsidian";
 
 export interface WorkspaceViewPreferences {
   activeTool: WorkspaceToolId | null;

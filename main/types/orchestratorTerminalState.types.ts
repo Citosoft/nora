@@ -20,6 +20,7 @@ export interface TerminalStateHelperDeps {
   getTerminalActivity: (sessionId: string) => number[] | undefined;
   setTerminalActivity: (sessionId: string, timestamps: number[]) => void;
   setLiveTerminalSnapshot: (terminalId: string, terminal: TerminalSession) => void;
+  getTerminalForegroundProcess?: (terminalId: string) => string | null;
   appendAgentTerminalChunk: (agent: AgentSession, chunk: string) => void;
   resetAgentTranscriptFile: (agent: AgentSession) => Promise<void>;
   emitTerminalData: (sessionId: string, chunk: string) => void;

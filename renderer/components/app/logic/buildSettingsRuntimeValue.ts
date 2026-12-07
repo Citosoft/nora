@@ -130,6 +130,19 @@ export const buildSettingsRuntimeValue = (d: BuildSettingsRuntimeValueDeps): Set
   updateComputerUse: (patch) => {
     void d.updateComputerUse(patch).catch(d.captureError);
   },
+  updateObsidian: (patch) => {
+    void d.updateObsidian(patch).catch(d.captureError);
+  },
+  updateProviderProfiles: async (providerProfiles) => {
+    try {
+      await d.updateProviderProfiles(providerProfiles);
+    } catch (error) {
+      d.captureError(error);
+    }
+  },
+  updateExternalSecrets: (patch) => {
+    void d.updateExternalSecrets(patch).catch(d.captureError);
+  },
   updateAnalyticsConsent: (enabled) => {
     void d.updateAnalyticsPreferences({ analyticsConsentStatus: enabled ? "granted" : "declined" }).catch(d.captureError);
   },

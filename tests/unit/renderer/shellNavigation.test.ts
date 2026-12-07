@@ -40,7 +40,7 @@ test("thread focus continues to reveal its owning project and Home clears its ac
   const store = createThreadWorkspaceStore(threadWorkspaceFixture().deps);
   const revision = store.snapshot().focusRevision;
   store.openDraft({ workspaceId: "project" });
-  assert.deepEqual(resolveThreadShellNavigation(store.snapshot(), revision), { kind: "reveal", projectId: "shell" });
+  assert.deepEqual(resolveThreadShellNavigation(store.snapshot(), revision), { kind: "reveal", projectId: "project" });
   const focusedRevision = store.snapshot().focusRevision;
   store.showHome();
   assert.equal(store.snapshot().layout.activeId, null);

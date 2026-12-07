@@ -8,8 +8,17 @@ import { Activity, CircleDot, Expand, FileText, GitPullRequest, Globe, LayoutPan
 export function WorkspaceSessionTabIcon({ tab }: WorkspaceSessionTabIconProps) {
   switch (tab.kind) {
     case "agent":
-      return <AgentToolIcon toolId={tab.toolId} label={tab.toolLabel} className="size-4 shrink-0 rounded-sm bg-transparent" imageClassName="size-4 rounded-sm" />;
+      return <AgentToolIcon toolId={tab.toolId} label={tab.toolLabel} className="size-4" />;
     case "terminal":
+      if (tab.detectedAgent) {
+        return (
+          <AgentToolIcon
+            toolId={tab.detectedAgent.toolId}
+            label={tab.detectedAgent.label}
+            className="size-4"
+          />
+        );
+      }
       return <TerminalSquare className="size-4 shrink-0" />;
     case "forge":
       return tab.forgeKind === "issue"
@@ -21,7 +30,7 @@ export function WorkspaceSessionTabIcon({ tab }: WorkspaceSessionTabIconProps) {
       if (tab.participants?.kind === "direct") return <BotAvatar avatar={tab.participants.bot.avatar} size={16} className="shrink-0" />;
       if (tab.participants?.kind === "group") return <BotAvatarStack members={tab.participants.members} size={16} label="Group chat" />;
       if (tab.bot) return <BotAvatar avatar={tab.bot.avatar} size={16} label={tab.bot.name} className="shrink-0" />;
-      if (tab.providerKind) return <AgentToolIcon connection={tab.providerConnection} toolId={tab.providerKind} label={tab.providerLabel ?? tab.providerKind} className="size-4 shrink-0 rounded-sm bg-transparent" imageClassName="size-4 rounded-sm" />;
+      if (tab.providerKind) return <AgentToolIcon connection={tab.providerConnection} toolId={tab.providerKind} label={tab.providerLabel ?? tab.providerKind} className="size-4" />;
       return <MessageSquare className="size-4 shrink-0" />;
     case "view":
       return <LayoutPanelTop className="size-4 shrink-0" />;

@@ -103,8 +103,7 @@ export function ReviewStep({ wizard, preferredAgentToolId }: ReviewStepProps) {
                   <AgentToolIcon
                     toolId={tool.id}
                     label={tool.label}
-                    className="size-8 shrink-0"
-                    imageClassName="size-5"
+                    className="size-8"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">

@@ -41,7 +41,7 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
   const showWorkspaces = workspaceId === null;
   const grouping = resolveThreadGrouping(savedGrouping ?? localGrouping, showWorkspaces);
   const workspaces = useMemo(() => new Map<string, WorkspaceAvatarIdentity>(ports.state.boot.workspaces.map((workspace) => [
-    workspace.id, { id: workspace.shellProjectId ?? workspace.id, name: workspace.name }
+    workspace.id, { id: workspace.id, name: workspace.name }
   ])), [ports.state.boot.workspaces]);
   const { visibility: workThreads } = useWorkThreadVisibility();
   const listRows = useCallback((view: ThreadNavigationFilter) => {

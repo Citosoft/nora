@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, Circle, Trash2 } from "lucide-react";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { resolveTaskCompletionTogglePath } from "@/components/app/logic/appUtils";
 import { filterBySearchText } from "@/components/app/logic/workspace-navigation/toolSidebars";
@@ -23,6 +24,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export function TasksSidebar({ projectId, query, collapsed }: TasksSidebarProps) {
   const { taskCenterProps, workspaceSessionPanelProps } = useAppMainCenterContent();
   const { fileEditorState, onCloseFileEditorTab } = workspaceSessionPanelProps;
+  const { openTool } = useWorkspaceNavigation();
   const { view, updateView } = useWorkspaceView(projectId);
   const [bucket, setBucket] = useState<"open" | "done">("open");
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +120,7 @@ export function TasksSidebar({ projectId, query, collapsed }: TasksSidebarProps)
                   onClick={() => {
                     updateView({ taskPath: task.path });
                     taskCenterProps.onOpenTask(projectId, task.path);
+                    openTool(projectId, "tasks");
                   }}
                   className="flex h-8 min-w-0 flex-1 items-center rounded-md px-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >

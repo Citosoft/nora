@@ -12,6 +12,7 @@ import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNaviga
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import type { AppsSidebarProps } from "@/components/app/types/apps.types";
 import { Tooltip } from "@/components/ui/tooltip";
+import { AppBetaBadge } from "./AppBetaBadge";
 import { AppConnectorLogos } from "./AppConnectorLogos";
 import { AppIcon } from "./AppIcon";
 
@@ -26,10 +27,15 @@ export function AppsSidebar({ collapsed }: AppsSidebarProps) {
   const builders = apps ? unfinishedAppBuilders(state.summaries, apps, state.boot.environmentId) : [];
   const openBuilder = (id: string): void => {
     navigation.closeTool();
+    navigation.setPreferences((current) => (current.sidebarMode === "apps" ? current : { ...current, sidebarMode: "apps" }));
     if (store.openThread(id)) setThreadVisible(true);
   };
-  const select = (activeAppId: string): void => { navigation.closeTool(); navigation.setPreferences((current) => ({ ...current, activeAppId })); showHome(); };
+  const select = (activeAppId: string): void => { navigation.closeTool(); navigation.setPreferences((current) => ({ ...current, sidebarMode: "apps", activeAppId })); showHome(); };
   return <nav aria-label="Apps" className={`min-h-0 w-full flex-1 overflow-y-auto ${collapsed ? "px-1" : "px-3"}`}>
+    {!collapsed && <div className="flex items-center justify-between px-2 pb-1.5">
+      <span className="text-xs font-medium text-muted-foreground">Apps</span>
+      <AppBetaBadge />
+    </div>}
     {cleanup.error && <p role="alert" className="px-2 pb-2 text-xs text-destructive">{cleanup.error}</p>}
     {error && <p role="alert" className={collapsed ? "sr-only" : "px-2 pb-2 text-xs text-destructive"}>{error}</p>}
     {apps && !apps.length && <p className={collapsed ? "sr-only" : "px-2 py-2 text-xs text-muted-foreground"}>No apps yet. Describe one to build it.</p>}

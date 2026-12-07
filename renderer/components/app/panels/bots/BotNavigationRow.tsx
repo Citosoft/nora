@@ -11,7 +11,7 @@ import { botStartLabel, buildBotThreadTree } from "@/components/app/logic/botNav
 const VISIBLE_THREADS = 10;
 
 /** A bot (or Nora): a click opens its chat (Nora starts a thread); the thread count on the right lists the threads it works in. */
-export function BotNavigationRow({ item, expanded, now, onToggle, onStart, onOpen, onTogglePin, onShowAllThreads, onShowInfo, onEdit, onDelete }: BotNavigationRowProps) {
+export function BotNavigationRow({ item, expanded, now, onToggle, onStart, onOpen, onTogglePin, onSetSettled, onShowAllThreads, onShowInfo, onEdit, onDelete }: BotNavigationRowProps) {
   const { name, role, avatar, threads, state } = item;
   const tree = useMemo(() => buildBotThreadTree(threads, VISIBLE_THREADS), [threads]);
   const hasThreads = threads.length > 0;
@@ -35,7 +35,7 @@ export function BotNavigationRow({ item, expanded, now, onToggle, onStart, onOpe
     </div>
     </BotRowContextMenu>
     {expanded && hasThreads && <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border/60 pl-2">
-      <BotThreadTree nodes={tree} now={now} onOpen={onOpen} onTogglePin={onTogglePin} />
+      <BotThreadTree nodes={tree} now={now} onOpen={onOpen} onTogglePin={onTogglePin} onSetSettled={onSetSettled} />
       {hidden > 0 && <Button type="button" variant="ghost" size="sm" className="h-7 w-full justify-start px-2 text-xs font-normal text-muted-foreground" onClick={onShowAllThreads}>
         {hidden} more in Threads</Button>}
     </div>}

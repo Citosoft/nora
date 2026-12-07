@@ -9,7 +9,7 @@ import { isNodeError } from "@main/nodeErrors";
 /** Catalog selections follow current checkouts; execution history retains its own pinned identity. */
 export async function openWorkspaceCatalog(options: WorkspaceCatalogOptions): Promise<WorkspaceCatalog> {
   if (!isAbsolute(options.indexPath) || !isAbsolute(options.personalPath)) throw new Error("Workspace storage must use absolute host-owned paths");
-  const personalId = `personal:${options.environmentId}`;
+  const legacyPersonalId = `personal:${options.environmentId}`;
   let workspaces: NativeWorkspace[] = [];
   try {
     workspaces = nativeWorkspaceIndexSchema.parse(JSON.parse(await readFile(options.indexPath, "utf8"))).workspaces;
@@ -32,14 +32,14 @@ export async function openWorkspaceCatalog(options: WorkspaceCatalogOptions): Pr
       workspaces = next;
     } finally { await rm(temporary, { force: true }); }
   };
-  const admit = async (path: string, name: string, personal: boolean): Promise<NativeWorkspace> => {
+  const admit = async (path: string, name: string, personal: boolean, explicitId?: string): Promise<NativeWorkspace> => {
     const canonical = await realpath(path);
     const previous = workspaces.find((entry) => entry.workspace.path === canonical);
     if (previous) {
       // Refresh only the selection, never the immutable workspace on an existing conversation.
       const current = await options.prepare(previous.workspace);
       // The id is fixed for Personal storage, so it also repairs entries older catalogs saved as plain folders.
-      const isPersonal = previous.kind === "personal" || previous.id === personalId;
+      const isPersonal = personal || previous.kind === "personal" || previous.id === legacyPersonalId;
       if (current.path !== canonical) throw new Error("Workspace storage must remain at its registered root");
       if (isPersonal && current.versionControl === "git") throw new Error("Personal storage must be outside a repository");
       const refreshed: NativeWorkspace = { ...previous, workspace: current,
@@ -50,7 +50,9 @@ export async function openWorkspaceCatalog(options: WorkspaceCatalogOptions): Pr
       }
       return structuredClone(refreshed);
     }
-    const id = personal ? personalId : randomUUID();
+    const id = personal
+      ? (options.resolveWorkspaceId?.(canonical) ?? legacyPersonalId)
+      : (explicitId ?? options.resolveWorkspaceId?.(canonical) ?? randomUUID());
     const workspace = await options.prepare({ projectId: id, environmentId: options.environmentId,
       checkoutId: `registration:${id}`, path: canonical, branch: "", access: "write" });
     // A trusted one-shot registration is supplied by the catalog's composition during admission.
@@ -78,14 +80,9 @@ export async function openWorkspaceCatalog(options: WorkspaceCatalogOptions): Pr
       return admit(options.personalPath, "Personal", true);
     }),
     addFolder: (path, name) => serialize(() => admit(path, name, false)),
-    bindProject: (projectId, path, name) => serialize(async () => {
-      const entry = await admit(path, name, false);
-      const bound = { ...entry, shellProjectId: projectId };
-      await persist(workspaces.map((workspace) => workspace.id === entry.id ? bound : workspace));
-      return structuredClone(bound);
-    }),
+    bindProject: (projectId, path, name) => serialize(() => admit(path, name, false, projectId)),
     setProjectCheckouts: (projectId, paths) => serialize(async () => {
-      const entry = workspaces.find((workspace) => workspace.shellProjectId === projectId);
+      const entry = workspaces.find((workspace) => workspace.id === projectId);
       if (!entry) return false;
       const checkouts: NativeWorkspace["workspace"][] = [];
       for (const path of paths) {

@@ -21,6 +21,7 @@ import { createAppImportBridge } from "./preload/createAppImportBridge";
 import { createTaskImportBridge } from "./preload/createTaskImportBridge";
 import { createSlashCommandsBridge } from "./preload/createSlashCommandsBridge";
 import { createComputerUseBridge } from "./preload/createComputerUseBridge";
+import { createObsidianBridge } from "./preload/createObsidianBridge";
 
 import { createAppBridge } from "./preload/createAppBridge";
 import { createIntegrationBridge } from "./preload/createIntegrationBridge";
@@ -51,6 +52,7 @@ const noraApi: NoraBridge = {
   taskImports: createTaskImportBridge(),
   slashCommands: createSlashCommandsBridge(),
   computerUse: createComputerUseBridge(),
+  obsidian: createObsidianBridge(),
   ...createAppBridge(),
   ...createWorkspaceBridge(),
   ...createSessionBridge(),

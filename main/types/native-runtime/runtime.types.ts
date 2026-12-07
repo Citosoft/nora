@@ -19,6 +19,7 @@ import type { ConnectorAuthPrompt } from "@shared/types/connectors/authPrompt.ty
 import type { ComputerUseAuthPrompt, ComputerUseStatus } from "@shared/types/computer-use/computerUse.types";
 import type { BrowserControlService } from "@main/types/browser/browserCdp.types";
 import type { ComputerUseService } from "@main/types/computer-use/driver.types";
+import type { ObsidianVaultService } from "@main/types/obsidian/obsidian.types";
 import type { SecretService } from "@main/types/secrets/secrets.types";
 import type { SecretPrompt, VaultSecret } from "@shared/types/secrets/secrets.types";
 import type { AppService } from "@main/types/apps/apps.types";
@@ -99,6 +100,8 @@ export interface NativeRuntime {
   taskImportSources: TaskImportSourceService;
   /** Opt-in OS desktop computer-use service with per-window authorization. */
   computerUse: ComputerUseService;
+  /** Native local Obsidian vault service for MCP tools and workspace bindings. */
+  obsidian: ObsidianVaultService;
   /** Starts a side chat off a bot or group chat; see `startChatBranch`. */
   startBranch(request: ChatBranchRequest): Promise<string>;
   /** Names a branch from a message with the simple AI tasks model. */

@@ -61,6 +61,9 @@ test("provider change is durable, keeps visible history, and starts a fresh sess
   assert.deepEqual(f.snapshot().conversation.provider, { ...next, connection: "unknown" });
   assert.equal(f.snapshot().runs[0].provider?.kind, "codex");
   assert.equal(f.snapshot().runs[1].handoff?.previousNativeConversationId, "old-native-session");
+  const milestone = f.snapshot().items.find((item) => item.kind === "milestone");
+  assert.ok(milestone?.kind === "milestone");
+  assert.deepEqual(milestone.transition, { from: provider, to: { ...next, connection: "unknown" } });
   assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text.includes("preserve the public API")));
   const latestInstruction = f.snapshot().items.slice().reverse().find((item) => item.kind === "message" && item.role === "user");
   assert.ok(latestInstruction?.kind === "message"); assert.equal(latestInstruction.text, command.instruction);

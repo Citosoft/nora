@@ -20,7 +20,7 @@ import { threadSummary, threadWorkspaceFixture } from "../unit/renderer/threadWo
 
 const fixture = threadWorkspaceFixture();
 const project = { ...fixture.deps.boot.workspaces[1], name: "Nora Desktop" };
-const website = { ...project, id: "website", name: "Marketing Site", shellProjectId: "shell-website", workspace: { ...project.workspace, projectId: "website", path: "/website" } };
+const website = { ...project, id: "website", name: "Marketing Site", workspace: { ...project.workspace, projectId: "website", path: "/website" } };
 fixture.deps.boot = { ...fixture.deps.boot, workspaces: [fixture.deps.boot.workspaces[0], project, website] };
 fixture.summaries.splice(0);
 function addThread(id: string, title: string, workspaceId: string, state?: ThreadRunState) {

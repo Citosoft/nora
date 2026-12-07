@@ -21,7 +21,7 @@ export const AppInput: ComponentFn<AppCatalog, "Input"> = ({ props, bindings }) 
   const [value, setValue] = useBoundProp<string>(typeof props.value === "string" ? props.value : undefined, bindings?.value);
   return <div className="flex flex-col gap-1">
     <label htmlFor={id} className={label}>{propText(props.label)}</label>
-    <Input id={id} type={propChoice(props.type, ["text", "email", "number", "date"], "text")} placeholder={propText(props.placeholder)} value={value ?? ""} onChange={(event) => setValue(event.target.value)} className="h-9 text-sm" />
+    <Input id={id} type={propChoice(props.type, ["text", "email", "number", "date", "time", "url", "tel", "search"], "text")} placeholder={propText(props.placeholder)} value={value ?? ""} onChange={(event) => setValue(event.target.value)} className="h-9 text-sm" />
   </div>;
 };
 

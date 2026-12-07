@@ -207,7 +207,15 @@ export function mapMcpElicitation(input: McpElicitationInput, nativeId: string, 
     };
   }
 
-  const mapped = properties.map(([key, propSchema]) => mapProperty(key, propSchema));
+  const requiredFields = Array.isArray(schema.required)
+    ? new Set(schema.required.filter((entry): entry is string => typeof entry === "string"))
+    : null;
+  const mapped = properties.map(([key, propSchema]) => {
+    const entry = mapProperty(key, propSchema);
+    return requiredFields && !requiredFields.has(key)
+      ? { ...entry, question: { ...entry.question, required: false } }
+      : entry;
+  });
   const questions = mapped.map((entry) => entry.question);
   const fields = mapped.map((entry) => entry.field);
 

@@ -355,6 +355,8 @@ export class Orchestrator implements OrchestratorFacade {
       setLiveTerminalSnapshot: (terminalId, terminal) => {
         this.sessionRuntime.setLiveTerminalSnapshot(terminalId, terminal);
       },
+      getTerminalForegroundProcess: (terminalId) =>
+        this.sessionRuntime.getRuntimeSession(terminalId)?.getForegroundProcess?.() ?? null,
       appendAgentTerminalChunk: (agent, chunk) => {
         this.transcriptHelpers.appendAgentTerminalChunk(agent, chunk);
       },

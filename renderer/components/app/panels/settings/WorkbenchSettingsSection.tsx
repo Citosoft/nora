@@ -1,4 +1,5 @@
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { SettingRow, SettingsSectionHeader, ToggleButton } from "@/components/app/panels/settings/settingsUi";
 import { Select } from "@/components/ui/select";
 import { APP_SHORT_NAME } from "@shared/appMeta";
@@ -15,6 +16,7 @@ export function WorkbenchSettingsSection() {
     updateConfirmSplitViewDelete,
     updateShowWorkspaceSessionTabs
   } = useSettingsRuntime();
+  const { preferences: sidebarPreferences, setPreferences: setSidebarPreferences } = useWorkspaceNavigation();
 
   return (
     <div className="max-w-4xl">
@@ -31,6 +33,17 @@ export function WorkbenchSettingsSection() {
             checked={workbenchLayout.isWorkspaceSidebarCollapsed}
             onChange={(checked) => updateWorkbenchLayout({ isWorkspaceSidebarCollapsed: checked })}
             label={workbenchLayout.isWorkspaceSidebarCollapsed ? "Collapsed" : "Expanded"}
+          />
+        }
+      />
+      <SettingRow
+        title="Sidebar Rail Hover Preview"
+        description="Slide open a mode's sidebar when hovering its icon in the rail."
+        control={
+          <ToggleButton
+            checked={sidebarPreferences.sidebarRailHoverPreview}
+            onChange={(checked) => setSidebarPreferences((current) => ({ ...current, sidebarRailHoverPreview: checked }))}
+            label={sidebarPreferences.sidebarRailHoverPreview ? "Enabled" : "Disabled"}
           />
         }
       />

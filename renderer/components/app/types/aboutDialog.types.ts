@@ -93,6 +93,7 @@ export type AboutLinkRowProps = {
 
 export type AboutLinksProps = {
   repositoryStar: RepositoryStarState;
+  onShowReleaseNotes: () => void;
   onShowThirdPartyNotices: () => void;
 };
 

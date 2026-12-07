@@ -3,6 +3,7 @@ import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toolStateLabel } from "@/components/app/logic/toolStateLabel";
 import { NativeMessage } from "./NativeMessage";
+import { NativeMilestone } from "./NativeMilestone";
 import type { NativeTimelineProps } from "@/components/app/types/nativePanels.types";
 import { NativeReview } from "./NativeReview";
 import { NativeToolHistory } from "./NativeToolHistory";
@@ -24,7 +25,7 @@ const NO_RUNS: NonNullable<NativeTimelineProps["runs"]> = [];
 function renderItem(item: Extract<NativeTimelineEntry, { kind: "item" }>["item"], continued: boolean, { onLinkClick, connectors = null, mentions, pins, fork, turnUndo, onQuickReply }: Pick<NativeTimelineProps, "onLinkClick" | "connectors" | "mentions" | "pins" | "fork" | "turnUndo" | "onQuickReply">) {
   switch (item.kind) {
     case "message": return <NativeMessage key={item.id} item={item} onLinkClick={onLinkClick} pins={pins} fork={fork} mentions={mentions} onQuickReply={onQuickReply} actions={continued ? "overlay" : "inline"} />;
-    case "milestone": return <p key={item.id} className="text-sm text-muted-foreground">{item.text}</p>;
+    case "milestone": return <NativeMilestone key={item.id} item={item} />;
     case "plan": return <NativePlan key={item.id} item={item} />;
     case "changes": return <NativeFileChanges key={item.id} item={item} />;
     case "subagent": return <p key={item.id} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">

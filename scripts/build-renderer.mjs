@@ -4,6 +4,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import { writeAccountBuildConfig } from "./account-build-config.mjs";
 import { writeRendererBundledPackages } from "./bundledPackages.mjs";
+import { resolveLatestChangelog } from "./release-notes-asset.mjs";
 
 function loadEnvFile() {
   const envPath = path.resolve(process.cwd(), ".env");
@@ -42,6 +43,7 @@ function loadEnvFile() {
 loadEnvFile();
 await writeAccountBuildConfig();
 await writeAnalyticsBuildConfig();
+const bundledReleaseNotes = await resolveLatestChangelog();
 
 const result = await build({
   // The app and the macOS notch island, each its own page. `islandBundle` must not be `island`, which tsc emits for island.tsx.
@@ -58,7 +60,8 @@ const result = await build({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
     __NORA_IS_PRODUCTION__: "true",
-    __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? "")
+    __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? ""),
+    __BUNDLED_RELEASE_NOTES__: JSON.stringify(bundledReleaseNotes)
   },
   tsconfig: "tsconfig.json",
   loader: {

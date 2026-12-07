@@ -150,7 +150,7 @@ export function ChatConversationPanel() {
           onQuickReply={header && !active && !current && !settled && !busy && !pending && !header.pendingRequests.length && !header.queuedRuns.length
             ? async (reply) => {
               transcript.jumpToLatest();
-              await execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
+              await ports.quickReply(reply);
             } : undefined} />
         {header && <ChatRequests conversationId={header.conversation.id} />}
         {active && speaker && <ChatTyping botId={speaker.botId} name={speaker.name} avatar={speaker.avatar} workspaceName={current?.workspaceName ?? null} waiting={!!current?.waiting} />}

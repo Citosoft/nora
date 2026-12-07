@@ -38,6 +38,35 @@ test("mapMcpElicitation maps form schemas with enum, oneOf, multi-select, boolea
   });
 });
 
+test("mapMcpElicitation marks fields omitted from schema.required as optional", () => {
+  const mapped = mapMcpElicitation({
+    mode: "form",
+    message: "Choose an approach",
+    requestedSchema: {
+      type: "object",
+      properties: {
+        choice: { type: "string", title: "Choice", enum: ["Option A", "Option B"] },
+        other: { type: "string", title: "Other" }
+      },
+      required: ["choice"]
+    }
+  }, "elicit-optional", "Agent");
+  assert.ok(mapped);
+  assert.equal(mapped.details.kind, "question");
+  if (mapped.details.kind !== "question") return;
+  assert.deepEqual(mapped.details.questions, [
+    { id: "choice", text: "Choice", options: ["Option A", "Option B"], multiple: false, allowOther: false },
+    { id: "other", text: "Other", options: [], multiple: false, allowOther: true, required: false }
+  ]);
+  assert.deepEqual(mapped.toResponse({
+    kind: "question",
+    answers: { choice: ["Option A"] }
+  }), {
+    action: "accept",
+    content: { choice: "Option A" }
+  });
+});
+
 test("mapMcpElicitation maps URL mode only for safe http/https URLs", () => {
   const mapped = mapMcpElicitation({
     mode: "url",

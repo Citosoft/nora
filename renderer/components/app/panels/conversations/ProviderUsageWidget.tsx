@@ -29,7 +29,7 @@ export function ProviderUsageWidget({ provider, connection }: ProviderUsageWidge
     </PopoverTrigger>
     <PopoverContent side="top" align="end" aria-label={label} className="w-72 space-y-3" {...hover.contentProps}>
       <div className="flex items-center gap-2">
-        <AgentToolIcon connection={connection} toolId={provider.kind} label="" className="size-5 shrink-0" imageClassName="size-4" />
+        <AgentToolIcon connection={connection} toolId={provider.kind} label="" className="size-5" />
         <p className="min-w-0 flex-1 truncate text-sm font-medium">{label}</p>
         <Button type="button" variant="ghost" size="sm" className="size-7 shrink-0 p-0" disabled={entry.loading} aria-label={`Refresh ${label}`} onClick={() => load(true)}>
           {entry.loading ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : <RefreshCcw className="size-3.5" aria-hidden="true" />}

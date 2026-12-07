@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { selectQuestionOption, setOtherQuestionAnswer } from "@/components/app/logic/nativeQuestionAnswers";
-import { areQuestionAnswersComplete, questionOffersOther } from "@shared/conversations/questionAnswers";
+import { areQuestionAnswersComplete, isQuestionRequired, normalizeQuestionAnswers, questionOffersOther } from "@shared/conversations/questionAnswers";
 import type { RequestQuestion } from "@/components/app/types/nativeQuestions.types";
 import { validateResponse } from "@main/execution/decideCommand";
 
@@ -65,4 +65,35 @@ test("selected answers match the execution response contract for mixed question 
     kind: "question", id: "request", nativeId: "native", runId: "run", attemptId: "attempt", title: "Choose",
     status: "pending", createdAt: "2026-11-10T10:00:00.000Z", expiresAt: "2026-11-10T11:00:00.000Z", questions
   }, { kind: "question", answers }));
+});
+
+test("normalizeQuestionAnswers lets multi-select commit when Other is checked but empty alongside another choice", () => {
+  const pending = setOtherQuestionAnswer(multiple, ["B"], "");
+  const normalized = normalizeQuestionAnswers([multiple], { targets: pending });
+  assert.deepEqual(normalized, { targets: ["B"] });
+  assert.equal(areQuestionAnswersComplete([multiple], normalized), true);
+
+  const onlyBlankOther = normalizeQuestionAnswers([multiple], { targets: ["   "] });
+  assert.deepEqual(onlyBlankOther, {});
+  assert.equal(areQuestionAnswersComplete([multiple], onlyBlankOther), false);
+});
+
+test("optional questions can be left unanswered and still pass execution validation", () => {
+  const optionalOther: RequestQuestion = { id: "other", text: "Other", options: [], multiple: false, allowOther: true, required: false };
+  const questions = [single, optionalOther];
+  assert.equal(isQuestionRequired(single), true);
+  assert.equal(isQuestionRequired(optionalOther), false);
+
+  const normalized = normalizeQuestionAnswers(questions, { approach: ["A"], other: ["  "] });
+  assert.deepEqual(normalized, { approach: ["A"] });
+  assert.equal(areQuestionAnswersComplete(questions, normalized), true);
+  assert.doesNotThrow(() => validateResponse({
+    kind: "question", id: "request", nativeId: "native", runId: "run", attemptId: "attempt", title: "Choose",
+    status: "pending", createdAt: "2026-11-10T10:00:00.000Z", expiresAt: "2026-11-10T11:00:00.000Z", questions
+  }, { kind: "question", answers: normalized }));
+
+  assert.throws(() => validateResponse({
+    kind: "question", id: "request", nativeId: "native", runId: "run", attemptId: "attempt", title: "Choose",
+    status: "pending", createdAt: "2026-11-10T10:00:00.000Z", expiresAt: "2026-11-10T11:00:00.000Z", questions
+  }, { kind: "question", answers: { approach: ["A"], unknown: ["X"] } }));
 });

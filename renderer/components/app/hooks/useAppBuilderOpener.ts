@@ -10,7 +10,8 @@ export function useAppBuilderOpener(): (app: Pick<AppSummary, "id" | "threadId" 
   return useCallback((app) => {
     navigation.closeTool();
     if (app.threadId && native.store.openThread(app.threadId)) return;
-    const projectId = native.boot.workspaces.find((entry) => entry.id === app.workspaceId)?.shellProjectId;
+    const targetWorkspace = native.boot.workspaces.find((entry) => entry.id === app.workspaceId);
+    const projectId = targetWorkspace && targetWorkspace.kind !== "personal" ? targetWorkspace.id : undefined;
     void native.launch({ source: { kind: "app", appId: app.id }, ...(projectId ? { projectId } : {}) });
   }, [native, navigation]);
 }

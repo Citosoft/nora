@@ -11,6 +11,7 @@ import { createQuickTerminalDialogDefaults } from "@/components/app/logic/termin
 import { resolvePreferredTerminalShellId } from "@/components/app/logic/terminalShellPreferences";
 import { filterBySearchText } from "@/components/app/logic/workspace-navigation/toolSidebars";
 import { TerminalRenameDialog } from "@/components/app/panels/workspace-tools/TerminalRenameDialog";
+import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { WorkspaceToolSidebarBaseProps } from "@/components/app/types/toolSidebars.types";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -41,11 +42,24 @@ export function TerminalsSidebar({ workspace, query, collapsed }: WorkspaceToolS
                 type="button"
                 aria-label={terminal.name}
                 aria-current={active ? "page" : undefined}
-                onClick={() => updateView({ terminalId: terminal.id })}
+                onClick={() => {
+                  updateView({ terminalId: terminal.id });
+                  openTool(projectId, "terminals");
+                }}
                 className={`relative flex size-8 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted/50"}`}
               >
-                <TerminalSquare className="size-4" aria-hidden="true" />
-                {terminal.isBusy && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-amber-500" aria-hidden="true" />}
+                {terminal.detectedAgent ? (
+                  <AgentToolIcon
+                    toolId={terminal.detectedAgent.toolId}
+                    label={terminal.detectedAgent.label}
+                    className="size-4"
+                  />
+                ) : (
+                  <TerminalSquare className="size-4" aria-hidden="true" />
+                )}
+                {terminal.status === "running" && terminal.isBusy && (
+                  <span className="absolute right-1 top-1 size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                )}
               </button>
             </Tooltip>
           );
@@ -104,7 +118,7 @@ export function TerminalsSidebar({ workspace, query, collapsed }: WorkspaceToolS
           <ul className="space-y-0.5">
             {filteredTerminals.map((terminal) => {
               const active = selectedId === terminal.id;
-              const statusClass = terminal.isBusy
+              const statusClass = terminal.status === "running" && terminal.isBusy
                 ? "bg-amber-500 motion-safe:animate-pulse"
                 : terminal.status === "running"
                   ? "bg-emerald-500"
@@ -112,40 +126,59 @@ export function TerminalsSidebar({ workspace, query, collapsed }: WorkspaceToolS
               return (
                 <li
                   key={terminal.id}
-                  className={`group flex items-center rounded-md ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted/50"}`}
+                  className={`group relative flex items-center rounded-md ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted/50"}`}
                 >
                   <button
                     type="button"
                     aria-current={active ? "page" : undefined}
-                    onClick={() => updateView({ terminalId: terminal.id })}
+                    onClick={() => {
+                  updateView({ terminalId: terminal.id });
+                  openTool(projectId, "terminals");
+                }}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className={`size-2 shrink-0 rounded-full ${statusClass}`} aria-hidden="true" />
+                    {terminal.detectedAgent ? (
+                      <AgentToolIcon
+                        toolId={terminal.detectedAgent.toolId}
+                        label={terminal.detectedAgent.label}
+                        className="size-4"
+                      />
+                    ) : (
+                      <TerminalSquare className="size-4 shrink-0 opacity-80" aria-hidden="true" />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{terminal.name}</span>
-                      <span className="block truncate text-[11px] opacity-70">{terminal.branch || terminal.shellLabel}</span>
+                      <span className="block truncate text-[11px] opacity-70">
+                        {terminal.detectedAgent?.label || terminal.branch || terminal.shellLabel}
+                      </span>
                     </span>
+                    <span
+                      className={`size-2 shrink-0 rounded-full transition-opacity group-hover:opacity-0 group-focus-within:opacity-0 ${statusClass}`}
+                      aria-hidden="true"
+                    />
                   </button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 shrink-0 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                    aria-label={`Rename ${terminal.name}`}
-                    onClick={() => setRenamingId(terminal.id)}
-                  >
-                    <Pencil className="size-3" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="mr-1 size-6 shrink-0 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                    aria-label={`Close ${terminal.name}`}
-                    onClick={() => closeTerminal(terminal.id)}
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </Button>
+                  <div className="pointer-events-none absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                      aria-label={`Rename ${terminal.name}`}
+                      onClick={() => setRenamingId(terminal.id)}
+                    >
+                      <Pencil className="size-3" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0 text-muted-foreground hover:text-destructive"
+                      aria-label={`Close ${terminal.name}`}
+                      onClick={() => closeTerminal(terminal.id)}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -171,6 +204,7 @@ export function TerminalsSidebar({ workspace, query, collapsed }: WorkspaceToolS
                   onClick={() => {
                     updateView({ terminalId: port.terminalId });
                     localPorts?.openTerminal(port);
+                    openTool(projectId, "terminals");
                   }}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >

@@ -197,6 +197,11 @@ export interface RestartTerminalOptions {
   rerunActiveCommand?: boolean;
 }
 
+export interface DetectedTerminalAgent {
+  toolId: string;
+  label: string;
+}
+
 export interface TerminalSession {
   id: string;
   projectId: string;
@@ -213,6 +218,7 @@ export interface TerminalSession {
   shellLabel: string;
   command: string;
   activeCommand?: string | null;
+  detectedAgent?: DetectedTerminalAgent | null;
   pid: number | null;
   lastEventAt: string;
   lastTerminalLine: string;

@@ -61,12 +61,20 @@ export type UseStartupDependenciesResult = {
   copyStartupDependencyInstructions: (dependency: StartupDependency) => Promise<void>;
 };
 
+export type BackgroundBrowserOpenedNotice = {
+  projectId: string;
+  url: string;
+  terminalName: string;
+  focus: () => void;
+};
+
 export type UseBrowserTabsArgs = {
   browserTabs: BrowserTabState[];
   focusedBrowserTabId: string | null;
   setUiState: Dispatch<SetStateAction<UiState>>;
   openInternalBrowserOnNewPortDetection: boolean;
   onShowBrowser: () => void;
+  onBackgroundBrowserOpened?: (notice: BackgroundBrowserOpenedNotice) => void;
 };
 
 export type UseBrowserTabsResult = {

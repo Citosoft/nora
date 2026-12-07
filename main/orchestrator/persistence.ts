@@ -1,4 +1,5 @@
 import type { AgentSession, AppState, TerminalSession } from "@shared/appTypes";
+import { detectCodingAgentFromCommand } from "@shared/terminalAgentDetection";
 import fs from "node:fs/promises";
 import type { PersistenceHelperDeps, PersistenceHelpers } from "../types/orchestratorPersistence.types";
 
@@ -86,7 +87,15 @@ export function createPersistenceHelpers(deps: PersistenceHelperDeps): Persisten
       return;
     }
 
-    await deps.focusWorkspace(project.id);
+    if (!indexedProjects.some((entry) => entry.id === project.id)) {
+      await deps.saveProject(project);
+    }
+
+    try {
+      await deps.focusWorkspace(project.id);
+    } catch {
+      // If the previously opened workspace is no longer available, let startup continue cleanly.
+    }
   }
 
   async function getRestorableAgents(agents: AgentSession[]): Promise<AgentSession[]> {
@@ -147,16 +156,16 @@ export function createPersistenceHelpers(deps: PersistenceHelperDeps): Persisten
               : terminal.command,
           pid: null,
           status: "starting",
-          isBusy: true,
+          isBusy: false,
+          detectedAgent: detectCodingAgentFromCommand(
+            terminal.launchConfig.kind === "blank" ? "" : terminal.command
+          ),
           lastEventAt: deps.nowIso(),
           lastTerminalLine: terminal.lastTerminalLine || "",
           currentWorkingDirectory: terminal.currentWorkingDirectory || terminal.workspace,
           rawTerminalOutput: "",
-          detectedLocalUrl: terminal.host === "local" ? (terminal.detectedLocalUrl || null) : null,
-          detectedLocalPort:
-            terminal.host === "local" && typeof terminal.detectedLocalPort === "number"
-              ? terminal.detectedLocalPort
-              : null
+          detectedLocalUrl: null,
+          detectedLocalPort: null
         });
       } catch {
         continue;

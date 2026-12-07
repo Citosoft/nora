@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,18 +21,22 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 }
 
 /** A compact composer picker that lists each choice with an icon and a plain description of what it does. */
-export function ComposerSettingPopover({ name, choices, selectedId, placeholder, disabled, locked, continuation, onSelect }: ComposerSettingPopoverProps) {
+export function ComposerSettingPopover({ name, choices, selectedId, placeholder, disabled, locked, continuation, openTrigger, onSelect }: ComposerSettingPopoverProps) {
   const [open, setOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const selected = choices.find((choice) => choice.id === selectedId);
   const label = selected?.label ?? placeholder;
   const Icon = selected?.icon ?? choices[0]?.icon;
   const blocked = disabled || locked;
+  useEffect(() => {
+    if (!openTrigger || blocked) return;
+    setOpen(true);
+  }, [openTrigger, blocked]);
   const isOpen = !blocked && open;
   return <Popover open={isOpen} onOpenChange={(value) => { if (blocked) { setOpen(false); return; } setOpen(value); }}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={blocked}
-      aria-label={`${name}: ${label}${locked ? " (locked; press Change to edit)" : ""}`}
-      title={locked ? `${label} — press Change to edit` : selected?.description ? `${label}: ${selected.description}` : label}
+      aria-label={`${name}: ${label}${locked ? " (available once the current turn finishes)" : ""}`}
+      title={locked ? `${label} — available once the current turn finishes` : selected?.description ? `${label}: ${selected.description}` : label}
       className={cn("h-8 max-w-56 shrink-0 gap-1.5 px-2 font-normal disabled:cursor-default disabled:opacity-75", selected?.caution ? "text-amber-600 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-400" : "text-muted-foreground")}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       <span className="truncate text-xs">{label}</span>

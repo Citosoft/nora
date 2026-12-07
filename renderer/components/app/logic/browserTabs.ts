@@ -1,4 +1,33 @@
 import type { BrowserTabState } from "@/components/app/types";
+import type { WorkspaceFramework } from "@shared/appTypes";
+
+const NON_WEB_APP_FRAMEWORKS = new Set<WorkspaceFramework["id"]>(["electron"]);
+
+const ELECTRON_COMMAND_PATTERN =
+  /(?:^|[\s/:_-])(?:electron|electron-forge|electron-vite)(?:$|[\s/:_-])/i;
+
+/**
+ * Returns false when a detected local dev server URL belongs to a desktop app shell (such as
+ * Electron) that opens its own native window rather than expecting a browser preview.
+ */
+export function shouldAutoOpenDetectedLocalUrl(options: {
+  framework: WorkspaceFramework | null | undefined;
+  command?: string | null;
+  activeCommand?: string | null;
+}): boolean {
+  if (options.framework && NON_WEB_APP_FRAMEWORKS.has(options.framework.id)) {
+    return false;
+  }
+
+  for (const rawCommand of [options.command, options.activeCommand]) {
+    const trimmed = rawCommand?.trim();
+    if (trimmed && ELECTRON_COMMAND_PATTERN.test(trimmed)) {
+      return false;
+    }
+  }
+
+  return true;
+}
 
 export function getCurrentBrowserUrl(tab: BrowserTabState): string {
   return tab.history[tab.historyIndex] ?? "about:blank";

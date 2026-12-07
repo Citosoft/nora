@@ -10,10 +10,20 @@ export type ProviderAccountView =
 
 /** `loginMethods` empty means the runtime has one default sign-in; `onSignIn` receives the picked method's id, if any. */
 export interface ProviderAccountStatusProps {
-  providerLabel: string; view: ProviderAccountView; loginMethods: readonly ProviderLoginMethod[]; onSignIn(methodId?: string): void;
+  providerLabel: string;
+  view: ProviderAccountView;
+  loginMethods: readonly ProviderLoginMethod[];
+  onSignIn(methodId?: string): void;
+  /** When true, omits the inline sign-in button so the parent row can align it alongside other row actions. */
+  hideAction?: boolean;
+  actionClassName?: string;
 }
 /** `label` names the action ("Sign in", "Switch account"); with several methods it opens a menu of them. */
 export interface ProviderSignInButtonProps {
-  providerLabel: string; label: string; loginMethods: readonly ProviderLoginMethod[]; onSignIn(methodId?: string): void;
+  providerLabel: string;
+  label: string;
+  loginMethods: readonly ProviderLoginMethod[];
+  onSignIn(methodId?: string): void;
+  className?: string;
 }
 export interface ProviderAccountRowProps { children: ReactNode; action?: ReactNode; }

@@ -61,7 +61,7 @@ export function WorkflowRunOutput({ segments, isActive, scrollRef }: WorkflowRun
             case "turn":
               return (
                 <div key={segment.id} className="flex items-center gap-3 border-b pb-3">
-                  <AgentToolIcon toolId={segment.toolId} label={segment.roleName} className="size-8" imageClassName="size-5" />
+                  <AgentToolIcon toolId={segment.toolId} label={segment.roleName} className="size-8" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{segment.roleName}</p>
                     <p className="text-xs text-muted-foreground">{segment.roleKind === "writer" ? "Implementing" : "Reviewing"} · iteration {segment.iteration}</p>

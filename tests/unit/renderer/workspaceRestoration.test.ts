@@ -24,7 +24,7 @@ test("registering the restored workspace preserves a DM selected ahead of a late
   restored.focusWorkspace("project");
   assert.equal(restored.snapshot().layout.activeId, dmId);
   assert.deepEqual(restored.snapshot().layout.openIds, [dmId, laterId]);
-  assert.deepEqual(resolveThreadShellNavigation(restored.snapshot(), 0), { kind: "reveal", projectId: "shell" });
+  assert.deepEqual(resolveThreadShellNavigation(restored.snapshot(), 0), { kind: "reveal", projectId: "project" });
   assert.equal(createThreadWorkspaceStore(f.deps).snapshot().layout.activeId, dmId);
 });
 

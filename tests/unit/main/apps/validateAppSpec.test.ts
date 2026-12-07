@@ -106,3 +106,49 @@ test("a paged source may not also set its page argument, and a cursor expression
   assert.ok(paths.includes("sources.contacts.page.arg"));
   assert.ok(paths.includes("sources.more.page.next"));
 });
+
+test("expanded layout, content, visual, control components and openUrl/copyText actions validate, and ActionMenu checks declared actions", async () => {
+  const input = spec();
+  input.ui = {
+    root: "main",
+    state: { filters: { query: "", status: "all", tags: [], active: true, limit: 25 }, ui: { modalOpen: false } },
+    elements: {
+      main: { type: "Split", props: { ratio: "1:2" }, children: ["left", "right"] },
+      left: { type: "Stack", props: { direction: "column", gap: "md", align: "stretch", justify: "start" }, children: ["search", "seg", "multi", "sw", "slider", "radio", "menu", "copy", "openBtn", "div", "callout", "code", "avatar", "tags", "kv", "empty"] },
+      right: { type: "Accordion", props: { items: [{ id: "a", title: "Overview" }, { id: "b", title: "Trends" }], defaultOpen: ["a"] }, children: ["overview", "trends"] },
+      overview: { type: "Collapsible", props: { title: "Details", defaultOpen: true }, children: ["table", "dialog"] },
+      trends: { type: "Stack", props: {}, children: ["metric", "progress", "spark", "statbar", "heat", "areaChart"] },
+      search: { type: "SearchInput", props: { value: { $bindState: "/filters/query" }, placeholder: "Search contacts" }, children: [] },
+      seg: { type: "SegmentedControl", props: { value: { $bindState: "/filters/status" }, options: [{ value: "all", label: "All" }, { value: "open", label: "Open" }] }, children: [] },
+      multi: { type: "MultiSelect", props: { label: "Tags", values: { $bindState: "/filters/tags" }, options: [{ value: "vip", label: "VIP" }] }, children: [] },
+      sw: { type: "Switch", props: { label: "Active only", checked: { $bindState: "/filters/active" } }, children: [] },
+      slider: { type: "Slider", props: { label: "Limit", value: { $bindState: "/filters/limit" }, min: 5, max: 100, step: 5 }, children: [] },
+      radio: { type: "RadioGroup", props: { label: "Mode", value: { $bindState: "/filters/status" }, options: [{ value: "all", label: "All" }, { value: "open", label: "Open" }] }, children: [] },
+      menu: { type: "ActionMenu", props: { label: "Actions", items: [{ label: "Create ticket", actionId: "ticket" }] }, children: [] },
+      copy: { type: "CopyButton", props: { value: "hello", label: "Copy" }, children: [] },
+      openBtn: { type: "Button", props: { label: "Docs", variant: "outline" }, children: [], on: { press: [{ action: "openUrl", params: { url: "https://example.com" } }, { action: "copyText", params: { text: "https://example.com" } }] } },
+      div: { type: "Divider", props: { label: "Info" }, children: [] },
+      callout: { type: "Callout", props: { title: "Note", markdown: "Read [docs](https://example.com)", tone: "info" }, children: [] },
+      code: { type: "Code", props: { code: "{\"ok\":true}", language: "json" }, children: [] },
+      avatar: { type: "Avatar", props: { name: "Ada Lovelace", subtitle: "Engineer" }, children: [] },
+      tags: { type: "TagList", props: { tags: ["crm", "sales"] }, children: [] },
+      kv: { type: "KeyValue", props: { items: [{ label: "Site", value: "https://example.com", format: "link" }, { label: "Active", value: true, format: "boolean" }] }, children: [] },
+      empty: { type: "EmptyState", props: { title: "No alerts", icon: "check" }, children: [] },
+      table: { type: "Table", props: { rows: { $state: "/sources/contacts" }, columns: [{ key: "name", label: "Name" }, { key: "website", label: "Site", format: "link" }, { key: "email", label: "Email", format: "email" }, { key: "status", label: "Status", format: "badge" }] }, children: [] },
+      dialog: { type: "Dialog", props: { openPath: "/ui/modalOpen", title: "New contact", size: "md" }, children: ["dialogText"] },
+      dialogText: { type: "Text", props: { markdown: "Contact [support](mailto:support@example.com)", size: "sm" }, children: [] },
+      metric: { type: "Metric", props: { label: "Total", value: 42, format: "number", delta: "+12%", trend: "up" }, children: [] },
+      progress: { type: "Progress", props: { label: "Quota", value: 75, max: 100, tone: "success" }, children: [] },
+      spark: { type: "Sparkline", props: { rows: { $state: "/sources/contacts" }, valueKey: "score" }, children: [] },
+      statbar: { type: "StatBar", props: { rows: { $state: "/sources/contacts" }, labelKey: "stage", valueKey: "count" }, children: [] },
+      heat: { type: "Heatmap", props: { rows: { $state: "/sources/contacts" }, dateKey: "createdAt", weeks: 12 }, children: [] },
+      areaChart: { type: "Chart", props: { rows: { $state: "/sources/contacts" }, type: "area", xKey: "date", series: [{ key: "value", label: "Value" }], stacked: true }, children: [] }
+    }
+  };
+  assert.deepEqual((await validateAppSpec(input, context())).issues, []);
+
+  // Undeclared ActionMenu item actionId is caught.
+  input.ui.elements.menu = { type: "ActionMenu", props: { label: "Actions", items: [{ label: "Ghost", actionId: "missingAction" }] }, children: [] };
+  const issues = (await validateAppSpec(input, context())).issues;
+  assert.ok(issues.some((issue) => issue.path === "ui.elements.menu.props.items.0.actionId"), JSON.stringify(issues));
+});

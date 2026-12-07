@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { commandLaunch } from "@main/helpers/commandLaunch";
-import { findVersionInText } from "@main/helpers/semanticVersion";
+import { findVersionInText } from "@shared/semanticVersion";
 import { buildProcessEnv } from "@main/processEnv";
 import type { ResolveVersion } from "@main/types/providerUpdates.types";
 

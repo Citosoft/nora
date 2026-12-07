@@ -35,6 +35,8 @@ export interface SidebarPreferences {
   threadSort: ThreadSort;
   workspaceAvatarColors: Record<string, WorkspaceAvatarColor>;
   workspaceViews: Record<string, WorkspaceViewPreferences>;
+  /** Slide open a mode or tool's sidebar when hovering its rail icon. */
+  sidebarRailHoverPreview: boolean;
 }
 export interface SidebarModeHomeProps { mode: SidebarMode; botsHome: BotsHomePage; }
 export interface WorkspaceToolRoute { projectId: string; tool: WorkspaceToolId; }

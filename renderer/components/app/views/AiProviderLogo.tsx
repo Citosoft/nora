@@ -1,4 +1,5 @@
 import { ProductLogo } from "@/components/app/shared/ProductLogo";
+import { cn } from "@/lib/utils";
 import type { AiProvider } from "@shared/appTypes";
 
 const DOMAIN_BY_PROVIDER: Record<AiProvider, string> = {
@@ -16,5 +17,11 @@ export function AiProviderLogo({
   className?: string;
   imgClassName?: string;
 }) {
-  return <ProductLogo domain={DOMAIN_BY_PROVIDER[provider]} className={className} imgClassName={imgClassName} />;
+  return (
+    <ProductLogo
+      domain={DOMAIN_BY_PROVIDER[provider]}
+      className={cn("rounded-full", className)}
+      imgClassName={cn("size-[62%] rounded-full", imgClassName)}
+    />
+  );
 }

@@ -4,7 +4,7 @@ import type { NativeWorkspace } from "@shared/types/personalization/workspaces.t
 
 /** Shell project IDs and native memory workspace IDs are different identities. */
 export function resolveMemoryWorkspace(workspaces: readonly NativeWorkspace[], projectId: string | null, focusedWorkspaceId: string | null): NativeWorkspace | null {
-  return workspaces.find((workspace) => projectId ? workspace.shellProjectId === projectId : workspace.id === focusedWorkspaceId) ?? null;
+  return workspaces.find((workspace) => workspace.id === (projectId ?? focusedWorkspaceId)) ?? null;
 }
 
 export function notesForMemoryScope(notes: readonly BotMemoryEntry[], scope: BotMemoryScope): readonly BotMemoryEntry[] {

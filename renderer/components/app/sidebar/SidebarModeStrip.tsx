@@ -3,6 +3,7 @@ import { MessagesSquare, Bot, Inbox, Smartphone, Unplug } from "lucide-react";
 import { APPS_SECTION_ICON } from "@/components/app/constants/appsSectionIcon";
 import { inboxCounts } from "@shared/inbox/projection";
 import { useInbox } from "@/components/app/hooks/useInbox";
+import { useOptionalSidebarHoverPreview } from "@/components/app/hooks/useSidebarHoverPreview";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import type { LucideIcon } from "lucide-react";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
@@ -16,7 +17,7 @@ import { SIDEBAR_MODE_STRIP_WIDTH } from "@/components/app/constants/uiLayout";
 import type { SidebarModeStripProps } from "@/components/app/types/botNavigation.types";
 import type { SidebarMode } from "@/components/app/types/workspaceNavigation.types";
 
-const MODES: readonly { mode: SidebarMode; label: string; icon: LucideIcon }[] = [
+const MODES: readonly { mode: Exclude<SidebarMode, "mobile">; label: string; icon: LucideIcon }[] = [
   { mode: "inbox", label: "Inbox", icon: Inbox },
   { mode: "threads", label: "Threads", icon: MessagesSquare },
   { mode: "bots", label: "Bots", icon: Bot },
@@ -26,23 +27,34 @@ const MODES: readonly { mode: SidebarMode; label: string; icon: LucideIcon }[] =
 /** Persistent navigation for the inbox, threads, bots, apps, the active workspace's tools, connections, model usage and the phone app page. */
 export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
   const navigation = useWorkspaceNavigation();
+  const hoverPreview = useOptionalSidebarHoverPreview();
   const mode = navigation.preferences.sidebarMode;
   const { onOpenConnectionsSettings } = useWorkspaceSidebarPorts();
   const { state } = useInbox();
   const time = useThreadTime();
   const waiting = useMemo(() => inboxCounts(state.snapshot.items, new Date(time).toISOString()).needsYou, [state.snapshot.items, time]);
   return <nav aria-label="Sidebar view" style={{ width: SIDEBAR_MODE_STRIP_WIDTH }}
+    onPointerEnter={(event) => { if (event.pointerType !== "touch") hoverPreview?.keepOpen(); }}
+    onPointerLeave={(event) => { if (event.pointerType !== "touch") hoverPreview?.scheduleClose(); }}
     className="workspace-shell-surface workspace-chrome-surface flex h-full min-h-0 shrink-0 flex-col items-center gap-1 py-3">
     <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
       {MODES.map(({ mode: entry, label, icon }) => <SidebarIconButton key={entry} label={label} icon={icon}
         commandId={navigationShortcutCommand({ kind: "sidebar-mode", mode: entry })}
-        active={entry === mode && !navigation.route} badge={entry === "inbox" ? waiting : 0} onSelect={() => navigation.selectSidebarMode(entry)} />)}
+        active={entry === mode && !navigation.route}
+        previewing={hoverPreview?.preview?.kind === "sidebar-mode" && hoverPreview.preview.mode === entry}
+        badge={entry === "inbox" ? waiting : 0}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "touch") return;
+          hoverPreview?.hoverTarget({ kind: "sidebar-mode", mode: entry });
+        }}
+        onSelect={() => { hoverPreview?.clearPreview(); navigation.selectSidebarMode(entry); }} />)}
       <SidebarWorkspaceTools edge={edge} />
     </div>
-    <div className="mt-auto flex flex-col items-center gap-1 pt-2">
-      <SidebarIconButton label="Connections" icon={Unplug} active={false} onSelect={onOpenConnectionsSettings} />
+    <div className="mt-auto flex flex-col items-center gap-1 pt-2"
+      onPointerEnter={(event) => { if (event.pointerType !== "touch") hoverPreview?.scheduleClose(); }}>
+      <SidebarIconButton label="Connections" icon={Unplug} active={false} onSelect={() => { hoverPreview?.clearPreview(); onOpenConnectionsSettings(); }} />
       <ModelUsage edge={edge} />
-      <SidebarIconButton label="Mobile" icon={Smartphone} active={mode === "mobile" && !navigation.route} onSelect={() => navigation.selectSidebarMode("mobile")} />
+      <SidebarIconButton label="Mobile" icon={Smartphone} active={mode === "mobile" && !navigation.route} onSelect={() => { hoverPreview?.clearPreview(); navigation.selectSidebarMode("mobile"); }} />
       <SidebarUserAvatar />
     </div>
   </nav>;

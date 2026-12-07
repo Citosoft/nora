@@ -9,7 +9,7 @@ export function useWorkspaceToolPins(projectId: string, git: boolean): Workspace
   const navigation = useWorkspaceNavigation();
   const { boot } = useNativeRuntimePorts();
   // The workspace's own role when it has one, otherwise the app role.
-  const nativeWorkspace = boot.workspaces.find((entry) => entry.shellProjectId === projectId);
+  const nativeWorkspace = boot.workspaces.find((entry) => entry.id === projectId);
   const role = nativeWorkspace ? effectiveRole(boot.personalization, nativeWorkspace.id) : boot.personalization.defaultRole;
   const defaults = defaultWorkspaceToolPins(role?.id ?? null);
   const available = availableWorkspaceTools(git);

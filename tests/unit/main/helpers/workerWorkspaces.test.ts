@@ -9,12 +9,12 @@ import type { WorkerWorkspacesDeps } from "@main/types/nora-tools/workerWorkspac
 
 function setup() {
   const time = "2026-11-20T12:00:00Z";
-  const workspace = { projectId: "native-project", environmentId: "local", checkoutId: "root", path: "/project", branch: "main", access: "write" as const, versionControl: "git" as const };
+  const workspace = { projectId: "shell-project", environmentId: "local", checkoutId: "root", path: "/project", branch: "main", access: "write" as const, versionControl: "git" as const };
   const checkout = { ...workspace, checkoutId: "isolated", path: "/managed/worker", branch: "worker" };
   const project: ProjectSummary = { id: "shell-project", name: "Project", rootPath: workspace.path, gitCommonDir: "/project/.git", versionControl: "git", baseBranch: "main", framework: null, platform: "darwin", createdAt: time, updatedAt: time, lastOpenedAt: time };
   const worktree: WorktreeRecord = { id: "isolated", projectId: project.id, sessionId: "session", branch: "worker", path: checkout.path, createdFromRef: "HEAD", status: "ready", readerAgentIds: [], terminalSessionIds: [], scripts: [], createdAt: time, updatedAt: time, lastUsedAt: time };
   const boot: NativeBoot = { environmentId: "local", cursor: 0, sharedBots: [], noraTools: noraToolsStatus("idle"), providers: [],
-    personalization: { defaultRole: null, workspaceRoles: {} }, workspaces: [{ id: workspace.projectId, name: "Project", kind: "repository", shellProjectId: project.id, workspace }] };
+    personalization: { defaultRole: null, workspaceRoles: {} }, workspaces: [{ id: workspace.projectId, name: "Project", kind: "repository", workspace }] };
   const calls: string[] = [];
   const deps: WorkerWorkspacesDeps = {
     boot: () => boot, nextId: () => "12345678-abcd-4321-ffff",
@@ -42,10 +42,10 @@ test("worker isolation creates a managed branch and registers it before returnin
 
 test("worker isolation reports unregistered workspaces and checkouts without silently sharing the parent", async () => {
   const f = setup();
-  f.boot.workspaces[0].shellProjectId = undefined;
+  f.boot.workspaces[0].kind = "folder";
   await assert.rejects(createWorkerWorkspaces(f.deps).isolate(f.workspace, "Task"), /Open it as a project/);
   assert.deepEqual(f.calls, []);
-  f.boot.workspaces[0].shellProjectId = "shell-project";
+  f.boot.workspaces[0].kind = "repository";
   f.deps.syncCheckouts = async () => f.boot;
   await assert.rejects(createWorkerWorkspaces(f.deps).isolate(f.workspace, "Task"), /not registered yet/);
 });

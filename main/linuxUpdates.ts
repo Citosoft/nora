@@ -2,7 +2,7 @@ import { APP_SHORT_NAME } from "@shared/appMeta";
 import type { LinuxUpdateStatus, ReleaseVersionStatus } from "@shared/appTypes";
 import { app } from "electron";
 import type { GithubReleaseResponse } from "./types/internal.types";
-import { compareParsedVersions, parseVersion } from "./helpers/semanticVersion";
+import { compareParsedVersions, parseVersion } from "@shared/semanticVersion";
 import { getLatestPublicReleaseApiUrl, getLatestPublicReleaseUrl, getPublicReleaseUrl } from "./updateRepository";
 
 const LINUX_APT_UPDATE_COMMAND = "sudo apt update && sudo apt upgrade nora";

@@ -3,14 +3,18 @@ import { WorkspaceSessionLoadingOverlay } from "@/components/app/chrome/Workspac
 import { AppMainCenterContentProvider } from "@/components/app/context/appMainCenterContentContext";
 import { useAppSignedInWorkspaceView } from "@/components/app/context/appSignedInWorkspaceViewContext";
 import { LocalTerminalDockProvider } from "@/components/app/context/localTerminalDockContext";
+import { SidebarHoverPreviewProvider } from "@/components/app/context/sidebarHoverPreviewContext";
 import { WorkspaceFilesProvider } from "@/components/app/context/workspaceFilesContext";
 import { WorkspaceRuntimeProvider } from "@/components/app/context/workspaceRuntimeContext";
 import { WorkspaceSidebarProvider } from "@/components/app/context/workspaceSidebarContext";
 import { LocalTerminalDock as AppLocalTerminalDock } from "@/components/app/panels/LocalTerminalDock";
 import { RunningProjectFloatingToolbar } from "@/components/app/panels/RunningProjectFloatingToolbar";
+import { useOptionalSidebarHoverPreview } from "@/components/app/hooks/useSidebarHoverPreview";
 import { useTitleBarLayout } from "@/components/app/hooks/useTitleBarLayout";
+import { SidebarHoverPreviewOverlay } from "@/components/app/sidebar/SidebarHoverPreviewOverlay";
 import { WorkspaceSidebar as AppWorkspaceSidebar } from "@/components/app/sidebar/WorkspaceSidebar";
 import { SidebarModeStrip } from "@/components/app/sidebar/SidebarModeStrip";
+import type { WorkspaceSidebarCellProps } from "@/components/app/types/sidebarNavigation.types";
 import { AppMainCenterContent } from "@/components/app/views/AppMainCenterContent";
 import { MobileRemoteOverlay } from "@/components/app/panels/mobile-remote/MobileRemoteOverlay";
 import { SIDEBAR_SLIDE_DURATION_MS } from "@/components/app/constants/uiLayout";
@@ -46,26 +50,16 @@ export function AppSignedInWorkspaceView() {
     [isWorkspaceSidebarSettledCollapsed, workspaceSidebarContextValue]
   );
 
+  const edge = areSidebarsSwapped ? "right" : "left";
+
   const workspaceSidebarCell = (
-    <div className={`flex min-h-0 min-w-0 overflow-hidden ${areSidebarsSwapped ? "flex-row-reverse" : ""}`} style={{ gridColumn: areSidebarsSwapped ? 3 : 1, gridRow: 1 }}>
-      <SidebarModeStrip edge={areSidebarsSwapped ? "right" : "left"} />
-      <div className="workspace-sidebar-frame relative min-h-0 min-w-0 flex-1" data-chrome-edge={areSidebarsSwapped ? "right" : "left"}
-        style={isWorkspaceSidebarSettledCollapsed ? undefined : { minWidth: workspaceSidebarWidth }}>
-      <AppWorkspaceSidebar />
-      {!isWorkspaceSidebarCollapsed ? (
-        <div
-          role="separator"
-          aria-label="Resize projects sidebar"
-          aria-orientation="vertical"
-          className={[
-            "absolute inset-y-0 z-20 w-1.5 cursor-col-resize bg-transparent transition hover:bg-border/60",
-            areSidebarsSwapped ? "left-0" : "right-0"
-          ].join(" ")}
-          onPointerDown={onStartWorkspaceSidebarResize}
-        />
-      ) : null}
-      </div>
-    </div>
+    <WorkspaceSidebarCell
+      edge={edge}
+      isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
+      isWorkspaceSidebarSettledCollapsed={isWorkspaceSidebarSettledCollapsed}
+      workspaceSidebarWidth={workspaceSidebarWidth}
+      onStartWorkspaceSidebarResize={onStartWorkspaceSidebarResize}
+    />
   );
 
   // Stays mounted while collapsed (zero-width, invisible) so panel drafts like the commit message survive toggling.
@@ -97,6 +91,7 @@ export function AppSignedInWorkspaceView() {
     <WorkspaceRuntimeProvider value={workspaceRuntimeValue}>
     <AppMainCenterContentProvider value={appMainCenterContentValue}>
     <WorkspaceFilesProvider fileHandlers={changesPanelSectionProps.fileHandlers} activePath={changesPanelSectionProps.chrome.activeFilePath}>
+    <SidebarHoverPreviewProvider>
       <div
         className="workbench-grid relative grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden"
         style={{
@@ -107,14 +102,58 @@ export function AppSignedInWorkspaceView() {
         {workspaceSidebarCell}
         {centerColumnCell}
         {changesSidebarCell}
-        <MobileRemoteOverlay edge={areSidebarsSwapped ? "right" : "left"} />
+        <SidebarHoverPreviewOverlay
+          edge={edge}
+          width={workspaceSidebarWidth}
+          isSidebarCollapsed={isWorkspaceSidebarCollapsed}
+        />
+        <MobileRemoteOverlay edge={edge} />
         <LocalTerminalDockProvider value={localTerminalDockProps}>
           <AppLocalTerminalDock />
         </LocalTerminalDockProvider>
       </div>
+    </SidebarHoverPreviewProvider>
     </WorkspaceFilesProvider>
     </AppMainCenterContentProvider>
     </WorkspaceRuntimeProvider>
     </WorkspaceSidebarProvider>
+  );
+}
+
+function WorkspaceSidebarCell({
+  edge,
+  isWorkspaceSidebarCollapsed,
+  isWorkspaceSidebarSettledCollapsed,
+  workspaceSidebarWidth,
+  onStartWorkspaceSidebarResize
+}: WorkspaceSidebarCellProps) {
+  const hoverPreview = useOptionalSidebarHoverPreview();
+  const isSwapped = edge === "right";
+  const isHoverPreviewCovering = Boolean(hoverPreview?.previewView && !isWorkspaceSidebarCollapsed);
+
+  return (
+    <div className={`flex min-h-0 min-w-0 overflow-hidden ${isSwapped ? "flex-row-reverse" : ""}`} style={{ gridColumn: isSwapped ? 3 : 1, gridRow: 1 }}>
+      <SidebarModeStrip edge={edge} />
+      <div
+        className="workspace-sidebar-frame relative min-h-0 min-w-0 flex-1"
+        data-chrome-edge={edge}
+        data-hover-preview-open={isHoverPreviewCovering ? "true" : undefined}
+        style={isWorkspaceSidebarSettledCollapsed ? undefined : { minWidth: workspaceSidebarWidth }}
+      >
+        <AppWorkspaceSidebar />
+        {!isWorkspaceSidebarCollapsed ? (
+          <div
+            role="separator"
+            aria-label="Resize projects sidebar"
+            aria-orientation="vertical"
+            className={[
+              "absolute inset-y-0 z-20 w-1.5 cursor-col-resize bg-transparent transition hover:bg-border/60",
+              isSwapped ? "left-0" : "right-0"
+            ].join(" ")}
+            onPointerDown={onStartWorkspaceSidebarResize}
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }

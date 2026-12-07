@@ -73,16 +73,16 @@ test("createThreadWorktree creates the worktree, syncs checkouts and returns the
   const f = threadWorkspaceFixture();
   const { boot, worktree } = withWorktree(f.deps.boot);
   const calls: string[] = [];
-  const checkout = await createThreadWorktree("shell", "  feature/a ", {
+  const checkout = await createThreadWorktree("project", "  feature/a ", {
     createWorktree: async (payload) => { calls.push(`create:${payload.projectId}:${payload.branch}`);
-      return { worktrees: [{ projectId: "shell", branch: "feature/a", path: worktree.path }] } as unknown as AppState; },
+      return { worktrees: [{ projectId: "project", branch: "feature/a", path: worktree.path }] } as unknown as AppState; },
     syncCheckouts: async (projectId) => { calls.push(`sync:${projectId}`); return boot; }
   });
-  assert.deepEqual(calls, ["create:shell:feature/a", "sync:shell"]);
+  assert.deepEqual(calls, ["create:project:feature/a", "sync:project"]);
   assert.equal(checkout.checkoutId, worktree.checkoutId);
-  await assert.rejects(createThreadWorktree("shell", " ", { createWorktree: async () => { throw new Error("unused"); }, syncCheckouts: async () => boot }), /branch name/);
-  await assert.rejects(createThreadWorktree("shell", "other", {
-    createWorktree: async () => ({ worktrees: [{ projectId: "shell", branch: "other", path: "/elsewhere" }] }) as unknown as AppState,
+  await assert.rejects(createThreadWorktree("project", " ", { createWorktree: async () => { throw new Error("unused"); }, syncCheckouts: async () => boot }), /branch name/);
+  await assert.rejects(createThreadWorktree("project", "other", {
+    createWorktree: async () => ({ worktrees: [{ projectId: "project", branch: "other", path: "/elsewhere" }] }) as unknown as AppState,
     syncCheckouts: async () => boot
   }), /isn't ready for threads yet/);
 });

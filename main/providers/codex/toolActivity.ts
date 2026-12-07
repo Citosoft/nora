@@ -5,6 +5,7 @@ import { formatToolContent, formatToolInput } from "../toolPresentation";
 import { codexToolSchema, nativeItemIdentitySchema } from "./toolSchemas";
 import { skillReadEvidence } from "../skillEvidence";
 import { mcpAppCall } from "../mcpApp";
+import { extractWebSourcesFromJson, isWebSearchToolName, mergeWebSources } from "@shared/conversations/webSources";
 
 export function codexToolState(status: string | undefined, complete: boolean): ToolState {
   if (status === "failed" || status === "errored") return "failed";
@@ -40,10 +41,14 @@ function readCodexTool(value: JsonValue, identity: TimelineIdentity, complete: b
       const resourceUri = native.mcpAppUi?.resourceUri ?? native.mcpAppResourceUri;
       const app = resourceUri ? mcpAppCall({ server: native.server, tool: native.tool, resourceUri,
         displayMode: native.mcpAppUi?.preferredModelDisplayMode, input: native.arguments, result: native.result }) : null;
+      const failed = Boolean(native.error || native.result?.isError);
+      const webSources = !failed && (isWebSearchToolName(native.tool) || isWebSearchToolName(native.server)) && native.result
+        ? mergeWebSources(previous?.details?.webSources, extractWebSourcesFromJson(native.result.structuredContent), extractWebSourcesFromJson(native.result.content))
+        : [];
       return { ...tool, label: native.tool, output: native.error?.message ?? output,
-        state: native.error || native.result?.isError ? "failed" : tool.state,
+        state: failed ? "failed" : tool.state,
         details: { category: "integration", detail: native.server, ...(native.arguments !== undefined ? { input: formatToolInput(native.arguments) } : {}),
-          ...(native.durationMs != null ? { durationMs: native.durationMs } : {}), ...(app ? { app } : {}) } };
+          ...(native.durationMs != null ? { durationMs: native.durationMs } : {}), ...(app ? { app } : {}), ...(webSources.length ? { webSources } : {}) } };
     }
     case "dynamicToolCall":
       return { ...tool, label: native.tool, output: native.contentItems ? formatToolContent(native.contentItems) : tool.output,
@@ -51,8 +56,16 @@ function readCodexTool(value: JsonValue, identity: TimelineIdentity, complete: b
         details: { category: "integration", ...(native.namespace ? { detail: native.namespace } : {}),
           ...(native.arguments !== undefined ? { input: formatToolInput(native.arguments) } : {}), ...(native.durationMs != null ? { durationMs: native.durationMs } : {}) } };
     case "functionCallOutput": return { ...tool, label: native.name, output: formatToolContent(native.output), details: { category: "integration", ...(native.namespace ? { detail: native.namespace } : {}) } };
-    case "webSearch": return { ...tool, label: native.action?.type === "openPage" ? "Open page" : native.action?.type === "findInPage" ? "Find on page" : "Search the web",
-      details: { category: "search", input: [native.action?.url, native.action?.pattern, ...(native.action?.queries ?? []), native.action?.query ?? native.query].filter(Boolean).join("\n") } };
+    case "webSearch": {
+      const actionSources = mergeWebSources(
+        previous?.details?.webSources,
+        native.action?.url ? [{ url: native.action.url }] : [],
+        native.action?.sources
+      );
+      return { ...tool, label: native.action?.type === "openPage" ? "Open page" : native.action?.type === "findInPage" ? "Find on page" : "Search the web",
+        details: { category: "search", input: [native.action?.url, native.action?.pattern, ...(native.action?.queries ?? []), native.action?.query ?? native.query].filter(Boolean).join("\n"),
+          ...(actionSources.length ? { webSources: actionSources } : {}) } };
+    }
     case "imageView": return { ...tool, label: "View image", details: { category: "image", input: native.path } };
     case "imageGeneration": return { ...tool, label: "Generate image", state: native.failure ? "failed" : tool.state,
       output: native.failure?.message ?? native.savedPath ?? tool.output, details: { category: "image", ...(native.revisedPrompt ? { input: native.revisedPrompt } : {}),

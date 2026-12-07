@@ -3,10 +3,12 @@ import { AboutHero } from "@/components/app/dialogs/about/AboutHero";
 import { AboutLinks } from "@/components/app/dialogs/about/AboutLinks";
 import { AboutUpdateBanner } from "@/components/app/dialogs/about/AboutUpdateBanner";
 import { ReleaseAssetDialog } from "@/components/app/dialogs/about/ReleaseAssetDialog";
+import { ReleaseNotesDialog } from "@/components/app/dialogs/about/ReleaseNotesDialog";
 import { ThirdPartyNoticesDialog } from "@/components/app/dialogs/about/ThirdPartyNoticesDialog";
 import { UpdateTestingPanel } from "@/components/app/dialogs/about/UpdateTestingPanel";
 import { useAboutUpdateStatus } from "@/components/app/hooks/useAboutUpdateStatus";
 import { useReleaseAssetDownload } from "@/components/app/hooks/useReleaseAssetDownload";
+import { useReleaseNotes } from "@/components/app/hooks/useReleaseNotes";
 import { useRepositoryStar } from "@/components/app/hooks/useRepositoryStar";
 import { useThirdPartyNotices } from "@/components/app/hooks/useThirdPartyNotices";
 import { summarizeAboutUpdateStatus } from "@/components/app/logic/aboutDialogStatus";
@@ -20,6 +22,7 @@ import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 export function AboutDialog({ open, onOpenChange, focusLocalTerminalDock }: AboutDialogProps) {
   const updateStatus = useAboutUpdateStatus(open);
   const repositoryStar = useRepositoryStar(open);
+  const releaseNotes = useReleaseNotes();
   const thirdPartyNotices = useThirdPartyNotices();
   const releaseAssets = useReleaseAssetDownload();
   const [isStartingSelfUpdate, setIsStartingSelfUpdate] = useState(false);
@@ -59,7 +62,11 @@ export function AboutDialog({ open, onOpenChange, focusLocalTerminalDock }: Abou
                 selfUpdateError={selfUpdateError}
               />
             ) : null}
-            <AboutLinks repositoryStar={repositoryStar} onShowThirdPartyNotices={thirdPartyNotices.show} />
+            <AboutLinks
+              repositoryStar={repositoryStar}
+              onShowReleaseNotes={releaseNotes.show}
+              onShowThirdPartyNotices={thirdPartyNotices.show}
+            />
             {updateStatus.autoUpdateTestingEnabled ? <UpdateTestingPanel /> : null}
           </DialogBody>
           <DialogFooter>
@@ -72,6 +79,7 @@ export function AboutDialog({ open, onOpenChange, focusLocalTerminalDock }: Abou
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ReleaseNotesDialog releaseNotes={releaseNotes} />
       <ThirdPartyNoticesDialog notices={thirdPartyNotices} />
       <ReleaseAssetDialog releaseAssets={releaseAssets} />
     </>

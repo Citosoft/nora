@@ -22,8 +22,8 @@ test("workflow bots use native threads with their frozen identity, provider inst
   const boot: NativeBoot = { environmentId: "local", cursor: 0, sharedBots: [], noraTools: noraToolsStatus("idle"),
     providers: [{ kind: "claude", instanceId: "claude-custom", label: "Custom Claude", reportsMcp: true }],
     personalization: { defaultRole: null, workspaceRoles: {}, bots: { global: [reviewer], workspaces: {} } },
-    workspaces: [{ id: "native-project", shellProjectId: "project", name: "Project", kind: "repository", workspace: {
-      projectId: "native-project", environmentId: "local", checkoutId: "tree", path: "/tmp/workflow", branch: "main", access: "write"
+    workspaces: [{ id: "project", name: "Project", kind: "repository", workspace: {
+      projectId: "project", environmentId: "local", checkoutId: "tree", path: "/tmp/workflow", branch: "main", access: "write"
     } }] };
   let id = 0;
   const runtime = createLoopThreadRuntime({ host: () => fake.host, boot: () => boot, registerCheckouts: async () => false, nextId: () => `native-${++id}` });
@@ -40,7 +40,7 @@ test("workflow bots use native threads with their frozen identity, provider inst
   const role = f.runs.get(run.id)?.roles[0]; assert.ok(role?.conversationId);
   const thread = fake.conversations.get(role.conversationId); assert.ok(thread);
   assert.equal(thread.workspace.access, "read");
-  assert.equal(thread.workspace.projectId, "native-project");
+  assert.equal(thread.workspace.projectId, "project");
   assert.deepEqual(thread.provider, reviewer.binding);
   assert.equal(thread.bot?.botId, reviewer.id);
   assert.match(thread.bot?.guidance ?? "", /Be concise/);
@@ -56,8 +56,8 @@ test("ordinary workflow stages also execute in native threads and interrupt them
   const boot: NativeBoot = { environmentId: "local", cursor: 0, sharedBots: [], noraTools: noraToolsStatus("idle"),
     providers: [{ kind: "claude", instanceId: "claude-custom", label: "Claude", reportsMcp: true }],
     personalization: { defaultRole: null, workspaceRoles: {}, bots: { global: [], workspaces: {} } },
-    workspaces: [{ id: "native-project", shellProjectId: "project", name: "Project", kind: "folder", workspace: {
-      projectId: "native-project", environmentId: "local", checkoutId: "tree", path: "/tmp/workflow", branch: "", access: "write"
+    workspaces: [{ id: "project", name: "Project", kind: "folder", workspace: {
+      projectId: "project", environmentId: "local", checkoutId: "tree", path: "/tmp/workflow", branch: "", access: "write"
     } }] };
   let id = 0;
   const runtime = createLoopThreadRuntime({ host: () => fake.host, boot: () => boot, registerCheckouts: async () => false, nextId: () => `native-${++id}` });

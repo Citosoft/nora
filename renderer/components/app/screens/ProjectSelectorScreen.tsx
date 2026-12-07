@@ -100,8 +100,7 @@ export function ProjectSelectorScreen() {
                   <AgentToolIcon
                     toolId={tool.id}
                     label={tool.label}
-                    className="size-6 rounded-md"
-                    imageClassName="size-4 rounded-md"
+                    className="size-6"
                   />
                   <span className="text-sm text-foreground">{tool.label}</span>
                 </div>

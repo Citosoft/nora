@@ -1,15 +1,14 @@
 import { AppImportFlowView } from "@/components/app/panels/app-import/AppImportFlowView";
 import { useAppImportFlow } from "@/components/app/hooks/useAppImportFlow";
 import { OnboardingSkillStep } from "@/components/app/dialogs/OnboardingSkillStep";
+import { OnboardingToolsStep } from "@/components/app/dialogs/OnboardingToolsStep";
 import { useOnboardingSkillInstall } from "@/components/app/hooks/useOnboardingSkillInstall";
-import { formatDependencyLabel, getMissingInstallDependencies } from "@/components/app/logic/toolInstallDependencies";
-import { formatInstallLogText } from "@/components/app/logic/terminalLogText";
 import { getNextToolPopoverState } from "@/components/app/logic/toolPopoverPosition";
 import { buildStartupDependencyCopyText } from "@/components/app/logic/startupDependencyCopyText";
 import { Field } from "@/components/app/shared/Field";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { WizardProgress } from "@/components/app/shared/WizardProgress";
-import { AgentToolIcon, ToolPopover, WorkspaceProjectIcon } from "@/components/app/shared/Tooling";
+import { ToolPopover, WorkspaceProjectIcon } from "@/components/app/shared/Tooling";
 import { ACCENT_COLOR_OPTIONS } from "@/components/app/logic/accentColors";
 import type { AccentColor, ThemeMode, ToolPopoverState } from "@/components/app/types";
 import { Badge } from "@/components/ui/badge";
@@ -89,8 +88,8 @@ const ONBOARDING_STEP_COPY: Record<OnboardingStep, { title: string; description:
     description: "Make sure Nora can use the required system tools before opening repositories."
   },
   tools: {
-    title: "Set up agent CLIs",
-    description: "Review detected coding agents and install or enable the tools you want available."
+    title: "Choose your coding agents",
+    description: "Start with one of the main providers below, or expand more providers if you use something else."
   },
   skill: {
     title: "Give your agents the Nora skill",
@@ -176,7 +175,6 @@ export function OnboardingDialog({
   const mandatoryDependencies = dependencies.filter((dependency) => dependency.severity === "mandatory");
   const optionalDependencies = dependencies.filter((dependency) => dependency.severity === "optional");
   const normalizedUserDisplayName = userDisplayName.trim();
-  const detectedToolCount = tools.filter((tool) => tool.detected).length;
   const dependencyReport = useMemo(
     () => ({ checkedAt: "", dependencies }),
     [dependencies]
@@ -300,9 +298,14 @@ export function OnboardingDialog({
       <DialogContent
         className="h-[min(84vh,820px)] w-[min(1180px,calc(100vw-2rem))] max-w-none"
         headerTitle={(
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2">
             <AppMark className="size-5 shrink-0" />
-            Welcome to Nora
+            <span className="shrink-0">Welcome to Nora</span>
+            {normalizedUserDisplayName ? (
+              <span className="truncate text-sm font-normal text-muted-foreground">
+                · Setting things up for <span className="font-medium text-foreground">{normalizedUserDisplayName}</span>
+              </span>
+            ) : null}
           </span>
         )}
       >
@@ -311,11 +314,6 @@ export function OnboardingDialog({
           <div className="space-y-2 pb-3 pt-3">
             <DialogTitle className="text-2xl">{stepCopy.title}</DialogTitle>
             <DialogDescription>{stepCopy.description}</DialogDescription>
-            {normalizedUserDisplayName ? (
-              <div className="pt-1 text-sm text-muted-foreground">
-                Setting things up for <span className="font-medium text-foreground">{normalizedUserDisplayName}</span>.
-              </div>
-            ) : null}
           </div>
 
           {step === "dependencies" ? (
@@ -475,100 +473,16 @@ export function OnboardingDialog({
               ) : null}
             </div>
           ) : step === "tools" ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-foreground">Agent CLI setup</div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    Review the supported tools on this machine and install the ones you want available in Nora.
-                  </div>
-                </div>
-                <Button variant="outline" onClick={onRefreshTools} disabled={isRefreshingTools}>
-                  <RefreshCcw className={`size-4 ${isRefreshingTools ? "animate-spin" : ""}`} />
-                  Recheck
-                </Button>
-              </div>
-
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {tools.map((tool) => {
-                  const canInstall = !tool.detected && tool.installTemplate.trim().length > 0;
-                  const needsManualSetup = !tool.detected && tool.installTemplate.trim().length === 0;
-                  const installCommand = (installCommandDrafts[tool.id]?.trim() || tool.installTemplate).trim();
-                  const missingInstallDependencies = getMissingInstallDependencies(installCommand, dependencyReport);
-                  const hasMissingInstallDependencies = missingInstallDependencies.length > 0;
-                  const missingInstallDependencyLabel = missingInstallDependencies.map((dependencyId) => formatDependencyLabel(dependencyId)).join(", ");
-                  return (
-                    <div key={tool.id} className="min-w-0 rounded-lg border border-border/70 bg-card p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <AgentToolIcon toolId={tool.id} label={tool.label} className="mt-0.5 size-9" imageClassName="size-5 rounded-sm" />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <div className="truncate font-medium text-foreground">{tool.label}</div>
-                              <span className="rounded-full border border-border/70 px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                {tool.detected ? "installed" : "missing"}
-                              </span>
-                            </div>
-                            <div className="mt-1 text-sm text-muted-foreground">{tool.description}</div>
-                            <div className="mt-2 break-words text-xs text-muted-foreground">
-                              {tool.detectedPath || (tool.installTemplate.trim().length ? tool.installTemplate : "Install this CLI separately, then recheck.")}
-                            </div>
-                            {canInstall && hasMissingInstallDependencies ? (
-                              <div className="mt-2 text-xs text-amber-600">
-                                Requires {missingInstallDependencyLabel}. Install dependencies first.
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {canInstall && hasMissingInstallDependencies ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setStep("dependencies")}
-                            disabled={isRefreshingTools}
-                          >
-                            Install dependencies
-                          </Button>
-                        ) : canInstall ? (
-                          <Button
-                            type="button"
-                            onClick={(event) => openToolPopover(tool.id, event)}
-                            disabled={tool.installStatus === "running" || isRefreshingTools}
-                          >
-                            {tool.installStatus === "running" ? <LoaderCircle className="size-4 animate-spin" /> : <Wrench className="size-4" />}
-                            Install
-                          </Button>
-                        ) : tool.detected ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onSetToolEnabled(tool.id, !tool.enabled)}
-                            disabled={tool.installStatus === "running" || isRefreshingTools}
-                          >
-                            {tool.enabled ? "Disable in Nora" : "Enable in Nora"}
-                          </Button>
-                        ) : needsManualSetup ? (
-                          <Button type="button" variant="outline" disabled>
-                            Setup unavailable
-                          </Button>
-                        ) : null}
-                      </div>
-
-                      {tool.installLog.length ? (
-                        <pre className="terminal-text mt-3 max-h-28 overflow-auto rounded-md border border-border/60 bg-background p-2 text-xs leading-5 text-muted-foreground">
-                          {formatInstallLogText(tool.installLog)}
-                        </pre>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 rounded-lg border border-border/70 bg-card px-3 py-2 text-sm text-muted-foreground">
-                {detectedToolCount} of {tools.length} supported agent CLIs detected.
-              </div>
-            </div>
+            <OnboardingToolsStep
+              tools={tools}
+              installCommandDrafts={installCommandDrafts}
+              dependencyReport={dependencyReport}
+              isRefreshingTools={isRefreshingTools}
+              onRefreshTools={onRefreshTools}
+              onOpenInstallPopover={openToolPopover}
+              onSetToolEnabled={onSetToolEnabled}
+              onGoToDependencies={() => setStep("dependencies")}
+            />
           ) : step === "import" ? (
             <AppImportFlowView flow={appImport} />
           ) : step === "bots" ? (

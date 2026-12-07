@@ -3,6 +3,8 @@ import type { ContentBlock, PermissionOption, PlanEntry, StopReason, ToolCall, T
 import type { ApprovalDetails, ApprovalRequest, ExecutionFailure, ToolActivity, ToolDetails, ToolState, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { JsonValue } from "@main/types/execution/json.types";
 import { formatToolContent, formatToolInput } from "@main/providers/toolPresentation";
+import { extractWebSourcesFromJson, extractWebSourcesFromText, isWebSearchToolName, mergeWebSources } from "@shared/conversations/webSources";
+import type { ToolWebSource } from "@shared/types/conversation/contracts.types";
 
 const jsonValueSchema = z.json();
 
@@ -71,6 +73,18 @@ function toolOutput(content: readonly ToolCallContent[], resolveTerminalOutput?:
   return { output: outputs.join("\n"), patch: patches.length ? patches.join("\n") : null };
 }
 
+function acpContentWebSources(content: readonly ToolCallContent[], includeText: boolean): ToolWebSource[] {
+  const found: ToolWebSource[] = [];
+  for (const entry of content) {
+    if (entry.type !== "content") continue;
+    const block = entry.content;
+    if (block.type === "resource_link") found.push({ url: block.uri, title: block.title ?? block.name });
+    else if (includeText && block.type === "text") found.push(...extractWebSourcesFromText(block.text));
+    else if (block.type === "resource" && "uri" in block.resource) found.push({ url: block.resource.uri });
+  }
+  return mergeWebSources(found);
+}
+
 /** Merges a tool call or partial update into the previous activity; a settled tool never returns to running. */
 export function applyAcpToolUpdate(previous: ToolActivity | undefined, update: ToolCall | ToolCallUpdate,
   identity: Pick<ToolActivity, "id" | "runId" | "createdAt">, resolveTerminalOutput?: (terminalId: string) => string | null): ToolActivity | null {
@@ -80,14 +94,24 @@ export function applyAcpToolUpdate(previous: ToolActivity | undefined, update: T
   const rawOutput = update.rawOutput === undefined || update.rawOutput === null ? null : asJson(update.rawOutput);
   const rawInput = update.rawInput === undefined || update.rawInput === null ? null : asJson(update.rawInput);
   const paths = update.locations?.map((location) => location.path) ?? [];
+  const label = update.title || previous?.label || "Tool";
   const output = rendered?.output || (rawOutput === null ? previous?.output ?? "" : formatToolContent(rawOutput));
+  const category = update.kind ? acpToolCategory(update.kind) : previous?.details?.category ?? "other";
+  const isWebTool = update.kind === "fetch" || isWebSearchToolName(label);
+  const webSources = nextState !== "failed" && (isWebTool || category === "search") ? mergeWebSources(
+    previous?.details?.webSources,
+    update.content ? acpContentWebSources(update.content, isWebTool) : [],
+    isWebTool && rawOutput !== null ? extractWebSourcesFromJson(rawOutput) : [],
+    isWebTool && rawInput !== null ? extractWebSourcesFromJson(rawInput) : []
+  ) : previous?.details?.webSources;
   const details: ToolDetails = {
     ...previous?.details,
-    category: update.kind ? acpToolCategory(update.kind) : previous?.details?.category ?? "other",
+    category,
     ...(rawInput !== null ? { input: formatToolInput(rawInput) } : !previous?.details?.input && paths.length ? { input: paths.join("\n") } : {}),
-    ...(rendered?.patch ? { patch: rendered.patch } : {})
+    ...(rendered?.patch ? { patch: rendered.patch } : {}),
+    ...(webSources?.length ? { webSources } : {})
   };
-  return { ...identity, kind: "tool", label: update.title || previous?.label || "Tool", output, state: nextState, details };
+  return { ...identity, kind: "tool", label, output, state: nextState, details };
 }
 
 export function acpApprovalDetails(toolCall: ToolCallUpdate): ApprovalDetails | undefined {

@@ -118,8 +118,8 @@ test("buildTerminalModeTabs preserves terminal names, statuses, and busy state",
       { id: "t2", name: "Shell", status: "stopped", isBusy: false }
     ]),
     [
-      { id: "t1", kind: "terminal", name: "Dev server", status: "running", isBusy: true },
-      { id: "t2", kind: "terminal", name: "Shell", status: "stopped", isBusy: false }
+      { id: "t1", kind: "terminal", name: "Dev server", status: "running", isBusy: true, detectedAgent: null },
+      { id: "t2", kind: "terminal", name: "Shell", status: "stopped", isBusy: false, detectedAgent: null }
     ]
   );
 });

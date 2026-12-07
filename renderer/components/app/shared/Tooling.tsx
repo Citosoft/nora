@@ -98,22 +98,24 @@ export function AgentToolIcon({ toolId, label, connection = "unknown", className
 
   return (
     <div role={presentation.label ? "img" : undefined} aria-label={presentation.label || undefined} title={presentation.label || undefined}
-      className={cn("relative grid place-items-center overflow-hidden rounded-md bg-background", className)}>
-      {LocalIcon ? (
-        <LocalIcon
-          color={localIconColor}
-          className={cn("object-contain", localIconColor === "currentColor" && "text-foreground", imageClassName, presentation.variant === "claude-unknown" && "opacity-50")}
-          aria-hidden="true"
-        />
-      ) : (
-        <ProductIcon
-          sourceUrl={toolLogoUrl(toolId)}
-          alt=""
-          className={cn("object-contain", imageClassName)}
-          aria-hidden="true"
-        />
-      )}
-      {presentation.variant === "claude-unknown" && <CircleHelp aria-hidden="true" className="absolute bottom-0 right-0 size-2 rounded-full bg-background text-muted-foreground" />}
+      className={cn("relative inline-grid shrink-0 place-items-center rounded-full bg-background ring-1 ring-inset ring-border/60", className)}>
+      <span className="grid size-full place-items-center overflow-hidden rounded-full">
+        {LocalIcon ? (
+          <LocalIcon
+            color={localIconColor}
+            className={cn("size-[62%] object-contain", localIconColor === "currentColor" && "text-foreground", imageClassName, presentation.variant === "claude-unknown" && "opacity-50")}
+            aria-hidden="true"
+          />
+        ) : (
+          <ProductIcon
+            sourceUrl={toolLogoUrl(toolId)}
+            alt=""
+            className={cn("size-[62%] rounded-full object-contain", imageClassName)}
+            aria-hidden="true"
+          />
+        )}
+      </span>
+      {presentation.variant === "claude-unknown" && <CircleHelp aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-background text-muted-foreground" />}
     </div>
   );
 }
@@ -281,7 +283,7 @@ export function ToolListItem({
       )}
       onClick={onClick}
     >
-      <AgentToolIcon toolId={tool.id} label={tool.label} className="size-8" imageClassName="size-5 rounded-sm" />
+      <AgentToolIcon toolId={tool.id} label={tool.label} className="size-8" />
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{tool.label}</div>
       </div>
@@ -338,8 +340,7 @@ export const ToolPopover = forwardRef<HTMLDivElement, {
           <AgentToolIcon
             toolId={tool.id}
             label={tool.label}
-            className="size-10 bg-background"
-            imageClassName="size-6 rounded-md"
+            className="size-10"
           />
           <div>
             <div className="font-medium">{tool.label}</div>

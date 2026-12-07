@@ -11,7 +11,7 @@ export function createLoopThreadRuntime(deps: LoopThreadRuntimeDeps): LoopThread
     async prepare(run, signal) {
       signal.throwIfAborted();
       if (!run.worktreePath) throw new Error("Workflow checkout is missing.");
-      const entry = deps.boot().workspaces.find((workspace) => workspace.shellProjectId === run.projectId);
+      const entry = deps.boot().workspaces.find((workspace) => workspace.id === run.projectId);
       if (!entry) throw new Error("Register this workspace in Nora before starting its workflow.");
       await deps.registerCheckouts(run.projectId, [...(entry.checkouts ?? []).map((checkout) => checkout.path), run.worktreePath]);
       signal.throwIfAborted();

@@ -278,6 +278,29 @@ test("compacting a thread queues a compaction run, while generic execute still r
   assert.equal(f.commands.length, 1);
 });
 
+test("quickReply sends a confirmation reply without disturbing unsent draft text, and ignores drafts or blank input", async () => {
+  const f = threadWorkspaceFixture();
+  const store = createThreadWorkspaceStore(f.deps);
+  await store.refresh();
+  const id = store.openThread("existing"); assert.ok(id);
+  store.setText(id, "unfinished note");
+  await store.quickReply(id, "   ");
+  assert.equal(f.commands.length, 0);
+  await store.quickReply(id, "  Yes, send it.  ");
+  assert.equal(f.commands.length, 1);
+  const command = f.commands[0];
+  assert.equal(command.kind, "submit");
+  if (command.kind === "submit") {
+    assert.equal(command.conversationId, "existing");
+    assert.equal(command.instruction, "Yes, send it.");
+  }
+  assert.equal(store.snapshot().layout.documents.find((entry) => entry.id === id)?.text, "unfinished note");
+  assert.equal(store.snapshot().runtime[id]?.busy, false);
+  const draft = store.openDraft({ workspaceId: "personal" }); assert.ok(draft);
+  await store.quickReply(draft, "Yes, proceed.");
+  assert.equal(f.commands.length, 1);
+});
+
 test("an inherited default binding can send but is not saved, so a reused empty draft keeps following the default", async () => {
   const f = threadWorkspaceFixture(); const store = createThreadWorkspaceStore(f.deps);
   const id = store.openDraft({ workspaceId: "personal" }); assert.ok(id);

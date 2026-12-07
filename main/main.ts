@@ -61,6 +61,7 @@ import { registerBotRoutineIpc } from "./ipc/registerBotRoutineIpc";
 import { registerConnectorIpc } from "./ipc/registerConnectorIpc";
 import { registerConnectorAuthPromptIpc } from "./ipc/registerConnectorAuthPromptIpc";
 import { registerComputerUseIpc } from "./ipc/registerComputerUseIpc";
+import { registerObsidianIpc } from "./ipc/registerObsidianIpc";
 import { createBrowserCdpService } from "./browser/browserCdpService";
 import {
   computerUseBrowserActivityChannel,
@@ -680,6 +681,19 @@ function registerIpc(): void {
   registerConnectorIpc({ ipc: ipcMain, isAllowedSender, connectors: nativeRuntime.connectors });
   registerConnectorAuthPromptIpc({ ipc: ipcMain, isAllowedSender, prompts: nativeRuntime.connectorAuthPrompts, connectors: nativeRuntime.connectors });
   registerComputerUseIpc({ ipc: ipcMain, isAllowedSender, service: nativeRuntime.computerUse, browser: browserCdpService });
+  registerObsidianIpc({
+    ipc: ipcMain,
+    isAllowedSender,
+    service: nativeRuntime.obsidian,
+    pickFolder: async () => {
+      const selection = await dialog.showOpenDialog({
+        properties: ["openDirectory"],
+        title: "Select Obsidian vault folder"
+      });
+      return selection.canceled ? null : (selection.filePaths[0] ?? null);
+    },
+    openExternal: (url) => shell.openExternal(url)
+  });
   registerAppsIpc({ ipc: ipcMain, isAllowedSender, apps: nativeRuntime.apps, connectors: nativeRuntime.connectors, installRequests: appInstallRequests, files: createAppFileDialogs(() => mainWindow), now: () => new Date().toISOString() });
   registerTaskImportIpc({ ipc: ipcMain, isAllowedSender, service: nativeRuntime.taskImportSources });
   registerSecretIpc({ ipc: ipcMain, isAllowedSender, secrets: nativeRuntime.secrets });
@@ -833,7 +847,7 @@ async function bootstrap(): Promise<void> {
     store: loopStore,
     resolveBot: (projectId, botId) => {
       const boot = nativeRuntime.personalization.state();
-      const workspaceId = boot.workspaces.find((entry) => entry.shellProjectId === projectId)?.id;
+      const workspaceId = boot.workspaces.find((entry) => entry.id === projectId)?.id;
       return workspaceId ? findEffectiveBot(boot.personalization.bots, workspaceId, boot.sharedBots, botId) : null;
     },
     nowIso: () => new Date().toISOString(),
@@ -944,9 +958,9 @@ async function bootstrap(): Promise<void> {
   });
   inbox = startInboxRuntime({ host: nativeRuntime.host, stateDirectory: getStateDir(), getMainWindow: () => mainWindow, getAppIcon, focusMainWindow,
     notificationsEnabled: () => appSettings.agentCompletionNotificationsEnabled,
-    projectIds: () => nativeRuntime.personalization.state().workspaces.flatMap((entry) => entry.shellProjectId ? [entry.shellProjectId] : []),
+    projectIds: () => nativeRuntime.personalization.state().workspaces.filter((entry) => entry.kind !== "personal").map((entry) => entry.id),
     listWorkflowRuns: (projectId) => loopRunner.listRuns(projectId),
-    workspaceForProject: (projectId) => nativeRuntime.personalization.state().workspaces.find((entry) => entry.shellProjectId === projectId)?.id ?? null,
+    workspaceForProject: (projectId) => nativeRuntime.personalization.state().workspaces.find((entry) => entry.id === projectId)?.id ?? null,
     connectors: () => nativeRuntime.connectors.list(), alerts: () => nativeRuntime.apps.activeAlerts() });
   island = startIsland({ settings: () => appSettings.notchIsland, host: nativeRuntime.host, readWork: readActiveWork,
     onAgentsChanged: (listener) => orchestrator.onStateChanged(listener),

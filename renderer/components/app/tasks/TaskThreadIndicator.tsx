@@ -33,8 +33,7 @@ export function TaskThreadIndicator({ thread, onOpenThread, variant = "compact" 
         connection={thread.connection}
         toolId={thread.providerKind}
         label={thread.providerKind}
-        className="size-4 bg-transparent"
-        imageClassName="size-3.5"
+        className="size-4"
       />
       {variant === "labelled" && <span className="max-w-32 truncate">{thread.model}</span>}
     </Button>

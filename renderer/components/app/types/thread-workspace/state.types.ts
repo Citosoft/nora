@@ -84,6 +84,8 @@ export interface ThreadWorkspaceStore {
   discardPending(documentId: string): void;
   /** Commands other than instructions; `submit` is reserved for the composer's saved-instruction flow. */
   execute(documentId: string, command: ConversationCommand): Promise<void>;
+  /** Sends a one-click reply on an existing thread without disturbing any unsent draft text. */
+  quickReply(documentId: string, instruction: string): Promise<void>;
   compact(documentId: string): Promise<void>;
   refresh(): Promise<void>;
 }

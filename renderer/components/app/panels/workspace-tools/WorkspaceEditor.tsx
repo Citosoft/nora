@@ -4,6 +4,7 @@ import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { resolveWorkspaceDocumentKindForPath } from "@/components/app/logic/workspace-navigation/documents";
 import { isWorkspaceNoteMarkdownPath, isWorkspaceSpecMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
 import { FileEditorPanel } from "@/components/app/panels/FileEditorPanel";
+import { ObsidianDocumentPane } from "@/components/app/panels/documents/ObsidianDocumentPane";
 import type { WorkspaceEditorProps } from "@/components/app/types/workspaceToolSurfaces.types";
 
 export function WorkspaceEditor({ projectId, active }: WorkspaceEditorProps) {
@@ -31,6 +32,16 @@ export function WorkspaceEditor({ projectId, active }: WorkspaceEditorProps) {
       updateView({ documentPath: current.path, ...(documentKind ? { documentKind } : {}) });
     }
   }, [active, current?.path, fileEditorState?.activePath, selectedPath, updateView]);
+
+  if (view.documentKind === "obsidian") {
+    return (
+      <ObsidianDocumentPane
+        projectId={projectId}
+        notePath={view.documentPath}
+        onSelectNote={(path) => updateView({ documentKind: "obsidian", documentPath: path })}
+      />
+    );
+  }
 
   if (!selected) {
     return (

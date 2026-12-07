@@ -15,3 +15,11 @@ export interface ProviderBindingInput {
 }
 
 export type ProviderBindingResolution = { status: "ready"; binding: ProviderBinding } | { status: "blocked"; message: string | null };
+
+export interface ProviderTransitionDiff {
+  providerChanged: boolean;
+  modelChanged: boolean;
+  policyChanged: boolean;
+  reasoningChanged: boolean;
+  subagentModelChanged: boolean;
+}

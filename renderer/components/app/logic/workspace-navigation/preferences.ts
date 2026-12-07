@@ -18,7 +18,7 @@ const storedToolsSchema = z.array(storedToolSchema).transform((tools) =>
 const viewSchema = z.object({
   activeTool: toolSchema.nullable().catch(null), terminalId: z.string().nullable().catch(null), browserTabId: z.string().nullable().catch(null),
   documentPath: z.string().nullable().catch(null),
-  documentKind: z.enum(["notes", "specs"]).catch("notes"),
+  documentKind: z.enum(["notes", "specs", "obsidian"]).catch("notes"),
   taskPath: z.string().nullable().catch(null),
   libraryGrouping: z.enum(["date", "thread", "type"]).catch("date")
 }).catch(defaultWorkspaceView);
@@ -38,10 +38,11 @@ const preferencesSchema = z.preprocess(withWorkThreads, z.object({
   threadSourceFilter: threadSourceFilterSchema.catch("all"),
   threadSort: threadSortSchema.catch("recent"),
   workspaceAvatarColors: z.record(z.string(), z.enum(workspaceAvatarColors.map((color) => color.id))).catch({}),
-  workspaceViews: z.record(z.string(), viewSchema).catch({})
+  workspaceViews: z.record(z.string(), viewSchema).catch({}),
+  sidebarRailHoverPreview: z.boolean().catch(true)
 }));
 function defaultSidebarPreferences(): SidebarPreferences {
-  return { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {} };
+  return { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
 }
 export function parseSidebarPreferences(raw: string | null): SidebarPreferences {
   if (!raw) return defaultSidebarPreferences();

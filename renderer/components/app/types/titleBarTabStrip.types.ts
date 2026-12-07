@@ -74,7 +74,11 @@ export type TitleBarTabAddActionProps = {
 
 export type ActiveTabStripCommands = {
   focusAdjacent: (direction: -1 | 1) => void;
+  focusByIndex: (index: number) => void;
   closeActive: () => void;
+  navigateBack: () => void;
+  navigateForward: () => void;
+  reopenClosed: () => void;
 };
 
 export type SessionTabStripMode = "threads" | "bots" | null;
@@ -101,4 +105,5 @@ export type UseActiveTabStripCommandsArgs = {
   activeTabId: string | null;
   onSelect: (tab: WorkspaceSessionTab) => void;
   onClose: (tab: WorkspaceSessionTab) => void;
+  onReopenClosed?: () => void;
 };

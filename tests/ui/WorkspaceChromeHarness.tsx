@@ -26,7 +26,7 @@ const tool: AgentCatalogEntry = {
   detectedCommand: "codex", detectedPath: "/fixture/codex", detectionProbe: null, detectionStdout: null, detectionStderr: null,
   installStatus: "idle", installLog: [], config: { values: {}, updatedAt: null }
 };
-const workspace: NativeWorkspace = { id: "repo", shellProjectId: "shell-repo", kind: "repository", name: "Nora", workspace: {
+const workspace: NativeWorkspace = { id: "repo", kind: "repository", name: "Nora", workspace: {
   projectId: "native-repo", environmentId: "local", checkoutId: "checkout", path: "/fixture/nora", branch: "feat/workspace-chrome", versionControl: "git", access: "write"
 } };
 const header: ConversationHeader = { schemaVersion: 1, cursor: 1, activeRuns: [], queuedRuns: [], pendingRequests: [], backgroundTasks: [],
@@ -88,7 +88,7 @@ export function WorkspaceChromeHarness() {
       <main className="thread-conversation flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         <>
           <div className="relative flex min-h-0 flex-1 flex-col" data-thread-insights={expanded ? "expanded" : "collapsed"}>
-            <ThreadInsightsPanel header={{ ...header, conversation: { ...header.conversation, archivedAt: archived ? "2026-11-10T10:00:00.000Z" : null } }} providerLabel="Codex" connectors={null} skills={null} subagents={insights.subagents} changes={insights.changes} outputs={insights.outputs} branch={insights.branch} pins={pins} expanded={expanded} busy={false} canSettle={!archived} hasOlderHistory={false}
+            <ThreadInsightsPanel header={{ ...header, conversation: { ...header.conversation, archivedAt: archived ? "2026-11-10T10:00:00.000Z" : null } }} providerLabel="Codex" connectors={null} skills={null} subagents={insights.subagents} changes={insights.changes} outputs={insights.outputs} webSources={insights.webSources} branch={insights.branch} pins={pins} expanded={expanded} busy={false} canSettle={!archived} hasOlderHistory={false}
               onToggle={() => setExpanded((current) => !current)} onLoadHistory={() => {}} onOpenOutput={async () => { record("open-output"); }} onSettleChange={() => { setArchived(true); record("archive"); }} />
             <div className="thread-transcript min-h-0 flex-1 overflow-auto px-5 py-7"><p>Workspace controls are grouped in the sidebar. This conversation keeps its own change summary and branch request.</p></div>
           </div>

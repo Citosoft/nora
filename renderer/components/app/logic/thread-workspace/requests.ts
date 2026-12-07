@@ -4,10 +4,10 @@ import type { ThreadWorkspaceSnapshot } from "@/components/app/types/thread-work
 import type { ThreadRequestTarget } from "@/components/app/types/threadRequests.types";
 
 export function threadRequestTarget(target: WorkspaceRef | undefined, workspace: NativeWorkspace | undefined): Omit<ThreadRequestTarget, "conversationIds"> | null {
-  if (!target || !workspace?.shellProjectId || !target.branch || target.versionControl === "none"
+  if (!target || !workspace || workspace.kind === "personal" || !target.branch || target.versionControl === "none"
     || target.environmentId !== workspace.workspace.environmentId || target.projectId !== workspace.workspace.projectId
     || target.path !== workspace.workspace.path) return null;
-  return { key: JSON.stringify([workspace.shellProjectId, target.branch]), projectId: workspace.shellProjectId, branch: target.branch };
+  return { key: JSON.stringify([workspace.id, target.branch]), projectId: workspace.id, branch: target.branch };
 }
 
 /** One lookup per repository branch, even when several visible threads share it. */

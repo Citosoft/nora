@@ -10,6 +10,7 @@ import { vaultScopeLabel, vaultSecretKey } from "@/components/app/logic/secretVa
 import { SettingsSectionHeader } from "@/components/app/panels/settings/settingsUi";
 import type { VaultDialogTarget } from "@/components/app/types/secretVault.types";
 import { Button } from "@/components/ui/button";
+import { ExternalSecretProvidersCard } from "./ExternalSecretProvidersCard";
 import { VaultSecretRow } from "./VaultSecretRow";
 
 const HEADER_CLASS_NAME = "px-3 py-2 font-medium text-muted-foreground";
@@ -50,6 +51,7 @@ export function VaultSettingsSection() {
       </div> : secrets && !vault.loadError ? <p className="text-sm text-muted-foreground">No secrets are saved yet. Add one here, or let an agent ask for it when it needs one.</p>
         : !vault.loadError ? <p className="text-sm text-muted-foreground">Loading saved secrets…</p> : null}
     </div>
+    <ExternalSecretProvidersCard workspaces={boot.workspaces} />
     <VaultSecretDialog target={editing} workspaces={boot.workspaces} onClose={() => setEditing(null)} onSave={vault.save} />
     <DeleteVaultSecretDialog secret={deleting} scopeLabel={deleting ? vaultScopeLabel(deleting.projectId, boot.workspaces) : ""}
       onClose={() => setDeleting(null)} onDelete={vault.remove} />

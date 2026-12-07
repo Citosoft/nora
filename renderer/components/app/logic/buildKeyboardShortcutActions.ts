@@ -1,5 +1,6 @@
 import { noraWorkspaceClient } from "@/components/app/clients/noraWorkspaceClient";
 import { getActiveTabStripCommands } from "@/components/app/logic/activeTabStripCommands";
+import { appSidebarUndoStack } from "@/components/app/logic/sidebarUndoStack";
 import { createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
 import type { KeyboardShortcutActionsBuildDeps } from "@/components/app/types/keyboardShortcutActionsBuild.types";
 import type { ShortcutActionMap } from "@/components/app/types/workflow.types";
@@ -12,6 +13,10 @@ export const buildKeyboardShortcutActions = (d: KeyboardShortcutActionsBuildDeps
     }
 
     void d.safely(() => noraWorkspaceClient.selectProject(rootPath));
+  };
+
+  const jumpToTab = (index: number): void => {
+    getActiveTabStripCommands()?.focusByIndex(index);
   };
 
   return {
@@ -96,6 +101,27 @@ export const buildKeyboardShortcutActions = (d: KeyboardShortcutActionsBuildDeps
     "close-active-session-tab": () => {
       getActiveTabStripCommands()?.closeActive();
     },
+    "navigate-back": () => {
+      getActiveTabStripCommands()?.navigateBack();
+    },
+    "navigate-forward": () => {
+      getActiveTabStripCommands()?.navigateForward();
+    },
+    "reopen-closed-tab": () => {
+      getActiveTabStripCommands()?.reopenClosed();
+    },
+    "undo-sidebar-action": () => {
+      void appSidebarUndoStack.undoLatest().catch(() => {});
+    },
+    "jump-to-thread-1": () => jumpToTab(0),
+    "jump-to-thread-2": () => jumpToTab(1),
+    "jump-to-thread-3": () => jumpToTab(2),
+    "jump-to-thread-4": () => jumpToTab(3),
+    "jump-to-thread-5": () => jumpToTab(4),
+    "jump-to-thread-6": () => jumpToTab(5),
+    "jump-to-thread-7": () => jumpToTab(6),
+    "jump-to-thread-8": () => jumpToTab(7),
+    "jump-to-thread-9": () => jumpToTab(8),
     "open-keyboard-shortcuts": () => {
       d.uiCommands.openKeyboardShortcutsDialog();
     }

@@ -1,4 +1,4 @@
-import { findVersionInText, isNewerVersion } from "@main/helpers/semanticVersion";
+import { findVersionInText, isNewerVersion } from "@shared/semanticVersion";
 import assert from "node:assert/strict";
 import test from "node:test";
 

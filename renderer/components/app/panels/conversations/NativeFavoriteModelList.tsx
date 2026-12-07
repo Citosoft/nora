@@ -26,7 +26,7 @@ export function NativeFavoriteModelList({ providers, store, selectedProviderKey,
         : row.status === "loading" ? `${row.providerLabel} · Loading…` : row.providerLabel;
       return <NativeModelRow key={`${row.favorite.kind}:${row.favorite.instanceId}:${row.favorite.model}`}
         label={ready ? ready.model.name || ready.model.id : row.favorite.model} description={description}
-        icon={<AgentToolIcon connection={connection} toolId={row.favorite.kind} label="" className="size-5 shrink-0" imageClassName="size-4" />}
+        icon={<AgentToolIcon connection={connection} toolId={row.favorite.kind} label="" className="size-5" />}
         selected={!!row.provider && nativeProviderKey(row.provider) === selectedProviderKey && row.favorite.model === selectedModelId}
         disabled={locked || !ready || signInRequired} favorite favoriteDisabled={!!favorites.pending && sameModel(favorites.pending, row.favorite)}
         onSelect={() => { if (ready) onSelect(ready.provider, ready.model); }} onFavorite={(value) => favorites.toggle(row.favorite, value)} />;

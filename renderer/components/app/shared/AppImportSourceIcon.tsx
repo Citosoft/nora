@@ -14,7 +14,7 @@ export function AppImportSourceIcon({ source, className }: AppImportSourceIconPr
   switch (source) {
     case "claude":
     case "codex":
-      return <AgentToolIcon toolId={source} label={label} className={cn("size-5 shrink-0", className)} imageClassName="size-[80%]" />;
+      return <AgentToolIcon toolId={source} label={label} className={cn("size-5", className)} />;
     case "t3-code":
       return <T3CodeMark role="img" aria-label={label} className={cn("size-5 shrink-0 rounded-md ring-1 ring-border/70", className)} />;
     case "orca":

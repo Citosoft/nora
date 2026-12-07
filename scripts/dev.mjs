@@ -3,11 +3,13 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { access, cp, mkdir, rm } from "node:fs/promises";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { context } from "esbuild";
 import { prepareMacDevApp } from "./devMacApp.mjs";
 import { writeAccountBuildConfig } from "./account-build-config.mjs";
+import { resolveLatestChangelog } from "./release-notes-asset.mjs";
 
 const root = process.cwd();
 const isWindows = process.platform === "win32";
@@ -30,7 +32,28 @@ const distRendererBundlePath = path.join(root, "dist", "renderer", "bundle.js");
 const distRendererCssPath = path.join(root, "dist", "renderer", "styles.css");
 const distRendererIndexPath = path.join(root, "dist", "renderer", "index.html");
 const disableGpu = process.argv.includes("--disable-gpu");
-const forwardedElectronArgs = process.argv.slice(2).filter((arg) => arg !== "--disable-gpu");
+const freshStart = process.argv.includes("--fresh");
+const forwardedElectronArgs = process.argv.slice(2).filter((arg) => arg !== "--disable-gpu" && arg !== "--fresh");
+
+function resolveDevProfilePaths() {
+  const home = os.homedir();
+  const appData = isMac
+    ? path.join(home, "Library", "Application Support")
+    : isWindows
+      ? (process.env.APPDATA || path.join(home, "AppData", "Roaming"))
+      : (process.env.XDG_CONFIG_HOME || path.join(home, ".config"));
+  return {
+    noraRoot: path.join(home, ".nora-dev"),
+    userDataDirectory: path.join(appData, "Nora Development")
+  };
+}
+
+async function clearDevProfile() {
+  const { noraRoot, userDataDirectory } = resolveDevProfilePaths();
+  await rm(noraRoot, { recursive: true, force: true });
+  await rm(userDataDirectory, { recursive: true, force: true });
+  console.log(`[dev] Cleared dev profile (${noraRoot}, ${userDataDirectory})`);
+}
 
 let electronProcess = null;
 let electronLifecycle = Promise.resolve();
@@ -212,6 +235,7 @@ async function watchPreloadBundle() {
 }
 
 async function watchRendererBundle() {
+  const bundledReleaseNotes = await resolveLatestChangelog(root);
   const ctx = await context({
     entryPoints: [{ in: "renderer/main.tsx", out: "bundle" }, { in: "renderer/island.tsx", out: "islandBundle" }],
     bundle: true,
@@ -223,7 +247,8 @@ async function watchRendererBundle() {
     sourcemap: true,
     define: {
       __NORA_IS_PRODUCTION__: "false",
-      __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? "")
+      __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? ""),
+      __BUNDLED_RELEASE_NOTES__: JSON.stringify(bundledReleaseNotes)
     },
     tsconfig: "tsconfig.json",
     loader: {
@@ -375,6 +400,10 @@ function loadEnvFile() {
 loadEnvFile();
 
 async function main() {
+  if (freshStart) {
+    await clearDevProfile();
+  }
+
   const processes = [];
   const cleanupFns = [];
 

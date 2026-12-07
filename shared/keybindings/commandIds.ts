@@ -12,6 +12,19 @@ export const WORKBENCH_KEYBINDING_COMMAND_IDS = [
   "focus-previous-session-tab",
   "focus-next-session-tab",
   "close-active-session-tab",
+  "navigate-back",
+  "navigate-forward",
+  "reopen-closed-tab",
+  "undo-sidebar-action",
+  "jump-to-thread-1",
+  "jump-to-thread-2",
+  "jump-to-thread-3",
+  "jump-to-thread-4",
+  "jump-to-thread-5",
+  "jump-to-thread-6",
+  "jump-to-thread-7",
+  "jump-to-thread-8",
+  "jump-to-thread-9",
   "open-create-terminal",
   "open-add-workspace",
   "open-recent-workspace-1",
@@ -48,8 +61,15 @@ export const SURFACE_KEYBINDING_COMMAND_IDS = [
   "save-document",
   "submit-form",
   "stash-composer-prompt",
+  "composer-open-model-picker",
+  "composer-open-effort-picker",
+  "composer-open-mode-picker",
+  "composer-send-and-new-thread",
   "copy-terminal-selection",
-  "paste-into-terminal"
+  "paste-into-terminal",
+  "split-terminal-right",
+  "split-terminal-down",
+  "close-terminal-pane"
 ] as const;
 
 export const KEYBINDING_COMMAND_IDS = [
@@ -65,4 +85,17 @@ export const RECENT_WORKSPACE_KEYBINDING_COMMAND_IDS = [
   "open-recent-workspace-3",
   "open-recent-workspace-4",
   "open-recent-workspace-5"
+] as const satisfies readonly (typeof WORKBENCH_KEYBINDING_COMMAND_IDS)[number][];
+
+/** Direct tab/thread jump commands by 1-based position. */
+export const JUMP_TO_THREAD_KEYBINDING_COMMAND_IDS = [
+  "jump-to-thread-1",
+  "jump-to-thread-2",
+  "jump-to-thread-3",
+  "jump-to-thread-4",
+  "jump-to-thread-5",
+  "jump-to-thread-6",
+  "jump-to-thread-7",
+  "jump-to-thread-8",
+  "jump-to-thread-9"
 ] as const satisfies readonly (typeof WORKBENCH_KEYBINDING_COMMAND_IDS)[number][];

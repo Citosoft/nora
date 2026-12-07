@@ -4,14 +4,14 @@ import { Button } from "@/components/ui/button";
 import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
 
 /** A single sign-in starts the runtime's default flow; several open a menu so the user picks how to connect. */
-export function ProviderSignInButton({ providerLabel, label, loginMethods, onSignIn }: ProviderSignInButtonProps) {
+export function ProviderSignInButton({ providerLabel, label, loginMethods, onSignIn, className }: ProviderSignInButtonProps) {
   if (loginMethods.length < 2) {
-    return <Button variant="outline" size="sm" onClick={() => onSignIn(loginMethods[0]?.id)}>{label}</Button>;
+    return <Button variant="outline" size="sm" className={className} onClick={() => onSignIn(loginMethods[0]?.id)}>{label}</Button>;
   }
   const menuLabel = `${label} to ${providerLabel}`;
   return (
     <PopoverMenu label={menuLabel} widthClassName="w-72" trigger={
-      <Button variant="outline" size="sm" aria-label={menuLabel}>
+      <Button variant="outline" size="sm" className={className} aria-label={menuLabel}>
         {label}<ChevronDown className="size-3.5" aria-hidden="true" />
       </Button>}>
       {loginMethods.map((method) => (

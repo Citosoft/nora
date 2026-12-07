@@ -6,7 +6,10 @@ import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
 import { useStableIds } from "@/components/app/hooks/useStableIds";
 import { settingAnchorAttributes } from "@/components/app/logic/settingsSearch";
 import { ProviderInstallRow } from "@/components/app/panels/settings/ProviderInstallRow";
+import { ProviderProfilesCard } from "@/components/app/panels/settings/ProviderProfilesCard";
 import { ProviderListRow } from "@/components/app/panels/settings/ProviderListRow";
+import { PROVIDER_KINDS } from "@shared/providers/providerKinds";
+import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import { SettingsSectionHeader } from "@/components/app/panels/settings/settingsUi";
 import type { ProvidersTab } from "@/components/app/types/providerList.types";
 import { Button } from "@/components/ui/button";
@@ -29,6 +32,10 @@ export function CliSettingsSection() {
   const available = installed.filter((tool) => isAgentToolAvailable(tool));
   const preferred = available.some((tool) => tool.id === appSettings.preferredAgentToolId) ? appSettings.preferredAgentToolId ?? "" : "";
 
+  const installedProviderKinds = installed
+    .map((tool) => tool.id)
+    .filter((id): id is ProviderKind => (PROVIDER_KINDS as readonly string[]).includes(id));
+
   return (
     <div className="max-w-4xl">
       <div className="flex items-start justify-between gap-4">
@@ -37,9 +44,10 @@ export function CliSettingsSection() {
           Refresh
         </Button>
       </div>
-      <Tabs value={tab} onValueChange={(value) => setTab(value === "available" ? "available" : "installed")} className="mt-6">
+      <Tabs value={tab} onValueChange={(value) => setTab(value === "available" || value === "profiles" ? value : "installed")} className="mt-6">
         <TabsList aria-label="Provider lists">
           <TabsTrigger value="installed">Installed ({installed.length})</TabsTrigger>
+          <TabsTrigger value="profiles">Profiles ({appSettings.providerProfiles.length})</TabsTrigger>
           <TabsTrigger value="available">Available to install ({installable.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="installed">
@@ -64,6 +72,9 @@ export function CliSettingsSection() {
           ) : (
             <p className="mt-4 text-sm text-muted-foreground">No supported providers are installed yet. Install one from Available to install, then refresh.</p>
           )}
+        </TabsContent>
+        <TabsContent value="profiles">
+          <ProviderProfilesCard installedProviderKinds={installedProviderKinds} onChanged={() => { void runtimes.refresh(); }} />
         </TabsContent>
         <TabsContent value="available">
           {installable.length ? (

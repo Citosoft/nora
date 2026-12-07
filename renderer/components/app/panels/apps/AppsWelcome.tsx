@@ -4,6 +4,7 @@ import { ArrowRight, FileUp, MessageSquare, Plug, SlidersHorizontal } from "luci
 import { APPS_SECTION_ICON } from "@/components/app/constants/appsSectionIcon";
 import type { AppsWelcomeProps } from "@/components/app/types/appStarters.types";
 import { Button } from "@/components/ui/button";
+import { AppBetaBadge } from "./AppBetaBadge";
 import { AppWelcomeShowcase } from "./AppWelcomeShowcase";
 
 const STEPS = [
@@ -16,8 +17,10 @@ const STEPS = [
 export function AppsWelcome({ onCreate, onImport, importing }: AppsWelcomeProps) {
   return <div className="apps-welcome flex flex-col items-center">
     <header className="app-welcome-rise flex max-w-2xl flex-col items-center text-center">
-      <span className="app-welcome-badge flex items-center gap-1.5 rounded-full border border-border/70 bg-card/60 py-1 pl-1.5 pr-3 text-[10px] font-medium text-muted-foreground">
-        <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary"><APPS_SECTION_ICON className="size-3" aria-hidden="true" /></span>Apps
+      <span className="app-welcome-badge flex items-center gap-1.5 rounded-full border border-border/70 bg-card/60 py-1 pl-1.5 pr-2 text-[10px] font-medium text-muted-foreground">
+        <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary"><APPS_SECTION_ICON className="size-3" aria-hidden="true" /></span>
+        <span>Apps</span>
+        <AppBetaBadge />
       </span>
       <h1 className="app-welcome-title mt-4 text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Describe it. <span className="app-welcome-accent">Nora builds it.</span></h1>
       <p className="mt-3 text-pretty text-sm leading-6 text-muted-foreground">Apps are dashboards and small tools built over the services you’ve connected: live tables, charts, numbers and buttons that act. Say what you need, then shape it together by chatting. No code needed.</p>

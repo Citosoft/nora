@@ -33,7 +33,7 @@ test("terminal operations list, open and paste through the store, scoped to the 
   };
   const store: NoraTerminalStore = {
     list(shellProjectId) {
-      assert.equal(shellProjectId, "shell-w");
+      assert.equal(shellProjectId, "w");
       return [local];
     },
     async open(input) {
@@ -49,7 +49,7 @@ test("terminal operations list, open and paste through the store, scoped to the 
   const context = { conversation: conversation("plain", { workspace }), audience: "nora" as const };
   assert.equal(f.deps.terminals.list(context)[0]?.id, "local-1");
   await f.deps.terminals.open({ kind: "workspace", name: "SSH" }, context);
-  assert.deepEqual(opens, ["workspace:shell-w:SSH"]);
+  assert.deepEqual(opens, ["workspace:w:SSH"]);
   await f.deps.terminals.paste("local-1", "systemctl status nginx\n", context);
   assert.deepEqual(pastes, ["local-1:systemctl status nginx"]);
 });
