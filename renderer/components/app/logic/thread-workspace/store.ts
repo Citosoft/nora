@@ -1,6 +1,7 @@
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { COMPOSER_ATTACHMENT_MAX_COUNT } from "@shared/composerAttachments";
 import { normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
+import { appSidebarUndoStack } from "@/components/app/logic/sidebarUndoStack";
 import { resetDirectChat, setThreadSettlement } from "./settlement";
 import { createThreadReferences } from "./references";
 import { importExternalSession, pinExternalSession } from "./externalSessions";
@@ -12,7 +13,7 @@ import { emptyThreadLayout } from "./persistence";
 import { closeThreadDocument, createThreadDraft, focusThreadDocument, isEmptyDraft, openThreadDocument } from "./changes";
 import type { ThreadWorkspaceDeps, ThreadWorkspaceStore, ThreadWorkspaceSnapshot, ThreadLayout, ThreadDocumentRuntime } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
-import { createThreadSubmission, reconcilePendingDocuments } from "./submission";
+import { createThreadSubmission, reconcileDocumentWorkspaces, reconcilePendingDocuments } from "./submission";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 /** Shared presentation owner. It holds drafts/views, never provider execution or transcript copies. */
@@ -84,8 +85,10 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
               const nextRuntime = reconciled
                 ? { ...state.runtime, ...Object.fromEntries(reconciled.clearedIds.map((id) => [id, { ...runtime(id), error: null }])) }
                 : state.runtime;
+              const workspaceReconciled = reconcileDocumentWorkspaces(reconciled?.layout ?? state.layout, summaries, state.boot.workspaces);
+              const nextLayout = workspaceReconciled ?? reconciled?.layout ?? null;
               publish({ ...state, summaries, runtime: nextRuntime, loading: false, error: null });
-              if (reconciled) save(reconciled.layout);
+              if (nextLayout) save(nextLayout);
             }
           } catch (cause) {
             if (generation === epoch && !dirty) publish({ ...state, loading: false, error: readIpcErrorMessage(cause, "Threads could not be loaded from their execution host.") });
@@ -102,7 +105,21 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
   const submission = createThreadSubmission(internal);
   const store: ThreadWorkspaceStore = {
     client: deps.client,
-    async setSettled(target, settled) { await setThreadSettlement(internal, target, settled); await refresh(); },
+    async setSettled(target, settled) {
+      await setThreadSettlement(internal, target, settled);
+      await refresh();
+      const conversationId = target.kind === "thread" ? target.conversationId : null;
+      if (conversationId) {
+        const title = state.summaries.find((entry) => entry.conversation.id === conversationId)?.conversation.title ?? "thread";
+        appSidebarUndoStack.record({
+          kind: "settle",
+          label: settled ? `Settled "${title}"` : `Reopened "${title}"`,
+          undo: async () => {
+            await store.setSettled({ kind: "thread", conversationId }, !settled);
+          }
+        });
+      }
+    },
     async resetDirectChat(documentId) {
       const document = state.layout.documents.find((entry) => entry.id === documentId);
       if (document?.target.kind !== "thread") return;
@@ -279,6 +296,14 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
       const pins = state.layout.pinnedThreadIds;
       if (pins.includes(conversationId) === pinned) return;
       save({ ...state.layout, pinnedThreadIds: pinned ? [...pins, conversationId] : pins.filter((id) => id !== conversationId) });
+      const title = state.summaries.find((entry) => entry.conversation.id === conversationId)?.conversation.title ?? "thread";
+      appSidebarUndoStack.record({
+        kind: "pin",
+        label: pinned ? `Pinned "${title}"` : `Unpinned "${title}"`,
+        undo: () => {
+          store.setPinned(conversationId, !pinned);
+        }
+      });
     },
     togglePin(conversationId) { store.setPinned(conversationId, !state.layout.pinnedThreadIds.includes(conversationId)); },
     ...createThreadReferences(internal),

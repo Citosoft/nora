@@ -85,7 +85,9 @@ export const conversationSourceSchema = z.discriminatedUnion("kind", [
   /** An app's builder thread: its agent gets the builder guidance, and edits the app once `create_app` names it (null until then). `connectorIds` limits the connectors it is handed. */
   z.object({ kind: z.literal("app"), appId: id.nullable(), connectorIds: z.array(z.uuid()).max(50).optional() }).strict(),
   /** A worker thread Nora or a bot started (start_thread) to do one part of its parent thread's job; it reports back and cannot start workers itself. */
-  z.object({ kind: z.literal("worker") }).strict()
+  z.object({ kind: z.literal("worker") }).strict(),
+  /** An ephemeral side chat (/btw or /side) opened alongside a thread without modifying the main thread's context. */
+  z.object({ kind: z.literal("side-chat") }).strict()
 ]);
 /** What finished looks like for a work thread, in a sentence or two; given to its agent and shown to the user. */
 export const doneCriteriaSchema = z.string().trim().min(1).max(1_000);
@@ -180,6 +182,10 @@ export const runSchema = z.object({
 }).strict();
 const itemBase = { id, runId: id, createdAt: time };
 export const toolStateSchema = z.enum(["running", "completed", "failed", "declined", "interrupted", "unconfirmed"]);
+export const toolWebSourceSchema = z.object({
+  url: z.string().min(1).max(4_096),
+  title: z.string().min(1).max(512).optional()
+}).strict();
 export const toolDetailsSchema = z.object({
   category: z.enum(["command", "integration", "search", "file", "image", "agent", "wait", "other"]),
   input: z.string().optional(), detail: z.string().optional(), parentId: z.string().optional(), patch: z.string().optional(),
@@ -189,7 +195,9 @@ export const toolDetailsSchema = z.object({
   /** Set when the MCP server declared an interactive widget (MCP Apps) for this tool. */
   app: mcpAppCallSchema.optional(),
   /** Files the tool wrote or delivered on the owning host; views preview or open them through the item, never by path alone. */
-  outputFiles: z.array(z.object({ path: z.string().min(1).max(32_768) }).strict()).min(1).max(50).optional()
+  outputFiles: z.array(z.object({ path: z.string().min(1).max(32_768) }).strict()).min(1).max(50).optional(),
+  /** Web pages returned or opened by a web search or fetch tool, validated as http(s) URLs. */
+  webSources: z.array(toolWebSourceSchema).min(1).max(100).optional()
 }).strict();
 export const approvalDetailsSchema = z.object({
   kind: z.enum(["command", "files", "network", "tool"]),
@@ -217,7 +225,13 @@ export const timelineItemSchema = z.discriminatedUnion("kind", [
     ...messageAttachmentsShape }).strict(),
   z.object({ ...itemBase, kind: z.literal("reasoning"), text: z.string(), complete: z.boolean() }).strict(),
   z.object({ ...itemBase, kind: z.literal("tool"), label: z.string(), output: z.string(), state: toolStateSchema, details: toolDetailsSchema.optional() }).strict(),
-  z.object({ ...itemBase, kind: z.literal("milestone"), text: z.string() }).strict(),
+  z.object({
+    ...itemBase,
+    kind: z.literal("milestone"),
+    text: z.string(),
+    /** Present on provider/model handoff milestones so timelines can render structured provider badges. */
+    transition: z.object({ from: providerBindingSchema, to: providerBindingSchema }).strict().optional()
+  }).strict(),
   z.object({ ...itemBase, kind: z.literal("plan"), steps: z.array(z.object({ text: z.string(), state: z.enum(["pending", "running", "completed"]) }).strict()) }).strict(),
   /** A delegated agent run; tool items whose `details.parentId` equals `nativeId` are that agent's own activity. */
   z.object({ ...itemBase, kind: z.literal("subagent"), label: z.string(), nativeId: id, state: toolStateSchema,
@@ -244,7 +258,7 @@ export const requestSchema = z.discriminatedUnion("kind", [
       scope: z.enum(["once", "session", "persistent"]).optional(), description: z.string().optional(),
       /** Choosing this option also moves the thread to this permission policy, for the rest of the turn and later turns. */
       switchesPolicy: id.optional() }).strict()).min(1) }).strict(),
-  z.object({ ...requestBase, kind: z.literal("question"), questions: z.array(z.object({ id, text: z.string(), options: z.array(z.string()), multiple: z.boolean(), allowOther: z.boolean().optional() }).strict()).min(1) }).strict()
+  z.object({ ...requestBase, kind: z.literal("question"), questions: z.array(z.object({ id, text: z.string(), options: z.array(z.string()), multiple: z.boolean(), allowOther: z.boolean().optional(), required: z.boolean().optional() }).strict()).min(1) }).strict()
 ]);
 export const requestResponseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("approval"), optionId: id }).strict(),

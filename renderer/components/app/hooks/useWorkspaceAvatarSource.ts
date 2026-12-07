@@ -9,9 +9,9 @@ import type { WorkspaceAvatarSource } from "@/components/app/types/workspaceAvat
  */
 export function useWorkspaceAvatarSource(workspaceId: string): WorkspaceAvatarSource {
   const runtime = useContext(NativeRuntimeContext);
-  const entry = runtime?.boot.workspaces.find((workspace) => workspace.id === workspaceId || workspace.shellProjectId === workspaceId);
+  const entry = runtime?.boot.workspaces.find((workspace) => workspace.id === workspaceId);
   const personal = entry?.kind === "personal";
-  const projectId = personal ? null : entry ? entry.shellProjectId ?? null : workspaceId;
+  const projectId = personal ? null : entry ? entry.id : workspaceId;
   useEffect(() => { if (projectId) workspaceLogoStore.request(projectId); }, [projectId]);
   const getLogo = useCallback(() => projectId ? workspaceLogoStore.get(projectId) ?? null : null, [projectId]);
   const logo = useSyncExternalStore(workspaceLogoStore.subscribe, getLogo);

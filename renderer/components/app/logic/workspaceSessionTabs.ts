@@ -147,7 +147,8 @@ export function getWorkspaceSessionTabs(
       id: item.id,
       kind: "terminal" as const,
       name: formatTerminalWorkspaceSessionTabName(item.name, item.currentWorkingDirectory || item.workspace),
-      status: item.status
+      status: item.status,
+      detectedAgent: item.detectedAgent ?? null
     })),
     ...browserTabs
       .filter((item) => item.projectId === workspace.project.id)

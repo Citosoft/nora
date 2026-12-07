@@ -6,6 +6,7 @@ import { navigationShortcutCommand } from "@/components/app/logic/workspace-navi
 import { workspaceToolItems, wouldWorkspaceToolPinMoveChangeOrder } from "@/components/app/logic/workspace-navigation/tools";
 import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
+import { useOptionalSidebarHoverPreview } from "@/components/app/hooks/useSidebarHoverPreview";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceToolPins } from "@/components/app/hooks/useWorkspaceToolPins";
 import type { SidebarModeStripProps, SidebarProjectToolsProps } from "@/components/app/types/botNavigation.types";
@@ -24,6 +25,7 @@ export function SidebarWorkspaceTools({ edge }: SidebarModeStripProps) {
 
 function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {
   const navigation = useWorkspaceNavigation();
+  const hoverPreview = useOptionalSidebarHoverPreview();
   const { available, pins, togglePin, reorderPin } = useWorkspaceToolPins(projectId, git);
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState<WorkspaceToolId | null>(null);
@@ -32,7 +34,7 @@ function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {
   const pinnedTools = workspaceToolItems(pins);
   const canReorder = pinnedTools.length > 1;
   const active = navigation.route?.projectId === projectId ? navigation.route.tool : null;
-  const select = (tool: WorkspaceToolId): void => { setOpen(false); navigation.openTool(projectId, tool); };
+  const select = (tool: WorkspaceToolId): void => { setOpen(false); hoverPreview?.clearPreview(); navigation.openTool(projectId, tool); };
   const hiddenActive = active !== null && !pins.includes(active);
   const clearDrag = (): void => { setDragging(null); setDropTarget(null); };
   const resolveDropTarget = (event: DragEvent<HTMLDivElement>, target: WorkspaceToolId): WorkspaceToolPinDropTarget | null => {
@@ -73,6 +75,7 @@ function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {
             if (!canReorder) { event.preventDefault(); return; }
             event.stopPropagation();
             setOpen(false);
+            hoverPreview?.clearPreview();
             event.dataTransfer.effectAllowed = "move";
             event.dataTransfer.setData(TOOL_PIN_DRAG_TYPE, tool.id);
             setDragging(tool.id);
@@ -98,15 +101,23 @@ function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {
             if (button instanceof HTMLButtonElement) window.requestAnimationFrame(() => button.focus());
           }}>
           {showBefore && <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 -top-[3px] z-10 h-0.5 rounded-full bg-primary" />}
-          <SidebarIconButton label={tool.label} icon={tool.icon} active={active === tool.id} draggable={canReorder}
-            commandId={navigationShortcutCommand({ kind: "workspace-tool", tool: tool.id })} onSelect={() => select(tool.id)} />
+          <SidebarIconButton label={tool.label} icon={tool.icon} active={active === tool.id}
+            previewing={hoverPreview?.preview?.kind === "workspace-tool" && hoverPreview.preview.projectId === projectId && hoverPreview.preview.tool === tool.id}
+            draggable={canReorder}
+            commandId={navigationShortcutCommand({ kind: "workspace-tool", tool: tool.id })}
+            onPointerEnter={(event) => {
+              if (event.pointerType === "touch" || dragging !== null || open) return;
+              hoverPreview?.hoverTarget({ kind: "workspace-tool", projectId, tool: tool.id });
+            }}
+            onSelect={() => select(tool.id)} />
           {showAfter && <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 -bottom-[3px] z-10 h-0.5 rounded-full bg-primary" />}
         </div>;
       })}
     </div>}
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(nextOpen) => { if (nextOpen) hoverPreview?.clearPreview(); setOpen(nextOpen); }}>
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" size="icon" aria-label="More workspace tools" tooltip="More workspace tools"
+          onPointerEnter={(event) => { if (event.pointerType !== "touch") hoverPreview?.scheduleClose(); }}
           className={`size-9 shrink-0 ${hiddenActive ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
           <MoreHorizontal className="size-5" aria-hidden="true" />
         </Button>

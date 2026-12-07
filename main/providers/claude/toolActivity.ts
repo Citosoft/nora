@@ -11,6 +11,7 @@ import { mcpAppCall } from "../mcpApp";
 import { claudeMcpAppResult } from "./mcpApps";
 import { claudeToolOutputFiles } from "./outputFiles";
 import type { ClaudeMcpAppLookup } from "@main/types/execution/claude.types";
+import { extractWebSourcesFromJson, isWebSearchToolName, mergeWebSources } from "@shared/conversations/webSources";
 
 const skillInputSchema = z.object({ skill: z.string().min(1) });
 const pathInputSchema = z.object({ file_path: z.string().optional(), command: z.string().optional() });
@@ -107,13 +108,15 @@ export class ClaudeToolActivity {
         const native = call.data;
         if (this.agents.isAgentCall(native.name)) return [];
         const category = native.name === "Bash" ? "command" : /^(Read|Write|Edit|Glob|Grep|MultiEdit)$/.test(native.name) ? "file"
-          : /^(WebSearch|WebFetch)$/.test(native.name) ? "search" : native.name.startsWith("mcp__") ? "integration" : "other";
+          : /^(WebSearch|WebFetch|web_search|web_fetch)$/.test(native.name) ? "search" : native.name.startsWith("mcp__") ? "integration" : "other";
         const widget = category === "integration" ? this.apps?.(native.name) ?? null : null;
         const app = widget ? mcpAppCall({ server: widget.server, tool: widget.tool, resourceUri: widget.ui.resourceUri, input: native.input }) : null;
         const files = claudeToolOutputFiles(native.name, native.input);
         if (files.length) this.outputs.set(native.id, files);
+        const inputWebSources = category === "search" ? extractWebSourcesFromJson(native.input) : [];
         return this.put({ kind: "tool", nativeId: native.id, eventId: `${message.uuid}:${native.id}`, label: native.name, output: "", state: "running",
           details: { category, input: formatToolInput(native.input), ...claudeSkillEvidence(native.name, native.input), ...(app ? { app } : {}),
+            ...(inputWebSources.length ? { webSources: inputWebSources } : {}),
             ...("parent_tool_use_id" in message && message.parent_tool_use_id ? { parentId: message.parent_tool_use_id } : {}) } });
       }
       const result = claudeToolResultSchema.safeParse(block);
@@ -125,7 +128,15 @@ export class ClaudeToolActivity {
       const app = previous?.details?.app;
       const settledApp = app && message.type === "user" ? mcpAppCall({ ...app, result: claudeMcpAppResult(message.tool_use_result, native.content) }) : null;
       const files = failed ? undefined : this.outputs.get(native.tool_use_id);
-      const settled = previous?.details && (settledApp || files) ? { details: { ...previous.details, ...(settledApp ? { app: settledApp } : {}), ...(files ? { outputFiles: files } : {}) } } : {};
+      const isWebSearch = previous?.details?.category === "search" || (previous ? isWebSearchToolName(previous.label) : false)
+        || native.type === "web_search_tool_result" || native.type === "web_fetch_tool_result";
+      const webSources = !failed && isWebSearch ? mergeWebSources(
+        previous?.details?.webSources,
+        message.type === "user" ? extractWebSourcesFromJson(message.tool_use_result) : [],
+        extractWebSourcesFromJson(native.content)
+      ) : [];
+      const settled = previous?.details && (settledApp || files || webSources.length) ? { details: { ...previous.details, ...(settledApp ? { app: settledApp } : {}),
+        ...(files ? { outputFiles: files } : {}), ...(webSources.length ? { webSources } : {}) } } : {};
       return this.put({ ...previous, ...settled, kind: "tool", nativeId: native.tool_use_id, eventId: `${message.uuid}:${native.tool_use_id}`,
         label: previous?.label ?? "Tool result", output: native.content === undefined ? "" : formatToolContent(native.content), state: failed ? "failed" : "completed" });
     });

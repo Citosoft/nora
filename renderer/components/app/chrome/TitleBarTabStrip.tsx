@@ -80,7 +80,7 @@ function TitleBarTabStripContent({
           const isActive = tabId === activeTabId;
           const isBusy =
             (tab.kind === "agent" && isAgentBusyAt(tab, now)) ||
-            (tab.kind === "terminal" && Boolean(tab.isBusy));
+            (tab.kind === "terminal" && tab.status === "running" && Boolean(tab.isBusy));
           const closeTabTargets = getWorkspaceSessionTabsToClose(tabs, tab, "close");
           const closeOtherTabTargets = getWorkspaceSessionTabsToClose(tabs, tab, "close-others");
           const closeRightTabTargets = getWorkspaceSessionTabsToClose(tabs, tab, "close-right");

@@ -27,7 +27,7 @@ export function WorkspaceSwitcher({ workspaces, activeId, collapsed, recentWorks
     .sort((a, b) => Number(preferences.pinnedWorkspaceIds.includes(b.project.id)) - Number(preferences.pinnedWorkspaceIds.includes(a.project.id)));
   const recent = recentWorkspaces.filter((entry) => !workspaces.some((workspace) => workspace.project.rootPath === entry.rootPath) && matches(entry.name, entry.rootPath)).slice(0, 8);
   const additionalWorkspaces = state.boot.workspaces.filter((entry) =>
-    !workspaces.some((workspace) => workspace.project.id === entry.shellProjectId) && matches(entry.name, entry.workspace.path ?? ""));
+    !workspaces.some((workspace) => workspace.project.id === entry.id) && matches(entry.name, entry.workspace.path ?? ""));
   const choose = (action: () => void) => { setOpen(false); setQuery(""); action(); };
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-9" : "h-11 min-w-0 flex-1 justify-start px-2 text-sm"} aria-label="Switch workspace" tooltip={collapsed ? active?.project.name ?? "Workspaces" : undefined}>
@@ -38,7 +38,7 @@ export function WorkspaceSwitcher({ workspaces, activeId, collapsed, recentWorks
       <div className="relative mb-2"><Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a workspace…" aria-label="Search workspaces" className="h-9 pl-8" /></div>
       <div className="max-h-[55vh] space-y-1 overflow-y-auto">
         {visible.map((entry) => {
-          const nativeId = state.boot.workspaces.find((workspace) => workspace.shellProjectId === entry.project.id)?.id;
+          const nativeId = state.boot.workspaces.find((workspace) => workspace.id === entry.project.id)?.id;
           const { attention, running } = workspaceActivity(entry.project.id, nativeId, rows, entry.terminals, workflowRuns);
           return <div key={entry.project.id} className={`flex items-center rounded-md ${entry.project.id === activeId ? "bg-secondary" : "hover:bg-muted"}`}>
             <WorkspaceColorPicker workspace={entry.project} />
@@ -50,7 +50,7 @@ export function WorkspaceSwitcher({ workspaces, activeId, collapsed, recentWorks
           </div>;
         })}
         {additionalWorkspaces.map((entry) => <div key={entry.id} className="flex items-center rounded-md hover:bg-muted">
-          <WorkspaceColorPicker workspace={{ id: entry.shellProjectId ?? entry.id, name: entry.name }} />
+          <WorkspaceColorPicker workspace={{ id: entry.id, name: entry.name }} />
           <span className="min-w-0 flex-1 truncate px-2 py-2 text-sm">{entry.name}</span>
         </div>)}
         {!!recent.length && <p className="px-2 pb-1 pt-3 text-[10px] text-muted-foreground">Recent workspaces</p>}

@@ -43,6 +43,7 @@ export interface ModelPopoverProps {
   selectedModelId: string | null;
   locked: boolean;
   settings: ModelSettingsInput;
+  openTrigger?: number;
   onSelect(provider: NativeProvider, model: ProviderModel): void;
 }
 /** One choice in a composer setting picker such as permissions or reasoning. */
@@ -63,9 +64,10 @@ export interface ComposerSettingPopoverProps {
   placeholder: string;
   /** True when the choices can't be loaded yet. */
   disabled: boolean;
-  /** True when the session binding is locked; blocks opening the picker until Change is pressed. */
+  /** True when the session binding is locked while a turn is active. */
   locked: boolean;
   continuation: boolean;
+  openTrigger?: number;
   onSelect(id: string): void;
 }
 export interface ComposerSettingOptionProps {

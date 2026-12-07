@@ -18,7 +18,7 @@ import type { SidebarModeHomeProps } from "@/components/app/types/workspaceNavig
 
 function WorkspaceHomeSurface() {
   const home = useWorkspaceHome();
-  const projectId = home.workspace?.shellProjectId ?? null;
+  const projectId = home.workspace && home.workspace.kind !== "personal" ? home.workspace.id : null;
   return <WorkspaceHome {...home}
     branchStatus={home.workspace ? <WorkspaceHomeBranchStatus key={home.workspace.id} workspace={home.workspace} /> : null}
     commands={projectId ? <WorkspaceHomeCommands key={projectId} projectId={projectId} /> : null}

@@ -41,7 +41,7 @@ export function useBrowserAnnotationsState({
 
   const availableTools = useMemo(() => tools.filter((tool) => isAgentToolAvailable(tool)), [tools]);
   const runningAgentTargets = useMemo(() => threads.summaries.filter((entry) => !entry.conversation.archivedAt
-    && native.boot.workspaces.some((workspace) => workspace.shellProjectId === projectId && workspace.id === entry.conversation.workspace.projectId))
+    && entry.conversation.workspace.projectId === projectId)
     .map((entry) => ({ id: entry.conversation.id, label: entry.conversation.title, toolLabel: entry.conversation.provider.kind })), [threads.summaries, native.boot.workspaces, projectId]);
 
   const persistAnnotations = useCallback(

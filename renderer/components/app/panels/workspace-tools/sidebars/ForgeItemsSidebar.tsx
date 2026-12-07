@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, CircleDot, GitPullRequest, LoaderCircle, Ref
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { isDraftRequest } from "@/components/app/logic/forge-items/list";
 import {
   collectForgeSidebarAuthors,
@@ -22,6 +23,7 @@ import { ForgeSidebarViewOptions } from "./ForgeSidebarViewOptions";
 export function ForgeItemsSidebar({ workspace, kind, query, collapsed }: ForgeItemsSidebarProps) {
   const { forgeItems } = useSessionCenterPorts();
   const { workspaceSessionPanelProps } = useAppMainCenterContent();
+  const { openTool } = useWorkspaceNavigation();
   const nowMs = useThreadTime();
   const [filter, setFilter] = useState<ForgeSidebarFilter>("all");
   const [author, setAuthor] = useState<string | null>(null);
@@ -240,6 +242,7 @@ export function ForgeItemsSidebar({ workspace, kind, query, collapsed }: ForgeIt
                               aria-current={active ? "page" : undefined}
                               onClick={() => {
                                 forgeItems.open(workspace.project.id, kind, item);
+                                openTool(workspace.project.id, isIssues ? "issues" : "merge-requests");
                               }}
                               className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}
                             >

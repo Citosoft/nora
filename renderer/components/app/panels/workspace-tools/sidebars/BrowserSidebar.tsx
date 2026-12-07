@@ -2,6 +2,7 @@ import { ExternalLink, Globe, LoaderCircle, X } from "lucide-react";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useLocalPorts } from "@/components/app/hooks/useLocalPorts";
+import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { filterBySearchText, formatBrowserTabHost } from "@/components/app/logic/workspace-navigation/toolSidebars";
 import type { WorkspaceToolSidebarBaseProps } from "@/components/app/types/toolSidebars.types";
@@ -12,6 +13,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 export function BrowserSidebar({ workspace, query, collapsed }: WorkspaceToolSidebarBaseProps) {
   const projectId = workspace.project.id;
   const { workspaceSessionPanelProps } = useAppMainCenterContent();
+  const { openTool } = useWorkspaceNavigation();
   const { view, updateView } = useWorkspaceView(projectId);
   const localPorts = useLocalPorts();
 
@@ -22,6 +24,7 @@ export function BrowserSidebar({ workspace, query, collapsed }: WorkspaceToolSid
   const selectTab = (tabId: string): void => {
     updateView({ browserTabId: tabId });
     workspaceSessionPanelProps.onFocusBrowserTab(tabId);
+    openTool(projectId, "browser");
   };
 
   const closeTab = (tabId: string): void => {
@@ -140,7 +143,10 @@ export function BrowserSidebar({ workspace, query, collapsed }: WorkspaceToolSid
               <li key={`${port.terminalId}:${port.port}`} className="group flex items-center rounded-md text-muted-foreground hover:bg-muted/50">
                 <button
                   type="button"
-                  onClick={() => localPorts?.openInAppBrowser(port)}
+                  onClick={() => {
+                    localPorts?.openInAppBrowser(port);
+                    openTool(projectId, "browser");
+                  }}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Globe className="size-3.5 shrink-0" aria-hidden="true" />

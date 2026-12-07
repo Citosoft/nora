@@ -5,6 +5,13 @@ import type {
   LocalTerminalState,
   TerminalSession
 } from "@shared/appTypes";
+import {
+  areDetectedTerminalAgentsEqual,
+  detectCodingAgentFromCommand,
+  detectCodingAgentFromProcessName,
+  detectCodingAgentFromTerminalTitle,
+  isInteractiveShellProcessName
+} from "@shared/terminalAgentDetection";
 import type {
   TerminalStateHelperDeps,
   TerminalStateHelpers
@@ -24,12 +31,65 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
   const AGENT_STATE_UPDATE_INTERVAL_MS = 1000;
   const TERMINAL_STATE_UPDATE_INTERVAL_MS = 1000;
   const LOCAL_TERMINAL_STATE_UPDATE_INTERVAL_MS = 1000;
+  const TERMINAL_BUSY_IDLE_MS = 1200;
+  const TERMINAL_ACTIVITY_BURST_WINDOW_MS = 350;
+  const TERMINAL_ACTIVITY_MIN_CHUNK_CHARS = 64;
   const AGENT_BUSY_SIGNAL_WINDOW_CHARS = 160;
   const agentLastStateUpdateAt = new Map<string, number>();
   const terminalLastStateUpdateAt = new Map<string, number>();
   const localTerminalLastStateUpdateAt = new Map<string, number>();
   const terminalIncompleteOsc7Sequences = new Map<string, string>();
+  const terminalPortScanBuffers = new Map<string, string>();
+  const terminalBusyIdleTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const pendingAgentTitleLookups = new Set<string>();
+  const TERMINAL_PORT_SCAN_BUFFER_CHARS = 4000;
+
+  function clearTerminalBusyTimer(terminalId: string): void {
+    const timer = terminalBusyIdleTimers.get(terminalId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      terminalBusyIdleTimers.delete(terminalId);
+    }
+  }
+
+  function scheduleTerminalBusyIdleReset(terminalId: string): void {
+    clearTerminalBusyTimer(terminalId);
+    const timer = setTimeout(() => {
+      terminalBusyIdleTimers.delete(terminalId);
+      const current = deps.getSnapshot().terminals.find((item) => item.id === terminalId);
+      if (!current) {
+        return;
+      }
+      const fgProcess = deps.getTerminalForegroundProcess?.(terminalId) ?? null;
+      const returnedToShell =
+        !current.command.trim() &&
+        Boolean(
+          current.detectedAgent ||
+          current.activeCommand ||
+          current.detectedLocalUrl ||
+          current.detectedLocalPort
+        ) &&
+        isInteractiveShellProcessName(fgProcess);
+      if (returnedToShell) {
+        terminalPortScanBuffers.delete(terminalId);
+      }
+      if (current.isBusy || returnedToShell) {
+        updateTerminal(terminalId, {
+          ...(current.isBusy ? { isBusy: false } : {}),
+          ...(returnedToShell
+            ? {
+                detectedAgent: null,
+                activeCommand: null,
+                detectedLocalUrl: null,
+                detectedLocalPort: null
+              }
+            : {})
+        });
+      }
+    }, TERMINAL_BUSY_IDLE_MS);
+    timer.unref?.();
+    terminalBusyIdleTimers.set(terminalId, timer);
+  }
 
   function updateAgent(agentId: string, partial: Partial<AgentSession>): void {
     deps.updateState((state) => ({
@@ -46,6 +106,12 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
   }
 
   function updateTerminal(terminalId: string, partial: Partial<TerminalSession>): void {
+    if (partial.status === "stopped" || partial.status === "error" || partial.detectedLocalUrl === null) {
+      terminalPortScanBuffers.delete(terminalId);
+    }
+    if (partial.isBusy === false || partial.status === "stopped" || partial.status === "error") {
+      clearTerminalBusyTimer(terminalId);
+    }
     deps.updateState((state) => {
       let nextTerminalSnapshot: TerminalSession | null = null;
       const patchTerminals = (entries: TerminalSession[]): TerminalSession[] => {
@@ -59,6 +125,9 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
         }
         if ((terminal.status === "stopped" || terminal.status === "error") && !("activeCommand" in partial)) {
           terminal.activeCommand = null;
+        }
+        if ((terminal.status === "stopped" || terminal.status === "error") && !("detectedAgent" in partial)) {
+          terminal.detectedAgent = null;
         }
         nextTerminalSnapshot = terminal;
         const next = entries.slice();
@@ -230,10 +299,32 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
     } else {
       terminalIncompleteOsc7Sequences.delete(terminalId);
     }
-    const shouldRescanMetadata = shouldRescanTerminalMetadata(chunk);
+    const hasDetectedPort = !!(currentTerminal?.detectedLocalUrl || currentTerminal?.detectedLocalPort);
+    const isInteractiveShell = !currentTerminal?.command.trim();
+    const hasInteractiveActiveCommand = Boolean(isInteractiveShell && currentTerminal?.activeCommand);
+    const wasBusy = currentTerminal?.isBusy === true;
+    const isRunning = currentTerminal?.status === "running";
+    const chunkReturnedToPrompt =
+      (hasDetectedPort || hasInteractiveActiveCommand || Boolean(currentTerminal?.detectedAgent) || wasBusy) &&
+      deps.didReturnToShellPrompt(chunk);
+    const foregroundProcess = isRunning ? (deps.getTerminalForegroundProcess?.(terminalId) ?? null) : null;
+    const foregroundIsShell = isInteractiveShell && isInteractiveShellProcessName(foregroundProcess);
+    const returnedToInteractiveShell = chunkReturnedToPrompt || foregroundIsShell;
+    if (returnedToInteractiveShell) {
+      terminalPortScanBuffers.delete(terminalId);
+    } else if (isRunning) {
+      const nextScanBuffer = `${terminalPortScanBuffers.get(terminalId) ?? ""}${chunk}`;
+      terminalPortScanBuffers.set(
+        terminalId,
+        nextScanBuffer.length > TERMINAL_PORT_SCAN_BUFFER_CHARS
+          ? nextScanBuffer.slice(nextScanBuffer.length - TERMINAL_PORT_SCAN_BUFFER_CHARS)
+          : nextScanBuffer
+      );
+    }
+    const shouldRescanMetadata = !returnedToInteractiveShell && shouldRescanTerminalMetadata(chunk);
     const detectedLocal = shouldRescanMetadata
       ? deps.detectLocalUrlFromOutput(
-          nextOutput.slice(-12000),
+          terminalPortScanBuffers.get(terminalId) ?? chunk,
           currentTerminal?.host && currentTerminal.host !== "local" ? currentTerminal.host : "localhost"
         )
       : { url: null, port: null };
@@ -244,22 +335,58 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
         currentTerminal?.lastTerminalLine ||
         ""
       : (currentTerminal?.lastTerminalLine || "");
-    const hasDetectedPort = !!(currentTerminal?.detectedLocalUrl || currentTerminal?.detectedLocalPort);
-    const hasInteractiveActiveCommand = Boolean(!currentTerminal?.command.trim() && currentTerminal?.activeCommand);
-    const mayBeBusy = currentTerminal?.isBusy === true || currentTerminal?.status === "starting";
-    const chunkReturnedToPrompt = (hasDetectedPort || hasInteractiveActiveCommand || mayBeBusy) && deps.didReturnToShellPrompt(chunk);
-    const shouldClearDetectedPort = hasDetectedPort && chunkReturnedToPrompt;
-    const shouldClearActiveCommand = hasInteractiveActiveCommand && chunkReturnedToPrompt;
-    const nextIsBusy = mayBeBusy && !chunkReturnedToPrompt && !deps.didReturnToShellPrompt(nextOutput.slice(-4000));
+    const agentFromForeground = detectCodingAgentFromProcessName(foregroundProcess);
+    const agentFromTitle = detectCodingAgentFromTerminalTitle(chunk);
+    const agentFromLaunchCommand = !isInteractiveShell ? detectCodingAgentFromCommand(currentTerminal?.command) : null;
+    const shouldClearDetectedPort = hasDetectedPort && returnedToInteractiveShell;
+    const shouldClearActiveCommand = hasInteractiveActiveCommand && returnedToInteractiveShell;
+    let nextDetectedAgent: TerminalSession["detectedAgent"] = null;
+    if (isRunning) {
+      if (agentFromForeground) {
+        nextDetectedAgent = agentFromForeground;
+      } else if (foregroundIsShell || (chunkReturnedToPrompt && isInteractiveShell)) {
+        nextDetectedAgent = null;
+      } else if (agentFromTitle) {
+        nextDetectedAgent = agentFromTitle;
+      } else {
+        nextDetectedAgent = currentTerminal?.detectedAgent ?? agentFromLaunchCommand ?? null;
+      }
+    }
+    const now = Date.now();
+    let nextIsBusy = false;
+    if (isRunning && !chunkReturnedToPrompt) {
+      if (wasBusy) {
+        nextIsBusy = true;
+      } else {
+        const recentTimestamps = [
+          ...(deps.getTerminalActivity(terminalId) || []).filter(
+            (timestamp) => now - timestamp < TERMINAL_ACTIVITY_BURST_WINDOW_MS
+          ),
+          now
+        ];
+        deps.setTerminalActivity(terminalId, recentTimestamps);
+        // Avoid flashing the activity spinner on single-keystroke shell echo while typing at a prompt.
+        const looksLikeActiveOutput =
+          chunk.includes("\n") ||
+          chunk.length >= TERMINAL_ACTIVITY_MIN_CHUNK_CHARS ||
+          recentTimestamps.length >= 3;
+        nextIsBusy = looksLikeActiveOutput;
+      }
+    }
     const nextDetectedLocalUrl = shouldClearDetectedPort ? null : (detectedLocal.url || currentTerminal?.detectedLocalUrl || null);
     const nextDetectedLocalPort = shouldClearDetectedPort ? null : (detectedLocal.port || currentTerminal?.detectedLocalPort || null);
     const nextActiveCommand = shouldClearActiveCommand ? null : (currentTerminal?.activeCommand ?? null);
+    const hasPendingInteractiveProcess =
+      isRunning &&
+      isInteractiveShell &&
+      !returnedToInteractiveShell &&
+      Boolean(nextDetectedLocalUrl || nextDetectedLocalPort || nextDetectedAgent || nextActiveCommand);
     const nextCurrentWorkingDirectory =
       osc7Workspace || currentTerminal?.currentWorkingDirectory || currentTerminal?.workspace || null;
-    const now = Date.now();
+    const detectedAgentChanged = !areDetectedTerminalAgentsEqual(currentTerminal?.detectedAgent, nextDetectedAgent);
     const hasCriticalChange =
-      (currentTerminal?.isBusy ?? false) !== nextIsBusy ||
-      (currentTerminal?.lastTerminalLine ?? "") !== lastTerminalLine ||
+      wasBusy !== nextIsBusy ||
+      detectedAgentChanged ||
       (currentTerminal?.detectedLocalUrl ?? null) !== nextDetectedLocalUrl ||
       (currentTerminal?.detectedLocalPort ?? null) !== nextDetectedLocalPort ||
       (currentTerminal?.activeCommand ?? null) !== nextActiveCommand ||
@@ -272,12 +399,12 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
       hasCriticalChange
     })) {
       updateTerminal(terminalId, {
-        rawTerminalOutput: nextOutput,
         lastEventAt: deps.nowIso(),
         isBusy: nextIsBusy,
         lastTerminalLine,
         detectedLocalUrl: nextDetectedLocalUrl,
         detectedLocalPort: nextDetectedLocalPort,
+        ...(detectedAgentChanged ? { detectedAgent: nextDetectedAgent } : {}),
         ...(shouldClearActiveCommand ? { activeCommand: null } : {}),
         ...(nextCurrentWorkingDirectory &&
         nextCurrentWorkingDirectory !== (currentTerminal?.currentWorkingDirectory || currentTerminal?.workspace)
@@ -285,6 +412,11 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
           : {})
       });
       terminalLastStateUpdateAt.set(terminalId, now);
+    }
+    if (nextIsBusy || hasPendingInteractiveProcess) {
+      scheduleTerminalBusyIdleReset(terminalId);
+    } else {
+      clearTerminalBusyTimer(terminalId);
     }
   }
 
@@ -316,7 +448,6 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
     const now = Date.now();
     const lastUpdatedAt = localTerminalLastStateUpdateAt.get(localTerminal.id) || 0;
     const hasCriticalChange =
-      localTerminal.lastTerminalLine !== lastTerminalLine ||
       (localTerminal.detectedLocalUrl ?? null) !== nextDetectedLocalUrl ||
       (localTerminal.detectedLocalPort ?? null) !== nextDetectedLocalPort;
     if (shouldPublishThrottledTerminalStateUpdate({
@@ -326,7 +457,6 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
       hasCriticalChange
     })) {
       updateLocalTerminal({
-        rawTerminalOutput: nextOutput,
         lastEventAt: deps.nowIso(),
         lastTerminalLine,
         detectedLocalUrl: nextDetectedLocalUrl,
@@ -342,6 +472,9 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
   }
 
   function resetTerminalTranscript(terminal: TerminalSession): void {
+    clearTerminalBusyTimer(terminal.id);
+    terminalIncompleteOsc7Sequences.delete(terminal.id);
+    terminalPortScanBuffers.delete(terminal.id);
     deps.setTerminalBuffer(terminal.id, "");
     deps.deleteTerminalActivity(terminal.id);
     terminalLastStateUpdateAt.delete(terminal.id);

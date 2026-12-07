@@ -8,11 +8,11 @@ test("branch PR lookup requires the owning connected repository", async () => {
   const f = threadWorkspaceFixture();
   const workspace = f.deps.boot.workspaces[1];
   assert.ok(workspace);
-  assert.deepEqual(threadRequestTarget(workspace.workspace, workspace), { key: '["shell","main"]', projectId: "shell", branch: "main" });
+  assert.deepEqual(threadRequestTarget(workspace.workspace, workspace), { key: '["project","main"]', projectId: "project", branch: "main" });
   for (const change of [{ branch: "" }, { versionControl: "none" as const }, { environmentId: "other" }, { projectId: "other" }, { path: "/other" }]) {
     assert.equal(threadRequestTarget({ ...workspace.workspace, ...change }, workspace), null);
   }
-  assert.equal(threadRequestTarget(workspace.workspace, { ...workspace, shellProjectId: undefined }), null);
+  assert.equal(threadRequestTarget(workspace.workspace, { ...workspace, kind: "personal" }), null);
   assert.equal(threadRequestTarget(undefined, workspace), null);
 });
 
@@ -24,6 +24,6 @@ test("visible threads share one lookup per repository branch", async () => {
   f.summaries.push(second, hidden);
   const store = createThreadWorkspaceStore(f.deps); await store.refresh();
   assert.deepEqual(threadRequestTargets(store.snapshot(), ["existing", "second"]), [
-    { key: '["shell","main"]', projectId: "shell", branch: "main", conversationIds: ["existing", "second"] }
+    { key: '["project","main"]', projectId: "project", branch: "main", conversationIds: ["existing", "second"] }
   ]);
 });

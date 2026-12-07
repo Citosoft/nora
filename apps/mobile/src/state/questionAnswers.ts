@@ -20,7 +20,10 @@ export function buildAnswers(request: QuestionRequest, draft: QuestionDraft): Qu
     const entry = draft[question.id] ?? { selected: [], other: "" };
     const other = entry.other.trim();
     const values = question.multiple ? [...entry.selected, ...(other ? [other] : [])] : other ? [other] : entry.selected.slice(0, 1);
-    if (!values.length) return null;
+    if (!values.length) {
+      if (question.required === false) continue;
+      return null;
+    }
     answers[question.id] = values;
   }
   return answers;

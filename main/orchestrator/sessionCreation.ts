@@ -5,6 +5,7 @@ import type {
   CreateTerminalPayload,
   TerminalSession
 } from "@shared/appTypes";
+import { detectCodingAgentFromCommand } from "@shared/terminalAgentDetection";
 import { buildLaunchContextEntry } from "./agentContextArtifacts";
 import { resolveLaunchBranchCheckout } from "./launchBranchCheckout";
 import type {
@@ -340,7 +341,7 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
       worktreeId: worktree.id,
       name: terminalName,
       status: "starting",
-      isBusy: true,
+      isBusy: false,
       workspace: worktree.path,
       currentWorkingDirectory: worktree.path,
       branch: worktree.branch,
@@ -349,6 +350,7 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
       shellLabel: shell.label,
       command,
       activeCommand: command || null,
+      detectedAgent: detectCodingAgentFromCommand(command),
       pid: null,
       lastEventAt: deps.nowIso(),
       lastTerminalLine: payload.launchConfig.label,
@@ -361,7 +363,6 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
 
     deps.setTerminalBuffer(terminalId, "");
     deps.setLiveTerminalSnapshot(terminalId, terminal);
-    await deps.attachTerminalToWorktree(terminal, worktree);
 
     deps.updateState((currentState) => {
       const nextSessions = deps.upsertSession(currentState.sessions, session);
@@ -391,10 +392,18 @@ export function createSessionCreationHelpers(deps: SessionCreationDeps): Session
         errorMessage: null
       };
     });
-    await deps.persistWorkspaceState(deps.getSnapshot());
+
+    // Persist metadata in the background so opening a terminal does not block PTY startup.
+    const snapshotAfterCreate = deps.getSnapshot();
+    void Promise.all([
+      deps.attachTerminalToWorktree(terminal, worktree),
+      deps.persistWorkspaceState(snapshotAfterCreate)
+    ]).catch(() => {
+      // Best-effort metadata persistence; the live PTY session remains usable.
+    });
 
     await deps.spawnTerminalPty(terminalId, terminal.command, deps.getWorktreeTarget(project, worktree), shell);
-    return deps.refreshProjectState();
+    return deps.getSnapshot();
   }
 
   return {

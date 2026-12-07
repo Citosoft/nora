@@ -68,7 +68,7 @@ export function conversationsWithRequests(summaries: readonly ConversationSummar
 export function finishedRuns(summaries: readonly ConversationSummary[], baselineAt: string, now: string): ConversationSummary[] {
   const oldest = new Date(Date.parse(now) - INBOX_UPDATE_RETENTION_MS).toISOString();
   return summaries.filter(({ conversation, latestRun }) => !!latestRun && FINISHED_RUN_STATES.has(latestRun.state) && !conversation.parentId
-    && !conversation.archivedAt && conversation.source?.kind !== "workflow" && latestRun.updatedAt >= baselineAt && latestRun.updatedAt >= oldest);
+    && !conversation.archivedAt && conversation.source?.kind !== "workflow" && conversation.source?.kind !== "side-chat" && latestRun.updatedAt >= baselineAt && latestRun.updatedAt >= oldest);
 }
 
 /** Every item the sources describe, before the user's marks; marks start empty. */

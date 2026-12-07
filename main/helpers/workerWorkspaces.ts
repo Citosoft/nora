@@ -5,7 +5,7 @@ export function createWorkerWorkspaces(deps: WorkerWorkspacesDeps): NoraWorkerWo
   return {
     async isolate(workspace, title) {
       const entry = deps.boot().workspaces.find((candidate) => candidate.id === workspace.projectId);
-      const projectId = entry?.shellProjectId;
+      const projectId = entry?.kind === "repository" ? entry.id : null;
       if (!projectId) throw new Error("This workspace has no managed worktrees. Open it as a project in Nora before starting an isolated worker.");
       const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "task";
       const branch = `nora/worker-${slug}-${deps.nextId().replace(/[^a-z0-9]/gi, "").slice(0, 10)}`;

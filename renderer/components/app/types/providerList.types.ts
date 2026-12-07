@@ -2,7 +2,7 @@ import type { AgentCatalogEntry } from "@shared/appTypes";
 import type { ProviderLoginMethod } from "@shared/types/provider/account.types";
 import type { ProviderAccountView } from "./providerAccount.types";
 
-export type ProvidersTab = "installed" | "available";
+export type ProvidersTab = "installed" | "profiles" | "available";
 
 export interface ProviderListRowProps {
   tool: Pick<AgentCatalogEntry, "id" | "label" | "enabled">;

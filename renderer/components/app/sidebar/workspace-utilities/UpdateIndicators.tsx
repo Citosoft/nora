@@ -21,7 +21,7 @@ function ProviderUpdatesButton({ notices, onUpdate, collapsed }: ProviderUpdates
       <p className="px-2 py-1.5 text-xs font-medium">Provider updates</p>
       <ul className="space-y-0.5">
         {notices.map((notice) => <li key={notice.toolId} className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
-          <AgentToolIcon toolId={notice.toolId} label="" className="size-6 shrink-0 rounded-md bg-muted/80" imageClassName="size-4" />
+          <AgentToolIcon toolId={notice.toolId} label="" className="size-6 bg-muted/80" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium">{notice.label}</p>
             <p className="truncate text-[10px] text-muted-foreground">{notice.installedVersion} → {notice.latestVersion}</p>

@@ -9,10 +9,12 @@ export function accountAssetPath(url: string): string | null {
   switch (parsed.pathname) {
     case "/": return "index.html";
     case "/bundle.js": return "bundle.js";
+    case "/bundle.css": return "bundle.css";
     case "/styles.css": return "styles.css";
     case "/icon.svg": return "icon.svg";
     case "/icon.png": return "icon.png";
     case "/icon-256.png": return "icon-256.png";
+    case "/THIRD_PARTY_NOTICES.md": return "THIRD_PARTY_NOTICES.md";
     default: return /^\/(fonts\/[a-zA-Z0-9-]+\.woff2|(product|brand)-icons\/[a-zA-Z0-9][a-zA-Z0-9.-]*\.(svg|png))$/.test(parsed.pathname) ? parsed.pathname.slice(1) : null;
   }
 }

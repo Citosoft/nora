@@ -1,4 +1,5 @@
 import { notchIslandSettingsSchema } from "@shared/island/contracts";
+import { providerKindSchema } from "@shared/providers/providerKinds";
 import { z } from "zod";
 import { portableSettingsSchema, appearanceSchema } from "@shared/settings-sync/contracts";
 import { idleCompactionModeSchema, threadModelDefaultSchema, threadPreferencesSchema, personalizationSchema } from "@shared/personalization/contracts";
@@ -25,6 +26,41 @@ const computerUseSettingsSchema = z.object({
   allowBots: z.boolean(),
   driverPath: z.string().trim().min(1).max(1024).nullable()
 }).strict().describe("Read-only: only the user can change OS computer use settings.");
+const obsidianSettingsSchema = z.object({
+  enabled: z.boolean(),
+  vaults: z.array(z.object({ id: z.string(), name: z.string(), path: z.string() }).strict()),
+  defaultVaultId: z.string().nullable(),
+  workspaceBindings: z.record(z.string(), z.object({
+    vaultId: z.string().nullable(),
+    folder: z.string().nullable(),
+    pinnedNotes: z.array(z.string())
+  }).strict()),
+  promptedWorkspaceIds: z.array(z.string())
+}).strict().describe("Read-only: only the user can change Obsidian vault settings.");
+const providerProfileSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  providers: z.array(providerKindSchema),
+  env: z.record(z.string(), z.string()),
+  secretEnv: z.record(z.string(), z.string()).optional()
+}).strict();
+const externalSecretsSettingsSchema = z.object({
+  providers: z.array(z.object({
+    id: z.string(),
+    kind: z.enum(["onepassword", "env"]),
+    label: z.string(),
+    enabled: z.boolean(),
+    vault: z.string().optional(),
+    executablePath: z.string().optional()
+  }).strict()),
+  references: z.array(z.object({
+    name: z.string(),
+    purpose: z.string(),
+    providerId: z.string(),
+    reference: z.string(),
+    projectId: z.string().nullable()
+  }).strict())
+}).strict().describe("Read-only: only the user can change external secret provider settings.");
 
 export const generalSettingsSchema = portableSettingsSchema.pick({
   defaultSplitViewGridColumns: true, defaultSplitViewGridRows: true, rememberLastSplitViewPerWorkspace: true,
@@ -41,7 +77,10 @@ export const generalSettingsSchema = portableSettingsSchema.pick({
   terminalQuickLaunchDefaults: quickLaunchSchema,
   terminalPresets: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), shellId: z.string().nullable().optional(), workingDirectory: z.string(), commands: z.array(z.string()) }).strict()),
   ai: aiSettingsSchema, voice: voiceSettingsSchema, lifecycle: lifecycleSchema, notchIsland: notchIslandSettingsSchema,
-  computerUse: computerUseSettingsSchema
+  computerUse: computerUseSettingsSchema,
+  obsidian: obsidianSettingsSchema,
+  providerProfiles: z.array(providerProfileSchema).describe("Read-only: only the user can change provider account profiles."),
+  externalSecrets: externalSecretsSettingsSchema
 }).strict();
 
 export const agentSettingsSchema = z.object({
@@ -51,8 +90,15 @@ export const agentSettingsSchema = z.object({
   threads: threadPreferencesSchema.extend({ idleCompaction: idleCompactionModeSchema, threadModel: threadModelDefaultSchema.nullable() })
 }).strict();
 export const agentSettingsPatchSchema = z.object({
-  // Consent and OS computer use opt-in must come from the person, so agents can read them but never change them.
-  general: generalSettingsSchema.omit({ analyticsConsentStatus: true, usageStatisticsEnabled: true, computerUse: true }).partial().extend({
+  // Consent, computer use, Obsidian, provider profile, and external secret settings must come from the user.
+  general: generalSettingsSchema.omit({
+    analyticsConsentStatus: true,
+    usageStatisticsEnabled: true,
+    computerUse: true,
+    obsidian: true,
+    providerProfiles: true,
+    externalSecrets: true
+  }).partial().extend({
     ai: aiSettingsSchema.partial().extend({ apiKeys: providerStrings.partial().optional(), modelByProvider: providerStrings.partial().optional() }).optional(),
     voice: voiceSettingsSchema.partial().optional(), terminalQuickLaunchDefaults: quickLaunchSchema.partial().optional(),
     lifecycle: lifecycleSchema.partial().optional(), notchIsland: notchIslandSettingsSchema.partial().optional()

@@ -1,5 +1,6 @@
 import type { RuntimeSession } from "../types/internal.types";
 import type { AgentContextPreview, AgentSession, AppState, TerminalSession } from "@shared/appTypes";
+import { detectCodingAgentFromCommand } from "@shared/terminalAgentDetection";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
@@ -143,7 +144,7 @@ export async function sendTerminalInput(
   sessionId: string,
   input: string
 ): Promise<void> {
-  const shouldMarkBusy = /[\r\n]/.test(input);
+  const hasSubmittedLine = /[\r\n]/.test(input);
   const session = deps.getPtySession(sessionId);
   if (!session) {
     throw new Error("Terminal session is not running.");
@@ -152,7 +153,7 @@ export async function sendTerminalInput(
   const { commands, remainingInput } = getSubmittedCommandsFromInput(input, terminalInputBuffers.get(session));
   if (remainingInput) terminalInputBuffers.set(session, remainingInput);
   else terminalInputBuffers.delete(session);
-  if (shouldMarkBusy) {
+  if (hasSubmittedLine) {
     const terminal = deps.getSnapshot().terminals.find((item) => item.id === sessionId) ?? null;
     let nextWorkspace: string | null = null;
     if (terminal && commands.length > 0) {
@@ -171,11 +172,20 @@ export async function sendTerminalInput(
       nextWorkspace = workspaceCursor !== (terminal.currentWorkingDirectory || terminal.workspace) ? workspaceCursor : null;
     }
     const activeCommandUpdate = extractActiveCommandFromSubmitted(commands);
-    deps.updateTerminal(sessionId, {
-      isBusy: true,
-      ...(nextWorkspace && nextWorkspace !== terminal?.currentWorkingDirectory ? { currentWorkingDirectory: nextWorkspace } : {}),
-      ...(activeCommandUpdate.shouldUpdate ? { activeCommand: activeCommandUpdate.activeCommand } : {}),
-      lastEventAt: deps.nowIso()
-    });
+    const detectedAgentFromCommand = activeCommandUpdate.shouldUpdate
+      ? detectCodingAgentFromCommand(activeCommandUpdate.activeCommand)
+      : undefined;
+    const shouldUpdateDetectedAgent =
+      activeCommandUpdate.shouldUpdate &&
+      (detectedAgentFromCommand !== null || activeCommandUpdate.activeCommand === null);
+    const cwdChanged = Boolean(nextWorkspace && nextWorkspace !== terminal?.currentWorkingDirectory);
+    if (cwdChanged || activeCommandUpdate.shouldUpdate) {
+      deps.updateTerminal(sessionId, {
+        ...(cwdChanged && nextWorkspace ? { currentWorkingDirectory: nextWorkspace } : {}),
+        ...(activeCommandUpdate.shouldUpdate ? { activeCommand: activeCommandUpdate.activeCommand } : {}),
+        ...(shouldUpdateDetectedAgent ? { detectedAgent: detectedAgentFromCommand ?? null } : {}),
+        lastEventAt: deps.nowIso()
+      });
+    }
   }
 }

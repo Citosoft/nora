@@ -53,6 +53,7 @@ const PERSONAL_WORKSPACE_INTRO_DISMISSED_STORAGE_KEY = "nora-personal-workspace-
 const FORCE_MAC_TITLE_BAR_PREVIEW_STORAGE_KEY = "nora-force-mac-title-bar-preview";
 const STARTUP_DEPENDENCIES_DISMISSED_STORAGE_KEY = "nora-startup-dependencies-dismissed";
 const GLASS_INTENSITY_STORAGE_KEY = "nora-glass-intensity";
+const LAST_SEEN_APP_VERSION_STORAGE_KEY = "nora-last-seen-app-version";
 
 const DEFAULT_UI_LAYOUT: StoredUiLayout = {
   isWorkspaceSidebarCollapsed: false,
@@ -642,4 +643,18 @@ export function writeStoredGlassIntensity(intensity: number): void {
     return;
   }
   window.localStorage.setItem(GLASS_INTENSITY_STORAGE_KEY, String(normalized));
+}
+
+export function readStoredLastSeenAppVersion(): string | null {
+  const stored = window.localStorage.getItem(LAST_SEEN_APP_VERSION_STORAGE_KEY)?.trim() ?? "";
+  return stored || null;
+}
+
+export function writeStoredLastSeenAppVersion(version: string): void {
+  const trimmed = version.trim();
+  if (!trimmed) {
+    window.localStorage.removeItem(LAST_SEEN_APP_VERSION_STORAGE_KEY);
+    return;
+  }
+  window.localStorage.setItem(LAST_SEEN_APP_VERSION_STORAGE_KEY, trimmed);
 }

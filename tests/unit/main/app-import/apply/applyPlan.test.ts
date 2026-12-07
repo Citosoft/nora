@@ -53,7 +53,7 @@ function plan(): AppImportPlan {
 }
 
 function nativeWorkspace(project: AppImportProject): NativeWorkspace {
-  return { id: `ws-${project.id}`, name: project.id, shellProjectId: project.id, kind: "repository",
+  return { id: project.id, name: project.id, kind: "repository",
     workspace: { projectId: `ws-${project.id}`, environmentId: "local", checkoutId: `checkout-${project.id}`, path: project.rootPath, branch: "main", access: "write" } };
 }
 
@@ -222,7 +222,7 @@ test("bots become global Nora bots with their memory, routines arriving paused, 
   assert.deepEqual(saved.bot.scope, { kind: "global" });
   assert.equal(saved.bot.binding.kind, "claude", "a model Nora can't run falls back to the default provider");
   assert.equal(saved.bot.avatar.shape, "clover");
-  assert.deepEqual(saved.routines.map((routine) => [routine.name, routine.active, routine.timezone, routine.workspaceId]), [["Morning brief", false, "Europe/London", "ws-existing"]]);
+  assert.deepEqual(saved.routines.map((routine) => [routine.name, routine.active, routine.timezone, routine.workspaceId]), [["Morning brief", false, "Europe/London", "existing"]]);
   assert.deepEqual(nora.memories.map((note) => note.text), ["Works in London", "Likes tea"], "oldest first so the newest note stays on top");
   const again = await applyAppImportPlans([{ plan: source, selectedKeys: new Set(["bot-export:bot:Grok%20Bot:Scout"]) }], nora.deps);
   assert.equal(again.items[0]?.outcome.status, "alreadyImported");

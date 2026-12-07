@@ -91,19 +91,19 @@ test("older saved tool pins round-trip without losing workspace preferences", ()
 
 test("malformed preferences recover to defaults", () => {
   for (const raw of [null, "{", "null", '{"toolPins": {"a": ["invalid"]}, "pinnedWorkspaceIds": []}']) {
-    assert.deepEqual(parseSidebarPreferences(raw), { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {} });
+    assert.deepEqual(parseSidebarPreferences(raw), { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
   }
 });
 
 test("thread grouping migrates existing preferences, persists choices and preserves pins on invalid grouping", () => {
   const legacy = { pinnedWorkspaceIds: ["a"], toolPins: { a: ["documents"] } };
-  assert.deepEqual(parseSidebarPreferences(JSON.stringify(legacy)), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {} });
+  assert.deepEqual(parseSidebarPreferences(JSON.stringify(legacy)), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
   for (const threadGrouping of ["none", "workspace", "activity", "source", "provider"]) {
-    const saved = { ...legacy, sidebarMode: "bots", activeAppId: null, botsHome: "routines", inboxView: "all", threadGrouping, workThreads: "visible", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {} };
+    const saved = { ...legacy, sidebarMode: "bots", activeAppId: null, botsHome: "routines", inboxView: "all", threadGrouping, workThreads: "visible", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
     assert.deepEqual(parseSidebarPreferences(JSON.stringify(saved)), saved);
   }
   assert.equal(parseSidebarPreferences(JSON.stringify({ ...legacy, memberThreads: "visible" })).workThreads, "visible", "the older member-thread choice carries over");
-  assert.deepEqual(parseSidebarPreferences(JSON.stringify({ ...legacy, threadGrouping: "invalid" })), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {} });
+  assert.deepEqual(parseSidebarPreferences(JSON.stringify({ ...legacy, threadGrouping: "invalid" })), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
 });
 
 test("a saved Mobile page opens Threads on launch without dropping other preferences", () => {

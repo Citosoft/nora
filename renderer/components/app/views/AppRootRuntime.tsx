@@ -218,6 +218,23 @@ function AppRootRuntimeContent({
     openInternalBrowserOnNewPortDetection: preferences.appSettings.openInternalBrowserOnNewPortDetection,
     onShowBrowser: () => {
       setActiveView("main");
+    },
+    onBackgroundBrowserOpened: ({ url, terminalName, focus }) => {
+      const toastId = showToast({
+        title: "Dev server ready",
+        description: `${url} opened in the background from ${terminalName}.`,
+        variant: "info",
+        density: "compact",
+        dismissLabel: "Dismiss",
+        durationMs: 8000,
+        primaryAction: {
+          label: "Open browser",
+          onClick: () => {
+            dismissToast(toastId);
+            focus();
+          }
+        }
+      });
     }
   });
   const centerTabs = useAppCenterTabs({

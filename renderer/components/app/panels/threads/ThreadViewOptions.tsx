@@ -55,7 +55,7 @@ export function ThreadViewOptions({ canGroupByWorkspace, filter, sort, onSortCha
         }}>{threadSourceOptions.map((entry) => {
           const Icon = entry.id === "external" ? AppWindow : MessagesSquare;
           const icon = entry.id === "nora" ? <AppMark className="size-4 shrink-0" />
-            : entry.providerKind ? <AgentToolIcon toolId={entry.providerKind} label={entry.label} className="size-4 shrink-0" imageClassName="size-3.5" />
+            : entry.providerKind ? <AgentToolIcon toolId={entry.providerKind} label={entry.label} className="size-4" />
               : <Icon className="size-3.5 text-muted-foreground" />;
           return <option key={entry.id} value={entry.id}><ThreadViewOptionLabel icon={icon} label={entry.label} /></option>;
         })}</Select>

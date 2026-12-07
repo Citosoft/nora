@@ -7,6 +7,7 @@ export interface PreservedTerminalSessionEntry {
   lastAppliedResetVersion: number | null;
   attachToViewport: (viewportElement: HTMLDivElement) => void;
   detachFromViewport: () => void;
+  beginBufferReplayCapture: () => () => string[];
   updateCanSendInput: (canSendInput: boolean) => void;
   updatePresentation: (theme: ITheme, fontFamily: string) => void;
   applySize: () => void;

@@ -215,12 +215,12 @@ export function SettingsSectionHeader({
   icon: LucideIcon;
 }) {
   return (
-    <>
+    <div className="min-w-0">
       <div className="flex items-center gap-2 text-foreground">
         <Icon className="size-5" aria-hidden="true" />
         <div className="text-xl font-semibold">{title}</div>
       </div>
       <div className="mt-1 text-sm text-muted-foreground">{description}</div>
-    </>
+    </div>
   );
 }

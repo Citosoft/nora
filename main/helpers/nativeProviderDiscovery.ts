@@ -1,11 +1,14 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { AGENT_DEFINITIONS } from "@main/agentCatalog";
 import { ACP_AGENT_LAUNCH } from "@main/providers/acp/agents";
 import { findExecutableOnPath, findExistingPath, resolveExecutablePathCandidates } from "@main/processLookup";
-import { ACP_PROVIDER_KINDS } from "@shared/providers/providerKinds";
+import { ACP_PROVIDER_KINDS, isAcpProviderKind } from "@shared/providers/providerKinds";
 import type { NativeInstance } from "@main/types/execution/localHost.types";
 import type { NativeProviderDiscovery } from "@main/types/native-runtime/providerDiscovery.types";
 import type { AgentExecutablePathCandidate } from "@main/types/internal.types";
-import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
+import type { AcpProviderKind, ProviderKind } from "@shared/types/provider/providerKind.types";
+import type { ProviderProfileConfig } from "@shared/types/providers/providerInstances.types";
 
 const isWindows = process.platform === "win32";
 
@@ -19,7 +22,59 @@ async function findExecutable(aliases: readonly string[], candidates: readonly A
   return await findExistingPath(resolveExecutablePathCandidates([...candidates])) ?? await findExecutableOnPath(platformAliases(aliases), isWindows);
 }
 
-async function discoverAcpAgent(kind: AcpProviderKind, environment: NodeJS.ProcessEnv): Promise<NativeProviderDiscovery | null> {
+function buildCodexDiscovery(instanceId: string, label: string, executable: string, environment: NodeJS.ProcessEnv): NativeProviderDiscovery {
+  const instance: NativeInstance = {
+    kind: "codex",
+    options: {
+      instanceId,
+      executable,
+      arguments: ["app-server", "--listen", "stdio://"],
+      environment,
+      policies: {
+        "read-only": { approvalPolicy: "on-request", sandbox: "read-only" },
+        "workspace-write": { approvalPolicy: "on-request", sandbox: "workspace-write" },
+        "workspace-write-auto-review": { approvalPolicy: "on-request", sandbox: "workspace-write", approvalsReviewer: "auto_review" }
+      }
+    }
+  };
+  return { instance, provider: { kind: "codex", instanceId, label, reportsMcp: true } };
+}
+
+function buildClaudeDiscovery(instanceId: string, label: string, executable: string, environment: NodeJS.ProcessEnv): NativeProviderDiscovery {
+  const instance: NativeInstance = {
+    kind: "claude",
+    instanceId,
+    runtime: { executablePath: executable, environment },
+    policies: { default: "default", auto: "auto", "accept-edits": "acceptEdits", plan: "plan" }
+  };
+  return { instance, provider: { kind: "claude", instanceId, label, reportsMcp: true } };
+}
+
+function buildAcpDiscovery(
+  kind: AcpProviderKind,
+  instanceId: string,
+  label: string,
+  executable: string,
+  environment: NodeJS.ProcessEnv
+): NativeProviderDiscovery {
+  const launch = ACP_AGENT_LAUNCH[kind];
+  return {
+    instance: {
+      kind: "acp",
+      options: {
+        kind,
+        instanceId,
+        label,
+        executable,
+        args: launch.args,
+        environment: { ...environment, ...launch.env }
+      }
+    },
+    provider: { kind, instanceId, label, reportsMcp: false }
+  };
+}
+
+async function discoverAcpAgent(kind: AcpProviderKind, environment: NodeJS.ProcessEnv): Promise<{ discovery: NativeProviderDiscovery; executable: string; label: string } | null> {
   const definition = AGENT_DEFINITIONS.find((entry) => entry.id === kind);
   if (!definition) return null;
   const launch = ACP_AGENT_LAUNCH[kind];
@@ -28,31 +83,84 @@ async function discoverAcpAgent(kind: AcpProviderKind, environment: NodeJS.Proce
     ? await findExecutable(launch.executables)
     : await findExecutable(definition.aliases, definition.executablePathCandidates);
   if (!executable) return null;
-  return {
-    instance: { kind: "acp", options: { kind, instanceId: "local", label: definition.label, executable, args: launch.args,
-      environment: { ...environment, ...launch.env } } },
-    provider: { kind, instanceId: "local", label: definition.label, reportsMcp: false }
-  };
+  return { discovery: buildAcpDiscovery(kind, "local", definition.label, executable, environment), executable, label: definition.label };
 }
 
-/** Finds every installed runtime provider: the native Codex and Claude runtimes plus installed ACP agents. */
-export async function discoverNativeProviders(environment: NodeJS.ProcessEnv): Promise<NativeProviderDiscovery[]> {
+function defaultProfileHomeEnvVar(kind: ProviderKind): "CLAUDE_CONFIG_DIR" | "CODEX_HOME" | null {
+  if (kind === "claude") return "CLAUDE_CONFIG_DIR";
+  if (kind === "codex") return "CODEX_HOME";
+  return null;
+}
+
+async function resolveProfileProviderEnv(
+  baseEnv: NodeJS.ProcessEnv,
+  profile: ProviderProfileConfig,
+  kind: ProviderKind,
+  resolveSecret?: (name: string) => Promise<string | null>,
+  instanceStateDir?: string
+): Promise<NodeJS.ProcessEnv> {
+  const env: NodeJS.ProcessEnv = { ...baseEnv, ...profile.env };
+  const homeVar = defaultProfileHomeEnvVar(kind);
+  if (homeVar && instanceStateDir && !profile.env[homeVar] && !profile.secretEnv?.[homeVar]) {
+    const isolatedDir = join(instanceStateDir, profile.id, kind);
+    mkdirSync(isolatedDir, { recursive: true });
+    env[homeVar] = isolatedDir;
+  }
+  if (profile.secretEnv && resolveSecret) {
+    for (const [envVar, secretName] of Object.entries(profile.secretEnv)) {
+      try {
+        const value = await resolveSecret(secretName);
+        if (value !== null) env[envVar] = value;
+      } catch (error) {
+        console.warn(`Could not resolve secret "${secretName}" for provider profile ${profile.id}:`, error);
+      }
+    }
+  }
+  return env;
+}
+
+/** Finds every installed runtime provider (Personal/"local") plus any user-configured global profiles. */
+export async function discoverNativeProviders(
+  environment: NodeJS.ProcessEnv,
+  profiles: readonly ProviderProfileConfig[] = [],
+  resolveSecret?: (name: string) => Promise<string | null>,
+  instanceStateDir?: string
+): Promise<NativeProviderDiscovery[]> {
   const [codex, claude, ...acp] = await Promise.all([
     findExecutable(["codex"]),
     findExecutable(["claude"]),
     ...ACP_PROVIDER_KINDS.map((kind) => discoverAcpAgent(kind, environment))
   ]);
+  const installed = new Map<ProviderKind, { executable: string; label: string }>();
   const discovered: NativeProviderDiscovery[] = [];
   if (codex) {
-    const instance: NativeInstance = { kind: "codex", options: { instanceId: "local", executable: codex, arguments: ["app-server", "--listen", "stdio://"], environment,
-      policies: { "read-only": { approvalPolicy: "on-request", sandbox: "read-only" }, "workspace-write": { approvalPolicy: "on-request", sandbox: "workspace-write" },
-        "workspace-write-auto-review": { approvalPolicy: "on-request", sandbox: "workspace-write", approvalsReviewer: "auto_review" } } } };
-    discovered.push({ instance, provider: { kind: "codex", instanceId: "local", label: "Codex", reportsMcp: true } });
+    installed.set("codex", { executable: codex, label: "Codex" });
+    discovered.push(buildCodexDiscovery("local", "Codex", codex, environment));
   }
   if (claude) {
-    const instance: NativeInstance = { kind: "claude", instanceId: "local", runtime: { executablePath: claude, environment },
-      policies: { default: "default", auto: "auto", "accept-edits": "acceptEdits", plan: "plan" } };
-    discovered.push({ instance, provider: { kind: "claude", instanceId: "local", label: "Claude", reportsMcp: true } });
+    installed.set("claude", { executable: claude, label: "Claude" });
+    discovered.push(buildClaudeDiscovery("local", "Claude", claude, environment));
   }
-  return [...discovered, ...acp.filter((entry): entry is NativeProviderDiscovery => entry !== null)];
+  for (const entry of acp) {
+    if (!entry) continue;
+    installed.set(entry.discovery.provider.kind, { executable: entry.executable, label: entry.label });
+    discovered.push(entry.discovery);
+  }
+  const allInstalledKinds = [...installed.keys()];
+  for (const profile of profiles) {
+    const targetKinds = profile.providers.length > 0 ? profile.providers : allInstalledKinds;
+    for (const kind of targetKinds) {
+      const base = installed.get(kind);
+      if (!base) continue;
+      const profileEnv = await resolveProfileProviderEnv(environment, profile, kind, resolveSecret, instanceStateDir);
+      if (kind === "codex") {
+        discovered.push(buildCodexDiscovery(profile.id, base.label, base.executable, profileEnv));
+      } else if (kind === "claude") {
+        discovered.push(buildClaudeDiscovery(profile.id, base.label, base.executable, profileEnv));
+      } else if (isAcpProviderKind(kind)) {
+        discovered.push(buildAcpDiscovery(kind, profile.id, base.label, base.executable, profileEnv));
+      }
+    }
+  }
+  return discovered;
 }

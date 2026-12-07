@@ -7,5 +7,5 @@ import type { NoraShellProject, NoraToolOperationOptions } from "@main/types/nor
  */
 export function shellProjectOf(options: Pick<NoraToolOperationOptions, "boot">, { conversation }: NoraToolContext): NoraShellProject | null {
   const entry = options.boot().workspaces.find((workspace) => workspace.id === conversation.workspace.projectId);
-  return entry?.shellProjectId ? { id: entry.shellProjectId, name: entry.name } : null;
+  return entry && entry.kind !== "personal" ? { id: entry.id, name: entry.name } : null;
 }

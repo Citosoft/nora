@@ -7,6 +7,7 @@ import type { ThreadSubagentSummary } from "./threadSubagents.types";
 import type { ThreadSkillsState } from "./threadSkills.types";
 import type { ThreadBranchInsights, ThreadForgeClient } from "./threadForge.types";
 import type { ThreadOutput, ThreadOutputTarget } from "./threadOutputs.types";
+import type { ThreadWebSource } from "./threadWebSources.types";
 import type { MessagePins } from "./messagePins.types";
 
 export type ThreadChangeSummary =
@@ -28,6 +29,7 @@ export interface ThreadInsightsPanelProps {
   changes: ThreadChangeSummary;
   subagents: ThreadSubagentSummary;
   outputs: readonly ThreadOutput[];
+  webSources: readonly ThreadWebSource[];
   branch: ThreadBranchInsights;
   pins: MessagePins;
   expanded: boolean;
@@ -51,7 +53,7 @@ export interface ThreadIdePickerProps {
 }
 
 /** Hideable blocks of the floating thread details panel; the header and settle footer always show. */
-export type ThreadInsightsSectionId = "overview" | "pinned" | "ide" | "subagents" | "changes" | "outputs" | "branch" | "connectors" | "nora-connectors" | "skills";
+export type ThreadInsightsSectionId = "overview" | "pinned" | "ide" | "subagents" | "changes" | "outputs" | "web-sources" | "branch" | "connectors" | "nora-connectors" | "skills";
 export interface ThreadInsightsSectionDefinition {
   id: ThreadInsightsSectionId;
   label: string;

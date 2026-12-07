@@ -44,6 +44,7 @@ export interface BotNavigationRowProps {
   onStart(): void;
   onOpen(row: ThreadNavigationRow): void;
   onTogglePin(row: ThreadNavigationRow): void;
+  onSetSettled?(row: ThreadNavigationRow, settled: boolean): void;
   onShowAllThreads(): void;
   /** Opens the info panel (for Nora: its threads and notes). */
   onShowInfo?(): void;
@@ -130,7 +131,7 @@ export interface BotThreadNode {
   row: ThreadNavigationRow;
   children: readonly BotThreadNode[];
 }
-export interface BotThreadTreeProps extends Pick<BotNavigationRowProps, "now" | "onOpen" | "onTogglePin"> {
+export interface BotThreadTreeProps extends Pick<BotNavigationRowProps, "now" | "onOpen" | "onTogglePin" | "onSetSettled"> {
   nodes: readonly BotThreadNode[];
   nested?: boolean;
 }

@@ -1,7 +1,10 @@
 import { DirectoryAppInstallDialog } from "@/components/app/dialogs/DirectoryAppInstallDialog";
 import { CreateTaskDialog } from "@/components/app/dialogs/CreateTaskDialog";
 import { PersonalWorkspaceIntro } from "@/components/app/dialogs/PersonalWorkspaceIntro";
+import { ObsidianWorkspaceSetupDialog } from "@/components/app/dialogs/ObsidianWorkspaceSetupDialog";
+import { ReleaseNotesDialog } from "@/components/app/dialogs/about/ReleaseNotesDialog";
 import { useModalClusterPorts } from "@/components/app/hooks/useModalClusterPorts";
+import { usePostUpdateReleaseNotes } from "@/components/app/hooks/usePostUpdateReleaseNotes";
 import { useAppModalDialogs } from "@/components/app/context/appModalDialogsContext";
 import { AboutDialog as AppAboutDialog } from "@/components/app/dialogs/about/AboutDialog";
 import { AddWorkspaceDialog as AppAddWorkspaceDialog } from "@/components/app/dialogs/AddWorkspaceDialog";
@@ -24,11 +27,18 @@ import { WorkspaceTerminalPresetsDialog as AppWorkspaceTerminalPresetsDialog } f
 export const AppModalDialogs = () => {
   const d = useAppModalDialogs();
   const { modalDialogs: { createTaskDialog } } = useModalClusterPorts();
+  const hasBlockingDialogOpen = Object.values(d).some((dialog) => dialog.open) || !!createTaskDialog;
+  const postUpdateReleaseNotes = usePostUpdateReleaseNotes(hasBlockingDialogOpen);
 
   return (
     <>
       <DirectoryAppInstallDialog />
-      <PersonalWorkspaceIntro blocked={Object.values(d).some((dialog) => dialog.open) || !!createTaskDialog} />
+      <ReleaseNotesDialog
+        releaseNotes={postUpdateReleaseNotes}
+        subtitle="Nora has been updated. Here’s what’s new in this version."
+      />
+      <PersonalWorkspaceIntro blocked={hasBlockingDialogOpen || postUpdateReleaseNotes.open} />
+      <ObsidianWorkspaceSetupDialog blocked={hasBlockingDialogOpen || postUpdateReleaseNotes.open} />
       {createTaskDialog && <CreateTaskDialog {...createTaskDialog} />}
       <AppErrorDialog {...d.error} />
       <AppOAuthDeviceCodeDialog {...d.oauthDevice} />

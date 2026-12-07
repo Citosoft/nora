@@ -25,7 +25,7 @@ function elementIssues(ui: Spec): AppSpecIssue[] {
     for (const [event, binding] of Object.entries(element.on ?? {})) {
       for (const entry of Array.isArray(binding) ? binding : [binding]) {
         if (!entry || typeof entry.action !== "string") issues.push({ path: `ui.elements.${key}.on.${event}`, message: "Each binding needs an action name." });
-        else if (!BUILT_IN_ACTIONS.has(entry.action) && !appCatalog.actionNames.includes(entry.action)) issues.push({ path: `ui.elements.${key}.on.${event}`, message: `${entry.action} is not an action. Use runAction, refresh or setState.` });
+        else if (!BUILT_IN_ACTIONS.has(entry.action) && !appCatalog.actionNames.includes(entry.action)) issues.push({ path: `ui.elements.${key}.on.${event}`, message: `${entry.action} is not an action. Use ${[...appCatalog.actionNames, "setState"].join(", ")}.` });
         // setState resolves $item to the row's state path, not the row, so a record view built this way never opens.
         else if (entry.action === "setState" && JSON.stringify(entry.params?.value ?? null).includes("\"$item\"")) issues.push({ path: `ui.elements.${key}.on.${event}`, message: "Do not select a row with setState and $item: give the Table or List a selectPath and read the selection from that path (see Showing one record)." });
       }
@@ -55,6 +55,15 @@ function actionReferences(spec: Spec): { path: string; actionId: string }[] {
     for (const prop of ACTION_PROPS) {
       const actionId = (element.props as Record<string, unknown>)[prop];
       if (typeof actionId === "string") references.push({ path: `ui.elements.${key}.props.${prop}`, actionId });
+    }
+    if (element.type === "ActionMenu") {
+      const items = (element.props as Record<string, unknown>).items;
+      if (Array.isArray(items)) {
+        for (const [index, entry] of items.entries()) {
+          const actionId = entry && typeof entry === "object" ? (entry as Record<string, unknown>).actionId : undefined;
+          if (typeof actionId === "string") references.push({ path: `ui.elements.${key}.props.items.${index}.actionId`, actionId });
+        }
+      }
     }
     for (const [event, binding] of Object.entries(element.on ?? {})) {
       for (const entry of Array.isArray(binding) ? binding : [binding]) {

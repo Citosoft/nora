@@ -5,6 +5,7 @@ import { createAppOperations } from "./app";
 import { createAppsOperations } from "./apps";
 import { createBrowserOperations } from "./browser";
 import { createComputerUseOperations } from "./computerUse";
+import { createObsidianOperations } from "./obsidian";
 import { createAskOperations } from "./asks";
 import { createMemoryOperations } from "./memory";
 import { createSecretOperations } from "./secrets";
@@ -45,6 +46,7 @@ export function createNoraToolOperations(options: NoraToolOperationOptions & Nor
     apps: createAppsOperations(options),
     browser: createBrowserOperations(options),
     computerUse: createComputerUseOperations(options),
+    obsidian: createObsidianOperations(options),
     settings: createSettingsOperations(options),
     threads: createThreadOperations(options),
     chats: createChatOperations(options),

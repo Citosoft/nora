@@ -272,7 +272,7 @@ export function AiSettingsSection() {
                 <div className="flex flex-row items-center gap-2">
                   <AiProviderLogo
                     provider={activeProvider}
-                    className="size-9 shrink-0 rounded-[5px] [&_img]:size-6"
+                    className="size-9 shrink-0"
                   />
                   <Select
                     className="min-w-0 flex-1"

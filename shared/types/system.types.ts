@@ -5,6 +5,11 @@ import type { ThreadBackdropSettings } from "./threadBackdrop.types";
 import type { NotchIslandSettings } from "./island/island.types";
 import type { ComputerUseSettings } from "./computer-use/settings.types";
 import { DEFAULT_COMPUTER_USE_SETTINGS } from "../computer-use/settings";
+import type { ObsidianSettings } from "./obsidian/settings.types";
+import { DEFAULT_OBSIDIAN_SETTINGS } from "../obsidian/settings";
+import type { ProviderProfileConfig } from "./providers/providerInstances.types";
+import { DEFAULT_EXTERNAL_SECRETS_SETTINGS } from "../secrets/externalProviders";
+import type { ExternalSecretsSettings } from "./secrets/externalSecretProviders.types";
 import type { VoiceSettings } from "./voice.types";
 import { DEFAULT_VOICE_SETTINGS } from "../voice/settings";
 import type { Personalization } from "./personalization/roles.types";
@@ -322,6 +327,12 @@ export interface AppSettings {
   notchIsland: NotchIslandSettings;
   /** Opt-in OS desktop computer-use settings (per-window authorized via cua-driver). */
   computerUse: ComputerUseSettings;
+  /** Native local Obsidian vault integration (vaults, default vault, and per-workspace bindings). */
+  obsidian: ObsidianSettings;
+  /** Additional global provider profiles (e.g. Work, Client) with isolated logins and env overrides. */
+  providerProfiles: ProviderProfileConfig[];
+  /** External secret providers (e.g. 1Password CLI, host environment) and mapped secret references. */
+  externalSecrets: ExternalSecretsSettings;
   terminalQuickLaunchDefaults: TerminalQuickLaunchDefaults;
   terminalPresets: TerminalPreset[];
   ai: AiSettings;
@@ -353,6 +364,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   threadBackdrop: { animated: true, scope: "all" },
   notchIsland: { enabled: true, alwaysShow: false, size: "notch" },
   computerUse: DEFAULT_COMPUTER_USE_SETTINGS,
+  obsidian: DEFAULT_OBSIDIAN_SETTINGS,
+  providerProfiles: [],
+  externalSecrets: DEFAULT_EXTERNAL_SECRETS_SETTINGS,
   terminalQuickLaunchDefaults: {
     name: "Terminal",
     target: "session-default"

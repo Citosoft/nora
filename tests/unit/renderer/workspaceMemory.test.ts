@@ -5,10 +5,10 @@ import type { NativeWorkspace } from "@shared/types/personalization/workspaces.t
 import type { BotMemoryEntry } from "@shared/types/bots/bots.types";
 
 const workspace: NativeWorkspace = {
-  id: "native-workspace", name: "Project", shellProjectId: "shell-project", kind: "repository",
-  workspace: { projectId: "native-workspace", environmentId: "local", checkoutId: "main", path: "/project", branch: "main", access: "write", versionControl: "git" }
+  id: "shell-project", name: "Project", kind: "repository",
+  workspace: { projectId: "shell-project", environmentId: "local", checkoutId: "main", path: "/project", branch: "main", access: "write", versionControl: "git" }
 };
-const other: NativeWorkspace = { ...workspace, id: "other-workspace", shellProjectId: "other-project" };
+const other: NativeWorkspace = { ...workspace, id: "other-project" };
 
 function note(id: string, workspaceId: string | null): BotMemoryEntry {
   return { id, workspaceId, botId: "nora", text: id, source: { kind: "user" }, createdAt: "2026-11-16T00:00:00.000Z", updatedAt: "2026-11-16T00:00:00.000Z" };
@@ -20,7 +20,7 @@ test("memory resolves the shell project's native identity rather than another fo
 });
 
 test("memory supports native-only workspaces and an empty workspace selection", () => {
-  const personal: NativeWorkspace = { ...workspace, id: "personal", shellProjectId: undefined, kind: "personal" };
+  const personal: NativeWorkspace = { ...workspace, id: "personal", kind: "personal" };
   assert.equal(resolveMemoryWorkspace([workspace, personal], null, personal.id), personal);
   assert.equal(resolveMemoryWorkspace([workspace], null, null), null);
 });
@@ -33,7 +33,7 @@ test("workspace memory includes everywhere notes and excludes other workspaces, 
 });
 
 test("Personal shows Nora's everywhere memories even without Personal-specific notes", () => {
-  const personal: NativeWorkspace = { ...workspace, id: "personal", shellProjectId: undefined, kind: "personal" };
+  const personal: NativeWorkspace = { ...workspace, id: "personal", kind: "personal" };
   const notes = [note("global", null), note("project-only", workspace.id)];
   assert.deepEqual(notesForMemoryScope(notes, { kind: "workspace", workspace: personal }), [notes[0]]);
   assert.deepEqual(notesForMemoryScope([], { kind: "workspace", workspace: personal }), []);

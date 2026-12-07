@@ -552,6 +552,9 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
         deps.updateTerminal(terminalId, {
           status: (exitCode ?? 0) === 0 ? "stopped" : "error",
           pid: null,
+          isBusy: false,
+          activeCommand: null,
+          detectedAgent: null,
           lastEventAt: deps.nowIso(),
           detectedLocalUrl: null,
           detectedLocalPort: null
@@ -594,6 +597,13 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
         },
         kill() {
           ptyProcess.kill();
+        },
+        getForegroundProcess() {
+          try {
+            return ptyProcess.process || null;
+          } catch {
+            return null;
+          }
         }
       };
       deps.setRuntimeSession(terminalId, runtimeSession);
@@ -620,6 +630,9 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
         deps.updateTerminal(terminalId, {
           status: exitCode === 0 ? "stopped" : "error",
           pid: null,
+          isBusy: false,
+          activeCommand: null,
+          detectedAgent: null,
           lastEventAt: deps.nowIso(),
           detectedLocalUrl: null,
           detectedLocalPort: null
@@ -676,6 +689,9 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
       deps.updateTerminal(terminalId, {
         status: "error",
         pid: null,
+        isBusy: false,
+        activeCommand: null,
+        detectedAgent: null,
         lastEventAt: deps.nowIso(),
         detectedLocalUrl: null,
         detectedLocalPort: null
@@ -694,6 +710,9 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
       deps.updateTerminal(terminalId, {
         status: (exitCode ?? 0) === 0 ? "stopped" : "error",
         pid: null,
+        isBusy: false,
+        activeCommand: null,
+        detectedAgent: null,
         lastEventAt: deps.nowIso(),
         detectedLocalUrl: null,
         detectedLocalPort: null
@@ -737,6 +756,13 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
         },
         kill() {
           ptyProcess.kill();
+        },
+        getForegroundProcess() {
+          try {
+            return ptyProcess.process || null;
+          } catch {
+            return null;
+          }
         }
       };
       deps.setRuntimeSession(terminalId, runtimeSession);

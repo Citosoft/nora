@@ -93,15 +93,27 @@ export function useAppRuntimeEffects({
   }, [setLocalTerminalState]);
 
   useEffect(() => {
+    const workspaceSessionIds =
+      snapshot?.workspaces.flatMap((workspace) => [
+        ...workspace.agents.map((agent) => agent.id),
+        ...workspace.terminals.map((terminal) => terminal.id)
+      ]) ?? [];
     prunePreservedTerminalSessions([
       ...(snapshot?.agents.map((agent) => agent.id) ?? []),
       ...(snapshot?.terminals.map((terminal) => terminal.id) ?? []),
+      ...workspaceSessionIds,
       ...(localTerminalState ? [localTerminalState.id] : [])
     ]);
   }, [
     localTerminalState?.id,
     snapshot?.agents.map((agent) => agent.id).join("\n"),
-    snapshot?.terminals.map((terminal) => terminal.id).join("\n")
+    snapshot?.terminals.map((terminal) => terminal.id).join("\n"),
+    snapshot?.workspaces
+      .flatMap((workspace) => [
+        ...workspace.agents.map((agent) => agent.id),
+        ...workspace.terminals.map((terminal) => terminal.id)
+      ])
+      .join("\n")
   ]);
 
   useEffect(() => {

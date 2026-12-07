@@ -8,6 +8,7 @@ import { useAppImport } from "@/components/app/hooks/useAppImport";
 import { cn } from "@/lib/utils";
 import type { AppsHomeProps } from "@/components/app/types/appsView.types";
 import { Button } from "@/components/ui/button";
+import { AppBetaBadge } from "./AppBetaBadge";
 import { AppStarterGrid } from "./AppStarterGrid";
 import { AppsHomeGrid } from "./AppsHomeGrid";
 import { ImportAppDialog } from "./ImportAppDialog";
@@ -32,7 +33,9 @@ export function AppsHome({ apps, error, onOpen, draft }: AppsHomeProps) {
           <div className="min-w-0 max-w-xl">
             {!apps.length && <Button type="button" variant="ghost" size="sm" className="-ml-2 mb-5 text-muted-foreground" onClick={() => setCreating(false)}><ArrowLeft className="size-3.5" aria-hidden="true" />Back to Apps</Button>}
             <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <span className="flex size-5 items-center justify-center rounded-md bg-primary/10 text-primary"><APPS_SECTION_ICON className="size-3" aria-hidden="true" /></span>Apps
+              <span className="flex size-5 items-center justify-center rounded-md bg-primary/10 text-primary"><APPS_SECTION_ICON className="size-3" aria-hidden="true" /></span>
+              <span>Apps</span>
+              <AppBetaBadge />
             </div>
             <h1 className="text-balance text-3xl font-semibold tracking-tight">{apps.length ? "Build an app from your connectors" : "What would you like to build?"}</h1>
             <p className="mt-2 text-pretty text-sm leading-6 text-muted-foreground">Describe a dashboard or a small tool and Nora builds it over your connected services: live tables, charts, numbers and buttons that act. Refine it by chatting, and it stays here.</p>

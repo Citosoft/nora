@@ -49,7 +49,7 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
     if (!store) return null;
     const next = input.projectId ? await request({ kind: "register-workspace", projectId: input.projectId }) : await request({ kind: "boot" });
     store.updateBoot(next);
-    const workspace = input.projectId ? next.workspaces.find((entry) => entry.shellProjectId === input.projectId)
+    const workspace = input.projectId ? next.workspaces.find((entry) => entry.id === input.projectId)
       : next.workspaces.find((entry) => entry.id === store.snapshot().layout.focusedWorkspaceId) ?? next.workspaces.find((entry) => entry.kind === "personal");
     if (!workspace) throw new Error("Choose an available workspace on the owning execution host.");
     const context = input.contextSelections?.length ? await materializeLegacyContext(input.contextSelections) : "";

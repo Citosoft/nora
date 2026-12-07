@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { appRows, formatAppValue } from "@/components/app/logic/apps/formatValue";
+import { buildHeatmapGrid } from "@/components/app/logic/apps/heatmap";
 import { resolveActionArgs } from "@/components/app/logic/apps/resolveActionArgs";
+import { displayLinkLabel, safeExternalUrl, safeImageUrl, safeMailtoUrl } from "@/components/app/logic/apps/safeUrl";
 import { boundSourceArgs, changedSourceInputs, resolveSourceInputs } from "@/components/app/logic/apps/sourceInputs";
 
 test("action arguments resolve from the spec, the form state and the clicked row", () => {
@@ -44,4 +46,42 @@ test("bound source arguments are read from app state, and only sources whose inp
   assert.deepEqual(changedSourceInputs(first, resolveSourceInputs(bound, { filters: { status: "open" } })), []);
   assert.deepEqual(changedSourceInputs(first, resolveSourceInputs(bound, { filters: { status: "paid" } })), ["invoices"]);
   assert.deepEqual(resolveSourceInputs(bound, {}), { invoices: { status: null } });
+});
+
+test("safe URL helpers allow http(s)/mailto links and reject unsafe schemes", () => {
+  assert.equal(safeExternalUrl("https://example.com/path"), "https://example.com/path");
+  assert.equal(safeExternalUrl("http://localhost:3000"), "http://localhost:3000");
+  assert.equal(safeExternalUrl("mailto:ada@example.com"), "mailto:ada@example.com");
+  assert.equal(safeExternalUrl("javascript:alert(1)"), null);
+  assert.equal(safeExternalUrl("file:///etc/passwd"), null);
+  assert.equal(safeMailtoUrl("ada@example.com"), "mailto:ada@example.com");
+  assert.equal(safeMailtoUrl("mailto:ada@example.com"), "mailto:ada@example.com");
+  assert.equal(safeMailtoUrl("not-an-email"), null);
+  assert.equal(safeImageUrl("data:image/png;base64,abc"), "data:image/png;base64,abc");
+  assert.equal(safeImageUrl("file:///tmp/x.png"), null);
+  assert.equal(displayLinkLabel("https://example.com/docs"), "example.com/docs");
+  assert.equal(displayLinkLabel("mailto:ada@example.com"), "ada@example.com");
+});
+
+test("boolean, link, email, badge, and code formats and heatmap grid aggregation work", () => {
+  assert.equal(formatAppValue(true, "boolean"), "Yes");
+  assert.equal(formatAppValue(false, "boolean"), "No");
+  assert.equal(formatAppValue("true", "boolean"), "Yes");
+  assert.equal(formatAppValue("0", "boolean"), "No");
+  assert.equal(formatAppValue("https://example.com", "link"), "https://example.com");
+  assert.equal(formatAppValue("OPEN", "badge"), "OPEN");
+
+  const grid = buildHeatmapGrid(
+    [{ d: "2026-12-07T10:00:00Z", n: 2 }, { d: "2026-12-07T15:00:00Z", n: 3 }, { d: "2026-12-06T12:00:00Z", n: 1 }],
+    "d",
+    "n",
+    4,
+    new Date("2026-12-07T18:00:00Z")
+  );
+  assert.equal(grid.weeks.length, 4);
+  assert.equal(grid.max, 5);
+  const allDays = grid.weeks.flat();
+  const dec7 = allDays.find((cell) => cell.key === "2026-12-07");
+  assert.equal(dec7?.count, 5);
+  assert.equal(dec7?.level, 4);
 });

@@ -38,6 +38,18 @@ export function formatAppValue(value: JsonValue | undefined, format: AppValueFor
     case "date": { const date = toDate(value); return date ? date.toLocaleDateString() : String(value); }
     case "datetime": { const date = toDate(value); return date ? date.toLocaleString() : String(value); }
     case "relative": { const date = toDate(value); return date ? relative(date, now) : String(value); }
+    case "boolean": {
+      if (typeof value === "boolean") return value ? "Yes" : "No";
+      if (typeof value === "number") return value !== 0 ? "Yes" : "No";
+      const normalized = String(value).trim().toLowerCase();
+      if (normalized === "true" || normalized === "yes" || normalized === "1") return "Yes";
+      if (normalized === "false" || normalized === "no" || normalized === "0") return "No";
+      return String(value);
+    }
+    case "link":
+    case "email":
+    case "badge":
+    case "code":
     case "text": return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
 }

@@ -6,6 +6,7 @@ import type {
   TerminalSession,
   WorktreeRecord
 } from "@shared/appTypes";
+import { detectCodingAgentFromCommand } from "@shared/terminalAgentDetection";
 import { removeGitWorktreeIfRegistered } from "../helpers/gitWorktreeRemoval";
 import fs from "node:fs/promises";
 import type {
@@ -223,10 +224,11 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     deps.updateTerminal(terminalId, {
       status: "starting",
       pid: null,
-      isBusy: true,
+      isBusy: false,
       detectedLocalUrl: null,
       detectedLocalPort: null,
       activeCommand: terminal.command.trim() || commandToRerun || null,
+      detectedAgent: detectCodingAgentFromCommand(terminal.command.trim() || commandToRerun),
       lastEventAt: deps.nowIso()
     });
 
@@ -240,13 +242,12 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
       if (nextSession) {
         nextSession.write(`${commandToRerun}\r`);
         deps.updateTerminal(terminalId, {
-          isBusy: true,
           activeCommand: commandToRerun,
           lastEventAt: deps.nowIso()
         });
       }
     }
-    return deps.refreshProjectState();
+    return deps.getSnapshot();
   }
 
   async function stopTerminal(terminalId: string): Promise<AppState> {
@@ -264,11 +265,12 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
       deps.updateTerminal(terminalId, {
         isBusy: false,
         activeCommand: null,
+        detectedAgent: null,
         detectedLocalUrl: null,
         detectedLocalPort: null,
         lastEventAt: deps.nowIso()
       });
-      return deps.refreshProjectState();
+      return deps.getSnapshot();
     }
 
     if (runningSession) {
@@ -281,11 +283,12 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
       pid: null,
       isBusy: false,
       activeCommand: null,
+      detectedAgent: null,
       detectedLocalUrl: null,
       detectedLocalPort: null,
       lastEventAt: deps.nowIso()
     });
-    return deps.refreshProjectState();
+    return deps.getSnapshot();
   }
 
   async function destroyAgent(agentId: string): Promise<AppState> {
@@ -372,6 +375,7 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
 
     deps.deleteTerminalBuffer(terminalId);
     deps.deleteTerminalActivity(terminalId);
+    deps.deleteLiveTerminalSnapshot(terminalId);
 
     const remainingTerminals = state.terminals.filter((item) => item.id !== terminalId);
     const { worktrees: nextWorktrees, scriptFailureMessage } = await refreshWorktreeCollectionAfterTerminalDetach(
@@ -381,20 +385,37 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
       remainingTerminals,
       terminal
     );
+    const worktreeRemoved = nextWorktrees.length !== state.worktrees.length;
     const nextFocusedTerminalId =
       state.focusedTerminalId === terminalId
         ? (remainingTerminals.find((item) => item.sessionId === terminal.sessionId)?.id || null)
         : state.focusedTerminalId;
 
-    deps.updateState((currentState) => ({
-      ...currentState,
-      terminals: currentState.terminals.filter((item) => item.id !== terminalId),
-      worktrees: nextWorktrees,
-      focusedTerminalId: nextFocusedTerminalId,
-      errorMessage: scriptFailureMessage
-    }));
+    deps.updateState((currentState) => {
+      const nextTerminals = currentState.terminals.filter((item) => item.id !== terminalId);
+      const workspaces = currentState.workspaces.map((workspace) =>
+        workspace.project.id === state.project?.id
+          ? {
+              ...workspace,
+              worktrees: nextWorktrees,
+              terminals: workspace.terminals.filter((item) => item.id !== terminalId)
+            }
+          : workspace
+      );
+      return {
+        ...currentState,
+        terminals: nextTerminals,
+        worktrees: nextWorktrees,
+        workspaces,
+        focusedTerminalId: nextFocusedTerminalId,
+        errorMessage: scriptFailureMessage
+      };
+    });
 
-    return deps.refreshProjectState();
+    if (worktreeRemoved) {
+      return deps.refreshProjectState();
+    }
+    return deps.getSnapshot();
   }
 
   async function refreshWorktreeCollectionAfterDetach(

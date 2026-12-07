@@ -1,4 +1,5 @@
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
+import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import { applyThreadSettlement } from "./settlement";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
 import type { ThreadDocumentRuntime, ThreadLayout, ThreadWorkspaceStore } from "@/components/app/types/thread-workspace/state.types";
@@ -27,8 +28,72 @@ export function reconcilePendingDocuments(layout: ThreadLayout, summaries: reado
   return clearedIds.length ? { layout: { ...layout, documents }, clearedIds } : null;
 }
 
+/**
+ * Reconciles persisted open documents and focus whose `workspaceId` points at a pre-unification native ID
+ * (such as `personal:local` or a legacy UUID) using the host's current summaries and workspace list.
+ */
+export function reconcileDocumentWorkspaces(
+  layout: ThreadLayout,
+  summaries: readonly ConversationSummary[],
+  workspaces: readonly NativeWorkspace[]
+): ThreadLayout | null {
+  if (!workspaces.length) return null;
+  const knownWorkspaceIds = new Set(workspaces.map((entry) => entry.id));
+  const personalWorkspaceId = workspaces.find((entry) => entry.kind === "personal")?.id ?? null;
+  const byConversation = new Map(summaries.map((summary) => [summary.conversation.id, summary]));
+
+  const remappedIds = new Map<string, string>();
+  const legacyPersonalId = `personal:${layout.environmentId}`;
+  if (personalWorkspaceId && personalWorkspaceId !== legacyPersonalId) {
+    remappedIds.set(legacyPersonalId, personalWorkspaceId);
+  }
+  for (const document of layout.documents) {
+    if (document.target.kind !== "thread" || knownWorkspaceIds.has(document.workspaceId)) continue;
+    const summary = byConversation.get(document.target.conversationId);
+    const targetWorkspaceId = summary && !summary.conversation.direct ? summary.conversation.workspace.projectId : null;
+    if (targetWorkspaceId && knownWorkspaceIds.has(targetWorkspaceId)) {
+      remappedIds.set(document.workspaceId, targetWorkspaceId);
+    }
+  }
+
+  let changed = false;
+  const documents = layout.documents.map((document) => {
+    if (document.target.kind === "thread") {
+      const summary = byConversation.get(document.target.conversationId);
+      const targetWorkspaceId = summary && !summary.conversation.direct ? summary.conversation.workspace.projectId : null;
+      if (targetWorkspaceId && targetWorkspaceId !== document.workspaceId && knownWorkspaceIds.has(targetWorkspaceId)) {
+        changed = true;
+        return { ...document, workspaceId: targetWorkspaceId };
+      }
+    }
+    if (!knownWorkspaceIds.has(document.workspaceId)) {
+      const mapped = remappedIds.get(document.workspaceId);
+      if (mapped && mapped !== document.workspaceId) {
+        changed = true;
+        return { ...document, workspaceId: mapped };
+      }
+    }
+    return document;
+  });
+
+  let focusedWorkspaceId = layout.focusedWorkspaceId;
+  const activeDocument = layout.activeId ? documents.find((entry) => entry.id === layout.activeId) : null;
+  if (activeDocument && activeDocument.workspaceId !== focusedWorkspaceId) {
+    focusedWorkspaceId = activeDocument.workspaceId;
+    changed = true;
+  } else if (focusedWorkspaceId && !knownWorkspaceIds.has(focusedWorkspaceId)) {
+    const mapped = remappedIds.get(focusedWorkspaceId);
+    if (mapped && mapped !== focusedWorkspaceId) {
+      focusedWorkspaceId = mapped;
+      changed = true;
+    }
+  }
+
+  return changed ? { ...layout, focusedWorkspaceId, documents } : null;
+}
+
 /** Persist exact command identities before IPC, retaining them after uncertain or lost replies. */
-export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "discardPending" | "execute" | "compact"> {
+export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "discardPending" | "execute" | "quickReply" | "compact"> {
   const { deps } = internal;
   return {
     async submit(id) {
@@ -104,6 +169,19 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
       internal.save({ ...state.layout, documents: state.layout.documents.map((entry) => entry.id === id ? nextDocument : entry) });
       internal.setRuntime(id, { error: null });
       internal.refresh();
+    },
+    /** Sends a one-click reply on an existing thread without disturbing any unsent draft text. */
+    async quickReply(id, instruction) {
+      const text = instruction.trim();
+      const document = internal.snapshot().layout.documents.find((entry) => entry.id === id);
+      if (!text || !document || document.target.kind !== "thread" || document.pending || internal.runtime(id).busy) return;
+      internal.setRuntime(id, { busy: true, error: null });
+      try {
+        await deps.client.execute({ kind: "submit", commandId: deps.nextId(), conversationId: document.target.conversationId, runId: deps.nextId(), instruction: text });
+        internal.refresh();
+      }
+      catch (cause) { internal.setRuntime(id, { error: readIpcErrorMessage(cause, "Could not send reply.") }); }
+      finally { internal.setRuntime(id, { busy: false }); }
     },
     /** Queues a context compaction run; it carries no draft text, so it bypasses the saved-instruction flow. */
     async compact(id) {

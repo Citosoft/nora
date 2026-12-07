@@ -189,14 +189,15 @@ export function buildBrowserModeTabs(
 }
 
 export function buildTerminalModeTabs(
-  terminals: readonly Pick<TerminalSession, "id" | "name" | "status" | "isBusy">[]
+  terminals: readonly Pick<TerminalSession, "id" | "name" | "status" | "isBusy" | "detectedAgent">[]
 ): WorkspaceSessionTab[] {
   return terminals.map((terminal) => ({
     id: terminal.id,
     kind: "terminal" as const,
     name: terminal.name,
     status: terminal.status,
-    isBusy: terminal.isBusy
+    isBusy: terminal.isBusy,
+    detectedAgent: terminal.detectedAgent ?? null
   }));
 }
 

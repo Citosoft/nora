@@ -60,6 +60,7 @@ export interface AppRendererProps { runtime: AppRuntime; }
 /** `inBuilder` hides Edit, since the app is already beside its builder thread. */
 export interface AppViewProps { appId: string; inBuilder?: boolean; }
 export interface AppBuilderViewProps { documentId: string; }
+export interface AppBetaBadgeProps { className?: string; }
 export interface AppsSidebarProps { collapsed: boolean; }
 export interface ConfirmActionSheetProps { pending: PendingAppAction; onConfirm(): void; onCancel(): void; }
 export interface SourceStateProps { state: AppSourceState | undefined; onSignIn?: () => void; onLoadMore?: () => void; children: ReactNode; }

@@ -16,7 +16,8 @@ test("rows know their category label, whether the service needs its own OAuth ap
 test("search matches name, summary or category; the category filter narrows; sorting flips direction and ties fall back to name", () => {
   assert.deepEqual(names({ ...base, search: "invoices" }), ["Stripe"]);
   assert.ok(names({ ...base, search: "crm" }).includes("HubSpot"), "matches the category label");
-  assert.deepEqual(names({ ...base, category: "finance" }), ["Stripe"]);
+  assert.deepEqual(names({ ...base, category: "finance" }), ["Square", "Stripe"]);
+  assert.deepEqual(names({ ...base, category: "analytics" }), ["PostHog"]);
   const asc = names(base);
   assert.deepEqual(names({ ...base, direction: "desc" }), [...asc].reverse());
   assert.equal(names({ ...base, sort: "status", direction: "desc" })[0], "Linear", "added first when status sorts descending");

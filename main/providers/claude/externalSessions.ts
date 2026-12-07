@@ -10,6 +10,7 @@ import type { ToolActivity, ToolOutputFile } from "@shared/types/conversation/co
 import { isExternalWorkspace } from "../externalWorkspace";
 import { formatToolContent, formatToolInput } from "../toolPresentation";
 import { claudeToolOutputFiles } from "./outputFiles";
+import { extractWebSourcesFromJson, isWebSearchToolName, mergeWebSources } from "@shared/conversations/webSources";
 import { readClaudeUserInput, stripClaudeNotes } from "./harnessMarkup";
 import { ExecutionCommandError } from "@main/execution/errors";
 
@@ -67,8 +68,10 @@ export function normalizeClaudeHistory(session: ExternalSession, messages: reado
       if (thinking.success) turn.items.push({ ...identity, kind: "reasoning", text: thinking.data.thinking, complete: true });
       const call = claudeToolCallSchema.safeParse(block);
       if (call.success) {
+        const category = /^(WebSearch|WebFetch|web_search|web_fetch)$/.test(call.data.name) ? "search" : "other";
+        const inputWebSources = category === "search" ? extractWebSourcesFromJson(call.data.input) : [];
         const tool: ToolActivity = { ...identity, id: call.data.id, kind: "tool", label: call.data.name, output: "", state: "unconfirmed",
-          details: { category: "other", input: formatToolInput(call.data.input) } };
+          details: { category, input: formatToolInput(call.data.input), ...(inputWebSources.length ? { webSources: inputWebSources } : {}) } };
         tools.set(call.data.id, tool);
         const files = claudeToolOutputFiles(call.data.name, call.data.input, session.cwd || undefined);
         if (files.length) outputs.set(call.data.id, files);
@@ -81,7 +84,16 @@ export function normalizeClaudeHistory(session: ExternalSession, messages: reado
         if (tool) {
           tool.output = stripClaudeNotes(formatToolContent(result.data.content ?? null)); tool.state = result.data.is_error ? "failed" : "completed";
           const files = outputs.get(result.data.tool_use_id);
-          if (files && tool.state === "completed") tool.details = { ...tool.details, category: tool.details?.category ?? "other", outputFiles: files };
+          const isWebSearch = tool.details?.category === "search" || isWebSearchToolName(tool.label)
+            || result.data.type === "web_search_tool_result" || result.data.type === "web_fetch_tool_result";
+          const webSources = tool.state === "completed" && isWebSearch
+            ? mergeWebSources(tool.details?.webSources, extractWebSourcesFromJson(result.data.content))
+            : [];
+          if ((files && tool.state === "completed") || webSources.length) {
+            tool.details = { ...tool.details, category: tool.details?.category ?? "other",
+              ...(files && tool.state === "completed" ? { outputFiles: files } : {}),
+              ...(webSources.length ? { webSources } : {}) };
+          }
         }
       }
     }

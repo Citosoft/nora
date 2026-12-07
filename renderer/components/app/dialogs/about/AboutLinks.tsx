@@ -3,10 +3,10 @@ import { AboutLinkRow } from "@/components/app/dialogs/about/AboutLinkRow";
 import { describeRepositoryStar, formatRepositoryStarLabel } from "@/components/app/logic/aboutDialogStatus";
 import type { AboutLinksProps } from "@/components/app/types/aboutDialog.types";
 import { Button } from "@/components/ui/button";
-import { APP_COMPANY_NAME, APP_COMPANY_URL, APP_GITHUB_REPOSITORY_SLUG, APP_SHORT_NAME } from "@shared/appMeta";
-import { Building2, ExternalLink, Github, ScrollText, Star } from "lucide-react";
+import { APP_COMPANY_NAME, APP_COMPANY_URL, APP_GITHUB_REPOSITORY_SLUG, APP_SHORT_NAME, APP_VERSION } from "@shared/appMeta";
+import { Building2, ExternalLink, Github, History, ScrollText, Star } from "lucide-react";
 
-export function AboutLinks({ repositoryStar, onShowThirdPartyNotices }: AboutLinksProps) {
+export function AboutLinks({ repositoryStar, onShowReleaseNotes, onShowThirdPartyNotices }: AboutLinksProps) {
   const isStarred = repositoryStar.status === "starred";
 
   return (
@@ -39,6 +39,16 @@ export function AboutLinks({ repositoryStar, onShowThirdPartyNotices }: AboutLin
                 aria-hidden="true"
               />
               {formatRepositoryStarLabel(repositoryStar.status, repositoryStar.isStarring)}
+            </Button>
+          )}
+        />
+        <AboutLinkRow
+          icon={History}
+          title="What’s new"
+          description={`Changes in v${APP_VERSION}`}
+          action={(
+            <Button variant="ghost" size="sm" onClick={onShowReleaseNotes}>
+              View
             </Button>
           )}
         />

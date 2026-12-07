@@ -9,7 +9,7 @@ const REFRESH_MS = 30_000;
 /** The checkout's change request and local changes, re-read on window focus and every half minute so outside edits show up. */
 export function useWorkspaceHomeBranch(workspace: NativeWorkspace): HomeBranchState {
   const forge = useOptionalWorkspaceSidebarPorts()?.threadForge ?? null;
-  const projectId = workspace.shellProjectId;
+  const projectId = workspace.kind === "personal" ? undefined : workspace.id;
   const branch = workspace.kind === "repository" ? workspace.workspace.branch : null;
   const path = workspace.workspace.path;
   const readable = !!forge && !!projectId && !!branch && workspace.workspace.versionControl !== "none";

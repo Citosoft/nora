@@ -40,7 +40,7 @@ export function useNewAppDraft(): NewAppDraft {
     if (!workspace) throw new Error("Open a workspace first: an app uses the connectors available there.");
     setBusy(true); setError(null);
     try {
-      const opened = await native.launch({ source: { kind: "app", appId: null, connectorIds: [...selectedConnectorIds] }, ...(workspace.shellProjectId ? { projectId: workspace.shellProjectId } : {}),
+      const opened = await native.launch({ source: { kind: "app", appId: null, connectorIds: [...selectedConnectorIds] }, ...(workspace.kind !== "personal" ? { projectId: workspace.id } : {}),
         text: description, submit: true, ...(provider ? { provider } : {}) });
       if (!opened) throw new Error(native.store.snapshot().error ?? "The builder thread could not be started.");
       setText("");

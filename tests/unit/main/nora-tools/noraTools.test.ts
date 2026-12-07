@@ -86,7 +86,7 @@ test("task tools list by column, create with details and move by column title", 
   assert.deepEqual((await f.deps.tasks.list(context)).map((task) => [task.title, task.column]), [["Second", "Todo"], ["First", "Done"]]);
   const created = await f.deps.tasks.create({ title: "Ship", details: "Release it." }, context);
   assert.deepEqual([created.path, created.title, created.column], [".nora/tasks/ship.md", "Ship", "Todo"]);
-  assert.equal(created.link, "nora://tasks/open?projectId=shell-w&taskId=ship");
+  assert.equal(created.link, "nora://tasks/open?projectId=w&taskId=ship");
   const moved = await f.deps.tasks.move(created.path, "in progress", context);
   assert.equal(moved.column, "In Progress");
   assert.deepEqual(f.board.taskPositions[created.path], { sectionId: "in-progress", order: 0 });
@@ -184,19 +184,21 @@ test("the loopback server serves every catalog tool only to the thread its token
   await client.connect(new StreamableHTTPClientTransport(new URL(endpoint.url), { requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } } }));
   t.after(() => client.close());
   const listed = (await client.listTools()).tools;
-  const catalog = noraToolsStatus("running").tools.filter((tool) => tool.audience.includes("nora") && tool.name !== "report_workflow_stage");
+  const catalog = noraToolsStatus("running").tools.filter(
+    (tool) => tool.audience.includes("nora") && tool.name !== "report_workflow_stage" && !tool.name.startsWith("obsidian_")
+  );
   assert.deepEqual(listed.map((tool) => tool.name).sort(), catalog.map((tool) => tool.name).sort());
   for (const tool of listed) assert.equal(tool.description, catalog.find((entry) => entry.name === tool.name)?.description);
   const existingTasks = await client.callTool({ name: "list_tasks", arguments: {} });
   assert.notEqual(existingTasks.isError, true);
-  assert.match(JSON.stringify(existingTasks.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
+  assert.match(JSON.stringify(existingTasks.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   const existingTask = await client.callTool({ name: "read_task", arguments: { id: "b" } });
   assert.notEqual(existingTask.isError, true);
-  assert.match(JSON.stringify(existingTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
+  assert.match(JSON.stringify(existingTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   const createdTask = await client.callTool({ name: "create_task", arguments: { title: "Ship [v2]", details: "Release it.", column: "In Progress" } });
   assert.notEqual(createdTask.isError, true);
   assert.match(JSON.stringify(createdTask.content), /in In Progress/);
-  assert.match(JSON.stringify(createdTask.content), /nora:\/\/tasks\/open\?projectId=shell-w&taskId=/);
+  assert.match(JSON.stringify(createdTask.content), /nora:\/\/tasks\/open\?projectId=w&taskId=/);
   assert.match(JSON.stringify(createdTask.content), /Include this Markdown link in your reply/);
   const invalidColumnTask = await client.callTool({ name: "create_task", arguments: { title: "Bad column", column: "Nope" } });
   assert.equal(invalidColumnTask.isError, true);
@@ -204,14 +206,14 @@ test("the loopback server serves every catalog tool only to the thread its token
   const startedTask = await client.callTool({ name: "start_task", arguments: { id: "b" } });
   assert.notEqual(startedTask.isError, true);
   assert.match(JSON.stringify(startedTask.content), /In Progress/);
-  assert.match(JSON.stringify(startedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
+  assert.match(JSON.stringify(startedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   const finishedTask = await client.callTool({ name: "finish_task", arguments: { id: "b" } });
   assert.notEqual(finishedTask.isError, true);
   assert.match(JSON.stringify(finishedTask.content), /completed/);
-  assert.match(JSON.stringify(finishedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
+  assert.match(JSON.stringify(finishedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   const movedTask = await client.callTool({ name: "move_task", arguments: { path: ".nora/tasks/completed/b.md", column: "Done" } });
   assert.notEqual(movedTask.isError, true);
-  assert.match(JSON.stringify(movedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=shell-w&taskId=b\)/);
+  assert.match(JSON.stringify(movedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   assert.match(JSON.stringify((await client.callTool({ name: "read_task", arguments: { id: "b" } })).content), /Complete the work/);
   const preferences = await client.callTool({ name: "get_settings", arguments: {} });
   assert.match(JSON.stringify(preferences.content), /automaticTitles/);
@@ -243,7 +245,7 @@ test("the loopback server serves every catalog tool only to the thread its token
   await botClient.connect(new StreamableHTTPClientTransport(new URL(botEndpoint.url), { requestInit: { headers: { Authorization: `Bearer ${botEndpoint.token}` } } }));
   t.after(() => botClient.close());
   assert.deepEqual((await botClient.listTools()).tools.map((tool) => tool.name).sort(),
-    noraToolsStatus("running").tools.filter((tool) => tool.audience.includes("bot") && tool.name !== "report_workflow_stage").map((tool) => tool.name).sort());
+    noraToolsStatus("running").tools.filter((tool) => tool.audience.includes("bot") && tool.name !== "report_workflow_stage" && !tool.name.startsWith("obsidian_")).map((tool) => tool.name).sort());
   await server.close();
   assert.equal(server.running(), false);
 });
@@ -327,9 +329,9 @@ test("task mutations notify the renderer for the owning project, including compl
     await f.deps.tasks.read("b", context);
     assert.deepEqual(f.taskNotifications, [], "reads must not cause refresh loops");
     await f.deps.tasks.start("b", context);
-    assert.deepEqual(f.taskNotifications, ["shell-w"]);
+    assert.deepEqual(f.taskNotifications, ["w"]);
     await f.deps.tasks.finish("b", context);
-    assert.deepEqual(f.taskNotifications, ["shell-w", "shell-w"]);
+    assert.deepEqual(f.taskNotifications, ["w", "w"]);
     assert.equal(f.tasks.find((task) => task.path === ".nora/tasks/completed/b.md")?.completed, true);
     assert.equal(f.board.taskPositions[".nora/tasks/completed/b.md"]?.sectionId, "done");
     await f.deps.tasks.start("b", context);
@@ -337,7 +339,7 @@ test("task mutations notify the renderer for the owning project, including compl
     const created = await f.deps.tasks.create({ title: "Ship", details: "Release it." }, context);
     assert.equal(f.taskNotifications.length, 4);
     await f.deps.tasks.move(created.path, "in progress", context);
-    assert.deepEqual(f.taskNotifications, Array<string>(5).fill("shell-w"));
+    assert.deepEqual(f.taskNotifications, Array<string>(5).fill("w"));
     await assert.rejects(f.deps.tasks.finish("missing", context));
     await assert.rejects(f.deps.tasks.move(created.path, "Missing column", context));
     assert.equal(f.taskNotifications.length, 5, "rejected mutations must not announce changes");

@@ -4,6 +4,7 @@ import { AiSettingsSection } from "@/components/app/panels/settings/AiSettingsSe
 import { AppearanceSettingsSection } from "@/components/app/panels/settings/AppearanceSettingsSection";
 import { BrowserSettingsSection } from "@/components/app/panels/settings/BrowserSettingsSection";
 import { ComputerUseSettingsSection } from "@/components/app/panels/settings/ComputerUseSettingsSection";
+import { ObsidianSettingsSection } from "@/components/app/panels/settings/ObsidianSettingsSection";
 import { CliSettingsSection } from "@/components/app/panels/settings/CliSettingsSection";
 import { ThreadsSettingsSection } from "@/components/app/panels/settings/ThreadsSettingsSection";
 import { BotsSettingsSection } from "@/components/app/panels/settings/BotsSettingsSection";
@@ -115,6 +116,10 @@ export function SettingsPage({ initialGroup }: SettingsPageProps) {
 
           <TabsContent value="computerUse" className="mt-0">
             <ComputerUseSettingsSection />
+          </TabsContent>
+
+          <TabsContent value="obsidian" className="mt-0">
+            <ObsidianSettingsSection />
           </TabsContent>
 
           <TabsContent value="agentUsage" className="mt-0">

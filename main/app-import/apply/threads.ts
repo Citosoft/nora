@@ -35,7 +35,7 @@ function workspaceResolver(deps: AppImportApplyDeps): (project: AppImportProject
       registered.set(project.id, boot);
     }
     const state = await boot;
-    const workspace = state.workspaces.find((entry) => entry.shellProjectId === project.id);
+    const workspace = state.workspaces.find((entry) => entry.id === project.id);
     return workspace ? { boot: state, workspace } : null;
   };
 }

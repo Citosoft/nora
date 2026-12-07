@@ -12,7 +12,7 @@ const role = (name: string, extra: { agent?: string; model?: string | null; kind
 test("create_workflow defaults agents to the thread's provider and limits to the designer's defaults", async () => {
   const f = noraFixture();
   const created = await f.deps.workflows.create({ name: "Ship it", stages: [role("Implementer"), role("Reviewer", { kind: "reviewer", agent: "codex", model: "gpt-6" })] }, contextOf(f));
-  assert.equal(created.projectId, "shell-w");
+  assert.equal(created.projectId, "w");
   assert.match(created.id, /^loop-/);
   assert.deepEqual([created.stages[0].kind, created.stages[0].toolId, created.stages[0].model], ["writer", "claude", null]);
   assert.deepEqual(created.stages.slice(1).map((entry) => [entry.kind, entry.toolId, entry.model]), [["reviewer", "codex", "gpt-6"]]);
@@ -52,7 +52,7 @@ test("run_workflow starts in a new worktree named after the goal, uses tasks by 
   await assert.rejects(f.deps.workflows.run({ id }, context), /objective, a task_id, or both/);
   const run = await f.deps.workflows.run({ id, taskId: "a", objective: "Keep it small" }, context);
   assert.equal(run.status, "running");
-  assert.deepEqual(f.workflows.started.at(-1), { projectId: "shell-w", definitionId: id, objective: "Keep it small", taskPath: ".nora/tasks/a.md",
+  assert.deepEqual(f.workflows.started.at(-1), { projectId: "w", definitionId: id, objective: "Keep it small", taskPath: ".nora/tasks/a.md",
     target: { kind: "new" }, worktreeBranch: { prefix: "loop", name: "First" } });
   f.workflows.state.placement = "project-folder";
   await f.deps.workflows.run({ id, objective: "Tidy up" }, context);
@@ -134,7 +134,7 @@ test("read-only workflow threads expose only the scoped stage-report MCP tool", 
   const f = noraFixture();
   const base = f.conversations.get("bot"); assert.ok(base);
   const workflow = { ...base, id: "workflow-review", workspace: { ...base.workspace, access: "read" as const },
-    source: { kind: "workflow" as const, projectId: "shell-w", runId: "workflow-run", stageId: "review" } };
+    source: { kind: "workflow" as const, projectId: "w", runId: "workflow-run", stageId: "review" } };
   f.conversations.set(workflow.id, workflow);
   const server = createNoraToolServer(f.deps); t.after(() => server.close());
   const endpoint = await server.resolve(workflow); assert.ok(endpoint);
@@ -144,7 +144,7 @@ test("read-only workflow threads expose only the scoped stage-report MCP tool", 
   assert.deepEqual((await client.listTools()).tools.map((tool) => tool.name), ["report_workflow_stage"]);
   const reply = await client.callTool({ name: "report_workflow_stage", arguments: { attempt_id: "attempt", outcome: "approve", summary: "Verified" } });
   assert.notEqual(reply.isError, true);
-  assert.deepEqual(f.workflows.reported, [{ attemptId: "attempt", outcome: "approve", summary: "Verified", projectId: "shell-w",
+  assert.deepEqual(f.workflows.reported, [{ attemptId: "attempt", outcome: "approve", summary: "Verified", projectId: "w",
     runId: "workflow-run", roleId: "review", conversationId: "workflow-review" }]);
   await assert.rejects(f.deps.workflows.report({ attemptId: "attempt", outcome: "complete", summary: "x" }, contextOf(f)), /Only a workflow stage thread/);
 });

@@ -17,6 +17,7 @@ import type { ConnectorToolAccess } from "@main/types/connectors/connectors.type
 import type { Routine, RoutineInput, RoutineList } from "@shared/types/bots/routines.types";
 import type { BrowserControlService } from "@main/types/browser/browserCdp.types";
 import type { ComputerUseService } from "@main/types/computer-use/driver.types";
+import type { ObsidianVaultService } from "@main/types/obsidian/obsidian.types";
 
 /** Task board access for a shell project, backed by the workspace service. */
 export interface NoraTaskStore {
@@ -68,6 +69,8 @@ export interface NoraToolOperationOptions {
   browser?: BrowserControlService;
   /** Opt-in OS desktop computer-use service; absent when unavailable. */
   computerUse?: ComputerUseService;
+  /** Native local Obsidian vault service; absent when unavailable. */
+  obsidian?: ObsidianVaultService;
 }
 
 /** Routine access for Nora's tools, backed by the bot routine scheduler. */

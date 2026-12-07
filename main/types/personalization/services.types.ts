@@ -6,6 +6,8 @@ export interface WorkspaceCatalogOptions {
   indexPath: string;
   personalPath: string;
   environmentId: string;
+  /** Resolves the unified workspace ID for newly admitted workspaces so they match the shell project ID. */
+  resolveWorkspaceId?: (canonicalPath: string) => string;
   authority: Pick<WorkspaceAuthority, "verify">;
   prepare: WorkspaceAuthority["prepare"];
 }

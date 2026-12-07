@@ -72,7 +72,7 @@ test("rebinding a workspace after a branch switch refreshes the catalog but pres
   assert.equal(refreshed.id, original.id);
   assert.equal(refreshed.workspace.checkoutId, original.workspace.checkoutId);
   assert.equal(refreshed.workspace.branch, "feature");
-  assert.equal(refreshed.shellProjectId, "shell-project");
+  assert.equal(refreshed.id, "shell-project");
   assert.deepEqual((await openWorkspaceCatalog(options)).list(), [refreshed]);
   await assert.rejects(authority.verify(original.workspace), /identity changed|branch changed/);
   await authority.verify(refreshed.workspace);
@@ -123,14 +123,13 @@ test("Personal storage saved as a plain folder by an older catalog is repaired o
   const personalPath = join(temp, "personal"), indexPath = join(temp, "index.json");
   await mkdir(personalPath);
   const path = await realpath(personalPath);
-  const stored = { id: "personal:local", name: "Personal", kind: "folder", shellProjectId: "personal-shell",
+  const stored = { id: "personal:local", name: "Personal", kind: "folder",
     workspace: { projectId: "personal:local", environmentId: "local", checkoutId: "registration:personal:local", path, branch: "", access: "write", versionControl: "none" } };
   await writeFile(indexPath, JSON.stringify({ version: 1, workspaces: [stored] }));
   const catalog = await openWorkspaceCatalog({ personalPath, indexPath, environmentId: "local", authority: { async verify() {} },
     async prepare(selection) { return { ...selection, versionControl: "none" }; } });
   const personal = await catalog.ensurePersonal();
   assert.equal(personal.kind, "personal");
-  assert.equal(personal.shellProjectId, "personal-shell");
   assert.equal(JSON.parse(await readFile(indexPath, "utf8")).workspaces[0].kind, "personal");
 });
 
@@ -169,4 +168,64 @@ test("project checkouts register worktrees under the project's workspace and fol
   assert.equal(catalog.list()[0].checkouts, undefined);
   assert.equal(catalog.registrations().some((entry) => entry.checkoutId === checkout.checkoutId), false, "Removed worktrees are no longer selectable");
   await assert.rejects(authority.prepare(checkout), /registered checkout/);
+});
+
+test("Personal and addFolder use resolveWorkspaceId so native and shell project IDs match", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "nora-personal-unified-id-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const personalPath = join(temp, "Personal");
+  const folderPath = join(temp, "Notes");
+  await mkdir(folderPath);
+  const indexPath = join(temp, "index.json");
+  const resolvedPersonalId = "personal-1234abcd";
+  const resolvedFolderId = "notes-5678ef90";
+  const catalog = await openWorkspaceCatalog({
+    personalPath,
+    indexPath,
+    environmentId: "local",
+    resolveWorkspaceId: (canonicalPath) => (canonicalPath.endsWith("Personal") ? resolvedPersonalId : resolvedFolderId),
+    authority: { async verify() {} },
+    async prepare(selection) { return { ...selection, versionControl: "none" }; }
+  });
+
+  const personal = await catalog.ensurePersonal();
+  assert.equal(personal.id, resolvedPersonalId);
+  assert.equal(personal.kind, "personal");
+  assert.equal(personal.workspace.projectId, resolvedPersonalId);
+
+  const bound = await catalog.bindProject(resolvedPersonalId, personalPath, "Personal");
+  assert.equal(bound.id, resolvedPersonalId);
+  assert.equal(bound.kind, "personal");
+
+  const folder = await catalog.addFolder(folderPath, "Notes");
+  assert.equal(folder.id, resolvedFolderId);
+  assert.equal(folder.kind, "folder");
+  assert.equal(folder.workspace.projectId, resolvedFolderId);
+  assert.equal(catalog.list().length, 2);
+});
+
+test("ensurePersonal upgrades a Personal folder previously bound as a plain folder while keeping its ID", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "nora-personal-upgrade-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const personalPath = join(temp, "Personal");
+  await mkdir(personalPath);
+  const indexPath = join(temp, "index.json");
+  const resolvedId = "personal-deadbeef";
+  const catalog = await openWorkspaceCatalog({
+    personalPath,
+    indexPath,
+    environmentId: "local",
+    resolveWorkspaceId: () => resolvedId,
+    authority: { async verify() {} },
+    async prepare(selection) { return { ...selection, versionControl: "none" }; }
+  });
+
+  const boundFirst = await catalog.bindProject(resolvedId, personalPath, "Personal");
+  assert.equal(boundFirst.id, resolvedId);
+  assert.equal(boundFirst.kind, "folder");
+
+  const upgraded = await catalog.ensurePersonal();
+  assert.equal(upgraded.id, resolvedId);
+  assert.equal(upgraded.kind, "personal");
+  assert.equal(catalog.list().length, 1);
 });

@@ -25,6 +25,7 @@ import type { AppImportBridge } from "./appImportGateway.types";
 import type { TaskImportBridge } from "./taskImportGateway.types";
 import type { SlashCommandsBridge } from "@shared/types/conversation/slashCommands.types";
 import type { ComputerUseBridge } from "./computerUseGateway.types";
+import type { ObsidianBridge } from "./obsidianGateway.types";
 
 export interface NoraBridge
   extends AppBridge,
@@ -54,4 +55,5 @@ export interface NoraBridge
   taskImports: TaskImportBridge;
   slashCommands: SlashCommandsBridge;
   computerUse: ComputerUseBridge;
+  obsidian: ObsidianBridge;
 }

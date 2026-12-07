@@ -10,6 +10,7 @@ import { connectorSubjectOf } from "@shared/connectors/access";
 import type { Conversation } from "@shared/types/conversation/contracts.types";
 import type { NoraRunContextSource, NoraToolServer, RunContextAccountConnectors, RunContextConnectors, RunContextParentLookup, RunContextSubject } from "@main/types/nora-tools/noraTools.types";
 import { appBuilderGuide, guidanceCarriesAppBuilderGuide } from "@main/apps/builderGuide";
+import type { ObsidianVaultService } from "@main/types/obsidian/obsidian.types";
 
 const MEMORY_DIGEST_CHARS = 4000;
 /** Bounds the walk up a thread's parents for authorize cards; ask chains are far shallower than this. */
@@ -66,7 +67,19 @@ const TASK_IMPORT_GUIDANCE = "This thread imports tasks from the user's selected
   + "If you import any items manually with create_task, pass source_system (the connector's name), external_id, source_url and due_date so Nora records their origin and the direct sync takes them over instead of duplicating them.";
 
 /** Tool guidance for a thread that has Nora's tools: Nora's own, or a bot's, plus how continuity works. */
-function toolGuidance(conversation: RunContextSubject): string {
+function obsidianGuidanceFor(conversation: RunContextSubject, obsidian?: ObsidianVaultService): string | null {
+  const target = obsidian?.resolveWorkspaceTarget(conversation.workspace.projectId);
+  if (!target) return null;
+  const folderHint = target.folder
+    ? ` Its default project folder is "${target.folder}" (pass folder="" to list or search the entire vault).`
+    : "";
+  const writeHint = conversation.workspace.access === "read"
+    ? " This thread is read-only, so only read/search Obsidian tools are available."
+    : " Use obsidian_list_notes, obsidian_search, obsidian_read_note, obsidian_write_note, and obsidian_append_note (with optional heading) to read and track project progress instead of manual filesystem edits.";
+  return `Obsidian extended project memory is connected to vault "${target.vaultName}".${folderHint}${writeHint}`;
+}
+
+function toolGuidance(conversation: RunContextSubject, obsidian?: ObsidianVaultService): string {
   if (conversation.source?.kind === "workflow" && conversation.workspace.access === "read") {
     return "This is a read-only workflow review. Inspect using read-only tools, then call report_workflow_stage with your outcome and summary. App changes, memory writes and delegation tools are unavailable in review stages.";
   }
@@ -75,7 +88,8 @@ function toolGuidance(conversation: RunContextSubject): string {
   const worker = conversation.source?.kind === "worker";
   const taskImport = conversation.source?.kind === "task-import";
   const canUseBrowser = conversation.workspace.access !== "read";
-  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
+  const obsidianGuidance = obsidianGuidanceFor(conversation, obsidian);
+  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, obsidianGuidance, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
     .filter((part): part is string => !!part).join("\n\n");
 }
 
@@ -112,9 +126,11 @@ export const conversationIdsFor = (conversation: Pick<Conversation, "id" | "pare
  */
 export function createRunContext(server: NoraToolServer, memory: BotMemoryStore, connectors: RunContextConnectors,
   accountConnectors: RunContextAccountConnectors = () => [], parentOf?: RunContextParentLookup,
-  botHomeOptions?: { store: BotHomeStore; sharedWorkspacePath: (workspaceId: string, botId: string) => string | null }): NoraRunContextSource {
+  botHomeOptions?: { store: BotHomeStore; sharedWorkspacePath: (workspaceId: string, botId: string) => string | null },
+  obsidian?: ObsidianVaultService): NoraRunContextSource {
   const delivery = createMemoryDelivery();
   const homeDelivery = createBotHomeDelivery();
+  const pinnedObsidianByConversation = new Map<string, string | null>();
   const digest = (conversation: RunContextSubject) => memory.digest(memoryOwnerOf(conversation), conversation.workspace.projectId, MEMORY_DIGEST_CHARS);
   return {
     async resolve(conversation) {
@@ -122,26 +138,35 @@ export function createRunContext(server: NoraToolServer, memory: BotMemoryStore,
       const sharedPath = conversation.bot && botHomeOptions
         ? botHomeOptions.sharedWorkspacePath(conversation.workspace.projectId, conversation.bot.botId)
         : null;
-      const [tools, endpoints, homeBundle] = await Promise.all([
+      const shouldLoadPinnedObsidian = Boolean(obsidian && !pinnedObsidianByConversation.has(conversation.id));
+      const [tools, endpoints, homeBundle, loadedPinnedObsidian] = await Promise.all([
         server.resolve(conversation).catch((error: unknown) => { console.error("Nora tools are unavailable for this turn", error); return null; }),
         connectors.endpoints(connectorSubjectOf(conversation), connectorsChosenBy(conversation), conversationIdsFor(conversation, parentOf))
           .catch((error: unknown) => { console.error("Connectors are unavailable for this turn", error); return []; }),
         conversation.bot && botHomeOptions
           ? buildBotHomeContext(botHomeOptions.store, conversation.bot.botId, sharedPath, conversation.bot.guidance)
             .catch((error: unknown) => { console.error("Bot home context is unavailable for this turn", error); return null; })
-          : Promise.resolve(null)
+          : Promise.resolve(null),
+        shouldLoadPinnedObsidian && obsidian
+          ? obsidian.readPinnedNotesDigest(conversation.workspace.projectId)
+            .catch((error: unknown) => { console.error("Obsidian pinned notes are unavailable for this turn", error); return null; })
+          : Promise.resolve(undefined)
       ]);
+      if (shouldLoadPinnedObsidian) {
+        pinnedObsidianByConversation.set(conversation.id, loadedPinnedObsidian ?? null);
+      }
+      const pinnedObsidianGuidance = pinnedObsidianByConversation.get(conversation.id) ?? null;
       const notes = delivery.forRun(conversation.id, digest(conversation));
       const home = conversation.bot && botHomeOptions ? homeDelivery.forRun(conversation.id, homeBundle) : { guidance: null, turnUpdate: null };
       const turnNotes = [home.turnUpdate, notes.turnNotes].filter((part): part is string => !!part).join("\n\n") || null;
       return { tools, connectors: endpoints, accountConnectors: accountConnectors(connectorSubjectOf(conversation)),
-        toolGuidance: tools ? toolGuidance(conversation) : null, guidance: joinGuidance(workerGuidance(conversation), home.guidance, notes.guidance) ?? null, turnNotes };
+        toolGuidance: tools ? toolGuidance(conversation, obsidian) : null, guidance: joinGuidance(workerGuidance(conversation), home.guidance, notes.guidance, pinnedObsidianGuidance) ?? null, turnNotes };
     },
     preview(conversation) {
       if (coordinated(conversation)) return { tools: false, connectors: 0, toolGuidance: null, notesGuidance: null, turnNotes: null };
       const tools = server.running();
       const notes = delivery.peek(conversation.id, digest(conversation));
-      return { tools, connectors: connectors.activeCount(connectorSubjectOf(conversation), connectorsChosenBy(conversation)), toolGuidance: tools ? toolGuidance(conversation) : null, notesGuidance: notes.guidance, turnNotes: notes.turnNotes };
+      return { tools, connectors: connectors.activeCount(connectorSubjectOf(conversation), connectorsChosenBy(conversation)), toolGuidance: tools ? toolGuidance(conversation, obsidian) : null, notesGuidance: notes.guidance, turnNotes: notes.turnNotes };
     }
   };
 }

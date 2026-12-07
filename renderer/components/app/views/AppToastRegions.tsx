@@ -17,14 +17,11 @@ import {
 const toastIconFrame: Record<AppToastDensity, string> = { comfortable: "size-8", compact: "size-6" };
 const toastIconGlyph: Record<AppToastDensity, string> = { comfortable: "size-4", compact: "size-3.5" };
 
-const toastSubjectGlyph: Record<AppToastDensity, string> = { comfortable: "size-5", compact: "size-4" };
-
 const ToastSubjectIcon = ({ icon, density }: { icon: AppToastIcon; density: AppToastDensity }) => (
   <AgentToolIcon
     toolId={icon.toolId}
     label=""
-    className={cn("shrink-0 rounded-md bg-muted/80", toastIconFrame[density])}
-    imageClassName={toastSubjectGlyph[density]}
+    className={cn("bg-muted/80", toastIconFrame[density])}
   />
 );
 

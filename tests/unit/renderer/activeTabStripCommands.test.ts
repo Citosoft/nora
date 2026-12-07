@@ -12,12 +12,20 @@ test("activeTabStripCommands keeps the latest owner when a previous owner unregi
   const calls: string[] = [];
 
   registerActiveTabStripCommands(ownerA, {
-    focusAdjacent: (dir) => calls.push(`a:${dir}`),
-    closeActive: () => calls.push("a:close")
+    focusAdjacent: (dir) => { calls.push(`a:${dir}`); },
+    focusByIndex: (index) => { calls.push(`a:jump:${index}`); },
+    closeActive: () => { calls.push("a:close"); },
+    navigateBack: () => { calls.push("a:back"); },
+    navigateForward: () => { calls.push("a:forward"); },
+    reopenClosed: () => { calls.push("a:reopen"); }
   });
   registerActiveTabStripCommands(ownerB, {
-    focusAdjacent: (dir) => calls.push(`b:${dir}`),
-    closeActive: () => calls.push("b:close")
+    focusAdjacent: (dir) => { calls.push(`b:${dir}`); },
+    focusByIndex: (index) => { calls.push(`b:jump:${index}`); },
+    closeActive: () => { calls.push("b:close"); },
+    navigateBack: () => { calls.push("b:back"); },
+    navigateForward: () => { calls.push("b:forward"); },
+    reopenClosed: () => { calls.push("b:reopen"); }
   });
 
   // Stale cleanup from ownerA must not clear ownerB.

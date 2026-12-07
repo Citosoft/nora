@@ -48,7 +48,7 @@ export function ImportTasksDialog({
   const [error, setError] = useState<string | null>(null);
 
   const nativeWorkspace = useMemo(
-    () => native.boot.workspaces.find((entry) => entry.shellProjectId === projectId) ?? null,
+    () => native.boot.workspaces.find((entry) => entry.id === projectId) ?? null,
     [native.boot.workspaces, projectId]
   );
 

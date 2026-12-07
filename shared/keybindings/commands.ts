@@ -8,6 +8,14 @@ const recentWorkspace = (position: number, ordinal: string): CommandMeta => ({
   description: `Open the ${ordinal} workspace in your recent list.`,
   category: "Workspaces",
   scope: "workbench",
+  defaultAccelerator: `CmdOrCtrl+Shift+${position}`
+});
+
+const jumpToThread = (position: number, ordinal: string): CommandMeta => ({
+  title: `Jump to Tab ${position}`,
+  description: `Jump directly to the ${ordinal} open thread or tab in the active tab strip.`,
+  category: "Navigation",
+  scope: "workbench",
   defaultAccelerator: `CmdOrCtrl+${position}`
 });
 
@@ -72,6 +80,43 @@ const KEYBINDING_COMMAND_META: Readonly<Record<KeybindingCommandId, CommandMeta>
     defaultAccelerator: "CmdOrCtrl+W",
     allowInEditable: true
   },
+  "navigate-back": {
+    title: "Navigate Back",
+    description: "Jump back to the previously visited tab or thread.",
+    category: "Navigation",
+    scope: "workbench",
+    defaultAccelerator: "CmdOrCtrl+["
+  },
+  "navigate-forward": {
+    title: "Navigate Forward",
+    description: "Jump forward in your tab navigation history.",
+    category: "Navigation",
+    scope: "workbench",
+    defaultAccelerator: "CmdOrCtrl+]"
+  },
+  "reopen-closed-tab": {
+    title: "Reopen Closed Tab",
+    description: "Reopen the most recently closed thread, file, browser, or terminal tab.",
+    category: "Workbench",
+    scope: "workbench",
+    defaultAccelerator: "CmdOrCtrl+Shift+T"
+  },
+  "undo-sidebar-action": {
+    title: "Undo Sidebar Action",
+    description: "Undo the most recent thread settle, reopen, pin, or unpin action.",
+    category: "Workbench",
+    scope: "workbench",
+    defaultAccelerator: "CmdOrCtrl+Z"
+  },
+  "jump-to-thread-1": jumpToThread(1, "first"),
+  "jump-to-thread-2": jumpToThread(2, "second"),
+  "jump-to-thread-3": jumpToThread(3, "third"),
+  "jump-to-thread-4": jumpToThread(4, "fourth"),
+  "jump-to-thread-5": jumpToThread(5, "fifth"),
+  "jump-to-thread-6": jumpToThread(6, "sixth"),
+  "jump-to-thread-7": jumpToThread(7, "seventh"),
+  "jump-to-thread-8": jumpToThread(8, "eighth"),
+  "jump-to-thread-9": jumpToThread(9, "ninth"),
   "open-create-terminal": {
     title: "New Terminal",
     description: "Open a new terminal in the current workspace using your default shell and quick-launch settings.",
@@ -96,7 +141,7 @@ const KEYBINDING_COMMAND_META: Readonly<Record<KeybindingCommandId, CommandMeta>
     description: "Open a new browser tab for the current workspace.",
     category: "Workbench",
     scope: "workbench",
-    defaultAccelerator: "CmdOrCtrl+Shift+T"
+    defaultAccelerator: "CmdOrCtrl+Alt+O"
   },
   "toggle-local-terminal-dock": {
     title: "Toggle Local Terminal Dock",
@@ -175,6 +220,38 @@ const KEYBINDING_COMMAND_META: Readonly<Record<KeybindingCommandId, CommandMeta>
     defaultAccelerator: "CmdOrCtrl+S",
     allowInEditable: true
   },
+  "composer-open-model-picker": {
+    title: "Open Model Picker",
+    description: "Open the provider and model picker from the composer.",
+    category: "Editing",
+    scope: "composer",
+    defaultAccelerator: "CmdOrCtrl+Shift+M",
+    allowInEditable: true
+  },
+  "composer-open-effort-picker": {
+    title: "Open Reasoning Effort Picker",
+    description: "Open the reasoning effort picker from the composer.",
+    category: "Editing",
+    scope: "composer",
+    defaultAccelerator: "CmdOrCtrl+Shift+E",
+    allowInEditable: true
+  },
+  "composer-open-mode-picker": {
+    title: "Open Permissions Picker",
+    description: "Open the permissions/mode picker from the composer.",
+    category: "Editing",
+    scope: "composer",
+    defaultAccelerator: "CmdOrCtrl+Shift+P",
+    allowInEditable: true
+  },
+  "composer-send-and-new-thread": {
+    title: "Send and Start New Thread",
+    description: "Send the current message and immediately open a fresh thread.",
+    category: "Editing",
+    scope: "composer",
+    defaultAccelerator: "CmdOrCtrl+Alt+Enter",
+    allowInEditable: true
+  },
   "copy-terminal-selection": {
     title: "Copy Terminal Selection",
     description: "Copy the selected terminal text.",
@@ -189,6 +266,30 @@ const KEYBINDING_COMMAND_META: Readonly<Record<KeybindingCommandId, CommandMeta>
     category: "Terminal",
     scope: "terminal",
     defaultAccelerator: "Ctrl+Shift+V",
+    allowInEditable: true
+  },
+  "split-terminal-right": {
+    title: "Split Terminal Right",
+    description: "Split the active terminal side-by-side with a new shell pane.",
+    category: "Terminal",
+    scope: "terminal",
+    defaultAccelerator: "CmdOrCtrl+D",
+    allowInEditable: true
+  },
+  "split-terminal-down": {
+    title: "Split Terminal Down",
+    description: "Split the active terminal vertically with a new shell pane below.",
+    category: "Terminal",
+    scope: "terminal",
+    defaultAccelerator: "CmdOrCtrl+Shift+D",
+    allowInEditable: true
+  },
+  "close-terminal-pane": {
+    title: "Close Terminal Pane",
+    description: "Close the focused pane in a split terminal view.",
+    category: "Terminal",
+    scope: "terminal",
+    defaultAccelerator: "CmdOrCtrl+Shift+W",
     allowInEditable: true
   }
 };

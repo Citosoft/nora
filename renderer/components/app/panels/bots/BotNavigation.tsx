@@ -51,7 +51,7 @@ export function BotNavigation({ workspaceId, workspaceName, query, collapsed, on
       {group.label && <h3 id={`bot-group-${group.id}`} className="flex items-center gap-2 px-2 pb-1 pt-2 text-[10px] font-medium text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">{group.label}</span><span className="text-[9px] tabular-nums">{group.items.length}</span></h3>}
       <ul className="space-y-0.5">{group.items.map((item) => <BotNavigationRow key={item.id} item={item} now={now} expanded={expanded.has(item.id)}
-        onToggle={() => toggle(item.id)} onStart={() => onStart(item.id)} onOpen={open} onTogglePin={togglePin} onShowAllThreads={onShowThreads}
+        onToggle={() => toggle(item.id)} onStart={() => onStart(item.id)} onOpen={open} onTogglePin={togglePin} onSetSettled={setSettled} onShowAllThreads={onShowThreads}
         onShowInfo={botInfo ? () => botInfo.show(item.id) : undefined}
         onEdit={item.origin === "built-in" || !botInfo ? undefined : () => botInfo.edit(item.id)}
         onDelete={item.origin === "built-in" || !botInfo ? undefined : () => botInfo.remove(item.id)} />)}</ul>

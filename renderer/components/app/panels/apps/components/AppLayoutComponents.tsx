@@ -2,31 +2,55 @@ import { Children, useState } from "react";
 import type { ComponentFn } from "@json-render/react";
 import { useStateStore } from "@json-render/react";
 import type { AppCatalog } from "@shared/apps/catalog";
+import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { safeExternalUrl } from "@/components/app/logic/apps/safeUrl";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
 import { propChoice, propNumber, propText } from "@/components/app/logic/apps/propText";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 const GAPS = { sm: "gap-2", md: "gap-4", lg: "gap-6" } as const;
+const ALIGN = { start: "items-start", center: "items-center", end: "items-end", stretch: "items-stretch" } as const;
+const JUSTIFY = { start: "justify-start", center: "justify-center", end: "justify-end", between: "justify-between" } as const;
+const TEXT_ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
+const TEXT_SIZE = { xs: "text-xs", sm: "text-sm", base: "text-base" } as const;
 const TONES = { neutral: "secondary", info: "default", success: "success", warning: "warning", danger: "destructive" } as const;
+
+const openMarkdownLink = (href: string): void => {
+  const safe = safeExternalUrl(href);
+  if (safe) void noraSystemClient.openExternalUrl(safe);
+};
 
 /** Columns collapse with the canvas width (see `.app-grid` in styles.css), so the same app reads well beside its builder thread. */
 export const AppGrid: ComponentFn<AppCatalog, "Grid"> = ({ props, children }) =>
   <div className="app-grid" data-columns={propNumber(props.columns, 2)}>{children}</div>;
 
-export const AppStack: ComponentFn<AppCatalog, "Stack"> = ({ props, children }) =>
-  <div className={cn("flex", propChoice(props.direction, ["column", "row"], "column") === "row" ? "flex-row flex-wrap items-start" : "flex-col", GAPS[propChoice(props.gap, ["sm", "md", "lg"], "md")])}>{children}</div>;
+export const AppStack: ComponentFn<AppCatalog, "Stack"> = ({ props, children }) => {
+  const direction = propChoice(props.direction, ["column", "row"], "column");
+  const align = propChoice(props.align, ["start", "center", "end", "stretch"], direction === "row" ? "start" : "stretch");
+  const justify = propChoice(props.justify, ["start", "center", "end", "between"], "start");
+  return <div className={cn("flex", direction === "row" ? "flex-row flex-wrap" : "flex-col", ALIGN[align], JUSTIFY[justify], GAPS[propChoice(props.gap, ["sm", "md", "lg"], "md")])}>{children}</div>;
+};
 
 export const AppHeading: ComponentFn<AppCatalog, "Heading"> = ({ props }) => {
   const level = propNumber(props.level, 2);
   const text = propText(props.text);
-  if (level === 1) return <h1 className="text-2xl font-semibold tracking-tight">{text}</h1>;
-  if (level === 3) return <h3 className="text-sm font-semibold">{text}</h3>;
-  return <h2 className="text-lg font-semibold tracking-tight">{text}</h2>;
+  const subtitle = propText(props.subtitle);
+  const align = TEXT_ALIGN[propChoice(props.align, ["left", "center", "right"], "left")];
+  const heading = level === 1
+    ? <h1 className={cn("text-2xl font-semibold tracking-tight", align)}>{text}</h1>
+    : level === 3
+      ? <h3 className={cn("text-sm font-semibold", align)}>{text}</h3>
+      : <h2 className={cn("text-lg font-semibold tracking-tight", align)}>{text}</h2>;
+  if (!subtitle) return heading;
+  return <div className={cn("flex flex-col gap-0.5", align)}>{heading}<p className="text-xs text-muted-foreground">{subtitle}</p></div>;
 };
 
-export const AppText: ComponentFn<AppCatalog, "Text"> = ({ props }) =>
-  <MarkdownRenderer className={cn("text-sm", props.muted === true && "text-muted-foreground")}>{propText(props.markdown)}</MarkdownRenderer>;
+export const AppText: ComponentFn<AppCatalog, "Text"> = ({ props }) => {
+  const size = TEXT_SIZE[propChoice(props.size, ["xs", "sm", "base"], "sm")];
+  const align = TEXT_ALIGN[propChoice(props.align, ["left", "center", "right"], "left")];
+  return <MarkdownRenderer onLinkClick={openMarkdownLink} className={cn(size, align, props.muted === true && "text-muted-foreground [&_p]:text-muted-foreground")}>{propText(props.markdown)}</MarkdownRenderer>;
+};
 
 export const AppBadge: ComponentFn<AppCatalog, "Badge"> = ({ props }) =>
   <Badge variant={TONES[propChoice(props.tone, ["neutral", "info", "success", "warning", "danger"], "neutral")]} className="w-fit">{propText(props.text)}</Badge>;

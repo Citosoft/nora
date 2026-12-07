@@ -51,7 +51,7 @@ export function buildThreadNavigation(state: ThreadWorkspaceSnapshot, workspaceI
   }
   for (const summary of state.summaries) {
     const { conversation, latestRun, queuedCount, pendingRequestCount } = summary;
-    if (conversation.source?.kind === "workflow" || conversation.source?.kind === "app" || conversation.direct || conversation.workspace.environmentId !== state.boot.environmentId || (workspaceId && conversation.workspace.projectId !== workspaceId)
+    if (conversation.source?.kind === "workflow" || conversation.source?.kind === "app" || conversation.source?.kind === "side-chat" || conversation.direct || conversation.workspace.environmentId !== state.boot.environmentId || (workspaceId && conversation.workspace.projectId !== workspaceId)
       || (!!conversation.archivedAt !== (filter === "settled"))) continue;
     // A create accepted before a lost submit reply is represented by its recoverable draft, once.
     if (pendingDrafts.has(conversation.id)) continue;

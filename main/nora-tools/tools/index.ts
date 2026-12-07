@@ -5,6 +5,7 @@ import { registerAppTools, registerModelListTool } from "./app";
 import { registerAppBuilderTools } from "./apps";
 import { registerBrowserTools } from "./browser";
 import { registerComputerUseTools } from "./computerUse";
+import { registerObsidianTools } from "./obsidian";
 import { registerBotTools, registerBotListTool } from "./bots";
 import { registerBotHomeTools } from "./botHome";
 import { registerAskBotTool, registerChatTools, registerMemoryTools } from "./conversation";
@@ -32,6 +33,7 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
   if (threadToolScope(context.conversation) === "apps") { registerAppBuilderTools(server, context, deps); registerSecretTools(server, context, deps, requestSignal); return; }
   if (context.audience === "worker") {
     registerMemoryTools(server, context, deps);
+    registerObsidianTools(server, context, deps);
     registerSecretTools(server, context, deps, requestSignal);
     registerThreadTools(server, context, deps);
     registerTaskTools(server, context, deps);
@@ -45,6 +47,7 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
   registerModelListTool(server, context, deps);
   registerTaskTools(server, context, deps);
   registerMemoryTools(server, context, deps);
+  registerObsidianTools(server, context, deps);
   registerSecretTools(server, context, deps, requestSignal);
   registerThreadTools(server, context, deps);
   if (context.conversation.workspace.access !== "read") {

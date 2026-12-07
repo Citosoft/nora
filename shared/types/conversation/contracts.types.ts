@@ -27,6 +27,7 @@ export type SubagentTranscriptEntry = z.infer<typeof subagentTranscriptEntrySche
 export type ConnectorSignInItem = Extract<TimelineItem, { kind: "connector-sign-in" }>;
 export type ToolDetails = z.infer<typeof toolDetailsSchema>;
 export type ToolOutputFile = NonNullable<ToolDetails["outputFiles"]>[number];
+export type ToolWebSource = NonNullable<ToolDetails["webSources"]>[number];
 export type ToolState = z.infer<typeof toolStateSchema>;
 export type ApprovalDetails = z.infer<typeof approvalDetailsSchema>;
 export type ApprovalRequest = Extract<RuntimeRequest, { kind: "approval" }>;

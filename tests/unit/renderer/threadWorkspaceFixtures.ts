@@ -11,7 +11,7 @@ import { snapshotRole } from "@shared/personalization/profiles";
 export const threadBoot: NativeBoot = { environmentId: "local", cursor: 0,
   personalization: { defaultRole: { id: "general" }, workspaceRoles: {} }, providers: [codexProvider], sharedBots: [], noraTools: noraToolsStatus("idle"),
   workspaces: [{ id: "personal", name: "Personal", kind: "personal", workspace: pickerWorkspace },
-    { id: "project", name: "Project", kind: "folder", shellProjectId: "shell", workspace: { ...pickerWorkspace, projectId: "project", checkoutId: "git", path: "/project", branch: "main", versionControl: "git" } }] };
+    { id: "project", name: "Project", kind: "folder", workspace: { ...pickerWorkspace, projectId: "project", checkoutId: "git", path: "/project", branch: "main", versionControl: "git" } }] };
 /** Stands in for the inbox: tests set which threads have unread updates and see which ones the views read. */
 export function unreadSource(initial: readonly string[] = []): ThreadUnreadSource & { set(ids: readonly string[]): void; readonly read: readonly string[] } {
   let ids = initial;

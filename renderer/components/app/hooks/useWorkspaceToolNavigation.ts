@@ -57,7 +57,8 @@ export function useWorkspaceToolNavigation({ preferences, setPreferences }: Work
   useEffect(() => {
     if (focusRevision.current === state.focusRevision) return;
     focusRevision.current = state.focusRevision;
-    const ownerId = state.boot.workspaces.find((entry) => entry.id === state.layout.focusedWorkspaceId)?.shellProjectId ?? projectId;
+    const focused = state.boot.workspaces.find((entry) => entry.id === state.layout.focusedWorkspaceId);
+    const ownerId = (focused && focused.kind !== "personal" ? focused.id : null) ?? projectId;
     if (ownerId) setPreferences((current) => current.workspaceViews[ownerId]?.activeTool
       ? updateWorkspaceView(current, ownerId, { activeTool: null }) : current);
   }, [state.focusRevision, state.layout.focusedWorkspaceId, state.boot.workspaces, projectId, setPreferences]);

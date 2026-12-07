@@ -14,12 +14,13 @@ import { ThreadSubagents } from "./ThreadSubagents";
 import { ThreadSkills } from "./ThreadSkills";
 import { ThreadBranchSection } from "./ThreadBranchSection";
 import { ThreadOutputs } from "./ThreadOutputs";
+import { ThreadWebSources } from "./ThreadWebSources";
 import { ThreadPinnedMessages } from "./ThreadPinnedMessages";
 import { ThreadInsightsSectionsContextMenu } from "./ThreadInsightsSectionsContextMenu";
 import { ThreadInsightsSectionsDropdown } from "./ThreadInsightsSectionsDropdown";
 import { useThreadInsightsSections } from "@/components/app/hooks/useThreadInsightsSections";
 
-export function ThreadInsightsPanel({ header, providerLabel, connectors, skills, changes, subagents, outputs, branch, pins, expanded, busy, canSettle, hasOlderHistory, onToggle, onLoadHistory, onOpenOutput, onSettleChange, accessToggle }: ThreadInsightsPanelProps) {
+export function ThreadInsightsPanel({ header, providerLabel, connectors, skills, changes, subagents, outputs, webSources, branch, pins, expanded, busy, canSettle, hasOlderHistory, onToggle, onLoadHistory, onOpenOutput, onSettleChange, accessToggle }: ThreadInsightsPanelProps) {
   const detailsId = useId();
   const sections = useThreadInsightsSections();
   const show = sections.isVisible;
@@ -64,6 +65,7 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
         {hasOlderHistory && <Button variant="ghost" size="sm" className="h-7 px-0 text-[10px]" onClick={onLoadHistory}>Include earlier messages</Button>}
       </div>}
       {show("outputs") && <ThreadOutputs outputs={outputs} partial={hasOlderHistory} onOpen={onOpenOutput} />}
+      {show("web-sources") && webSources.length > 0 && <ThreadWebSources sources={webSources} partial={hasOlderHistory} />}
       {show("branch") && <ThreadBranchSection branch={branch} />}
       {show("connectors") && connectors && <ThreadConnectors connectors={connectors} />}
       {/* Group and direct chats run on Nora's coordinators, which get no connectors. */}

@@ -1189,6 +1189,57 @@
   }
   :root[data-sidebar-resizing] .workbench-grid { transition-property: none; }
 
+  /* Hover-previewed sidebar dissolves in-place while its labels run a character/glyph cipher scramble. */
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar-hover-preview-panel[data-phase="open"] {
+      animation: sidebarPreviewSurfaceIn 110ms ease-out both;
+    }
+    .sidebar-hover-preview-panel[data-collapsed-host="true"][data-chrome-edge="left"][data-phase="open"] {
+      animation: sidebarPreviewSurfacePopLeft 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .sidebar-hover-preview-panel[data-collapsed-host="true"][data-chrome-edge="right"][data-phase="open"] {
+      animation: sidebarPreviewSurfacePopRight 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .sidebar-hover-preview-panel[data-phase="exiting"] {
+      animation: sidebarPreviewSurfaceOut 240ms ease-in both;
+    }
+
+    .sidebar-hover-preview-panel[data-phase="open"] .sidebar-hover-preview-content [data-sidebar-preview-controls],
+    .sidebar-hover-preview-panel[data-phase="open"] .sidebar-hover-preview-content [data-sidebar-preview-body] {
+      animation: sidebarPreviewContentIn 160ms ease-out both;
+    }
+
+    .sidebar-hover-preview-panel[data-phase="exiting"] .sidebar-hover-preview-content [data-sidebar-preview-controls],
+    .sidebar-hover-preview-panel[data-phase="exiting"] .sidebar-hover-preview-content [data-sidebar-preview-body] {
+      animation: sidebarPreviewContentOut 220ms ease-in both;
+    }
+  }
+
+  @keyframes sidebarPreviewSurfaceIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sidebarPreviewSurfacePopLeft {
+    from { opacity: 0; transform: translate3d(-10px, 0, 0) scale(0.985); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes sidebarPreviewSurfacePopRight {
+    from { opacity: 0; transform: translate3d(10px, 0, 0) scale(0.985); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes sidebarPreviewSurfaceOut {
+    0%, 55% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes sidebarPreviewContentIn {
+    from { opacity: 0.45; transform: translate3d(0, 3px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes sidebarPreviewContentOut {
+    0%, 40% { opacity: 1; transform: translate3d(0, 0, 0); }
+    100% { opacity: 0; transform: translate3d(0, -2px, 0); }
+  }
+
   [data-chrome-edge="left"] > .workspace-sidebar-panel {
     border-style: solid;
     border-width: 1px 0 1px 1px;
@@ -1226,25 +1277,6 @@
     margin: 0;
     padding: 0;
   }
-
-  .xterm-viewport,
-  .xterm-screen {
-    width: 100% !important;
-    height: 100% !important;
-  }
-
-  .xterm .xterm-helpers,
-  .xterm .xterm-helper-textarea,
-  .xterm .xterm-char-measure-element,
-  .xterm .composition-view,
-  .xterm .xterm-accessibility,
-  .xterm .xterm-accessibility-tree {
-    position: absolute !important;
-    left: -9999px !important;
-    top: -9999px !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-  }
 }
 
 /* Library viewer: the overlay fades in and the panel settles into place over the grid. */
@@ -1261,8 +1293,16 @@
 /* Apps: a grid follows the width of the app canvas it renders in, not the window, so it stacks beside a builder thread. */
 .app-canvas { container-type: inline-size; }
 .app-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.app-split { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @container (min-width: 36rem) {
   .app-grid[data-columns="2"], .app-grid[data-columns="3"], .app-grid[data-columns="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 44rem) {
+  .app-split[data-ratio="1:1"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .app-split[data-ratio="1:2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .app-split[data-ratio="2:1"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .app-split[data-ratio="1:3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .app-split[data-ratio="3:1"] { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
 }
 @container (min-width: 56rem) {
   .app-grid[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1496,6 +1536,10 @@
 /* In glass mode, paint only the exterior concave corner wedges so the translucent sidebar does not double-composite over the chrome layer. */
 :root[data-glass="true"] .workspace-sidebar-frame {
   background-color: transparent;
+}
+
+:root[data-glass="true"] .workspace-sidebar-frame[data-hover-preview-open="true"] > .workspace-sidebar-panel {
+  opacity: 0;
 }
 
 :root[data-glass="true"] .workspace-sidebar-frame::before,

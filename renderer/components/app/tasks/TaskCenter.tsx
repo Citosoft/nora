@@ -53,7 +53,7 @@ export function TaskCenter() {
   const effectiveProjectId = projectId ?? selectedWorkspaceId ?? snapshot?.project?.id ?? "";
   const { updateView } = useWorkspaceView(effectiveProjectId);
   const nativeWorkspace = useMemo(
-    () => native.boot.workspaces.find((entry) => entry.shellProjectId === effectiveProjectId) ?? null,
+    () => native.boot.workspaces.find((entry) => entry.id === effectiveProjectId) ?? null,
     [effectiveProjectId, native.boot.workspaces]
   );
   const availableConnectorCount = useMemo(

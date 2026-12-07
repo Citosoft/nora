@@ -2,6 +2,7 @@ import type { SettingsCategory } from "@/components/app/types/settingsSearch.typ
 import {
   ArrowRightLeft,
   BarChart3,
+  BookOpen,
   Bot,
   Cpu,
   FlaskConical,
@@ -59,6 +60,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       { value: "mcp", label: "MCP Servers", icon: Server },
       { value: "skills", label: "Skills", icon: ScrollText },
       { value: "vault", label: "Vault", icon: Vault },
+      { value: "obsidian", label: "Obsidian", icon: BookOpen },
       { value: "computerUse", label: "Computer Use", icon: Monitor },
       { value: "remoteAccess", label: "Nora Relay", icon: Smartphone }
     ]

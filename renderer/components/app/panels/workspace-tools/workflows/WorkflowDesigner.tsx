@@ -40,7 +40,7 @@ function isStepValid(step: LoopDesignerStep, draft: LoopDefinitionDraft): boolea
 export function WorkflowDesigner({ projectId, agentCatalog, definition, onBack, onSaved }: WorkflowDesignerProps) {
   const { boot, store } = useNativeRuntimePorts();
   const tools = useMemo(() => agentCatalog.filter((tool) => boot.providers.some((provider) => provider.kind === tool.id)), [agentCatalog, boot.providers]);
-  const workspace = boot.workspaces.find((entry) => entry.shellProjectId === projectId) ?? null;
+  const workspace = boot.workspaces.find((entry) => entry.id === projectId) ?? null;
   const nativeWorkspace = workspace?.workspace ?? null;
   const nativeWorkspaceKey = nativeWorkspace ? JSON.stringify(nativeWorkspace) : null;
   const catalogs = useMemo(() => nativeWorkspace ? checkoutModelCatalog({ client: store.client, workspace: nativeWorkspace }) : null,

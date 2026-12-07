@@ -426,6 +426,36 @@ export const NORA_TOOLS = {
     audience: ["nora", "bot"],
     title: "Scroll an authorized desktop window",
     description: "Scroll horizontally or vertically in an authorized desktop window."
+  },
+  obsidian_list_vaults: {
+    audience: ["nora", "bot", "worker"],
+    title: "List connected Obsidian vaults",
+    description: "List connected Obsidian vaults and show the current workspace's linked vault, default project folder, and any pinned notes."
+  },
+  obsidian_list_notes: {
+    audience: ["nora", "bot", "worker"],
+    title: "List notes in an Obsidian vault",
+    description: "List Markdown notes in a connected Obsidian vault (defaults to the current workspace's linked folder if configured; pass folder=\"\" to list the entire vault)."
+  },
+  obsidian_search: {
+    audience: ["nora", "bot", "worker"],
+    title: "Search notes in an Obsidian vault",
+    description: "Search Obsidian notes by title, #tag, YAML frontmatter, or body text (defaults to the current workspace's linked folder; pass folder=\"\" for the full vault)."
+  },
+  obsidian_read_note: {
+    audience: ["nora", "bot", "worker"],
+    title: "Read an Obsidian note",
+    description: "Read a note's Markdown content, parsed YAML frontmatter, outgoing [[wikilinks]], #tags, and obsidian:// deep link."
+  },
+  obsidian_write_note: {
+    audience: ["nora", "bot", "worker"],
+    title: "Create or update an Obsidian note",
+    description: "Create or update a Markdown note anywhere in a connected Obsidian vault, with optional YAML frontmatter merge."
+  },
+  obsidian_append_note: {
+    audience: ["nora", "bot", "worker"],
+    title: "Append to an Obsidian note",
+    description: "Append Markdown content to the end of an Obsidian note or directly under a specific ## Heading (creates the note or heading if missing)."
   }
 } as const;
 

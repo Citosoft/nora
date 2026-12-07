@@ -17,7 +17,7 @@ export function InboxSidebar({ collapsed }: InboxSidebarProps) {
   const { showHome } = useThreadNavigationPorts();
   const time = useThreadTime();
   const counts = useMemo(() => inboxViewCounts(state.snapshot.items, null, new Date(time).toISOString()), [state.snapshot.items, time]);
-  const select = (inboxView: InboxView): void => { navigation.closeTool(); navigation.setPreferences((current) => ({ ...current, inboxView })); showHome(); };
+  const select = (inboxView: InboxView): void => { navigation.closeTool(); navigation.setPreferences((current) => ({ ...current, sidebarMode: "inbox", inboxView })); showHome(); };
   if (collapsed) return <div className="min-h-0 flex-1" />;
   return <nav aria-label="Inbox views" className="min-h-0 flex-1 overflow-y-auto px-3">
     <ul className="space-y-0.5">{counts.map(({ view, label, count }) => {

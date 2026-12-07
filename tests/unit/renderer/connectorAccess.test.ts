@@ -31,15 +31,15 @@ test("summary parts carry the picks still known, for their icons", () => {
 });
 
 test("bots are offered once each: global bots everywhere, workspace bots labelled with their workspace", () => {
-  const workspace = (id: string, name: string, shellProjectId?: string) => ({ id, name, kind: "folder" as const, ...(shellProjectId ? { shellProjectId } : {}),
+  const workspace = (id: string, name: string) => ({ id, name, kind: "folder" as const,
     workspace: { environmentId: "local", projectId: id, checkoutId: "c", path: `/${id}`, branch: "main", access: "write" as const } });
   const source = {
-    workspaces: [workspace("w", "Acme", "shell-w"), workspace("v", "Web")],
+    workspaces: [workspace("w", "Acme"), workspace("v", "Web")],
     personalization: { bots: { global: [bot("ada")], workspaces: { w: { private: [bot("grace", { kind: "workspace", workspaceId: "w", storage: "private" })], hidden: [] } } } },
     sharedBots: [{ workspaceId: "v", bots: [bot("lin", { kind: "workspace", workspaceId: "v", storage: "shared" })], problems: [] }]
   } as unknown as ConnectorAccessSource;
   const choices = buildConnectorAccessChoices(source);
-  assert.deepEqual(choices.workspaces.map(({ id, avatar }) => [id, avatar.id]), [["w", "shell-w"], ["v", "v"]], "avatars use the shell project when there is one");
+  assert.deepEqual(choices.workspaces.map(({ id, avatar }) => [id, avatar.id]), [["w", "w"], ["v", "v"]], "avatars use the workspace id");
   assert.deepEqual(choices.bots.map(({ id, detail }) => [id, detail]), [["ada", "All workspaces"], ["grace", "Acme"], ["lin", "Web"]]);
   assert.deepEqual(choices.bots[0]?.avatar, bot("ada").avatar);
 });

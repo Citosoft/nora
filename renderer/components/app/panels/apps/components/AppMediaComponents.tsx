@@ -1,12 +1,10 @@
 import type { ComponentFn } from "@json-render/react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Mail } from "lucide-react";
 import type { AppCatalog } from "@shared/apps/catalog";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { propChoice, propNumber, propText } from "@/components/app/logic/apps/propText";
-
-/** Only web and inline images render; a file path or script URL from a row is ignored rather than fetched. */
-const safeImageUrl = (value: string): string | null => /^(https?:\/\/|data:image\/)/i.test(value) ? value : null;
-const safeLinkUrl = (value: string): string | null => /^https?:\/\//i.test(value) ? value : null;
+import { safeExternalUrl, safeImageUrl } from "@/components/app/logic/apps/safeUrl";
+import { Button } from "@/components/ui/button";
 
 export const AppImage: ComponentFn<AppCatalog, "Image"> = ({ props }) => {
   const src = safeImageUrl(propText(props.src));
@@ -16,10 +14,18 @@ export const AppImage: ComponentFn<AppCatalog, "Image"> = ({ props }) => {
 };
 
 export const AppLink: ComponentFn<AppCatalog, "Link"> = ({ props }) => {
-  const href = safeLinkUrl(propText(props.href));
+  const href = safeExternalUrl(propText(props.href));
   const label = propText(props.label) || href || "";
+  const variant = propChoice(props.variant, ["inline", "button"] as const, "inline");
   if (!href) return <span className="text-sm text-muted-foreground">{label}</span>;
+  const isMail = /^mailto:/i.test(href);
+  const Icon = isMail ? Mail : ExternalLink;
+  if (variant === "button") {
+    return <Button type="button" size="sm" variant="outline" className="w-fit gap-1.5" title={href} onClick={() => { void noraSystemClient.openExternalUrl(href); }}>
+      {label}<Icon className="size-3.5" aria-hidden="true" />
+    </Button>;
+  }
   return <button type="button" onClick={() => { void noraSystemClient.openExternalUrl(href); }} title={href}
     className="inline-flex w-fit items-center gap-1 text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-    {label}<ExternalLink className="size-3.5" aria-hidden="true" /></button>;
+    {label}<Icon className="size-3.5" aria-hidden="true" /></button>;
 };

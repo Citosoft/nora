@@ -3,6 +3,7 @@ import { threadRequestTarget } from "@/components/app/logic/thread-workspace/req
 import { summarizeThreadChanges } from "@/components/app/logic/thread-workspace/insights";
 import { summarizeThreadSubagents } from "@/components/app/logic/thread-workspace/subagents";
 import { collectThreadOutputs } from "@/components/app/logic/thread-workspace/outputs";
+import { collectThreadWebSources } from "@/components/app/logic/thread-workspace/webSources";
 import { describeChangeRequestCreate } from "@/components/app/logic/thread-workspace/changeRequest";
 import { useThreadRead } from "@/components/app/hooks/useThreadRead";
 import type { ThreadInsightsInput } from "@/components/app/types/threadInsights.types";
@@ -16,6 +17,7 @@ export function useThreadInsights({ header, items, workspace, hasOlderHistory, f
   const subagents = useMemo(() => summarizeThreadSubagents(items), [items]);
   const rootPath = header?.conversation.workspace.path ?? workspace.workspace.path;
   const outputs = useMemo(() => collectThreadOutputs(items, rootPath), [items, rootPath]);
+  const webSources = useMemo(() => collectThreadWebSources(items), [items]);
   const [revision, setRevision] = useState(0);
   const [focusRevision, setFocusRevision] = useState(0);
   const wasVisible = useRef(visible);
@@ -59,5 +61,5 @@ export function useThreadInsights({ header, items, workspace, hasOlderHistory, f
   [loaded, projectId, checkoutPath]);
   const branchInsights = useMemo<ThreadBranchInsights>(() => ({ request, changes: branchChanges, create, diffTarget, refresh, createChangeRequest }),
     [request, branchChanges, create, diffTarget, refresh, createChangeRequest]);
-  return { changes, subagents, outputs, branch: branchInsights };
+  return { changes, subagents, outputs, webSources, branch: branchInsights };
 }

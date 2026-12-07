@@ -18,6 +18,9 @@ import { parseVoiceSettings } from "@shared/voice/settings";
 import { parseThreadBackdropSettings } from "@shared/thread-backdrop/settings";
 import { parseNotchIslandSettings } from "@shared/island/settings";
 import { parseComputerUseSettings } from "@shared/computer-use/settings";
+import { parseObsidianSettings } from "@shared/obsidian/settings";
+import { parseProviderProfiles } from "@shared/providers/providerInstances";
+import { parseExternalSecretsSettings } from "@shared/secrets/externalProviders";
 
 export class AppSettingsStore {
   constructor(private readonly filePath: string) {}
@@ -105,6 +108,9 @@ function parseAppSettings(raw: string): AppSettings {
       threadBackdrop: parseThreadBackdropSettings(candidate.threadBackdrop),
       notchIsland: parseNotchIslandSettings(candidate.notchIsland),
       computerUse: parseComputerUseSettings(candidate.computerUse),
+      obsidian: parseObsidianSettings(candidate.obsidian),
+      providerProfiles: parseProviderProfiles(candidate.providerProfiles),
+      externalSecrets: parseExternalSecretsSettings(candidate.externalSecrets),
       terminalQuickLaunchDefaults: parseTerminalQuickLaunchDefaults(candidate.terminalQuickLaunchDefaults),
       terminalPresets: parseTerminalPresets(candidate.terminalPresets),
       ai: decryptedAiSettings,

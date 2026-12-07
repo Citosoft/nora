@@ -8,6 +8,7 @@ import { NORA_PROVIDER_KIND } from "@shared/providers/providerKinds";
 import { areQuestionAnswersComplete } from "@shared/conversations/questionAnswers";
 import { steeringTarget } from "./steeringAdmission";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
+import { formatProviderTransitionText } from "@shared/conversations/providerTransitionSummary";
 import { applyMessagePin } from "./messagePins";
 import { forceEndRun } from "./forceEndRun";
 import { decideUndo } from "./decideUndo";
@@ -29,8 +30,9 @@ export function validateResponse(request: RuntimeRequest, response: RequestRespo
     if (request.options.some((option) => option.id === response.optionId)) return;
   }
   if (request.kind === "question" && response.kind === "question") {
-    const keys = Object.keys(response.answers);
-    if (keys.length === request.questions.length && areQuestionAnswersComplete(request.questions, response.answers)) return;
+    const questionIds = new Set(request.questions.map((question) => question.id));
+    if (Object.keys(response.answers).every((key) => questionIds.has(key))
+      && areQuestionAnswersComplete(request.questions, response.answers)) return;
   }
   throw new ExecutionCommandError("invalid", "Response is not one of this request's supported choices");
 }
@@ -194,7 +196,8 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
         queuePaused: !change && !emptyPausedQueue && !queuedWhileStopping && initial.conversation.queuePaused, updatedAt: context.now };
       add({ kind: "conversation", conversation });
       if (change) add({ kind: "item", item: { kind: "milestone", id: JSON.stringify([command.runId, "provider-change"]), runId: command.runId, createdAt: context.now,
-        text: `Continued from ${change.expected.kind} / ${change.expected.model} to ${change.next.kind} / ${change.next.model} in a fresh session with a saved history handoff.` } });
+        text: formatProviderTransitionText(change.expected, conversation.provider),
+        transition: { from: change.expected, to: conversation.provider } } });
       putRun({ id: command.runId, conversationId: command.conversationId, instruction: command.instruction, ...pickMessageAttachments(command),
         provider: conversation.provider,
         ...(change && context.providerTransition ? { handoff: context.providerTransition.handoff } : {}),

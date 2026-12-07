@@ -103,6 +103,8 @@ export interface NativeConversationPorts {
   openThread(conversationId: string): void;
   /** Forks a thread from a specific message into a new conversation and opens it. */
   forkThread(sourceConversationId: string, itemId: string): Promise<void>;
+  /** Opens a fresh draft thread in the same workspace (e.g. for send-and-new-thread). */
+  openNewThread?: () => void;
   /** Settles another thread, such as one of a chat's branches. */
   settleThread(conversationId: string): Promise<void>;
   /** Retires this direct chat and opens a fresh one with its bot; rejects with a user-meaningful message. */
@@ -125,6 +127,7 @@ export interface NativeConversationPorts {
   /** Clears an unconfirmed saved instruction without sending it, unlocking the composer and settlement. */
   discardPending(): void;
   execute(command: ConversationCommand): Promise<void>;
+  quickReply(instruction: string): Promise<void>;
   compact(): Promise<void>;
   selectWorkspace(workspaceId: string): void;
   /** The workspace as registered, listing every checkout; `workspace` is the checkout this thread runs in. */
@@ -141,6 +144,9 @@ export interface NativeConversationPorts {
   /** The previous thread's provider binding in this workspace, inherited by new drafts until the user chooses otherwise. */
   inheritedBinding: ProviderBinding | null;
 }
+export interface NativeMilestoneProps {
+  item: Extract<TimelineItem, { kind: "milestone" }>;
+}
 export interface NativeProviderPickerProps {
   allowChange?: boolean;
   state: NativeBoot;
@@ -153,8 +159,7 @@ export interface NativeProviderPickerProps {
   inheritedBinding?: ProviderBinding | null;
   onBinding(binding: ProviderBinding | null, origin: BindingOrigin): void;
   onCapabilities?(capabilities: ProviderCapabilities | null): void;
-  /** Opens already changing an existing thread's model to `initial`, e.g. back to its bot's saved model. */
-  startEditing?: boolean;
+  pickerTriggers?: { model: number; policy: number; effort: number };
 }
 export interface NativeQueueProps {
   conversationId: string;

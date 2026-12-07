@@ -28,7 +28,7 @@ export function workflowFake() {
   const saved: LoopDefinition[] = [];
   const reported: ReportLoopStagePayload[] = [];
   const state = { placement: "worktree" as NoraWorkflowRunPlacement, failPreparation: null as string | null };
-  const project = (projectId: string): void => { if (projectId !== "shell-w") throw new Error("wrong project"); };
+  const project = (projectId: string): void => { if (projectId !== "w") throw new Error("wrong project"); };
   const setStatus = async (projectId: string, runId: string, status: LoopRunStatus): Promise<LoopRun> => {
     project(projectId);
     const run = runs.find((entry) => entry.id === runId);
@@ -89,7 +89,7 @@ const offline: ProviderCatalogResult = { status: "unavailable", failure: { code:
 export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: NoraRoutineStore; botHome?: BotHomeStore } = {}) {
   let boot: NativeBoot = { environmentId: "local", cursor: 0, noraTools: noraToolsStatus("idle"), sharedBots: [],
     personalization: { defaultRole: { id: "general" }, workspaceRoles: {}, bots: { global: [bot("ada")], workspaces: {} } },
-    workspaces: [{ id: "w", name: "Web", kind: "repository", shellProjectId: "shell-w", workspace },
+    workspaces: [{ id: "w", name: "Web", kind: "repository", workspace },
       { id: "personal", name: "Personal", kind: "personal", workspace: { ...workspace, projectId: "personal", path: "/personal", versionControl: "none" } }],
     providers: [{ kind: "claude", instanceId: "claude", label: "Claude", reportsMcp: true }, { kind: "codex", instanceId: "codex", label: "Codex", reportsMcp: true }] };
   const conversations = new Map<string, Conversation>([
@@ -146,7 +146,7 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
         delete taskPositions[fromPath];
         board = { ...board, taskPositions };
       },
-      async list(projectId) { if (projectId !== "shell-w") throw new Error("wrong project"); return tasks; },
+      async list(projectId) { if (projectId !== "w") throw new Error("wrong project"); return tasks; },
       async board() { return board; },
       async saveBoard(_projectId, next) { board = next; return board; },
       async write(_projectId, path, content) { taskFiles.set(path, content); },

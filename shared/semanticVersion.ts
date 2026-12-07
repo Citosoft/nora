@@ -1,4 +1,4 @@
-import type { ParsedVersion } from "@main/types/internal.types";
+import type { ParsedVersion } from "@shared/types/semanticVersion.types";
 
 /** Parses a bare `major.minor.patch` version (optional `v` prefix and prerelease/build suffix). */
 export function parseVersion(value: string): ParsedVersion | null {

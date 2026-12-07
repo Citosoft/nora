@@ -9,5 +9,5 @@ export function resolveThreadShellNavigation(
   const document = state.layout.documents.find((entry) => entry.id === state.layout.activeId);
   if (!document && state.focusRevision === previousFocusRevision) return { kind: "unchanged" };
   const workspace = document ? state.boot.workspaces.find((entry) => entry.id === document.workspaceId) : null;
-  return { kind: "reveal", projectId: workspace?.shellProjectId ?? null };
+  return { kind: "reveal", projectId: workspace && workspace.kind !== "personal" ? workspace.id : null };
 }

@@ -836,8 +836,7 @@ export function BrowserTabPanel(props: BrowserTabPanelProps) {
                       <AgentToolIcon
                         toolId={tool.id}
                         label={tool.label}
-                        className="size-5 shrink-0 rounded-sm"
-                        imageClassName="size-4 rounded-sm"
+                        className="size-5"
                       />
                       <span className="min-w-0 flex-1">Spawn {tool.label} agent with selection</span>
                     </ContextMenuItem>
@@ -852,8 +851,7 @@ export function BrowserTabPanel(props: BrowserTabPanelProps) {
                           <AgentToolIcon
                             toolId={agent.toolId}
                             label={agent.toolLabel}
-                            className="size-5 shrink-0 rounded-sm"
-                            imageClassName="size-4 rounded-sm"
+                            className="size-5"
                           />
                           <span className="min-w-0 flex-1 truncate">Inject into {agent.name}</span>
                         </ContextMenuItem>

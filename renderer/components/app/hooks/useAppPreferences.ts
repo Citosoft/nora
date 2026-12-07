@@ -377,6 +377,18 @@ export function useAppPreferences(): AppPreferences {
     await saveAppSettings((current) => ({ ...current, computerUse: { ...current.computerUse, ...patch } }));
   };
 
+  const updateObsidian = async (patch: Partial<AppSettings["obsidian"]>) => {
+    await saveAppSettings((current) => ({ ...current, obsidian: { ...current.obsidian, ...patch } }));
+  };
+
+  const updateProviderProfiles = async (providerProfiles: AppSettings["providerProfiles"]) => {
+    await saveAppSettings((current) => ({ ...current, providerProfiles }));
+  };
+
+  const updateExternalSecrets = async (patch: Partial<AppSettings["externalSecrets"]>) => {
+    await saveAppSettings((current) => ({ ...current, externalSecrets: { ...current.externalSecrets, ...patch } }));
+  };
+
   const updateWorkspaceStateStorageMode = async (workspaceStateStorageMode: AppSettings["workspaceStateStorageMode"]) => {
     await saveAppSettings((current) => ({
       ...current,
@@ -579,6 +591,9 @@ export function useAppPreferences(): AppPreferences {
     updateThreadBackdrop,
     updateNotchIsland,
     updateComputerUse,
+    updateObsidian,
+    updateProviderProfiles,
+    updateExternalSecrets,
     updateUiFontSize,
     glassRestartRequired,
     previewGlassIntensity,

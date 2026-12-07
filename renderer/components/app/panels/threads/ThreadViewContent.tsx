@@ -33,7 +33,7 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
   // The composer, model catalog and branch insights all follow the checkout the thread runs in.
   const workspace = useMemo(() => baseWorkspace ? workspaceForThread(baseWorkspace, { checkoutId, conversationWorkspace }) : undefined,
     [baseWorkspace, checkoutId, conversationWorkspace]);
-  const shellProjectId = baseWorkspace?.workspace.versionControl === "git" ? baseWorkspace.shellProjectId ?? null : null;
+  const workspaceProjectId = baseWorkspace?.workspace.versionControl === "git" && baseWorkspace.kind !== "personal" ? baseWorkspace.id : null;
   const request = native?.request;
   const latestFailure = state.summaries.find((summary) => summary.conversation.id === conversationId)?.latestRun?.failure ?? null;
   const visible = state.layout.activeId === documentId;
@@ -47,18 +47,20 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
     submit: () => store.submit(documentId),
     discardPending: () => store.discardPending(documentId),
     execute: (command: Parameters<NativeConversationPorts["execute"]>[0]) => store.execute(documentId, command),
+    quickReply: (instruction: string) => store.quickReply(documentId, instruction),
     compact: () => store.compact(documentId),
     selectWorkspace: (workspaceId: string) => store.selectWorkspace(documentId, workspaceId),
     selectCheckout: (id: string | null) => store.selectCheckout(documentId, id),
     setAdditionalDirectories: (directories: readonly string[]) => store.setAdditionalDirectories(documentId, directories),
-    createWorktree: shellProjectId && request ? async (branch: string) => {
-      const checkout = await createThreadWorktree(shellProjectId, branch, {
+    createWorktree: workspaceProjectId && request ? async (branch: string) => {
+      const checkout = await createThreadWorktree(workspaceProjectId, branch, {
         createWorktree: (payload) => noraSessionClient.createWorktree(payload),
         syncCheckouts: (projectId) => request({ kind: "sync-checkouts", projectId })
       });
       store.selectCheckout(documentId, checkout.checkoutId);
     } : null,
     openThread: (id: string) => store.openThread(id),
+    openNewThread: () => { if (document?.workspaceId) store.openDraft({ workspaceId: document.workspaceId }); },
     forkThread: async (sourceConversationId: string, itemId: string) => {
       const forkedId = crypto.randomUUID();
       await store.client.execute({ kind: "fork", commandId: crypto.randomUUID(), conversationId: forkedId, sourceConversationId, itemId });
@@ -67,7 +69,7 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
     },
     settleThread: (id: string) => store.setSettled({ kind: "thread", conversationId: id }, true),
     resetDirectChat: () => store.resetDirectChat(documentId)
-  }), [store, documentId, shellProjectId, request]);
+  }), [store, documentId, workspaceProjectId, request]);
   const summary = state.summaries.find((entry) => entry.conversation.id === conversationId);
   const chat = !!document?.direct || !!document?.group || (!!summary && isChat(summary.conversation));
   const workThreads = useMemo(() => chat && conversationId ? buildChatWorkThreads(state.summaries, conversationId, state.boot.workspaces) : [],

@@ -1,98 +1,130 @@
-import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
-import { getKeybindingSet } from "@/components/app/logic/keybindings/keybindingsStore";
+import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
 import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybindingMatching";
+import { getKeybindingSet } from "@/components/app/logic/keybindings/keybindingsStore";
 import {
   getCachedTerminalViewportSize,
   setCachedTerminalViewportSize
 } from "@/components/app/logic/terminalViewportSizeCache";
 import type { PreservedTerminalSessionEntry } from "@/components/app/types/terminalSessionRegistry.types";
 import { FitAddon } from "@xterm/addon-fit";
+import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal as XtermTerminal, type ITheme } from "@xterm/xterm";
 
-const terminalSessionRegistry = new Map<string, PreservedTerminalSessionEntry>();
+const DEFAULT_TERMINAL_FONT_SIZE = 12;
+const DEFAULT_TERMINAL_LINE_HEIGHT = 1.0;
+const MIN_FIT_VIEWPORT_PX = 16;
+
+interface InternalTerminalEntry extends PreservedTerminalSessionEntry {
+  receiveLiveData: (data: string) => void;
+}
+
+const terminalSessionRegistry = new Map<string, InternalTerminalEntry>();
 
 let unsubscribeOutput: (() => void) | null = null;
-
-function styleTerminalHelpers(mountElement: HTMLDivElement): void {
-  const xtermRoot = mountElement.querySelector(".xterm");
-  const helperTextarea = xtermRoot?.querySelector(".xterm-helper-textarea") as HTMLTextAreaElement | null;
-  const charMeasure = xtermRoot?.querySelector(".xterm-char-measure-element") as HTMLElement | null;
-  const helpers = xtermRoot?.querySelector(".xterm-helpers") as HTMLElement | null;
-
-  if (helpers) {
-    helpers.style.position = "absolute";
-    helpers.style.left = "-9999px";
-    helpers.style.top = "-9999px";
-    helpers.style.opacity = "0";
-    helpers.style.pointerEvents = "none";
-  }
-
-  if (helperTextarea) {
-    helperTextarea.style.position = "absolute";
-    helperTextarea.style.left = "-9999px";
-    helperTextarea.style.top = "-9999px";
-    helperTextarea.style.width = "0";
-    helperTextarea.style.height = "0";
-    helperTextarea.style.opacity = "0";
-    helperTextarea.style.border = "0";
-    helperTextarea.style.background = "transparent";
-    helperTextarea.style.color = "transparent";
-    helperTextarea.style.pointerEvents = "none";
-  }
-
-  if (charMeasure) {
-    charMeasure.style.position = "absolute";
-    charMeasure.style.left = "-9999px";
-    charMeasure.style.top = "-9999px";
-    charMeasure.style.visibility = "hidden";
-    charMeasure.style.opacity = "0";
-    charMeasure.style.pointerEvents = "none";
-  }
-}
 
 function createPreservedTerminalSessionEntry(
   sessionId: string,
   theme: ITheme,
   fontFamily: string
-): PreservedTerminalSessionEntry {
+): InternalTerminalEntry {
   const mountElement = document.createElement("div");
   mountElement.className = "h-full w-full overflow-hidden";
 
   const terminal = new XtermTerminal({
+    allowProposedApi: true,
     cols: 120,
     convertEol: false,
     cursorBlink: true,
+    customGlyphs: true,
     disableStdin: false,
     fontFamily,
-    fontSize: 11,
-    lineHeight: 1.45,
+    fontSize: DEFAULT_TERMINAL_FONT_SIZE,
+    lineHeight: DEFAULT_TERMINAL_LINE_HEIGHT,
     rows: 36,
     scrollback: 5000,
     theme
   });
+
   const fitAddon = new FitAddon();
-  const runtimeState = { canSendInput: false };
-  let attachedViewportElement: HTMLDivElement | null = null;
-  let lastSize = getCachedTerminalViewportSize(sessionId) ?? { cols: 0, rows: 0 };
+  const unicode11Addon = new Unicode11Addon();
+  const webLinksAddon = new WebLinksAddon((_event, uri) => {
+    void noraSystemClient.openExternalUrl(uri);
+  });
 
   terminal.loadAddon(fitAddon);
-  terminal.open(mountElement);
-  styleTerminalHelpers(mountElement);
+  terminal.loadAddon(unicode11Addon);
+  terminal.loadAddon(webLinksAddon);
+  terminal.unicode.activeVersion = "11";
 
-  const entry: PreservedTerminalSessionEntry = {
+  const runtimeState = { canSendInput: false };
+  let attachedViewportElement: HTMLDivElement | null = null;
+  let isOpened = false;
+  let isDisposed = false;
+  let lastThemeKey = JSON.stringify(theme);
+  let lastFontFamily = fontFamily;
+  let lastSize = getCachedTerminalViewportSize(sessionId) ?? { cols: 0, rows: 0 };
+  let replayCaptureBuckets: string[][] = [];
+
+  const ensureOpened = (): void => {
+    if (isOpened || isDisposed || !mountElement.isConnected) {
+      return;
+    }
+
+    terminal.open(mountElement);
+    isOpened = true;
+
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (isDisposed || !isOpened || !mountElement.isConnected) {
+          return;
+        }
+        entry.applySize();
+        if (terminal.rows > 0) {
+          terminal.refresh(0, terminal.rows - 1);
+        }
+      });
+    }
+  };
+
+  const entry: InternalTerminalEntry = {
     sessionId,
     terminal,
     liveEventCount: 0,
     lastAppliedResetVersion: null,
+    receiveLiveData: (data: string) => {
+      entry.liveEventCount += 1;
+      for (const bucket of replayCaptureBuckets) {
+        bucket.push(data);
+      }
+      terminal.write(data);
+    },
+    beginBufferReplayCapture: () => {
+      const bucket: string[] = [];
+      replayCaptureBuckets.push(bucket);
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          replayCaptureBuckets = replayCaptureBuckets.filter((item) => item !== bucket);
+        }
+        return bucket;
+      };
+    },
     attachToViewport: (viewportElement) => {
-      if (attachedViewportElement === viewportElement) {
+      if (attachedViewportElement === viewportElement && mountElement.parentElement === viewportElement) {
+        ensureOpened();
         return;
       }
 
       mountElement.remove();
       viewportElement.replaceChildren(mountElement);
       attachedViewportElement = viewportElement;
+      ensureOpened();
+      if (isOpened && terminal.rows > 0) {
+        terminal.refresh(0, terminal.rows - 1);
+      }
     },
     detachFromViewport: () => {
       mountElement.remove();
@@ -102,23 +134,50 @@ function createPreservedTerminalSessionEntry(
       runtimeState.canSendInput = canSendInput;
     },
     updatePresentation: (nextTheme, nextFontFamily) => {
-      terminal.options.theme = nextTheme;
-      terminal.options.fontFamily = nextFontFamily;
+      const nextThemeKey = JSON.stringify(nextTheme);
+      if (nextThemeKey !== lastThemeKey) {
+        lastThemeKey = nextThemeKey;
+        terminal.options.theme = nextTheme;
+      }
+      if (nextFontFamily !== lastFontFamily) {
+        lastFontFamily = nextFontFamily;
+        terminal.options.fontFamily = nextFontFamily;
+      }
     },
     applySize: () => {
-      if (!attachedViewportElement || !mountElement.isConnected) {
+      if (isDisposed || !isOpened || !attachedViewportElement || !mountElement.isConnected) {
         return;
       }
 
-      fitAddon.fit();
+      if (
+        attachedViewportElement.clientWidth < MIN_FIT_VIEWPORT_PX ||
+        attachedViewportElement.clientHeight < MIN_FIT_VIEWPORT_PX
+      ) {
+        return;
+      }
 
-      if (terminal.cols !== lastSize.cols || terminal.rows !== lastSize.rows) {
+      try {
+        fitAddon.fit();
+      } catch {
+        return;
+      }
+
+      if (
+        terminal.cols > 0 &&
+        terminal.rows > 0 &&
+        (terminal.cols !== lastSize.cols || terminal.rows !== lastSize.rows)
+      ) {
         lastSize = { cols: terminal.cols, rows: terminal.rows };
         setCachedTerminalViewportSize(sessionId, lastSize);
         void noraTerminalClient.resizeTerminal(sessionId, terminal.cols, terminal.rows);
       }
     },
     dispose: () => {
+      if (isDisposed) {
+        return;
+      }
+      isDisposed = true;
+      replayCaptureBuckets = [];
       entry.detachFromViewport();
       terminal.dispose();
       terminalSessionRegistry.delete(sessionId);
@@ -184,11 +243,10 @@ export function getOrCreatePreservedTerminalSession(
 
   const created = createPreservedTerminalSessionEntry(sessionId, theme, fontFamily);
   terminalSessionRegistry.set(sessionId, created);
-  unsubscribeOutput ??= noraTerminalClient.onTerminalData(({ sessionId, data }) => {
-    const entry = terminalSessionRegistry.get(sessionId);
+  unsubscribeOutput ??= noraTerminalClient.onTerminalData(({ sessionId: targetId, data }) => {
+    const entry = terminalSessionRegistry.get(targetId);
     if (entry) {
-      entry.liveEventCount += 1;
-      entry.terminal.write(data);
+      entry.receiveLiveData(data);
     }
   });
   return created;

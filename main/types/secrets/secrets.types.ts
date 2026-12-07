@@ -108,10 +108,20 @@ export type SecretRunOutcome =
 export type SecretJobWaitOutcome =
   | { kind: "ran"; exitCode: number | null; output: string; timedOut: boolean }
   | { kind: "running"; jobId: string; output: string; elapsedMs: number };
+export interface ExternalSecretResolverOptions {
+  readOnePassword?: (executablePath: string, reference: string) => Promise<string>;
+  readEnv?: (name: string) => string | undefined;
+  now?: () => string;
+}
+export interface ExternalSecretResolver {
+  list(projectId: string): SecretSummary[];
+  resolve(name: string, projectId: string | null): Promise<string | null>;
+}
 export interface SecretServiceOptions {
   store: SecretStore;
   prompts: SecretPromptBroker;
   runCommand: SecretCommandRunner;
+  external?: ExternalSecretResolver;
 }
 export interface SecretService {
   /** Asks the user for a secret in the window's secure dialog and stores what they enter; the value never returns to the caller. */

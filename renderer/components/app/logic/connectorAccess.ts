@@ -36,7 +36,7 @@ export function buildConnectorAccessChoices(source: ConnectorAccessSource): Conn
     for (const { bot } of effectiveBots(settings, workspace.id, source.sharedBots)) add(bot, workspace.name);
   }
   // Workspace avatars are keyed by the shell project when there is one, matching the workspace switcher.
-  return { workspaces: source.workspaces.map(({ id, name, shellProjectId }) => ({ kind: "workspace" as const, id, name, avatar: { id: shellProjectId ?? id, name } })),
+  return { workspaces: source.workspaces.map(({ id, name }) => ({ kind: "workspace" as const, id, name, avatar: { id, name } })),
     bots: [...bots.values()] };
 }
 

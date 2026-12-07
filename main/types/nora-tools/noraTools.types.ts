@@ -37,6 +37,21 @@ import type {
   ComputerUseWindowStateOptions,
   ComputerUseWindowStateResult
 } from "@main/types/computer-use/driver.types";
+import type {
+  ObsidianNoteDetail,
+  ObsidianNoteSummary,
+  ObsidianSearchHit,
+  ObsidianWriteResult,
+  ResolvedObsidianWorkspaceTarget
+} from "@shared/types/obsidian/obsidian.types";
+import type { ObsidianVaultConfig } from "@shared/types/obsidian/settings.types";
+import type {
+  ObsidianAppendNoteInput,
+  ObsidianListNotesInput,
+  ObsidianReadNoteInput,
+  ObsidianSearchInput,
+  ObsidianWriteNoteInput
+} from "@main/types/obsidian/obsidian.types";
 
 /** Where a runtime reaches Nora's own tools for one conversation; the token identifies that conversation. */
 export interface NoraToolEndpoint { url: string; token: string; }
@@ -399,11 +414,35 @@ export interface NoraComputerUseOperations {
   scroll(input: ComputerUseScrollInput, context: NoraToolContext, signal: AbortSignal): Promise<string>;
 }
 
+export interface NoraObsidianOperations {
+  isEnabled(): boolean;
+  listVaults(context: NoraToolContext): {
+    vaults: ObsidianVaultConfig[];
+    workspaceTarget: ResolvedObsidianWorkspaceTarget | null;
+  };
+  listNotes(input: ObsidianListNotesInput, context: NoraToolContext): Promise<{
+    vaultId: string;
+    vaultName: string;
+    folder: string | null;
+    notes: ObsidianNoteSummary[];
+  }>;
+  searchNotes(input: ObsidianSearchInput, context: NoraToolContext): Promise<{
+    vaultId: string;
+    vaultName: string;
+    folder: string | null;
+    hits: ObsidianSearchHit[];
+  }>;
+  readNote(input: ObsidianReadNoteInput, context: NoraToolContext): Promise<ObsidianNoteDetail>;
+  writeNote(input: ObsidianWriteNoteInput, context: NoraToolContext): Promise<ObsidianWriteResult>;
+  appendNote(input: ObsidianAppendNoteInput, context: NoraToolContext): Promise<ObsidianWriteResult>;
+}
+
 export interface NoraToolDeps {
   asks: NoraAskOperations;
   apps: NoraAppsOperations;
   browser: NoraBrowserOperations;
   computerUse: NoraComputerUseOperations;
+  obsidian: NoraObsidianOperations;
   memory: NoraMemoryOperations;
   secrets: NoraSecretOperations;
   context(conversationId: string): NoraToolContext | null;

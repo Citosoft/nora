@@ -1,13 +1,13 @@
 import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
-import {
-  getOrCreatePreservedTerminalSession,
-  getPreservedTerminalSession
-} from "@/components/app/logic/terminalSessionRegistry";
-import { shouldApplyTerminalBufferReplay } from "@/components/app/logic/terminalBufferReplay";
+import { mergeTerminalReplayBuffer } from "@/components/app/logic/terminalBufferReplay";
 import {
   getTerminalFontFamily,
   resolveTerminalTheme
 } from "@/components/app/logic/terminalPresentation";
+import {
+  getOrCreatePreservedTerminalSession,
+  getPreservedTerminalSession
+} from "@/components/app/logic/terminalSessionRegistry";
 import type {
   TerminalSubmitEnterMode,
   UseTerminalSessionArgs,
@@ -51,40 +51,52 @@ export function useTerminalSession({
   }, [resolvedTheme, terminalThemeId]);
   const fontFamily = useMemo(() => getTerminalFontFamily(terminalFontId), [terminalFontId]);
 
+  const latestPresentationRef = useRef({ terminalTheme, fontFamily });
+  latestPresentationRef.current = { terminalTheme, fontFamily };
+
   useEffect(() => {
-    if (!containerRef.current || !viewportRef.current) {
+    const containerElement = containerRef.current;
+    const viewportElement = viewportRef.current;
+    if (!containerElement || !viewportElement) {
       return;
     }
 
-    const entry = getOrCreatePreservedTerminalSession(sessionId, terminalTheme, fontFamily);
-    entry.attachToViewport(viewportRef.current);
+    const { terminalTheme: initialTheme, fontFamily: initialFontFamily } = latestPresentationRef.current;
+    const entry = getOrCreatePreservedTerminalSession(sessionId, initialTheme, initialFontFamily);
+    entry.attachToViewport(viewportElement);
     terminalRef.current = entry.terminal;
     applySizeRef.current = entry.applySize;
 
-    requestAnimationFrame(() => {
-      applySizeRef.current?.();
-      entry.terminal.focus();
-      entry.terminal.textarea?.focus();
-    });
-    const scheduleApplySize = () => {
-      requestAnimationFrame(() => {
+    let pendingRafId: number | null = null;
+    const scheduleApplySize = (shouldFocus = false) => {
+      if (pendingRafId !== null) {
+        window.cancelAnimationFrame(pendingRafId);
+      }
+      pendingRafId = window.requestAnimationFrame(() => {
+        pendingRafId = null;
         applySizeRef.current?.();
+        if (shouldFocus) {
+          entry.terminal.focus();
+          entry.terminal.textarea?.focus();
+        }
       });
     };
+
+    scheduleApplySize(true);
 
     const resizeObserver = new ResizeObserver(() => {
       scheduleApplySize();
     });
-    resizeObserver.observe(containerRef.current);
+    resizeObserver.observe(containerElement);
 
     const intersectionObserver = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
+      if (entries.some((item) => item.isIntersecting)) {
         scheduleApplySize();
       }
     });
-    intersectionObserver.observe(containerRef.current);
+    intersectionObserver.observe(containerElement);
 
-    const handleWindowFocus = () => {
+    const handleWindowResizeOrFocus = () => {
       scheduleApplySize();
     };
 
@@ -94,21 +106,25 @@ export function useTerminalSession({
       }
     };
 
-    window.addEventListener("resize", handleWindowFocus);
-    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("resize", handleWindowResizeOrFocus);
+    window.addEventListener("focus", handleWindowResizeOrFocus);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      if (pendingRafId !== null) {
+        window.cancelAnimationFrame(pendingRafId);
+        pendingRafId = null;
+      }
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
-      window.removeEventListener("resize", handleWindowFocus);
-      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("resize", handleWindowResizeOrFocus);
+      window.removeEventListener("focus", handleWindowResizeOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       entry.detachFromViewport();
       applySizeRef.current = null;
       terminalRef.current = null;
     };
-  }, [sessionId, terminalTheme, fontFamily]);
+  }, [sessionId]);
 
   useEffect(() => {
     const entry = getPreservedTerminalSession(sessionId);
@@ -118,9 +134,12 @@ export function useTerminalSession({
 
     entry.updateCanSendInput(canSendInput);
     entry.updatePresentation(terminalTheme, fontFamily);
-    requestAnimationFrame(() => {
+    const rafId = window.requestAnimationFrame(() => {
       entry.applySize();
     });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, [sessionId, canSendInput, terminalTheme, fontFamily]);
 
   useEffect(() => {
@@ -130,9 +149,11 @@ export function useTerminalSession({
     }
 
     let cancelled = false;
-    const liveEventCountAtRequestStart = entry.liveEventCount;
+    let rafId: number | null = null;
+    const stopCapture = entry.beginBufferReplayCapture();
 
     void noraTerminalClient.getTerminalBuffer(sessionId).then((buffer) => {
+      const inFlightLiveChunks = stopCapture();
       if (cancelled) {
         return;
       }
@@ -142,22 +163,28 @@ export function useTerminalSession({
         return;
       }
 
-      if (!shouldApplyTerminalBufferReplay(liveEventCountAtRequestStart, currentEntry.liveEventCount)) {
-        return;
-      }
-
+      const replayContent = mergeTerminalReplayBuffer(buffer, inFlightLiveChunks);
       currentEntry.terminal.reset();
-      currentEntry.terminal.write(buffer);
+      if (replayContent) {
+        currentEntry.terminal.write(replayContent);
+      }
       currentEntry.lastAppliedResetVersion = resetVersion;
-      requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
         currentEntry.applySize();
         currentEntry.terminal.focus();
         currentEntry.terminal.textarea?.focus();
       });
+    }).catch(() => {
+      stopCapture();
     });
 
     return () => {
       cancelled = true;
+      stopCapture();
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
     };
   }, [sessionId, resetVersion]);
 
@@ -186,11 +213,14 @@ export function useTerminalSession({
   }, [sessionId, submission, canSendInput, submitEnterMode]);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
+    const rafId = window.requestAnimationFrame(() => {
       applySizeRef.current?.();
       terminalRef.current?.focus();
       terminalRef.current?.textarea?.focus();
     });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, [focusVersion]);
 
   return {

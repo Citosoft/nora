@@ -285,6 +285,9 @@ export type AppPreferences = {
   updateThreadBackdrop: (patch: Partial<AppSettings["threadBackdrop"]>) => Promise<void>;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => Promise<void>;
   updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => Promise<void>;
+  updateObsidian: (patch: Partial<AppSettings["obsidian"]>) => Promise<void>;
+  updateProviderProfiles: (providerProfiles: AppSettings["providerProfiles"]) => Promise<void>;
+  updateExternalSecrets: (patch: Partial<AppSettings["externalSecrets"]>) => Promise<void>;
   updateHardwareAccelerationEnabled: (enabled: boolean) => Promise<void>;
   updateWorkspaceStateStorageMode: (mode: AppSettings["workspaceStateStorageMode"]) => Promise<void>;
   updateDefaultAgentLaunchTarget: (launchTarget: AppSettings["defaultAgentLaunchTarget"]) => Promise<void>;
@@ -445,6 +448,7 @@ export type WorkspaceSessionTab =
       name: string;
       status: TerminalSession["status"];
       isBusy?: boolean;
+      detectedAgent?: TerminalSession["detectedAgent"];
     }
   | {
       id: string;

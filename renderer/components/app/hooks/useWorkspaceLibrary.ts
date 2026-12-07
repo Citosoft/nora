@@ -8,10 +8,10 @@ import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
  * Loads every output across a workspace's threads while the Library is visible, and again whenever the window
  * regains focus or the user refreshes. Earlier entries stay on screen while a reload is in flight.
  */
-export function useWorkspaceLibrary(shellProjectId: string, active: boolean): { state: LibraryLoadState; loading: boolean; refresh: () => void } {
+export function useWorkspaceLibrary(workspaceId: string, active: boolean): { state: LibraryLoadState; loading: boolean; refresh: () => void } {
   const native = useNativeRuntimePorts();
   const client = native.store.client;
-  const projectId = native.boot.workspaces.find((workspace) => workspace.shellProjectId === shellProjectId)?.workspace.projectId ?? null;
+  const projectId = native.boot.workspaces.find((workspace) => workspace.id === workspaceId)?.workspace.projectId ?? null;
   const [state, setState] = useState<LibraryLoadState>({ status: "loading" });
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);

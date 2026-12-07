@@ -3,7 +3,8 @@ import {
   buildBrowserAnnotationStorageKey,
   removeStoredBrowserAnnotationsForScope
 } from "@/components/app/logic/browserAnnotationPersistence";
-import { createBrowserTab } from "@/components/app/logic/browserTabs";
+import { createBrowserTab, shouldAutoOpenDetectedLocalUrl } from "@/components/app/logic/browserTabs";
+import type { WorkspaceFramework } from "@shared/appTypes";
 import { nextWorkspaceToolRequest } from "@/components/app/logic/workspace-navigation/toolRequests";
 import type { UseBrowserTabsArgs, UseBrowserTabsResult } from "@/components/app/types/appHooks.types";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
@@ -14,12 +15,15 @@ export function useBrowserTabs({
   focusedBrowserTabId,
   setUiState,
   openInternalBrowserOnNewPortDetection,
-  onShowBrowser
+  onShowBrowser,
+  onBackgroundBrowserOpened
 }: UseBrowserTabsArgs): UseBrowserTabsResult {
   const snapshot = useCanonicalAppSnapshot();
   const detectedLocalUrlByTerminalIdRef = useRef<Record<string, string | null>>({});
+  const onBackgroundBrowserOpenedRef = useRef(onBackgroundBrowserOpened);
+  onBackgroundBrowserOpenedRef.current = onBackgroundBrowserOpened;
 
-  const openWorkspaceBrowser = useCallback((projectId: string, url?: string): void => {
+  const ensureWorkspaceBrowserTab = useCallback((projectId: string, url: string | undefined, focusTab: boolean): void => {
     setUiState((current) => {
       const normalizedUrl = (url ?? "about:blank").trim() || "about:blank";
       const workspaceTabs = current.browserTabs.filter((tab) => tab.projectId === projectId);
@@ -27,6 +31,9 @@ export function useBrowserTabs({
         ? workspaceTabs.find((tab) => tab.id === current.focusedBrowserTabId) ?? workspaceTabs.at(-1) ?? null
         : workspaceTabs.find((tab) => (tab.history[tab.historyIndex] ?? "about:blank") === normalizedUrl) ?? null;
       if (existingTab) {
+        if (!focusTab) {
+          return current;
+        }
         return {
           ...current,
           focusedBrowserTabId: existingTab.id
@@ -37,12 +44,16 @@ export function useBrowserTabs({
       return {
         ...current,
         browserTabs: [...current.browserTabs, nextTab],
-        focusedBrowserTabId: nextTab.id
+        ...(focusTab ? { focusedBrowserTabId: nextTab.id } : {})
       };
     });
+  }, [setUiState]);
+
+  const openWorkspaceBrowser = useCallback((projectId: string, url?: string): void => {
+    ensureWorkspaceBrowserTab(projectId, url, true);
     setUiState((current) => ({ ...current, workspaceToolRequest: nextWorkspaceToolRequest(current.workspaceToolRequest, projectId, "browser") }));
     onShowBrowser();
-  }, [onShowBrowser, setUiState]);
+  }, [ensureWorkspaceBrowserTab, onShowBrowser, setUiState]);
 
   const focusBrowserTab = useCallback((tabId: string): void => {
     setUiState((current) => ({
@@ -128,12 +139,20 @@ export function useBrowserTabs({
       return;
     }
 
-    const terminalProjectPairs = [
+    const seenTerminalIds = new Set<string>();
+    const terminalProjectPairs: Array<{ projectId: string; terminal: (typeof snapshot.terminals)[number] }> = [];
+    for (const entry of [
       ...snapshot.terminals.map((terminal) => ({ projectId: terminal.projectId, terminal })),
       ...snapshot.workspaces.flatMap((workspace) =>
         workspace.terminals.map((terminal) => ({ projectId: workspace.project.id, terminal }))
       )
-    ];
+    ]) {
+      if (seenTerminalIds.has(entry.terminal.id)) {
+        continue;
+      }
+      seenTerminalIds.add(entry.terminal.id);
+      terminalProjectPairs.push(entry);
+    }
     const nextDetectedLocalUrlByTerminalId: Record<string, string | null> = {};
 
     for (const { terminal } of terminalProjectPairs) {
@@ -148,6 +167,14 @@ export function useBrowserTabs({
       return;
     }
 
+    const frameworkByProjectId = new Map<string, WorkspaceFramework | null>();
+    if (snapshot.project) {
+      frameworkByProjectId.set(snapshot.project.id, snapshot.project.framework ?? null);
+    }
+    for (const workspace of snapshot.workspaces) {
+      frameworkByProjectId.set(workspace.project.id, workspace.project.framework ?? null);
+    }
+
     for (const { projectId, terminal } of terminalProjectPairs) {
       const detectedLocalUrl = terminal.detectedLocalUrl ?? null;
       if (!detectedLocalUrl) {
@@ -159,9 +186,30 @@ export function useBrowserTabs({
         continue;
       }
 
-      openWorkspaceBrowser(projectId, detectedLocalUrl);
+      if (
+        !shouldAutoOpenDetectedLocalUrl({
+          framework: frameworkByProjectId.get(projectId) ?? null,
+          command: terminal.command,
+          activeCommand: terminal.activeCommand
+        })
+      ) {
+        continue;
+      }
+
+      ensureWorkspaceBrowserTab(projectId, detectedLocalUrl, false);
+      onBackgroundBrowserOpenedRef.current?.({
+        projectId,
+        url: detectedLocalUrl,
+        terminalName: terminal.name,
+        focus: () => openWorkspaceBrowser(projectId, detectedLocalUrl)
+      });
     }
-  }, [openInternalBrowserOnNewPortDetection, openWorkspaceBrowser, snapshot]);
+  }, [
+    ensureWorkspaceBrowserTab,
+    openInternalBrowserOnNewPortDetection,
+    openWorkspaceBrowser,
+    snapshot
+  ]);
 
   return {
     openWorkspaceBrowser,

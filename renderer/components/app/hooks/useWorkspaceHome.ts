@@ -19,7 +19,7 @@ export function useWorkspaceHome(): WorkspaceHomeProps {
   const answeredInline = useMemo(() => new Set(requests.toasts.map((toast) => toast.conversation.id)), [requests.toasts]);
   const activity = useMemo(() => buildHomeActivity(workspaceId ? buildThreadNavigation(state, workspaceId, "all") : [], answeredInline), [state, workspaceId, answeredInline]);
   const providerLabels = useMemo(() => new Map(state.boot.providers.map((provider) => [provider.kind, provider.label])), [state.boot.providers]);
-  const projectId = workspace?.shellProjectId;
+  const projectId = workspace && workspace.kind !== "personal" ? workspace.id : undefined;
   return {
     workspace, activity, requests, providerLabels, loading: state.loading, error: state.error,
     onNewThread: (text) => { if (workspace) store.openDraft({ workspaceId: workspace.id, text }); },

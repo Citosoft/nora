@@ -7,6 +7,9 @@ import { createExecutionProvider } from "@main/execution/providerFactory";
 import { LocalWorkspaceAuthority } from "@main/execution/localWorkspace";
 import { createCheckoutInspector } from "@main/execution/workspaceGit";
 import { openWorkspaceCatalog } from "@main/personalization/workspaceCatalog";
+import { migrateLegacyWorkspaceIds } from "@main/personalization/migrateWorkspaceIds";
+import { computeWorkspaceProjectId } from "@main/orchestrator/workspaceTarget";
+import { slugify } from "@main/orchestrator/slug";
 import { PersonalizationService } from "@main/personalization/service";
 import { discoverNativeProviders } from "@main/helpers/nativeProviderDiscovery";
 import { buildProcessEnv } from "@main/processEnv";
@@ -26,6 +29,7 @@ import { createComputerUseAuthPrompts } from "@main/computer-use/authPrompts";
 import { createComputerUseAuthStore } from "@main/computer-use/authorizationStore";
 import { createCuaComputerUseDriver } from "@main/computer-use/cuaDriver";
 import { createComputerUseService } from "@main/computer-use/service";
+import { createObsidianVaultService } from "@main/obsidian/vaultService";
 import { conversationIdsFor } from "@main/nora-tools/runContext";
 import { createConnectorService } from "@main/connectors/service";
 import { openConnectorStore } from "@main/connectors/store";
@@ -35,6 +39,7 @@ import { openTaskImportSourceStore } from "@main/tasks/taskImportSourceStore";
 import { createTaskImportSourceService } from "@main/tasks/taskImportSourceService";
 import { createKeychainOnlyCodec, safeStorageSecretCodec } from "@main/helpers/secretEncryption";
 import { openSecretStore } from "@main/secrets/store";
+import { createExternalSecretResolver } from "@main/secrets/externalResolver";
 import { createSecretPrompts } from "@main/secrets/prompts";
 import { createSecretService } from "@main/secrets/service";
 import { runSecretCommand } from "@main/secrets/command";
@@ -70,11 +75,18 @@ import type { WorkspaceCatalog } from "@main/types/personalization/services.type
 /** One native execution owner; the workspace service continues to own files, Git and manual shells. */
 export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<NativeRuntime> {
   const environmentId = "local";
+  const resolveWorkspaceId = (canonicalPath: string): string =>
+    computeWorkspaceProjectId({ path: canonicalPath, location: { kind: "local" } }, canonicalPath, slugify);
+  await migrateLegacyWorkspaceIds({
+    stateDirectory: options.stateDirectory,
+    resolvePersonalId: resolveWorkspaceId,
+    updateSettings: options.updateSettings
+  });
   const inspectCheckout = createCheckoutInspector("git");
   let catalog: WorkspaceCatalog | undefined;
   const authority = new LocalWorkspaceAuthority({ environmentId, inspectCheckout, registrations: () => catalog?.registrations() ?? [] });
   catalog = await openWorkspaceCatalog({ environmentId, indexPath: join(options.stateDirectory, "native-workspaces.json"),
-    personalPath: options.personalDirectory, authority,
+    personalPath: options.personalDirectory, resolveWorkspaceId, authority,
     prepare: (selection) => new LocalWorkspaceAuthority({ environmentId, inspectCheckout,
       registrations: () => [{ projectId: selection.projectId, checkoutId: selection.checkoutId, path: selection.path }] }).prepare(selection) });
   // Admission is explicit and host-owned. SSH projects never get rebound to a local process.
@@ -98,8 +110,25 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       if (!options.projects().length) await activateWorkspace(personal.workspace.path);
     });
   }
-  const discovered = await discoverNativeProviders(buildProcessEnv(process.env));
   const now = (): string => new Date().toISOString();
+  const secretStore = openSecretStore({ path: join(options.stateDirectory, "secrets.json"), now, onChanged: options.onSecretVaultChanged, codec: createKeychainOnlyCodec({
+    unavailable: "Secure storage is unavailable, so the secret was not saved. Unlock or set up your system keychain and try again.",
+    locked: "Unlock your system keychain to use saved secrets.",
+    unreadable: "A saved secret can no longer be unlocked. Ask for it again with request_secret." }) });
+  const externalSecrets = createExternalSecretResolver(() => options.readSettings().externalSecrets, { now });
+  const resolveProviderSecret = async (name: string): Promise<string | null> => {
+    if (secretStore.has({ name, projectId: null })) {
+      return secretStore.values([name], "").get(name) ?? null;
+    }
+    return externalSecrets.resolve(name, null);
+  };
+  const instanceStateDir = join(options.stateDirectory, "provider-instances");
+  const discovered = await discoverNativeProviders(
+    buildProcessEnv(process.env),
+    options.readSettings().providerProfiles,
+    resolveProviderSecret,
+    instanceStateDir
+  );
   const instances = discovered.map((entry) => entry.instance);
   const providers = discovered.map((entry) => entry.provider);
   const claudeSlashReaders = new Map<string, (cwd: string) => Promise<SlashCommandEntry[]>>();
@@ -126,10 +155,8 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     onChanged: (botId) => options.onBotHomeChanged?.(botId)
   });
   const secrets = createSecretService({ runCommand: runSecretCommand,
-    store: openSecretStore({ path: join(options.stateDirectory, "secrets.json"), now, onChanged: options.onSecretVaultChanged, codec: createKeychainOnlyCodec({
-      unavailable: "Secure storage is unavailable, so the secret was not saved. Unlock or set up your system keychain and try again.",
-      locked: "Unlock your system keychain to use saved secrets.",
-      unreadable: "A saved secret can no longer be unlocked. Ask for it again with request_secret." }) }),
+    store: secretStore,
+    external: externalSecrets,
     // Lapses a minute before the runtimes' tool-call limit, so the model is told the prompt went unanswered.
     prompts: createSecretPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000, onChanged: options.onSecretPromptsChanged }) });
   const botIn = (workspaceId: string, botId: string) => findEffectiveBot(options.readSettings().personalization.bots, workspaceId, bots.list(), botId);
@@ -182,11 +209,15 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     conversationIdsFor: (context) => conversationIdsFor(context.conversation, (id) => lazyHost.header(id)?.conversation.parentId ?? null),
     onStatusChanged: (status) => options.onComputerUseStatusChanged?.(status)
   });
+  const obsidian = createObsidianVaultService({
+    getSettings: () => options.readSettings().obsidian
+  });
   const noraTools = createNoraToolServer(createNoraToolOperations({
     workerWorkspaces: options.workerWorkspaces,
     host: lazyHost, nextId: randomUUID, memory, botHome, secrets, apps, taskImportSources, connectorTools: connectors.tools,
     ...(options.browser ? { browser: options.browser } : {}),
     computerUse,
+    obsidian,
     readSettings: options.readSettings, updateSettings: options.updateSettings,
     windowSettings: options.windowSettings, settingsSync: options.settingsSync,
     onSettingsChanged: (settings) => { started(personalization).publish(); options.onSettingsChanged(settings); },
@@ -206,7 +237,8 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const runContextSource = createRunContext(noraTools, memory, connectors,
     (subject) => accountConnectorsForBot(options.readSettings().personalization.bots, bots.list(), subject),
     (id) => lazyHost.header(id)?.conversation.parentId ?? null,
-    { store: botHome, sharedWorkspacePath: sharedBotWorkspacePath });
+    { store: botHome, sharedWorkspacePath: sharedBotWorkspacePath },
+    obsidian);
   const runContext = runContextSource.resolve;
   await bots.refresh(catalog.list());
   host = await openLocalHost({ runContext, attachments: options.attachments, environmentId, databasePath: join(options.stateDirectory, "execution.sqlite"), gitExecutable: "git", instances,
@@ -230,7 +262,12 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   personalization = new PersonalizationService({ read: options.readSettings,
     update: options.updateSettings }, catalog, { environmentId, providers, cursor: () => host.eventCursor(),
     refreshProviders: async () => {
-      const found = await discoverNativeProviders(buildProcessEnv(process.env));
+      const found = await discoverNativeProviders(
+        buildProcessEnv(process.env),
+        options.readSettings().providerProfiles,
+        resolveProviderSecret,
+        instanceStateDir
+      );
       for (const entry of found) {
         registerClaudeSlashReader(entry.instance);
         started(host).adoptProvider(createExecutionProvider(entry.instance, { now, preferences: readThreadPreferences,
@@ -275,6 +312,6 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     }
     return [];
   };
-  return { host: openedHost, personalization, catalog, botHome, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, taskImportSources, computerUse, startBranch, nameBranch, previewDirectContext: previewContext, listSlashCommands,
+  return { host: openedHost, personalization, catalog, botHome, memory, memoryReviewLog, routines, connectors, connectorAuthPrompts, secrets, apps, taskImportSources, computerUse, obsidian, startBranch, nameBranch, previewDirectContext: previewContext, listSlashCommands,
     async shutdown() { memoryReview.stop(); routines.stop(); taskImportSources.stop(); apps.close(); await computerUse.close(); await options.browser?.closeAllOffscreen(); await openedHost.shutdown(); await noraTools.close(); await connectors.close(); memory.close(); memoryReviewLog.close(); routineStore.close(); appStore.close(); } };
 }
