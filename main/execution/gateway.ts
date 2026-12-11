@@ -38,7 +38,7 @@ export class ConversationGateway {
       case "context": result = { kind: "context", context: await host.context(request.conversationId) }; break;
       case "summaries": result = { kind: "summaries", summaries: host.summaries(request.projectId) }; break;
       case "history": result = { kind: "history", page: host.conversationHistory(request) }; break;
-      case "events": result = { kind: "events", page: host.history(request.conversationId, request.after, request.limit) }; break;
+      case "events": result = { kind: "events", page: host.history(request.conversationId, request.after, request.limit, request.excludeItems) }; break;
       case "catalog": result = { kind: "catalog", result: await host.catalog(request.providerKind, request.instanceId, request.workspace) }; break;
       case "outputs": result = { kind: "outputs", threads: host.outputs(request.projectId) }; break;
       case "output-file": result = { kind: "output-file", file: await host.outputFile(request.conversationId, request.itemId, request.path, request.size) }; break;
@@ -46,24 +46,47 @@ export class ConversationGateway {
     return readResultSchema.parse(result);
   }
   watch(request: WatchConversationRequest, onCursor: (hint: ConversationCursorHint) => void): WatchHandle {
+    const STREAM_HINT_COALESCE_MS = 32;
     const host = this.host(request.environmentId);
     const cursor = host.eventCursor();
     let latest = cursor;
-    let pending = false;
+    let pendingMicrotask = false;
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
     let disposed = false;
-    const cancel = host.subscribe({ after: cursor, conversationId: request.conversationId, onError: () => { disposed = true; }, onEvent: (event) => {
+    const emitHint = (): void => {
+      if (disposed) return;
+      try { onCursor({ schemaVersion: 1, environmentId: request.environmentId, watchId: request.watchId, cursor: latest }); }
+      catch { disposed = true; clearPending(); cancel(); }
+    };
+    const clearPending = (): void => {
+      if (pendingTimer !== null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+    };
+    const cancel = host.subscribe({ after: cursor, conversationId: request.conversationId, onError: () => { disposed = true; clearPending(); }, onEvent: (event) => {
+      if (request.excludeItems && event.payload.kind === "item") return;
       latest = event.cursor;
-      if (pending || disposed) return;
-      pending = true;
-      // Hints coalesce streaming activity; history travels only through bounded pull pages.
-      queueMicrotask(() => {
-        pending = false;
-        if (!disposed) {
-          try { onCursor({ schemaVersion: 1, environmentId: request.environmentId, watchId: request.watchId, cursor: latest }); }
-          catch { disposed = true; cancel(); }
-        }
-      });
+      if (disposed) return;
+      if (event.payload.kind !== "item") {
+        // Lifecycle, run, and approval events flush immediately on the next microtask.
+        clearPending();
+        if (pendingMicrotask) return;
+        pendingMicrotask = true;
+        queueMicrotask(() => {
+          pendingMicrotask = false;
+          emitHint();
+        });
+        return;
+      }
+      if (pendingMicrotask || pendingTimer !== null) return;
+      // Coalesce high-frequency streaming item deltas to ~30Hz IPC hints.
+      pendingTimer = setTimeout(() => {
+        pendingTimer = null;
+        emitHint();
+      }, STREAM_HINT_COALESCE_MS);
+      pendingTimer.unref?.();
     } });
-    return { receipt: { watchId: request.watchId, cursor }, cancel() { disposed = true; cancel(); } };
+    return { receipt: { watchId: request.watchId, cursor }, cancel() { disposed = true; clearPending(); cancel(); } };
   }
 }

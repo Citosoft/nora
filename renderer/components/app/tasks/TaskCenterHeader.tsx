@@ -88,6 +88,7 @@ export function TaskCenterHeader({
           className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           onClick={onImport}
           disabled={!activeWorkspace}
+          tooltip={!activeWorkspace ? "Open a workspace first" : undefined}
         >
           <Plug className="size-3.5" aria-hidden="true" />
           Import
@@ -100,6 +101,7 @@ export function TaskCenterHeader({
           className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           onClick={onGenerate}
           disabled={!activeWorkspace}
+          tooltip={!activeWorkspace ? "Open a workspace first" : undefined}
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
           Generate
@@ -111,6 +113,7 @@ export function TaskCenterHeader({
           className="h-8 gap-1.5 text-xs"
           onClick={() => activeWorkspace && onCreateTask(activeWorkspace.projectId)}
           disabled={!activeWorkspace}
+          tooltip={!activeWorkspace ? "Open a workspace first" : undefined}
         >
           <Plus className="size-3.5" aria-hidden="true" />
           New task

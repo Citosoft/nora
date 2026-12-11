@@ -21,7 +21,7 @@ export function useBotsHome(): BotsHomeState {
   const templateRole = role && templates.suggested.length ? role.id === "custom" ? "your role" : roleProfile(role).label : null;
   const takenIds = useMemo(() => knownBotIds(personalization.bots, workspace?.id ?? null, sharedBots), [personalization.bots, workspace, sharedBots]);
   return { workspace, items, groupThreads, bots, takenIds, templates, templateRole,
-    startThread: (botId) => { if (!workspace) return; if (botId) store.openDirect(workspace.id, botId); else store.openDraft({ workspaceId: workspace.id }); },
+    messageBot: (botId) => { if (workspace) store.openDirect(workspace.id, botId); },
     startGroup: (group) => { if (workspace) store.openDraft({ workspaceId: workspace.id, group }); },
     togglePin: (row) => { if (row.target.kind === "thread") store.togglePin(row.target.conversationId); },
     openThread: (row) => { if (row.target.kind === "draft") store.focusDocument(row.target.documentId); else store.openThread(row.target.conversationId); } };

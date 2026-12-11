@@ -1,7 +1,7 @@
 import type { ThreadDocument, ThreadWorkspaceSnapshot } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadNavigationFilter, ThreadNavigationRow, ThreadNavigationStatus, ThreadRunState } from "@/components/app/types/thread-workspace/ports.types";
 import { isChat } from "@/components/app/logic/directChats";
-import type { WorkThreadVisibility } from "@/components/app/types/thread-workspace/navigation.types";
+import type { ThreadNavigationScope, WorkThreadVisibility } from "@/components/app/types/thread-workspace/navigation.types";
 import { isEmptyDraft, threadDocumentTitle } from "./changes";
 import { waitingDescendants } from "./attention";
 import { findEffectiveBot } from "@shared/bots/catalog";
@@ -76,6 +76,19 @@ export function buildThreadNavigation(state: ThreadWorkspaceSnapshot, workspaceI
   }
   return rows.filter((entry) => filter !== "active" || entry.active).filter((entry) => filter !== "attention" || entry.attention || entry.unread)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+}
+
+/** Resolves whether the thread sidebar is scoped to one workspace, all workspaces, or no open workspace. */
+export function resolveThreadNavigationScope(
+  allWorkspaces: boolean,
+  scope: string | null | undefined,
+  focusedWorkspaceId: string | null
+): ThreadNavigationScope {
+  if (allWorkspaces) return { kind: "all", workspaceId: null, showWorkspaces: true };
+  const workspaceId = scope === undefined ? focusedWorkspaceId : scope;
+  return workspaceId
+    ? { kind: "workspace", workspaceId, showWorkspaces: false }
+    : { kind: "none", workspaceId: null, showWorkspaces: false };
 }
 
 /** Hidden work threads still surface while they need the user, since an approval or question there blocks the chat's reply. */

@@ -5,6 +5,7 @@ import type { BotSnapshot, DirectDescriptor, GroupDescriptor } from "@shared/typ
 import type { ImportedHistory } from "./externalSessions.types";
 import type { PreparedFork } from "./fork.types";
 import type { PreparedProviderTransition } from "./providerTransition.types";
+import type { FollowUpSteering } from "./steering.types";
 
 /** Inputs the host resolves before admitting a command; they shape decisions but are not part of command identity. */
 export interface PreparedCommand {
@@ -16,6 +17,6 @@ export interface PreparedCommand {
   direct?: DirectDescriptor;
   importedHistory?: ImportedHistory;
   fork?: PreparedFork;
-  steerFollowUp?: boolean;
+  steerFollowUp?: FollowUpSteering;
   providerTransition?: PreparedProviderTransition;
 }

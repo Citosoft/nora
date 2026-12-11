@@ -45,8 +45,11 @@ export function createStateBroadcastController({
   };
 
   const scheduleStateChanged = (snapshot: AppState, options?: { preferDelta?: boolean }): void => {
+    const requestedPreferDelta = options?.preferDelta ?? true;
     pendingStateSnapshot = snapshot;
-    pendingStatePreferDelta = options?.preferDelta ?? true;
+    pendingStatePreferDelta = pendingStateBroadcastTimer
+      ? pendingStatePreferDelta && requestedPreferDelta
+      : requestedPreferDelta;
     if (pendingStateBroadcastTimer) {
       return;
     }

@@ -316,6 +316,7 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     deps.deleteTerminalBuffer(agentId);
     deps.deleteTerminalActivity(agentId);
     deps.deleteContextWriteChain(agentId);
+    deps.cleanupSessionState?.(agentId);
 
     const remainingAgents = state.agents.filter((item) => item.id !== agentId);
     const { worktrees: nextWorktrees, scriptFailureMessage } = await refreshWorktreeCollectionAfterDetach(
@@ -376,6 +377,7 @@ export function createSessionLifecycleHelpers(deps: SessionLifecycleHelperDeps):
     deps.deleteTerminalBuffer(terminalId);
     deps.deleteTerminalActivity(terminalId);
     deps.deleteLiveTerminalSnapshot(terminalId);
+    deps.cleanupSessionState?.(terminalId);
 
     const remainingTerminals = state.terminals.filter((item) => item.id !== terminalId);
     const { worktrees: nextWorktrees, scriptFailureMessage } = await refreshWorktreeCollectionAfterTerminalDetach(

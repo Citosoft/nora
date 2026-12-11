@@ -1,4 +1,5 @@
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
+import { disabledProviderKinds } from "@/components/app/logic/enabledProviders";
 import { useThreadPreferences } from "@/components/app/hooks/useThreadPreferences";
 import { useMemoryReviewActivity } from "@/components/app/hooks/useMemoryReviewActivity";
 import { SettingRow } from "@/components/app/panels/settings/settingsUi";
@@ -21,7 +22,8 @@ const parseSource = (value: string): AiMemoryReviewProvider => SOURCES.find((sou
  * simple tasks, so a small simple-task model never writes the notes), and what they did and cost recently.
  */
 export function MemorySettings() {
-  const { appSettings, updateAiSimpleTaskSettings } = useSettingsRuntime();
+  const { agentCatalog, appSettings, updateAiSimpleTaskSettings } = useSettingsRuntime();
+  const disabledProviders = disabledProviderKinds(agentCatalog);
   const { preferences, save, busy, error } = useThreadPreferences();
   const activity = useMemoryReviewActivity();
   const { ai } = appSettings;
@@ -42,7 +44,11 @@ export function MemorySettings() {
     <SettingRow title="Memory review source"
       description="Reviews read a thread and its notes in one request, so they need a capable model with a large context. On-device models are not offered."
       control={<Select aria-label="Memory review source" value={review.provider} onChange={(event) => saveReview({ ...review, provider: parseSource(event.target.value) })}>
-        {SOURCES.map((source) => <option key={source.value} value={source.value}><TaskSourceOptionLabel source={source.value} label={source.label} /></option>)}
+        {SOURCES.filter((source) => !disabledProviders.has(source.value) || source.value === review.provider).map((source) => (
+          <option key={source.value} value={source.value}>
+            <TaskSourceOptionLabel source={source.value} label={disabledProviders.has(source.value) ? `${source.label} (disabled)` : source.label} />
+          </option>
+        ))}
       </Select>} />
     {review.provider === "cloud"
       ? <SettingRow title="Memory review model" control={null} description="Uses the Cloud API provider, key and generation model in Settings → AI." />

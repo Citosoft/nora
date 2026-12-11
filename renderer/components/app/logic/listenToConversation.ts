@@ -27,20 +27,35 @@ export function listenToConversation(bridge: ConversationBridge, environmentId: 
     try {
       while (!closed && cursor < target) {
         const requestedTarget = target;
-        const value = await bridge.read({ schemaVersion: 1, environmentId, kind: "events", conversationId: listener.conversationId, after: cursor, limit: 200 });
+        const value = await bridge.read({
+          schemaVersion: 1,
+          environmentId,
+          kind: "events",
+          conversationId: listener.conversationId,
+          after: cursor,
+          limit: 200,
+          ...(listener.excludeItems ? { excludeItems: true } : {})
+        });
         if (closed) return;
         if (value.kind !== "events" || value.page.after !== cursor || value.page.nextCursor < cursor) {
           throw new ConversationAccessError({ code: "cursor", message: "Conversation replay is incompatible; reload its history" });
         }
         if (!value.page.events.length) { cursor = requestedTarget; continue; } // Global cursors can contain only other conversations.
         for (const event of value.page.events) {
-          if (closed) return;
           if (event.cursor <= cursor || (listener.conversationId && event.conversationId !== listener.conversationId)) {
             throw new ConversationAccessError({ code: "cursor", message: "Conversation replay is out of order; reload its history" });
           }
-          cursor = event.cursor; listener.onEvent(event);
+          cursor = event.cursor;
         }
         if (cursor !== value.page.nextCursor) throw new ConversationAccessError({ code: "cursor", message: "Conversation replay cursor does not match its events" });
+        if (listener.onEvents) {
+          if (!closed) listener.onEvents(value.page.events);
+        } else {
+          for (const event of value.page.events) {
+            if (closed) return;
+            listener.onEvent(event);
+          }
+        }
       }
     } catch (error) { fail(error instanceof Error ? error : new Error("Conversation replay failed")); }
     finally { draining = false; }
@@ -49,7 +64,7 @@ export function listenToConversation(bridge: ConversationBridge, environmentId: 
     if (hint.environmentId !== environmentId || hint.watchId !== watchId || closed) return;
     target = Math.max(target, hint.cursor); void drain();
   });
-  void bridge.watch({ ...route, conversationId: listener.conversationId }).then((receipt) => {
+  void bridge.watch({ ...route, conversationId: listener.conversationId, ...(listener.excludeItems ? { excludeItems: true } : {}) }).then((receipt) => {
     if (closed) { void bridge.unwatch(route).catch(() => {}); return; }
     if (receipt.cursor < listener.after) { fail(new ConversationAccessError({ code: "cursor", message: "Conversation cursor is unavailable; reload its history" })); return; }
     target = Math.max(target, receipt.cursor); void drain();

@@ -31,6 +31,9 @@ function resolvePathFromWorkspace(currentWorkspace: string, targetPath: string):
 }
 
 export function extractOsc7WorkingDirectory(value: string): string | null {
+  if (!value.includes("\u001b]7;")) {
+    return null;
+  }
   const pattern = /\u001b\]7;file:\/\/(?:[^/:;\s]+)?([^\u0007\u001b]*)(?:\u0007|\u001b\\)/g;
   let lastEncodedPath: string | null = null;
   let match = pattern.exec(value);

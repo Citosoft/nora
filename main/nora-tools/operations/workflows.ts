@@ -1,4 +1,5 @@
 import { findEffectiveBot } from "@shared/bots/catalog";
+import { matchProviderInstance } from "@shared/providers/providerInstances";
 import type { LoopDefinition, LoopRoleDefinition, LoopRun } from "@shared/appTypes";
 import { buildLoopLimitsFromDraft, DEFAULT_LOOP_LIMITS_DRAFT, loopLimitsToDraft } from "@shared/loopLimits";
 import { DEFAULT_LOOP_WORKTREE_BRANCH_PREFIX } from "@shared/loopWorktree";
@@ -29,10 +30,17 @@ export function createWorkflowOperations(options: NoraToolOperationOptions, task
     if (!run) throw new Error(`No workflow run with id "${runId}" in this workspace. Call list_workflows to see each workflow's latest run.`);
     return run;
   };
-  const agentOf = (requested: string | undefined, context: NoraToolContext) => {
-    const id = requested ?? context.conversation.provider.instanceId;
-    const provider = options.boot().providers.find((entry) => entry.instanceId === id)
-      ?? options.boot().providers.find((entry) => entry.kind === id);
+  const agentOf = (requested: string | undefined, context: NoraToolContext, botBinding?: { kind: string; instanceId: string }) => {
+    const providers = options.boot().providers;
+    if (botBinding) {
+      const matched = matchProviderInstance(providers, botBinding.kind, botBinding.instanceId);
+      if (!matched || matched.kind === "nora") throw new Error(`No installed workflow provider matches "${botBinding.kind}".`);
+      return matched;
+    }
+    const id = requested ?? context.conversation.provider.kind;
+    const provider = requested
+      ? (providers.find((entry) => entry.kind === requested) ?? providers.find((entry) => entry.instanceId === requested))
+      : matchProviderInstance(providers, context.conversation.provider.kind, context.conversation.provider.instanceId);
     if (!provider || provider.kind === "nora") throw new Error(`No installed workflow provider matches "${id}".`);
     return provider;
   };
@@ -40,7 +48,7 @@ export function createWorkflowOperations(options: NoraToolOperationOptions, task
     const boot = options.boot();
     const bot = input.botId ? findEffectiveBot(boot.personalization.bots, context.conversation.workspace.projectId, boot.sharedBots, input.botId) : null;
     if (input.botId && !bot) throw new Error(`No bot with id "${input.botId}" is available in this workspace.`);
-    const provider = agentOf(bot?.binding.instanceId ?? input.agent, context);
+    const provider = agentOf(input.agent, context, bot?.binding);
     return { id: input.id ?? `stage-${options.nextId()}`, kind: input.kind, name: input.name,
       toolId: provider.kind, instanceId: provider.instanceId, model: bot?.binding.model ?? input.model ?? null,
       instructions: input.instructions, ...(input.reworkStageId ? { reworkStageId: input.reworkStageId } : {}), ...(bot ? { botId: bot.id } : {}) };

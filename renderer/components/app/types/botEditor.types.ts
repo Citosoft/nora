@@ -15,6 +15,8 @@ export interface BotEditorDraft {
   connectorIds: string[] | undefined;
   accountConnectors: string[];
   capabilities: BotCapabilities;
+  /** Explicit provider permission policy id, or null to default to the provider's automatic policy. */
+  permissionPolicy: string | null;
   seedBootstrap: boolean;
   model: ThreadModelDefault | null;
   /** Used automatically when the primary model is unavailable; null saves no fallback. */
@@ -99,4 +101,13 @@ export interface BotModelTiersFieldsProps {
   routineModel: ThreadModelDefault | null;
   disabled: boolean;
   onChange(patch: Pick<BotEditorDraft, "fallbackModel"> | Pick<BotEditorDraft, "routineModel">): void;
+}
+
+export interface BotPermissionPolicyFieldProps {
+  workspace: WorkspaceRef;
+  model: ThreadModelDefault | null;
+  access: BotCapabilities["defaultAccess"];
+  value: string | null;
+  disabled: boolean;
+  onChange(permissionPolicy: string | null): void;
 }

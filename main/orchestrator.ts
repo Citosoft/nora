@@ -22,7 +22,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import { AGENT_DEFINITIONS, SHARED_AGENT_SKILLS_TOOL_ID, getDefaultToolCommand } from "./agentCatalog";
 import { installAgentSkill as installGlobalAgentSkill, readAgentSkillCatalogs, removeAgentSkill as removeGlobalAgentSkill, searchAgentSkills } from "./agentSkills";
-import { getExternalHarnessThreadArchiveFile, getProjectsDir, getWorktreeDir } from "./noraPaths";
+import { getExternalHarnessThreadArchiveFile, getPersonalWorkspaceDir, getProjectsDir, getWorktreeDir } from "./noraPaths";
 import { ExternalHarnessThreadArchiveStore } from "./externalHarnessThreadArchiveStore";
 import { hasBusyTerminalActivity } from "./orchestrator/agentBusyActivity";
 import { buildAgentLaunchCommand, normalizeAgentLaunchCommand } from "./orchestrator/agentLaunch";
@@ -95,6 +95,7 @@ import { OrchestratorLifecycleService } from "./orchestrator/orchestratorLifecyc
 import {
   getProjectTarget as getProjectTargetForSummary,
   getWorktreeTarget as getWorktreeTargetForSummary,
+  localWorkspaceRootsEqual,
   resolveProjectCheckoutTarget,
   resolveWorkspaceFileTarget as resolveWorkspaceFileTargetFromState
 } from "./orchestrator/workspacePathResolution";
@@ -345,6 +346,11 @@ export class Orchestrator implements OrchestratorFacade {
       setTerminalBuffer: (sessionId, value) => {
         this.sessionRuntime.setTerminalBuffer(sessionId, value);
       },
+      appendTerminalBuffer: (sessionId, chunk) => {
+        this.sessionRuntime.appendTerminalBuffer(sessionId, chunk);
+      },
+      getTerminalBufferTail: (sessionId, maxChars) =>
+        this.sessionRuntime.getTerminalBufferTail(sessionId, maxChars),
       deleteTerminalActivity: (sessionId) => {
         this.sessionRuntime.deleteTerminalActivity(sessionId);
       },
@@ -485,6 +491,9 @@ export class Orchestrator implements OrchestratorFacade {
       },
       deleteContextWriteChain: (agentId) => {
         this.sessionRuntime.deleteContextWriteChain(agentId);
+      },
+      cleanupSessionState: (sessionId) => {
+        this.terminalMutationFacade.cleanupSessionState(sessionId);
       },
       runWorktreeLifecycleScripts: this.runWorktreeLifecycleScripts
     });
@@ -708,6 +717,9 @@ export class Orchestrator implements OrchestratorFacade {
       deleteTerminalActivity: (sessionId) => {
         this.sessionRuntime.deleteTerminalActivity(sessionId);
       },
+      cleanupSessionState: (sessionId) => {
+        this.terminalMutationFacade.cleanupSessionState(sessionId);
+      },
       getRuntimeSession: (sessionId) => this.sessionRuntime.getRuntimeSession(sessionId),
       deleteRuntimeSession: (sessionId) => {
         this.sessionRuntime.deleteRuntimeSession(sessionId);
@@ -819,6 +831,10 @@ export class Orchestrator implements OrchestratorFacade {
       },
       clearRuntimeState: () => {
         this.sessionRuntime.clearAllRuntimeState();
+        this.terminalMutationFacade.clearAllSessionState();
+      },
+      disposeProjectRuntimeSessions: (projectId) => {
+        this.disposeProjectRuntimeSessions(projectId);
       },
       persistWorkspaceState: (state) => this.persistenceHelpers.persistWorkspaceState(state),
       stopAllAgents: () => this.stopAllAgents(),
@@ -834,6 +850,9 @@ export class Orchestrator implements OrchestratorFacade {
       suppressWorkspace: (projectRoot, projectId) => this.workspaceStateService.suppressWorkspace(projectRoot, projectId),
       getProjectMetadata,
       getProjectsDir,
+      isPersonalWorkspace: (projectRoot, projectId) =>
+        localWorkspaceRootsEqual(projectRoot, getPersonalWorkspaceDir()) ||
+        Boolean(options.isPersonalWorkspace?.(projectRoot, projectId)),
       removeDirectory: async (directoryPath) => {
         await fs.rm(directoryPath, { recursive: true, force: true }).catch(() => {});
       },
@@ -1350,6 +1369,31 @@ export class Orchestrator implements OrchestratorFacade {
     );
   }
 
+  disposeProjectRuntimeSessions(projectId: string): void {
+    const snapshot = this.getSnapshot();
+    const sessionIds = new Set<string>();
+    for (const agent of snapshot.agents) {
+      if (agent.projectId === projectId) sessionIds.add(agent.id);
+    }
+    for (const terminal of snapshot.terminals) {
+      if (terminal.projectId === projectId) sessionIds.add(terminal.id);
+    }
+    for (const workspace of snapshot.workspaces) {
+      if (workspace.project.id !== projectId) continue;
+      for (const agent of workspace.agents) sessionIds.add(agent.id);
+      for (const terminal of workspace.terminals) sessionIds.add(terminal.id);
+    }
+    for (const liveTerminal of this.sessionRuntime.getLiveTerminalSnapshots()) {
+      if (liveTerminal.projectId === projectId) sessionIds.add(liveTerminal.id);
+    }
+    this.sessionRuntime.killSessions(sessionIds);
+    for (const sessionId of sessionIds) {
+      this.terminalMutationFacade.cleanupSessionState(sessionId);
+    }
+  }
 
-
+  disposeAllRuntimeSessions(): void {
+    this.sessionRuntime.clearAllRuntimeState();
+    this.terminalMutationFacade.clearAllSessionState();
+  }
 }

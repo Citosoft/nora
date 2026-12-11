@@ -118,7 +118,18 @@ export class ClaudeAdapter implements ExecutionProvider {
       ? snapshot.conversation.source?.kind === "workflow" ? workflowReviewMcpServers(runContext) : []
       : runMcpServers(runContext);
     const guidance = runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers);
+    this.runServers.delete(snapshot.conversation.id);
     this.runServers.set(snapshot.conversation.id, mcpServers);
+    while (this.runServers.size > 64) {
+      const oldest = this.runServers.keys().next().value;
+      if (oldest === undefined) break;
+      this.runServers.delete(oldest);
+    }
+    for (const [id, entry] of this.live) {
+      if (id !== snapshot.conversation.id && !entry.session.isLive()) {
+        this.live.delete(id);
+      }
+    }
     const accountExtras = threadLoadsAccountExtras(snapshot.conversation);
     // Agent threads (bots/chats/write workers) may reconnect only the account connectors the bot named; other scopes do not.
     const accountConnectorNames = toolScope === "agent" ? runContext.accountConnectors ?? [] : [];

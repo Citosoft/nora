@@ -110,3 +110,23 @@ export function formatEnvLines(env: Readonly<Record<string, string>> | undefined
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
 }
+
+/**
+ * Finds the matching provider entry for a `(kind, instanceId)` pair.
+ * Legacy/shared bot definitions may omit `instanceId` or set it to `kind` (e.g. `"claude"`) to refer to the default local instance.
+ */
+export function matchProviderInstance<T extends { kind: string; instanceId: string }>(
+  providers: readonly T[],
+  kind: string,
+  instanceId?: string | null
+): T | null {
+  if (!kind) return null;
+  if (instanceId) {
+    const exact = providers.find((entry) => entry.kind === kind && entry.instanceId === instanceId);
+    if (exact) return exact;
+    if (instanceId !== kind) return null;
+  }
+  return providers.find((entry) => entry.kind === kind && entry.instanceId === PERSONAL_PROFILE_ID)
+    ?? providers.find((entry) => entry.kind === kind)
+    ?? null;
+}

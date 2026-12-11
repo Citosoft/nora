@@ -20,6 +20,8 @@ type TerminalStateHelpers = {
   updateAgentSkillCatalog: (nextCatalog: AgentSkillCatalog) => void;
   resetTerminalTranscript: (terminal: TerminalSession) => void;
   resetLocalTerminalTranscript: () => void;
+  cleanupSessionState?: (sessionId: string) => void;
+  clearAllSessionState?: () => void;
 };
 
 type TranscriptHelpers = {
@@ -107,5 +109,13 @@ export class TerminalMutationFacade {
 
   async clearAgentContext(agent: AgentSession): Promise<void> {
     await this.transcriptHelpers.clearAgentContext(agent);
+  }
+
+  cleanupSessionState(sessionId: string): void {
+    this.terminalStateHelpers.cleanupSessionState?.(sessionId);
+  }
+
+  clearAllSessionState(): void {
+    this.terminalStateHelpers.clearAllSessionState?.();
   }
 }

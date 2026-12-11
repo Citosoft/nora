@@ -11,10 +11,10 @@ export function ThreadBehaviorSettings() {
         onChange={(event) => void save({ toolOutputBudget: threadPreferencesSchema.shape.toolOutputBudget.parse(event.target.value) })}>
         <option value="compact">Compact output</option><option value="provider-default">Provider defaults</option>
       </Select>} />
-    <SettingRow title="Follow-up behavior" description="Queue messages while an agent works, or steer its active turn where the provider supports it (Codex today). Messages queue when steering is unavailable."
+    <SettingRow title="Follow-up behavior" description="Choose what happens when you send a message while a thread is running. Queued messages wait for the current turn (with a manual Steer button); steering injects into the active turn where supported or stops it and runs the new message right away."
       control={<Select aria-label="Follow-up behavior" value={preferences.followUp} disabled={busy}
         onChange={(event) => void save({ followUp: threadPreferencesSchema.shape.followUp.parse(event.target.value) })}>
-        <option value="queue">Queue messages</option><option value="steer">Steer the active turn</option>
+        <option value="queue">Queue messages</option><option value="steer">Steer immediately</option>
       </Select>} />
     <SettingRow title="Automatic thread titles" description="Generate a short title after the first message. Turn off to keep the prompt-based title; existing titles are preserved."
       control={<Select aria-label="Automatic thread titles" value={String(preferences.automaticTitles)} disabled={busy}

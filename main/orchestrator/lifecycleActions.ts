@@ -25,11 +25,14 @@ type RefreshQueueDependencies = {
 };
 
 export async function initializeLifecycle(deps: LifecycleActionDependencies): Promise<AppState> {
-  const recentProjects = await deps.loadRecentProjects();
-  const toolConfigs = await deps.loadToolConfigs();
+  // Independent reads (disk, shell probing, mount table) overlap instead of queueing on the startup path.
+  const [recentProjects, toolConfigs, terminalShells, activeRemoteMounts] = await Promise.all([
+    deps.loadRecentProjects(),
+    deps.loadToolConfigs(),
+    deps.detectTerminalShells(),
+    deps.readActiveRemoteMounts()
+  ]);
   deps.setToolConfigs(toolConfigs);
-  const terminalShells = await deps.detectTerminalShells();
-  const activeRemoteMounts = await deps.readActiveRemoteMounts();
 
   deps.updateState((state) => ({
     ...state,

@@ -95,6 +95,7 @@ import type { ActiveWorkInput } from "./types/desktop-lifecycle/desktopLifecycle
 import { inboxOpenChannel } from "@shared/inbox/gateway";
 import type { InboxTarget } from "@shared/types/inbox/inbox.types";
 import { personalizationChangedChannel } from "@shared/personalization/gateway";
+import { isPersonalWorkspace } from "@shared/personalization/workspaces";
 import type { NativeRuntime } from "./types/native-runtime/runtime.types";
 import path from "node:path";
 import { AppSettingsStore } from "./appSettingsStore";
@@ -104,7 +105,7 @@ import {
 } from "./autoUpdates";
 import { resolveHardwareAccelerationEnabledAtStartup } from "./hardwareAcceleration";
 import { parseLaunchCommand } from "./launchCommand";
-import { getAppImportLedgerPath, getAppSettingsPath, getKeybindingsPath, getProjectsIndexPath, getRecentProjectsPath, getSessionsIndexPath, getToolConfigPath, getStateDir, getNoraRoot } from "./noraPaths";
+import { getAppImportLedgerPath, getAppSettingsPath, getKeybindingsPath, getPersonalWorkspaceDir, getProjectsIndexPath, getRecentProjectsPath, getSessionsIndexPath, getToolConfigPath, getStateDir, getNoraRoot } from "./noraPaths";
 import { applyLinuxDesktopIdentity, applyMacDockIcon as applyMacDockIconHelper, getAppIcon as getAppIconHelper, pathIsWithinAnyMount } from "./helpers/appRuntimeAssets";
 import { getImportedImageTargetPath } from "./helpers/browserImageImport";
 import { createLaunchCommandQueueController } from "./helpers/launchCommandQueue";
@@ -234,6 +235,7 @@ const appShutdown = createAppShutdown({
     inbox?.stop();
     await nativeRuntime?.shutdown();
     if (mainWindow) await shutdownMainWindow();
+    orchestrator.disposeAllRuntimeSessions();
     await analyticsFlushed;
   },
   quit: () => app.quit(),
@@ -504,7 +506,7 @@ function getAppIcon() {
 }
 
 function applyMacDockIcon(): void {
-  applyMacDockIconHelper(getAppIcon());
+  applyMacDockIconHelper(getAppIcon);
 }
 
 function getWindowState(): { isMaximized: boolean; platform: NodeJS.Platform } {
@@ -526,7 +528,8 @@ function createWindow(): void {
     minHeight: 760,
     ...initialGlassOptions,
     title: APP_SHORT_NAME,
-    icon: getAppIcon(),
+    // macOS ignores the window icon (the bundle supplies it), so only other platforms pay to decode it.
+    ...(process.platform === "darwin" ? {} : { icon: getAppIcon() }),
     frame: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -829,7 +832,11 @@ async function bootstrap(): Promise<void> {
     projectsIndexPath: getProjectsIndexPath(),
     sessionsIndexPath: getSessionsIndexPath(),
     onWorkspaceLoadingProgress: notifyWorkspaceLoadingProgress,
-    onLocalTerminalChanged: notifyLocalTerminalChanged
+    onLocalTerminalChanged: notifyLocalTerminalChanged,
+    isPersonalWorkspace: (projectRoot, projectId) =>
+      nativeRuntime
+        ? isPersonalWorkspace(nativeRuntime.personalization.state().workspaces, { id: projectId, rootPath: projectRoot })
+        : false
   });
   services = orchestrator.createServices();
   const loopStore = createLoopStore({
@@ -888,7 +895,7 @@ async function bootstrap(): Promise<void> {
     terminalDataBatcher.push(sessionId, data);
   });
   const initialSnapshot = await orchestrator.initialize();
-  nativeRuntime = await openNativeRuntime({ noraRoot: getNoraRoot(), stateDirectory: getStateDir(), personalDirectory: path.join(getNoraRoot(), "Personal"),
+  nativeRuntime = await openNativeRuntime({ noraRoot: getNoraRoot(), stateDirectory: getStateDir(), personalDirectory: getPersonalWorkspaceDir(),
     attachments: createTurnAttachmentReader(app.getPath("userData")),
     readSettings: () => appSettings, updateSettings: settingsUpdates.update,
     windowSettings: windowSettingsPort, settingsSync,

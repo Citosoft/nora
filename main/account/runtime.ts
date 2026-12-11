@@ -5,11 +5,12 @@ import { createClerkBridge } from "@clerk/electron";
 // Importing Clerk storage requires its optional electron-store peer at runtime.
 import { storage } from "@clerk/electron/storage";
 import { app, protocol, shell } from "electron";
+import { join } from "node:path";
 import { ACCOUNT_CHANNELS } from "@shared/account/contracts";
 import type { AccountState } from "@shared/types/account/account.types";
 import type { AccountRuntime, AccountRuntimeOptions } from "@main/types/account/runtime.types";
 import { clerkFrontendHost, readAccountConfig } from "./config";
-import { ACCOUNT_ORIGIN, ACCOUNT_SCHEME } from "./assets";
+import { ACCOUNT_ORIGIN, ACCOUNT_SCHEME, shouldRegisterAccountProtocolClient } from "./assets";
 import { registerAccountProtocol } from "./protocol";
 import { restoreStorage } from "./restoreStorage";
 import { createClerkSyncClient } from "@main/settings-sync/clerkClient";
@@ -26,13 +27,17 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
   const clientOptions = { host: host ?? "", tokens, fetch, session: () => activeSession };
   const native = createClerkNativeClient(clientOptions);
   const cloud = createClerkSyncClient(clientOptions, native);
+  const registerOAuthCallback = shouldRegisterAccountProtocolClient(app.isPackaged);
   const clerk = host && app.hasSingleInstanceLock() ? createClerkBridge({ storage: tokens,
-    renderer: { scheme: ACCOUNT_SCHEME, host: "renderer" }, manageSingleInstanceLock: false,
-    userAgent: `Nora/${app.getVersion()}` }) : null;
-  if (!clerk) protocol.registerSchemesAsPrivileged([{ scheme: ACCOUNT_SCHEME,
+    ...(registerOAuthCallback ? { renderer: { scheme: ACCOUNT_SCHEME, host: "renderer" } } : {}),
+    manageSingleInstanceLock: false, userAgent: `Nora/${app.getVersion()}` }) : null;
+  if (!clerk || !registerOAuthCallback) protocol.registerSchemesAsPrivileged([{ scheme: ACCOUNT_SCHEME,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
   return {
-    initialize() { registerAccountProtocol(options.rendererDirectory, host, options.hostedFrames); },
+    initialize() {
+      if (registerOAuthCallback && host) app.setAsDefaultProtocolClient(ACCOUNT_SCHEME);
+      registerAccountProtocol(options.rendererDirectory, host, options.hostedFrames);
+    },
     async load(window) {
       window.webContents.on("will-navigate", (event) => event.preventDefault());
       window.webContents.on("will-redirect", (event) => { if (event.isMainFrame) event.preventDefault(); });
@@ -40,12 +45,13 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
         if (url.startsWith("https://")) void shell.openExternal(url);
         return { action: "deny" };
       });
-      migration ??= restoreStorage(options.rendererDirectory).catch((error: unknown) => { migration = null; throw error; });
+      migration ??= restoreStorage(options.rendererDirectory, join(app.getPath("userData"), "renderer-storage-migrated")).catch((error: unknown) => { migration = null; throw error; });
       await migration;
       if (!window.isDestroyed()) await window.loadURL(`${ACCOUNT_ORIGIN}/`);
     },
     open(action) {
       if (!host) throw new Error("Account sign-in is unavailable.");
+      if (registerOAuthCallback) app.setAsDefaultProtocolClient(ACCOUNT_SCHEME);
       const window = options.mainWindow();
       if (window && !window.isDestroyed()) window.webContents.send(ACCOUNT_CHANNELS.open, action);
     },

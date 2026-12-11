@@ -24,7 +24,7 @@ export const readRequestSchema = z.discriminatedUnion("kind", [
   z.object({ ...routed, kind: z.literal("summaries"), projectId: id.optional() }).strict(),
   z.object({ ...routed, kind: z.literal("history"), conversationId: id, scope: z.enum(["timeline", "runs"]),
     before: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(), limit: pageLimit }).strict(),
-  z.object({ ...routed, kind: z.literal("events"), conversationId: id.optional(), after: cursor, limit: pageLimit }).strict(),
+  z.object({ ...routed, kind: z.literal("events"), conversationId: id.optional(), after: cursor, limit: pageLimit, excludeItems: z.boolean().optional() }).strict(),
   z.object({ ...routed, kind: z.literal("catalog"), providerKind: providerKindSchema, instanceId: id, workspace: workspaceRefSchema }).strict(),
   /** The owning host reads `path` only when that item recorded it as an output: a tool call's file or a reviewed turn's change. */
   z.object({ ...routed, kind: z.literal("output-file"), conversationId: id, itemId: id, path: z.string().min(1).max(32_768),
@@ -34,7 +34,7 @@ export const readRequestSchema = z.discriminatedUnion("kind", [
 ]);
 /** Opens an item's output file on the owning host, only when that item recorded it. */
 export const outputRequestSchema = z.object({ ...routed, conversationId: id, itemId: id, path: z.string().min(1).max(32_768) }).strict();
-export const watchRequestSchema = z.object({ ...routed, watchId: id, conversationId: id.optional() }).strict();
+export const watchRequestSchema = z.object({ ...routed, watchId: id, conversationId: id.optional(), excludeItems: z.boolean().optional() }).strict();
 export const unwatchRequestSchema = z.object({ ...routed, watchId: id }).strict();
 export const cursorHintSchema = z.object({ ...routed, watchId: id, cursor }).strict();
 export const watchReceiptSchema = z.object({ watchId: id, cursor }).strict();

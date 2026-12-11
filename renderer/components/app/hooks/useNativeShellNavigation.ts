@@ -10,10 +10,20 @@ export function useNativeShellNavigation({ projectId, focusWorkspace, showThread
   const state = useThreadWorkspaceSnapshot(native.store);
   const focusRevision = useRef(state.focusRevision);
   const expectedProject = useRef<string | null>(null);
+  const previousProject = useRef<string | null>(projectId);
   const actions = useRef({ focusWorkspace, showThread, onError });
   actions.current = { focusWorkspace, showThread, onError };
   useEffect(() => {
-    if (!projectId || (expectedProject.current && expectedProject.current !== projectId)) return;
+    const wasOpen = previousProject.current !== null;
+    previousProject.current = projectId;
+    if (!projectId) {
+      // Closing a workspace always clears stale thread focus; while already closed, keep an in-flight thread click's target.
+      if (!wasOpen && expectedProject.current) return;
+      expectedProject.current = null;
+      native.store.clearWorkspaceFocus();
+      return;
+    }
+    if (expectedProject.current && expectedProject.current !== projectId) return;
     expectedProject.current = null;
     let disposed = false;
     void native.request({ kind: "register-workspace", projectId }).then((boot) => {

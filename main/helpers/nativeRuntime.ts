@@ -20,6 +20,7 @@ import { noraChatModel } from "@shared/bots/noraChat";
 import { defaultProviderBinding } from "@main/execution/defaultBinding";
 import type { ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import { createSharedBotLibrary } from "@main/bots/sharedBotLibrary";
+import { sendBotCreatedIntro } from "@main/bots/direct/intro";
 import { createBotHomeStore } from "@main/bots/home/store";
 import { createNoraToolServer } from "@main/nora-tools/server";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
@@ -222,7 +223,9 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     windowSettings: options.windowSettings, settingsSync: options.settingsSync,
     onSettingsChanged: (settings) => { started(personalization).publish(); options.onSettingsChanged(settings); },
     boot: () => started(personalization).state(),
-    saveBot: async (bot, previousScope) => { await started(personalization).request({ kind: "save-bot", bot, previousScope }); },
+    saveBot: async (bot, previousScope) => {
+      await started(personalization).request({ kind: "save-bot", bot, previousScope, ...(!previousScope ? { seedBootstrap: true } : {}) });
+    },
     onTasksChanged: options.onTasksChanged,
     routines: {
       list: (botId) => routines.list(botId),
@@ -277,6 +280,13 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     },
     chooseFolder: options.chooseFolder, openFolder: options.openFolder, activateWorkspace, bots, botHome, noraToolsRunning: noraTools.running,
     createRoutines: (inputs) => { routines.createMany(inputs); },
+    onBotCreated: (bot, workspace) => {
+      void sendBotCreatedIntro({
+        host: lazyHost,
+        nextId: randomUUID,
+        workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace }))
+      }, bot, workspace).catch((error) => console.error(`Bot intro failed for ${bot.id}`, error));
+    },
     projectCheckouts: options.projectCheckouts,
     resolveProject: (id) => {
       const project = options.projects().find((entry) => entry.id === id && entry.location?.kind !== "ssh");

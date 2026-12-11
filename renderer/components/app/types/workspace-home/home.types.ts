@@ -93,3 +93,18 @@ export interface WorkspaceHomeHeadingProps {
   /** Sits at the end of the heading row, such as a link to the full list. */
   action?: ReactNode;
 }
+
+export interface NoWorkspaceHomeItem {
+  id: string;
+  name: string;
+  rootPath: string;
+  pinned?: boolean;
+}
+
+export interface NoWorkspaceHomeProps {
+  workspaces: readonly NoWorkspaceHomeItem[];
+  recentWorkspaces: readonly NoWorkspaceHomeItem[];
+  onOpenWorkspace(projectId: string): void;
+  onOpenRecent(rootPath: string): void;
+  onAddWorkspace(): void;
+}

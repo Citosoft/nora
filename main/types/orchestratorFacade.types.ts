@@ -8,4 +8,6 @@ export interface OrchestratorFacade {
   onAgentTerminalData: (listener: (sessionId: string, data: string) => void) => () => void;
   initialize: () => Promise<AppState>;
   prepareLoopRunWorktree: (input: PrepareLoopRunWorktreeInput) => Promise<PreparedLoopRunWorktree>;
+  /** Kills every live PTY and drops its in-memory terminal state, for app shutdown. */
+  disposeAllRuntimeSessions: () => void;
 }

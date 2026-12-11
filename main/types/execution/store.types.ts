@@ -42,7 +42,7 @@ export interface StoreReader {
   effect(id: string): ExecutionEffect | null;
   effects(): ExecutionEffect[];
   unfinishedEffects(): ExecutionEffect[];
-  events(after: number, limit: number, conversationId?: string): ConversationEvent[];
+  events(after: number, limit: number, conversationId?: string, excludeItems?: boolean): ConversationEvent[];
   cursor(): number;
 }
 export interface StoreTransaction extends StoreReader {

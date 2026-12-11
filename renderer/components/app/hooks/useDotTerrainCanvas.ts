@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { usePaneVisible } from "@/components/app/hooks/usePaneVisible";
 import { buildDotTerrainGrid, DOT_TERRAIN_FRAME_INTERVAL_MS, dotTerrainCellAt, dotTerrainCellKey, drawDotTerrainFrame, drawDotTerrainGlows } from "@/components/app/logic/dotTerrain";
 import type { DotTerrainCanvasOptions, DotTerrainGlows } from "@/components/app/types/dotTerrain.types";
 
@@ -8,6 +9,9 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
   const ref = useRef<HTMLCanvasElement>(null);
   // Read through refs so toggling the drift pauses or resumes in place instead of rebuilding the canvas.
   const driftingRef = useRef(drifting);
+  // Hidden tab panes stay mounted and still intersect the viewport, so pane visibility gates painting too.
+  const paneVisible = usePaneVisible();
+  const paneVisibleRef = useRef(paneVisible);
   const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -27,7 +31,7 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
     let grid = buildDotTerrainGrid(0, 0, { intensity, clearing });
     let drift = 0;
 
-    const active = () => onScreen && focused && !document.hidden;
+    const active = () => paneVisibleRef.current && onScreen && focused && !document.hidden;
     const draw = (time: number) => {
       drawDotTerrainFrame(context, { grid, time: motion.matches ? 0 : drift, color });
       drawDotTerrainGlows(context, glows, time, color, glowIntensity);
@@ -132,8 +136,9 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
 
   useEffect(() => {
     driftingRef.current = drifting;
+    paneVisibleRef.current = paneVisible;
     wakeRef.current?.();
-  }, [drifting]);
+  }, [drifting, paneVisible]);
 
   return ref;
 }

@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
 import { useFavoriteModels } from "@/components/app/hooks/useFavoriteModels";
-import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
+import { useOpenProviderSettings } from "@/components/app/hooks/useOpenProviderSettings";
 import { providerDisplayName } from "@/components/app/logic/favoriteModelRows";
 import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
 import { bindingChangeHint } from "@/components/app/logic/modelBinding";
@@ -19,7 +19,7 @@ import { NativeSubagentModelOption } from "./NativeSubagentModelOption";
 /** Browsing key for the Favourites tab; provider keys are JSON arrays, so it can never collide with one. */
 const FAVORITES_VIEW = "favorites";
 
-export function NativeModelPopover({ providers, store, selectedConnection, selectedProvider, selectedModel, selectedModelId, locked, settings, openTrigger, onSelect, continuation }: ModelPopoverProps) {
+export function NativeModelPopover({ providers, disabledProviderKinds, store, selectedConnection, selectedProvider, selectedModel, selectedModelId, locked, settings, openTrigger, onSelect, continuation }: ModelPopoverProps) {
   const [open, setOpen] = useState(false);
   const [browsingKey, setBrowsingKey] = useState<string | null>(null);
   const [browsingProfileId, setBrowsingProfileId] = useState<string>(() => selectedProvider?.instanceId ?? PERSONAL_PROFILE_ID);
@@ -31,12 +31,12 @@ export function NativeModelPopover({ providers, store, selectedConnection, selec
     : providers;
   const selectedKey = selectedProvider ? nativeProviderKey(selectedProvider) : null;
   const favorites = useFavoriteModels();
-  const openProviderSettings = useOptionalSessionCenterPorts()?.providerSetup.openProviderSettings;
+  const openProviderSettings = useOpenProviderSettings();
   const showingFavorites = browsingKey === FAVORITES_VIEW;
   const browsed = showingFavorites
     ? null
-    : visibleProviders.find((provider) => nativeProviderKey(provider) === browsingKey) ?? visibleProviders[0] ?? selectedProvider ?? providers[0] ?? null;
-  const selectedIsFavorite = !!selectedProvider && !!selectedModelId
+    : visibleProviders.find((provider) => nativeProviderKey(provider) === browsingKey) ?? visibleProviders[0] ?? providers[0] ?? null;
+  const selectedIsFavorite = !!selectedProvider && !!selectedModelId && !disabledProviderKinds?.has(selectedProvider.kind)
     && isFavoriteModel(favorites.models, { kind: selectedProvider.kind, instanceId: selectedProvider.instanceId, model: selectedModelId });
   useEffect(() => {
     if (!openTrigger || locked) return;
@@ -146,7 +146,7 @@ export function NativeModelPopover({ providers, store, selectedConnection, selec
         <section aria-label="Available models" className="flex min-h-0 min-w-0 flex-col p-2.5">
           <p className="break-words px-3 pb-2 pt-1 text-xs text-muted-foreground" aria-live="polite">{showingFavorites ? "Favourites" : browsed ? providerDisplayName(browsed, providers) : "Providers"}</p>
           <div className="scrollbar-none min-h-0 overflow-y-auto">{showingFavorites
-            ? <NativeFavoriteModelList providers={providers} store={store} selectedProviderKey={selectedKey} selectedModelId={selectedModel?.id ?? selectedModelId}
+            ? <NativeFavoriteModelList providers={providers} disabledProviderKinds={disabledProviderKinds} store={store} selectedProviderKey={selectedKey} selectedModelId={selectedModel?.id ?? selectedModelId}
               locked={locked} favorites={favorites} onSelect={(provider, model) => { if (!locked) { onSelect(provider, model); setOpen(false); } }} />
             : <NativeModelList provider={browsed} state={catalog} selectedProviderKey={selectedKey} selectedModelId={selectedModel?.id ?? selectedModelId}
               locked={locked} favorites={favorites} onSelect={(model) => { if (!browsed || locked) return; onSelect(browsed, model); setOpen(false); }}

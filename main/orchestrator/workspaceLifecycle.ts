@@ -32,8 +32,12 @@ function clearActiveWorkspaceState(state: AppState): AppState {
 
 export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): WorkspaceLifecycleHelpers {
   async function closeProject(): Promise<AppState> {
-    await deps.persistWorkspaceState(deps.getSnapshot());
+    const current = deps.getSnapshot();
+    await deps.persistWorkspaceState(current);
     await deps.stopAllAgents();
+    if (current.project) {
+      deps.disposeProjectRuntimeSessions?.(current.project.id);
+    }
 
     const recentProjects = await deps.loadRecentProjects();
     const activeRemoteMounts = await deps.readActiveRemoteMounts();
@@ -49,8 +53,10 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
   }
 
   async function removeProject(projectRoot: string): Promise<AppState> {
+    if (deps.isPersonalWorkspace?.(projectRoot)) {
+      throw new Error("The Personal workspace cannot be removed.");
+    }
     const current = deps.getSnapshot();
-    deps.suppressWorkspace(projectRoot);
     const indexedProjects = await deps.loadIndexedProjects();
     const indexedProject = indexedProjects.find((item) => item.rootPath === projectRoot) || null;
     const recentProjectsBeforeRemoval = await deps.loadRecentProjects();
@@ -60,6 +66,11 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
       ? current.project
       : indexedProject || (await deps.getProjectMetadata(fallbackProjectTarget).catch(() => null));
 
+    if (project && deps.isPersonalWorkspace?.(project.rootPath, project.id)) {
+      throw new Error("The Personal workspace cannot be removed.");
+    }
+
+    deps.suppressWorkspace(projectRoot);
     if (project) {
       deps.suppressWorkspace(project.rootPath, project.id);
     }
@@ -86,6 +97,7 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
       await deps.stopAllAgents();
       deps.updateState((state) => clearActiveWorkspaceState(state));
     }
+    deps.disposeProjectRuntimeSessions?.(project.id);
 
     await deps.removeIndexedProject(project.id);
     await deps.removeProjectSessions(project.id);
@@ -106,7 +118,11 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
   async function removeProjectsWithinMount(mountPoint: string, relatedMountRoots: string[] = []): Promise<void> {
     const mountMatchers = [mountPoint, ...relatedMountRoots].filter(Boolean);
     const indexedProjects = await deps.loadIndexedProjects();
-    const projectsToRemove = indexedProjects.filter((project) => deps.pathIsWithinAnyMount(project.rootPath, mountMatchers));
+    const projectsToRemove = indexedProjects.filter(
+      (project) =>
+        deps.pathIsWithinAnyMount(project.rootPath, mountMatchers) &&
+        !deps.isPersonalWorkspace?.(project.rootPath, project.id)
+    );
     if (!projectsToRemove.length) {
       return;
     }
@@ -117,7 +133,8 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
 
     const current = deps.getSnapshot();
     const currentProjectWithinMount = current.project
-      ? deps.pathIsWithinAnyMount(current.project.rootPath, mountMatchers)
+      ? deps.pathIsWithinAnyMount(current.project.rootPath, mountMatchers) &&
+        !deps.isPersonalWorkspace?.(current.project.rootPath, current.project.id)
       : false;
 
     if (currentProjectWithinMount) {
@@ -127,6 +144,7 @@ export function createWorkspaceLifecycleHelpers(deps: WorkspaceLifecycleDeps): W
     }
 
     for (const project of projectsToRemove) {
+      deps.disposeProjectRuntimeSessions?.(project.id);
       await deps.removeIndexedProject(project.id);
       await deps.removeProjectSessions(project.id);
     }

@@ -12,3 +12,7 @@ export function getCachedTerminalViewportSize(sessionId: string): TerminalViewpo
 export function setCachedTerminalViewportSize(sessionId: string, size: TerminalViewportSize): void {
   terminalViewportSizeCache.set(sessionId, size);
 }
+
+export function deleteCachedTerminalViewportSize(sessionId: string): void {
+  terminalViewportSizeCache.delete(sessionId);
+}

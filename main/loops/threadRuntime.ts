@@ -1,5 +1,7 @@
 import { askBotThread } from "@main/bots/conversations/runner";
+import { defaultBotPermissionPolicy } from "@shared/bots/permissionPolicy";
 import { isProviderKind } from "@shared/providers/providerKinds";
+import { matchProviderInstance } from "@shared/providers/providerInstances";
 import { assertLoopReviewer } from "@shared/loopStages";
 import type { LoopThreadRuntime } from "@main/types/loopRunner.types";
 import type { LoopThreadRuntimeDeps } from "@main/types/loopThreadRuntime.types";
@@ -37,15 +39,14 @@ export function createLoopThreadRuntime(deps: LoopThreadRuntimeDeps): LoopThread
         const kind = snapshot?.binding.kind ?? role.toolId;
         if (!isProviderKind(kind) || kind === "nora") throw new Error(`${role.name} needs an installed execution provider.`);
         if (role.kind === "reviewer") assertLoopReviewer(kind, role.name);
-        const provider = deps.boot().providers.find((candidate) => candidate.kind === kind
-          && (!(snapshot?.binding.instanceId ?? role.instanceId) || candidate.instanceId === (snapshot?.binding.instanceId ?? role.instanceId)));
+        const provider = matchProviderInstance(deps.boot().providers, kind, snapshot?.binding.instanceId ?? role.instanceId);
         if (!provider) throw new Error(`${role.name}'s provider instance is unavailable.`);
         const access = { ...checkout, access: role.kind === "reviewer" ? "read" as const : "write" as const };
         const catalog = await host.catalog(kind, provider.instanceId, access);
         signal.throwIfAborted();
         if (catalog.status !== "available") throw new Error(catalog.failure.message);
         const model = snapshot?.binding.model ?? role.model ?? catalog.catalog.models[0]?.id;
-        const permissionPolicy = snapshot?.binding.permissionPolicy ?? catalog.catalog.policies[0]?.id;
+        const permissionPolicy = snapshot?.binding.permissionPolicy ?? defaultBotPermissionPolicy(catalog.catalog.policies, access.access)?.id;
         if (!model || !permissionPolicy) throw new Error(`${role.name}'s runtime has no model or permission policy available.`);
         const binding: ProviderBinding = { kind, instanceId: provider.instanceId, model,
           reasoning: snapshot?.binding.reasoning ?? null, permissionPolicy };

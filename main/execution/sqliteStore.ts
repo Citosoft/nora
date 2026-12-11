@@ -95,10 +95,14 @@ export class SqliteExecutionStore extends SqliteQueries implements ExecutionStor
   cursor(): number {
     return cursorRowSchema.parse(this.prepare("SELECT coalesce(max(cursor), 0) AS cursor FROM events").get()).cursor;
   }
-  events(after: number, limit: number, conversationId?: string): ConversationEvent[] {
+  events(after: number, limit: number, conversationId?: string, excludeItems = false): ConversationEvent[] {
     const rows = conversationId
-      ? this.prepare("SELECT json FROM events WHERE cursor > ? AND conversation_id = ? ORDER BY cursor LIMIT ?").all(after, conversationId, limit)
-      : this.prepare("SELECT json FROM events WHERE cursor > ? ORDER BY cursor LIMIT ?").all(after, limit);
+      ? excludeItems
+        ? this.prepare("SELECT json FROM events WHERE cursor > ? AND conversation_id = ? AND json_extract(json, '$.payload.kind') != 'item' ORDER BY cursor LIMIT ?").all(after, conversationId, limit)
+        : this.prepare("SELECT json FROM events WHERE cursor > ? AND conversation_id = ? ORDER BY cursor LIMIT ?").all(after, conversationId, limit)
+      : excludeItems
+        ? this.prepare("SELECT json FROM events WHERE cursor > ? AND json_extract(json, '$.payload.kind') != 'item' ORDER BY cursor LIMIT ?").all(after, limit)
+        : this.prepare("SELECT json FROM events WHERE cursor > ? ORDER BY cursor LIMIT ?").all(after, limit);
     return rows.map((row) => conversationEventSchema.parse(JSON.parse(jsonRowSchema.parse(row).json)));
   }
   project(event: ConversationEvent): void {

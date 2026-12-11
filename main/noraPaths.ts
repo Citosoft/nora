@@ -32,6 +32,10 @@ export function getProjectsDir(): string {
   return path.join(getNoraRoot(), "projects");
 }
 
+export function getPersonalWorkspaceDir(): string {
+  return path.join(getNoraRoot(), "Personal");
+}
+
 export function getRemoteMountsDir(): string {
   return path.join(getNoraRoot(), "mounts");
 }

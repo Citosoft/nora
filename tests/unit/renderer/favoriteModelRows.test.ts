@@ -17,3 +17,20 @@ test("favourite rows keep saved order and explain missing providers, loading cat
   const loading: ModelCatalogState = { status: "loading" };
   assert.equal(favoriteModelRows(favorites.slice(0, 1), [codexProvider], () => loading)[0]?.status, "loading");
 });
+
+test("favourite rows omit models belonging to disabled providers", () => {
+  const favorites = [
+    { kind: "codex" as const, instanceId: codexProvider.instanceId, model: "first" },
+    { kind: "claude" as const, instanceId: "local", model: "opus" },
+    { kind: "cursor" as const, instanceId: "local", model: "pro" }
+  ];
+  const rows = favoriteModelRows(
+    favorites,
+    [codexProvider],
+    (key) => key === nativeProviderKey(codexProvider) ? pickerCatalog() : { status: "idle" },
+    new Set(["claude"])
+  );
+  assert.deepEqual(rows.map((row) => row.favorite.kind), ["codex", "cursor"]);
+  assert.equal(rows[0]?.status, "ready");
+  assert.equal(rows[1]?.status, "unavailable");
+});

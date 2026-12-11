@@ -21,12 +21,19 @@ test("every navigation shortcut targets a real rail view or workspace tool", () 
   }
 });
 
-test("rail views always run; workspace tools need an active workspace that offers them", () => {
+test("rail views and workspace tools require an active workspace (git tools also need Git)", () => {
   const inbox = NAVIGATION_SHORTCUT_TARGETS["show-inbox"];
+  const threads = NAVIGATION_SHORTCUT_TARGETS["show-threads"];
+  const bots = NAVIGATION_SHORTCUT_TARGETS["show-bots"];
+  const apps = NAVIGATION_SHORTCUT_TARGETS["show-apps"];
   const tasks = NAVIGATION_SHORTCUT_TARGETS["open-workspace-tasks"];
   const issues = NAVIGATION_SHORTCUT_TARGETS["open-workspace-issues"];
-  assert.equal(canRunNavigationShortcut(inbox, null), true);
+  assert.equal(canRunNavigationShortcut(inbox, null), false);
+  assert.equal(canRunNavigationShortcut(threads, null), false);
+  assert.equal(canRunNavigationShortcut(bots, null), false);
+  assert.equal(canRunNavigationShortcut(apps, null), false);
   assert.equal(canRunNavigationShortcut(tasks, null), false);
+  assert.equal(canRunNavigationShortcut(inbox, { git: false }), true);
   assert.equal(canRunNavigationShortcut(tasks, { git: false }), true);
   assert.equal(canRunNavigationShortcut(issues, { git: false }), false);
   assert.equal(canRunNavigationShortcut(issues, { git: true }), true);

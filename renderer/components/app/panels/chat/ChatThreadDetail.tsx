@@ -8,6 +8,8 @@ import { useTranscriptFollow } from "@/components/app/hooks/useTranscriptFollow"
 import { useChatThreadSend } from "@/components/app/hooks/useChatThreadSend";
 import { buildChatThreadSummaries } from "@/components/app/logic/chatThreadSummaries";
 import { chatThreadStatus, formatChatMoment } from "@/components/app/logic/chatBranchInfo";
+import { willSteerFollowUp } from "@/components/app/logic/followUpSteering";
+import { threadPreferences } from "@shared/personalization/threads";
 import { ChatThreadTimeline } from "./ChatThreadTimeline";
 import { ChatThreadReplyCard } from "./ChatThreadReplyCard";
 import { ChatRequests } from "./ChatRequests";
@@ -27,7 +29,8 @@ const TONE_DOTS: Record<ChatThreadStatus["tone"], string> = {
  * step is the brief), its latest reply with anything waiting on the user, and a composer to give it more input.
  */
 export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onOpenFull }: ChatThreadDetailProps) {
-  const { client } = useNativeConversationPorts();
+  const { client, state, providerSetup } = useNativeConversationPorts();
+  const hasProviders = state.providers.length > 0;
   const { view, error: loadError, older, reload } = useNativeConversation({ client, conversationId: thread.id });
   const turns = useMemo(() => view ? buildChatThreadSummaries([...view.runHistory.runs, ...view.header.activeRuns], view.items) : [], [view]);
   const transcript = useTranscriptFollow(view?.items);
@@ -35,6 +38,12 @@ export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onO
   const [composer, setComposer] = useState<ChatBranchComposerState>({ text: "", pending: null });
   const target = useMemo<ChatBranchTarget>(() => ({ kind: "thread", thread }), [thread]);
   const active = view?.header.activeRuns[0];
+  const steerFollowUp = willSteerFollowUp({
+    followUp: threadPreferences(state.personalization).followUp,
+    nativeSteering: view?.header.conversation.provider.kind === "codex",
+    active,
+    hasPendingRequests: !!view?.header.pendingRequests.length
+  });
   const { sending, error, send, discard, stop } = useChatThreadSend({ client, target, chatId, composer, active, reload,
     onComposerChange: (patch) => setComposer((current) => ({ ...current, ...patch })) });
   const canSend = !sending && !thread.settled && (!!composer.pending || !!composer.text.trim());
@@ -75,15 +84,23 @@ export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onO
       </div>
     </div>
     <div className="space-y-2 border-t px-4 py-3">
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-xs text-destructive">
+        <p className="min-w-0 flex-1">{error}</p>
+        {hasProviders && providerSetup?.openProviderSettings && (
+          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs text-foreground" onClick={providerSetup.openProviderSettings}>Open Providers</Button>
+        )}
+      </div>}
       {view?.header && <NativeQueue conversationId={view.header.conversation.id} runs={view.header.queuedRuns} paused={view.header.conversation.queuePaused} busy={sending}
         priorityRunId={view.header.conversation.priorityRunId ?? null} canForceSteer={Boolean(active || view.header.conversation.queuePaused)}
         execute={async (command) => { await client.execute(command); }} />}
-      <ChatComposer inputRef={input} value={composer.text} disabled={sending || !!composer.pending || thread.settled} canSend={canSend} stop={stop}
+      {!hasProviders ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+        <p className="min-w-0 flex-1">Set up a provider before messaging this thread.</p>
+        {providerSetup?.openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs text-foreground" onClick={providerSetup.openProviderSettings}>Open Providers</Button>}
+      </div> : <ChatComposer inputRef={input} value={composer.text} disabled={sending || !!composer.pending || thread.settled} canSend={canSend} stop={stop}
         placeholder={thread.settled ? "This thread is settled" : `More input for ${bot.name} on this ${thread.branch ? "branch" : "task"}`}
-        sendLabel={composer.pending ? "Retry message" : active ? "Queue message" : "Send message"}
+        sendLabel={composer.pending ? "Retry message" : active ? steerFollowUp ? "Steer message" : "Queue message" : "Send message"}
         pending={composer.pending ? { busy: sending, onDiscard: discard } : null}
-        onChange={(text) => setComposer((current) => ({ ...current, text }))} onSubmit={() => void send()} />
+        onChange={(text) => setComposer((current) => ({ ...current, text }))} onSubmit={() => void send()} />}
     </div>
   </section>;
 }

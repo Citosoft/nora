@@ -21,9 +21,19 @@ export function useNativeConversation({ client, conversationId }: NativeConversa
       const runHistory = await loadNativeRunHistory(client, conversationId, history.items);
       if (disposed) return;
       startTransition(() => setView({ header, items: history.items, nextBefore: history.nextBefore, runHistory }));
-      stop = client.subscribe({ conversationId, after: header.cursor, onEvent: (event) => {
-        if (!disposed) startTransition(() => setView((current) => current ? applyConversationEvent(current, event) : current));
-      }, onError: (cause) => { if (!disposed) setError(cause.message); } });
+      stop = client.subscribe({
+        conversationId,
+        after: header.cursor,
+        onEvent: (event) => {
+          if (!disposed) startTransition(() => setView((current) => current ? applyConversationEvent(current, event) : current));
+        },
+        onEvents: (events) => {
+          if (!disposed && events.length) {
+            startTransition(() => setView((current) => current ? events.reduce(applyConversationEvent, current) : current));
+          }
+        },
+        onError: (cause) => { if (!disposed) setError(cause.message); }
+      });
     })().catch((cause: unknown) => { if (!disposed) setError(readIpcErrorMessage(cause, "Conversation is unavailable")); });
     return () => { disposed = true; stop(); };
   }, [client, conversationId, revision]);

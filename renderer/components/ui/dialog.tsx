@@ -3,20 +3,26 @@ import type { DialogProps } from "@/components/ui/types/primitives.types";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import type { PropsWithChildren, ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
   if (!open) {
     return null;
   }
 
-  return (
+  // Portal to document.body so fixed positioning is always relative to the viewport,
+  // even when opened inside containers with backdrop-filter or transforms (e.g. floating panels).
+  const content = (
     <div
       className="glass-modal-overlay fixed inset-0 z-[30000] grid place-items-center bg-background/80 p-6 backdrop-blur-sm"
       onClick={() => onOpenChange(false)}
+      onContextMenu={(event) => event.stopPropagation()}
     >
       <div onClick={(event) => event.stopPropagation()}>{children}</div>
     </div>
   );
+
+  return typeof document === "undefined" ? content : createPortal(content, document.body);
 }
 
 export function DialogContent({

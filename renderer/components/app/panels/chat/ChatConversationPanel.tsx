@@ -21,6 +21,7 @@ import { chatParticipants } from "@/components/app/logic/chatParticipants";
 import { executionFailureMessage } from "@/components/app/logic/executionFailureMessage";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
+import { ProviderSetupPanel } from "@/components/app/panels/conversations/ProviderSetupPanel";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatHeader } from "./ChatHeader";
 import { ChatGreeting } from "./ChatGreeting";
@@ -29,6 +30,8 @@ import { ChatTyping } from "./ChatTyping";
 import { ChatRequests } from "./ChatRequests";
 import { ChatComposer } from "./ChatComposer";
 import { canForceEndThread } from "@/components/app/logic/threadStopControl";
+import { willSteerFollowUp } from "@/components/app/logic/followUpSteering";
+import { threadPreferences } from "@shared/personalization/threads";
 import { ConnectorAuthPromptStack } from "@/components/app/panels/conversations/ConnectorAuthPromptStack";
 import { ComputerUseAuthPromptStack } from "@/components/app/panels/conversations/ComputerUseAuthPromptStack";
 import { BrowserPausePromptStack } from "@/components/app/panels/conversations/BrowserPausePromptStack";
@@ -37,6 +40,7 @@ import { ChatWorkspacePicker } from "./ChatWorkspacePicker";
 import { useDirectChatFollowsWorkspace } from "@/components/app/hooks/useDirectChatFollowsWorkspace";
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
 import type { ChatTranscriptProps } from "@/components/app/types/chatPanels.types";
+import { botConversationState } from "@/components/app/logic/botConversationState";
 import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
 import type { ChatSidebarThreads } from "@/components/app/types/chatThreadDetail.types";
 
@@ -89,7 +93,10 @@ export function ChatConversationPanel() {
   const executionFailure = active ? active.failure : ports.latestFailure;
   const current = active ? [...ports.workThreads].filter((thread) => thread.working || thread.waiting).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null : null;
   const speaker = participants?.kind === "direct" ? participants.bot : participants?.members.find((member) => member.botId === current?.botId) ?? null;
-  const avatarState: BotAvatarState = settled ? "settled" : current?.waiting ? "waiting" : active ? "thinking" : executionFailure ? "failed" : "idle";
+  const avatarState: BotAvatarState = settled ? "settled"
+    : current?.waiting ? "waiting"
+      : header ? botConversationState(header, view?.items ?? [], executionFailure)
+        : executionFailure ? "failed" : "idle";
   const text = pending?.submit.instruction ?? document.text;
   const canSend = !busy && !settled && (!conversationId || !!header) && (!!pending || (!!runtime.readyBinding && !!document.text.trim()));
   const stoppable = !!active && !canForceEndThread(active.state);
@@ -117,7 +124,14 @@ export function ChatConversationPanel() {
   const footer = direct ? <ChatWorkspacePicker workspaces={chatWorkspaces} selectedId={workingWorkspaceId}
     fixed={!savedDirect || savedDirect.scope.kind === "workspace"} disabled={busy || settled}
     onSelect={(workspaceId) => { if (header) void execute({ kind: "set-direct-workspace", commandId: crypto.randomUUID(), conversationId: header.conversation.id, workspaceId }); }} /> : undefined;
+  const hasProviders = ports.state.providers.length > 0;
   const failureMessage = executionFailure ? executionFailureMessage(executionFailure) : null;
+  const showFailureConfigActions = Boolean(
+    failureMessage
+    && hasProviders
+    && (executionFailure?.code === "provider" || executionFailure?.code === "authentication")
+    && (ports.providerSetup?.openProviderSettings || (direct && isNoraChat(direct.botId) && ports.openBotSettings))
+  );
   const deliveryMessage = runtime.error ?? ports.storageError ?? (pending && !busy
     ? "Delivery of this message wasn't confirmed. Retry to send it, or discard it to unlock this chat." : null);
   if (!participants) return <section className="p-6 text-sm text-muted-foreground" role="status">This chat's bots are no longer available in this workspace.</section>;
@@ -161,7 +175,17 @@ export function ChatConversationPanel() {
       <ArrowDown className="size-3.5" aria-hidden="true" />Jump to latest</Button>}
     {/* Each tab has its own composer: here messages go to the chat, in a branch tab straight to that branch. */}
     <div className="mx-auto w-full max-w-[808px] space-y-2 px-4 pb-5 sm:px-6">
-      {failureMessage && <p role="alert" className="text-sm text-destructive">{failureMessage}</p>}
+      {failureMessage && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+        <p className="min-w-0 flex-1">{failureMessage}</p>
+        {showFailureConfigActions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {direct && isNoraChat(direct.botId) && ports.openBotSettings && (
+            <Button type="button" size="sm" variant="outline" className="h-7 text-xs text-foreground" onClick={ports.openBotSettings}>Configure Nora</Button>
+          )}
+          {ports.providerSetup?.openProviderSettings && (
+            <Button type="button" size="sm" variant="outline" className="h-7 text-xs text-foreground" onClick={ports.providerSetup.openProviderSettings}>Open Providers</Button>
+          )}
+        </div>}
+      </div>}
       {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
       {/* Bots answer a chat from their own threads, so their secret prompts surface here, where the user is. */}
       {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
@@ -177,13 +201,17 @@ export function ChatConversationPanel() {
       {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}
         priorityRunId={header.conversation.priorityRunId ?? null}
         canForceSteer={Boolean(active || header.conversation.queuePaused)} />}
-      <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} footer={footer}
-        placeholder={settled ? "Reopen this chat to continue" : `Message ${name}`}
-        sendLabel={pending ? "Retry saved message" : active ? "Queue message" : "Send message"}
-        pending={pending ? { busy, onDiscard: ports.discardPending } : null}
-        stop={stoppable && active ? { label: "Stop", disabled: busy,
-          onStop: () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id }) } : null}
-        onChange={setText} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void submit(); } }} />
+      {!hasProviders
+        ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={false} />
+        : <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} footer={footer}
+          placeholder={settled ? "Reopen this chat to continue" : `Message ${name}`}
+          sendLabel={pending ? "Retry saved message" : active
+            ? willSteerFollowUp({ followUp: threadPreferences(ports.state.personalization).followUp, nativeSteering: false, active }) ? "Steer message" : "Queue message"
+            : "Send message"}
+          pending={pending ? { busy, onDiscard: ports.discardPending } : null}
+          stop={stoppable && active ? { label: "Stop", disabled: busy,
+            onStop: () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id }) } : null}
+          onChange={setText} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void submit(); } }} />}
     </div>
     </div>
     <ChatSidebar bot={direct ? { bot: direct, state: avatarState, reset } : null} context={context} connectors={connectorSubject} threads={sidebarThreads}

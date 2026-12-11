@@ -9,6 +9,7 @@ import { ArrowUp, ArrowDown, MessageSquareDashed, Settings, Square } from "lucid
 import { mergeNoraSlashCommands, parseNoraSlashCommand } from "@shared/conversations/noraSlashCommands";
 import { SideChatDrawer } from "./SideChatDrawer";
 import { canForceEndThread, threadStopLabel } from "@/components/app/logic/threadStopControl";
+import { willSteerFollowUp } from "@/components/app/logic/followUpSteering";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NativeComposerAttachments } from "./NativeComposerAttachments";
@@ -187,8 +188,12 @@ export function NativeConversationPanel() {
   const canSend = !attachmentInput.saving && !busy && !settled && (!conversationId || !!header)
     && (!!pending || (!!runtime.readyBinding && hasContent));
   const showStop = !attachmentInput.saving && !!active && !canForceEndThread(active.state) && !pending && !hasContent;
-  const steerFollowUp = threadPreferences(ports.state.personalization).followUp === "steer" && !!capabilities?.steering
-    && active?.state === "running" && !active.action && !header?.pendingRequests.length;
+  const steerFollowUp = willSteerFollowUp({
+    followUp: threadPreferences(ports.state.personalization).followUp,
+    nativeSteering: !!capabilities?.steering,
+    active,
+    hasPendingRequests: !!header?.pendingRequests.length
+  });
   const sendLabel = pending ? "Retry saved instruction" : active ? steerFollowUp ? "Steer instruction" : "Queue instruction" : "Send instruction";
   const stopLabel = active ? threadStopLabel(active.state) : "Stop turn";
   const actionLabel = showStop ? stopLabel : busy ? "Sending instruction" : sendLabel;
@@ -312,7 +317,12 @@ export function NativeConversationPanel() {
       </div>}
       {voice.error && <p role="alert" className="text-sm text-destructive">{voice.error}</p>}
       {fork.error && <p role="alert" className="text-sm text-destructive">{fork.error}</p>}
-      {failureMessage && <p role="alert" className="text-sm text-destructive">{failureMessage}</p>}
+      {failureMessage && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+        <p className="min-w-0 flex-1">{failureMessage}</p>
+        {ports.state.providers.length > 0 && (executionFailure?.code === "provider" || executionFailure?.code === "authentication") && ports.providerSetup?.openProviderSettings && (
+          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs text-foreground" onClick={ports.providerSetup.openProviderSettings}>Open Providers</Button>
+        )}
+      </div>}
       {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
       {!ports.state.providers.length ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={!conversationId} /> : <div>
       {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}

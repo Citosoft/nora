@@ -58,6 +58,8 @@ export interface ThreadWorkspaceStore {
   openDirect(workspaceId: string, botId: string): string | null;
   focusDocument(documentId: string): void;
   focusWorkspace(workspaceId: string): void;
+  /** Clears active workspace and thread selection when no workspace is open in the shell. */
+  clearWorkspaceFocus(): void;
   deactivate(): void;
   showHome(): void;
   setWindowFocused(focused: boolean): void;

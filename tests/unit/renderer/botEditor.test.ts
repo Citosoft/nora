@@ -95,3 +95,17 @@ test("guardrails round-trip through the editor and invalid guardrails block savi
   assert.equal(invalid.ok, false);
   if (!invalid.ok) assert.match(invalid.message, /^Routine guardrails:/);
 });
+
+test("bot editor defaults new bots to automatic policy and guided onboarding, and persists explicit policy overrides", () => {
+  const fresh = newBotEditorDraft({ kind: "global" }, model, 2);
+  assert.equal(fresh.permissionPolicy, null);
+  assert.equal(fresh.seedBootstrap, true);
+  const explicit = botFromEditorDraft({ ...fresh, name: "Ada", permissionPolicy: "default" }, null, new Set());
+  assert.ok(explicit.ok);
+  assert.equal(explicit.bot.binding.permissionPolicy, "default");
+  const reopened = botEditorDraft(explicit.bot);
+  assert.equal(reopened.permissionPolicy, "default");
+  const backToAuto = botFromEditorDraft({ ...reopened, permissionPolicy: null }, explicit.bot, new Set());
+  assert.ok(backToAuto.ok);
+  assert.equal(backToAuto.bot.binding.permissionPolicy, null);
+});

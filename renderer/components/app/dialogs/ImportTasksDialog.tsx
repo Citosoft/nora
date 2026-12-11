@@ -3,6 +3,7 @@ import { ArrowUp, LoaderCircle, Plug, RefreshCw, Settings } from "lucide-react";
 import { availableConnectors } from "@shared/connectors/access";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import { CONNECTOR_STATUS_BADGES } from "@/components/app/constants/connectorStatus";
+import { DialogDismissProvider } from "@/components/app/context/dialogDismissContext";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
@@ -148,6 +149,7 @@ export function ImportTasksDialog({
         headerTitle="Import tasks from connectors"
         className="sm:max-w-xl"
       >
+        <DialogDismissProvider onDismiss={() => onOpenChange(false)}>
         <DialogHeader>
           <DialogDescription>
             Choose one or more connectors. Nora will discover their tools, ask clarifying questions if the scope is unclear, and save a repeatable direct-MCP import source that syncs new tasks without needing a model.
@@ -354,6 +356,7 @@ export function ImportTasksDialog({
             </Button>
           </DialogFooter>
         </form>
+        </DialogDismissProvider>
       </DialogContent>
     </Dialog>
   );

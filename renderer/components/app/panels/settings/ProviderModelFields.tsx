@@ -1,14 +1,19 @@
 import { useMemo, useState } from "react";
+import { useEnabledNativeProviders } from "@/components/app/hooks/useEnabledNativeProviders";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
+import { useOpenProviderSettings } from "@/components/app/hooks/useOpenProviderSettings";
 import { checkoutModelCatalog, nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import { ProviderSelect } from "@/components/app/shared/ProviderSelect";
 import type { ProviderModelFieldsProps } from "@/components/app/types/modelPicker.types";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ProviderOptionLabel } from "./ProviderOptionLabel";
 
-export function ProviderModelFields({ workspace, value, onChange, labels, disabled = false, error = null, unsupportedReason, providerKinds }: ProviderModelFieldsProps) {
+export function ProviderModelFields({ workspace, value, onChange, labels, disabled = false, error = null, unsupportedReason, providerKinds, layout = "stacked" }: ProviderModelFieldsProps) {
   const { boot, store } = useNativeRuntimePorts();
-  const providers = providerKinds ? boot.providers.filter((entry) => providerKinds.includes(entry.kind)) : boot.providers;
+  const openProviderSettings = useOpenProviderSettings();
+  const providers = useEnabledNativeProviders(providerKinds);
   const savedKey = value ? nativeProviderKey(value) : "";
   const [providerKey, setProviderKey] = useState(savedKey);
   const catalogs = useMemo(() => checkoutModelCatalog({ client: store.client, workspace }), [store.client, workspace]);
@@ -24,25 +29,35 @@ export function ProviderModelFields({ workspace, value, onChange, labels, disabl
   if (provider && (catalog.status === "idle" || catalog.status === "loading")) {
     return <div aria-busy="true" className="min-h-9"><p role="status" className="text-sm text-muted-foreground">Loading provider and model options…</p></div>;
   }
-  if (!providers.length && !value) return <p role="status" className="text-sm text-muted-foreground">No providers are available.</p>;
+  if (!providers.length && !value) return <div className="flex flex-wrap items-center justify-between gap-2">
+    <p role="status" className="text-sm text-muted-foreground">
+      {boot.providers.length ? "No providers are enabled." : "No providers are available."}
+    </p>
+    {openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={openProviderSettings}>Open Providers</Button>}
+  </div>;
+  const showModelSelect = Boolean(provider && catalog.status === "available" && !unsupported && models.length > 0);
   return <div className="space-y-2">
-    <Select aria-label={labels.provider} className="w-full" value={providerKey} disabled={disabled}
-      onChange={(event) => { setProviderKey(event.target.value); if (!event.target.value) onChange(null); }}>
-      {labels.clear ? <option value="">{labels.clear}</option> : <option value="" disabled>Choose a provider</option>}
-      {providers.map((entry) => {
-        const key = nativeProviderKey(entry);
-        const cached = catalogs.get(key);
-        return <option key={key} value={key}><ProviderOptionLabel kind={entry.kind} label={entry.label}
-          connection={cached.status === "available" ? cached.catalog.connection : undefined} /></option>;
-      })}
-      {value && !providers.some((entry) => nativeProviderKey(entry) === savedKey) && <option value={savedKey}><ProviderOptionLabel kind={value.kind} label={`${value.kind} (unavailable)`} /></option>}
-    </Select>
-    {provider && catalog.status === "available" && !unsupported && models.length > 0 && <Select aria-label={labels.model} className="w-full" value={modelId} disabled={disabled}
-      onChange={(event) => { if (event.target.value) onChange({ kind: provider.kind, instanceId: provider.instanceId, model: event.target.value }); }}>
-      <option value="" disabled>Choose a model</option>
-      {models.map((model) => <option key={model.id} value={model.id}><ProviderOptionLabel kind={provider.kind} label={model.name || model.id} connection={connection} /></option>)}
-      {modelId && !models.some((model) => model.id === modelId) && <option value={modelId}><ProviderOptionLabel kind={provider.kind} label={`${modelId} (unavailable)`} connection={connection} /></option>}
-    </Select>}
-    {(error ?? status) && <p role={error ? "alert" : "status"} className={`text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>{error ?? status}</p>}
+    <div className={layout === "inline" && showModelSelect ? "grid grid-cols-2 gap-2" : "space-y-2"}>
+      <ProviderSelect ariaLabel={labels.provider} value={providerKey} disabled={disabled} catalogs={catalogs}
+        {...(providerKinds ? { providerKinds } : {})}
+        {...(labels.clear ? { clearLabel: labels.clear } : {})}
+        unavailable={value ? { key: savedKey, kind: value.kind, label: `${value.kind} (unavailable)` } : null}
+        onChange={(next) => {
+          setProviderKey(next ? nativeProviderKey(next) : "");
+          if (!next) onChange(null);
+        }} />
+      {showModelSelect && provider && <Select aria-label={labels.model} className="w-full" value={modelId} disabled={disabled}
+        onChange={(event) => { if (event.target.value) onChange({ kind: provider.kind, instanceId: provider.instanceId, model: event.target.value }); }}>
+        <option value="" disabled>Choose a model</option>
+        {models.map((model) => <option key={model.id} value={model.id}><ProviderOptionLabel kind={provider.kind} label={model.name || model.id} connection={connection} /></option>)}
+        {modelId && !models.some((model) => model.id === modelId) && <option value={modelId}><ProviderOptionLabel kind={provider.kind} label={`${modelId} (unavailable)`} connection={connection} /></option>}
+      </Select>}
+    </div>
+    {(error ?? status) && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p role={error ? "alert" : "status"} className={`min-w-0 flex-1 text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>{error ?? status}</p>
+      {catalog.status === "unavailable" && openProviderSettings && (
+        <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={openProviderSettings}>Open Providers</Button>
+      )}
+    </div>}
   </div>;
 }

@@ -5,6 +5,7 @@ export interface WorkspaceLifecycleDeps {
   getSnapshot: () => AppState;
   updateState: (updater: (state: AppState) => AppState) => void;
   clearRuntimeState: () => void;
+  disposeProjectRuntimeSessions?: (projectId: string) => void;
   persistWorkspaceState: (state: AppState) => Promise<void>;
   stopAllAgents: () => Promise<void>;
   loadRecentProjects: () => Promise<RecentProject[]>;
@@ -24,6 +25,7 @@ export interface WorkspaceLifecycleDeps {
   createFallbackProjectTarget: (projectRoot: string, indexedProject: ProjectSummary | null) => WorkspaceTarget;
   getManagedWorktreePaths: (projects: ProjectSummary[]) => Promise<string[]>;
   removeManyDirectories: (directoryPaths: string[]) => Promise<void>;
+  isPersonalWorkspace?: (projectRoot: string, projectId?: string | null) => boolean;
 }
 
 export interface WorkspaceLifecycleHelpers {

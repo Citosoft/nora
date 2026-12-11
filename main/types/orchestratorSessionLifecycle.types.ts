@@ -57,6 +57,7 @@ export interface SessionLifecycleHelperDeps {
   deleteTerminalBuffer: (sessionId: string) => void;
   deleteTerminalActivity: (sessionId: string) => void;
   deleteContextWriteChain: (agentId: string) => void;
+  cleanupSessionState?: (sessionId: string) => void;
   runWorktreeLifecycleScripts: RunWorktreeLifecycleScripts;
 }
 

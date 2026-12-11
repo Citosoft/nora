@@ -389,8 +389,8 @@ for (const interrupt of [false, true]) {
       assert.ok(request.kind === "question");
       assert.equal(request.status, "pending");
       assert.deepEqual(request.questions, [
-        { id: "plan", text: "Which plan?", options: ["Small", "Large"], multiple: false, allowOther: false },
-        { id: "extras", text: "Extras", options: ["tests", "docs"], multiple: true, allowOther: false }
+        { id: "plan", text: "Which plan?", options: ["Small", "Large"], multiple: false, allowOther: false, required: false },
+        { id: "extras", text: "Extras", options: ["tests", "docs"], multiple: true, allowOther: false, required: false }
       ]);
       const finished = waitFor(f.engine, interrupt ? "interrupted" : "completed");
       if (interrupt) {

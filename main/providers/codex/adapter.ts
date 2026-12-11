@@ -54,6 +54,7 @@ export class CodexAdapter implements ExecutionProvider {
   get capabilities() { return { ...nativeCapabilities, readOnlyCommands: true, turnChanges: true, subagentDetails: true, steering: this.steeringSupported, contextUsage: true, compaction: true,
     mcpApps: { toolCalls: true } }; }
   private connection: Promise<StdioRpc> | null = null;
+  private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private mcpDiscovery: CodexMcpDiscovery | null = null;
   private readonly byThread = new Map<string, CodexActive>();
   private readonly byAttempt = new Map<string, CodexActive>();
@@ -114,7 +115,31 @@ export class CodexAdapter implements ExecutionProvider {
     }
   }
 
+  private clearIdleClose(): void {
+    if (this.idleCloseTimer !== null) {
+      clearTimeout(this.idleCloseTimer);
+      this.idleCloseTimer = null;
+    }
+  }
+
+  private scheduleIdleClose(): void {
+    this.clearIdleClose();
+    const idleCloseMs = this.options.idleCloseMs ?? 5 * 60_000;
+    if (!this.connection || idleCloseMs <= 0) return;
+    if (this.byAttempt.size > 0 || this.byThread.size > 0 || this.requests.size > 0) return;
+    const targetConnection = this.connection;
+    this.idleCloseTimer = setTimeout(() => {
+      this.idleCloseTimer = null;
+      if (this.connection !== targetConnection || this.byAttempt.size > 0 || this.byThread.size > 0 || this.requests.size > 0) return;
+      this.connection = null;
+      this.mcpDiscovery = null;
+      void targetConnection.then((rpc) => rpc.close(), () => undefined);
+    }, idleCloseMs);
+    this.idleCloseTimer.unref?.();
+  }
+
   private connect(): Promise<StdioRpc> {
+    this.clearIdleClose();
     if (!this.connection) {
       this.connection = (async () => {
         const launch = commandLaunch(this.options.executable, this.options.arguments ?? ["app-server", "--listen", "stdio://"]);
@@ -122,6 +147,7 @@ export class CodexAdapter implements ExecutionProvider {
           env: { ...global.process.env, ...this.options.environment }, stdio: "pipe", windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments
         });
         const rpc = new StdioRpc({ process, onNotification: this.onNotification.bind(this), onRequest: this.onRequest.bind(this), onDisconnect: () => {
+          this.clearIdleClose();
           this.connection = null;
           this.mcpDiscovery = null;
           this.rateLimits = null;
@@ -138,6 +164,7 @@ export class CodexAdapter implements ExecutionProvider {
           await rpc.request("initialize", { clientInfo: { name: "nora", title: "Nora", version: APP_VERSION }, capabilities: { experimentalApi: true } }, initializedSchema);
           rpc.notify("initialized", {});
           this.steeringSupported = await supportsCodexSteering(rpc);
+          this.scheduleIdleClose();
           return rpc;
         } catch (error) { rpc.close(); throw error; }
       })();
@@ -419,6 +446,7 @@ export class CodexAdapter implements ExecutionProvider {
       : { code: "provider", message: "Codex could not complete this turn", retryable: true };
     active.emit({ eventId: `finished:${id}`, conversationId: active.snapshot.conversation.id, runId: active.run.id, attemptId: active.run.attemptId,
       kind: "finished", status: status === "completed" ? "completed" : status === "failed" ? "failed" : "interrupted", failure, usage: active.usage });
+    this.scheduleIdleClose();
   }
 
   private settleTools(active: CodexActive, state: "unconfirmed" | "failed" | "interrupted"): void {
@@ -516,5 +544,8 @@ export class CodexAdapter implements ExecutionProvider {
     try { this.onNotification("item/completed", { threadId, turnId, item }); }
     finally { this.byThread.delete(threadId); }
   }
-  async close(): Promise<void> { if (this.connection) await (await this.connection).close(); }
+  async close(): Promise<void> {
+    this.clearIdleClose();
+    if (this.connection) await (await this.connection).close();
+  }
 }

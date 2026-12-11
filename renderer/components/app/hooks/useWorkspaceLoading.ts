@@ -1,11 +1,13 @@
 import { noraWorkspaceClient } from "@/components/app/clients/noraWorkspaceClient";
+import { NativeRuntimeContext } from "@/components/app/context/nativeRuntimeContext";
 import { normalizeSnapshot } from "@/components/app/logic/appUtils";
 import type { WorkspaceLoadingState } from "@/components/app/types";
 import type { UseWorkspaceLoadingArgs, UseWorkspaceLoadingResult } from "@/components/app/types/component.types";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import type { AppState } from "@shared/appTypes";
+import { isPersonalWorkspace } from "@shared/personalization/workspaces";
 import { isMissingProjectFolderError } from "@shared/projectFolderErrors";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 
 export function useWorkspaceLoading({
@@ -13,6 +15,7 @@ export function useWorkspaceLoading({
   captureError
 }: UseWorkspaceLoadingArgs): UseWorkspaceLoadingResult {
   const snapshot = useCanonicalAppSnapshot();
+  const runtime = useContext(NativeRuntimeContext);
   const [workspaceLoading, setWorkspaceLoading] = useState<WorkspaceLoadingState | null>(null);
   const workspaceLoadingTokenRef = useRef(0);
   const workspaceLoadingTimerIdsRef = useRef<number[]>([]);
@@ -20,6 +23,8 @@ export function useWorkspaceLoading({
   // instead of the snapshot captured on mount.
   const latestSnapshotRef = useRef(snapshot);
   latestSnapshotRef.current = snapshot;
+  const latestNativeWorkspacesRef = useRef(runtime?.boot.workspaces ?? []);
+  latestNativeWorkspacesRef.current = runtime?.boot.workspaces ?? [];
 
   useEffect(() => () => {
     workspaceLoadingTimerIdsRef.current.forEach((timerId) => window.clearTimeout(timerId));
@@ -160,7 +165,10 @@ export function useWorkspaceLoading({
       const missingProjectRoot = isMissingProjectFolderError(error)
         ? latestSnapshotRef.current?.workspaces.find((workspace) => workspace.project.id === projectId)?.project.rootPath ?? null
         : null;
-      if (missingProjectRoot) {
+      if (
+        missingProjectRoot &&
+        !isPersonalWorkspace(latestNativeWorkspacesRef.current, { id: projectId, rootPath: missingProjectRoot })
+      ) {
         setUiState((current) => ({
           ...current,
           removeMissingWorkspaceRoot: missingProjectRoot

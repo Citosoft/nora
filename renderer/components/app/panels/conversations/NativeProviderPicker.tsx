@@ -3,11 +3,14 @@ import { RotateCcw } from "lucide-react";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { describePendingProviderTransition } from "@shared/conversations/providerTransitionSummary";
 import { checkoutModelCatalog, nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import { disabledProviderKinds, enabledNativeProviders } from "@/components/app/logic/enabledProviders";
 import { inheritedModelId, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, inheritedNativeProvider, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
 import { threadPreferences } from "@shared/personalization/threads";
 import { permissionChoices } from "@/components/app/logic/permissionPosture";
 import { PROVIDER_REASONING, reasoningChoices } from "@/components/app/logic/reasoningEffort";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
+import { useOpenProviderSettings } from "@/components/app/hooks/useOpenProviderSettings";
+import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import type { NativeProviderPickerProps } from "@/components/app/types/nativePanels.types";
 import type { ModelChoice } from "@/components/app/types/modelPicker.types";
 import { NativeModelPopover } from "./NativeModelPopover";
@@ -16,6 +19,11 @@ import { ProviderUsageWidget } from "./ProviderUsageWidget";
 import { Button } from "@/components/ui/button";
 
 export function NativeProviderPicker({ state, workspace, client, locked: current, initial, inheritedBinding = null, onBinding, onCapabilities, allowChange, pickerTriggers }: NativeProviderPickerProps) {
+  const providerSetup = useOptionalSessionCenterPorts()?.providerSetup;
+  const agentCatalog = providerSetup?.agentCatalog;
+  const openProviderSettings = useOpenProviderSettings();
+  const disabledKinds = useMemo(() => disabledProviderKinds(agentCatalog), [agentCatalog]);
+  const enabledProviders = useMemo(() => enabledNativeProviders(state.providers, agentCatalog), [state.providers, agentCatalog]);
   const locked = current && !allowChange ? current : null;
   const saved = locked ?? initial ?? current;
   // An inherited choice follows the workspace's previous thread or configured default; an empty provider key and null model resolve it from the catalog.
@@ -29,7 +37,12 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
   const [subagentModel, setSubagentModel] = useState<string | null | undefined>(seed ? seed.subagentModel ?? null : undefined);
   const store = useMemo(() => checkoutModelCatalog({ client, workspace: workspace.workspace }), [client, workspace.workspace]);
   const selectedKey = locked ? nativeProviderKey(locked) : choice.providerKey;
-  const provider = selectedKey ? state.providers.find((entry) => nativeProviderKey(entry) === selectedKey) ?? null : inheritedNativeProvider(state.providers, defaults, inheritedBinding);
+  const allowDisabledCurrent = !!current && selectedKey === nativeProviderKey(current);
+  const selectableProvider = selectedKey ? enabledProviders.find((entry) => nativeProviderKey(entry) === selectedKey) ?? null : null;
+  const currentProvider = allowDisabledCurrent ? state.providers.find((entry) => nativeProviderKey(entry) === selectedKey) ?? null : null;
+  const provider = selectedKey
+    ? selectableProvider ?? currentProvider ?? (!current ? inheritedNativeProvider(enabledProviders, defaults, inheritedBinding) : null)
+    : inheritedNativeProvider(enabledProviders, defaults, inheritedBinding);
   const catalog = useNativeModelCatalog(store, provider);
   const modelId = locked?.model ?? choice.modelId ?? inheritedModelId(catalog, provider, defaults, inheritedBinding);
   const model = selectedNativeModel(catalog, modelId);
@@ -57,6 +70,12 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
     setChoice({ providerKey: "", modelId: null, inherited: true });
     setPolicy(null); setReasoning(undefined); setSubagentModel(undefined);
   }, [defaultsKey, locked, choice.inherited]);
+  // If a draft's selected provider is disabled in Settings, fall back to an enabled provider.
+  useEffect(() => {
+    if (locked || allowDisabledCurrent || !choice.providerKey || selectableProvider) return;
+    setChoice({ providerKey: "", modelId: null, inherited: true });
+    setPolicy(null); setReasoning(undefined); setSubagentModel(undefined);
+  }, [locked, allowDisabledCurrent, choice.providerKey, selectableProvider]);
   const choose = (): void => {
     setChoice((currentChoice) => currentChoice.inherited ? { ...currentChoice, inherited: false } : currentChoice);
     if (policy === null && policyId) setPolicy(policyId);
@@ -88,7 +107,7 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
   }, [allowChange, current]);
   return <div className="space-y-2">
     <div className="flex min-w-0 items-center gap-1">
-      <NativeModelPopover selectedConnection={connection} providers={state.providers} store={store} selectedProvider={provider} selectedModel={model} selectedModelId={modelId} locked={!!locked}
+      <NativeModelPopover selectedConnection={connection} providers={enabledProviders} disabledProviderKinds={disabledKinds} store={store} selectedProvider={provider} selectedModel={model} selectedModelId={modelId} locked={!!locked}
         continuation={!!current} openTrigger={pickerTriggers?.model}
         settings={{ catalog: available, subagentModel: agentModel, onSubagentModel: (value) => { choose(); setSubagentModel(value); } }}
         onSelect={(nextProvider, nextModel) => {
@@ -117,7 +136,17 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
       </Button>}
     </div>
     {pendingBinding && current && <p role="status" className="text-xs text-primary/90">{describePendingProviderTransition(current, pendingBinding)}</p>}
-    {!state.providers.length ? <p className="text-xs text-muted-foreground">Install a supported coding agent such as Claude Code, Codex or another ACP agent, sign in, and restart Nora. Your draft stays here.</p>
-      : resolution.status === "blocked" && resolution.message ? <p role="status" className="text-xs text-muted-foreground">{resolution.message}</p> : null}
+    {!state.providers.length ? <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">Install a supported coding agent such as Claude Code, Codex or another ACP agent, sign in, and restart Nora. Your draft stays here.</p>
+        {openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={openProviderSettings}>Open Providers</Button>}
+      </div>
+      : !enabledProviders.length && !provider ? <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">No providers are enabled. Enable a provider in Settings → Providers to start a thread.</p>
+        {openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={openProviderSettings}>Open Providers</Button>}
+      </div>
+      : resolution.status === "blocked" && resolution.message ? <div className="flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">{resolution.message}</p>
+        {openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={openProviderSettings}>Open Providers</Button>}
+      </div> : null}
   </div>;
 }

@@ -1,11 +1,15 @@
 import type { RoutineInput } from "@shared/types/bots/routines.types";
+import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
+import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { SharedBotLibrary } from "@main/types/bots/sharedBots.types";
 
 export interface PersonalizationServiceOptions {
   /** Installs an entire routine set or throws without saving any. */
   createRoutines?(inputs: readonly RoutineInput[]): void;
+  /** Called after a brand-new bot has been saved and refreshed (e.g. to trigger its opening DM). */
+  onBotCreated?(bot: BotDefinition, workspace: NativeWorkspace | null): void;
   cursor(): number;
   environmentId: string;
   providers: readonly NativeProvider[];

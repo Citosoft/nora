@@ -40,11 +40,16 @@ export function getAppIcon(appDirname: string): NativeImage {
   return empty;
 }
 
-export function applyMacDockIcon(icon: NativeImage): void {
-  if (process.platform !== "darwin" || !app.dock) {
+/**
+ * Only unpackaged runs need this: a packaged app already shows its bundle icon, and decoding the .icns here
+ * blocks the main thread for ~150ms on the startup path. The icon is read lazily so packaged runs never load it.
+ */
+export function applyMacDockIcon(getIcon: () => NativeImage): void {
+  if (process.platform !== "darwin" || !app.dock || app.isPackaged) {
     return;
   }
 
+  const icon = getIcon();
   if (!icon.isEmpty()) {
     app.dock.setIcon(icon);
   }

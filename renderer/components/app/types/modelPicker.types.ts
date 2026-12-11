@@ -37,6 +37,7 @@ export interface ModelPopoverProps {
   selectedConnection: ProviderConnectionKind;
   continuation?: boolean;
   providers: readonly NativeProvider[];
+  disabledProviderKinds?: ReadonlySet<string>;
   store: ModelCatalogStore;
   selectedProvider: NativeProvider | null;
   selectedModel: ProviderModel | null;
@@ -108,6 +109,7 @@ export type FavoriteModelRow =
   | { status: "unavailable"; favorite: ThreadModelDefault; provider: NativeProvider | null; providerLabel: string; reason: string };
 export interface FavoriteModelListProps {
   providers: readonly NativeProvider[];
+  disabledProviderKinds?: ReadonlySet<string>;
   store: ModelCatalogStore;
   selectedProviderKey: string | null;
   selectedModelId: string | null;
@@ -164,6 +166,31 @@ export interface ThreadModelSettingConfig {
   unsupportedReason?(catalog: ProviderCatalog): string | null;
 }
 /** Controlled provider and model selects backed by the workspace's model catalogs. */
+export interface ProviderSelectUnavailableOption {
+  key: string;
+  kind: string;
+  label: string;
+}
+/** Shared `<Select>` for choosing an enabled runtime provider (with optional fallback for a saved disabled/removed one). */
+export interface ProviderSelectProps {
+  /** Selected provider key (`nativeProviderKey`), or `""` when unset. */
+  value: string;
+  /** Called with the selected provider, or `null` when cleared. */
+  onChange(provider: NativeProvider | null): void;
+  ariaLabel: string;
+  /** Restricts the list to these provider kinds; all enabled providers when omitted. */
+  providerKinds?: readonly ProviderKind[];
+  /** Optional catalog store to display account/connection subtitles beside each provider label. */
+  catalogs?: ModelCatalogStore | null;
+  /** Selectable empty/automatic option label. When omitted, renders a disabled placeholder. */
+  clearLabel?: string;
+  /** Disabled placeholder option when `clearLabel` is omitted (defaults to `"Choose a provider"`). */
+  placeholder?: string;
+  /** Fallback option when the saved provider is disabled or no longer installed. */
+  unavailable?: ProviderSelectUnavailableOption | null;
+  disabled?: boolean;
+  className?: string;
+}
 export interface ProviderModelFieldsProps {
   workspace: WorkspaceRef;
   value: ThreadModelDefault | null;
@@ -175,6 +202,8 @@ export interface ProviderModelFieldsProps {
   unsupportedReason?(catalog: ProviderCatalog): string | null;
   /** Lists only these providers; all installed ones when absent. */
   providerKinds?: readonly ProviderKind[];
+  /** Arranges provider and model selects side by side when both are shown. */
+  layout?: "stacked" | "inline";
 }
 /** The model a signed-in runtime uses for a background task; null keeps the runtime's own default. */
 export interface RuntimeTaskModelSelectProps {

@@ -15,7 +15,60 @@ import {
 } from "./harness-context/contextRepository";
 
 export function createTranscriptHelpers(deps: TranscriptHelperDeps): TranscriptHelpers {
+  const ensuredDirs = new Set<string>();
+  const pendingTerminalChunks = new Map<string, { agent: AgentSession; chunks: string[] }>();
+  const flushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const TERMINAL_TRANSCRIPT_FLUSH_MS = 150;
+
+  async function ensureDir(dirPath: string): Promise<void> {
+    if (ensuredDirs.has(dirPath)) {
+      return;
+    }
+    await fs.mkdir(dirPath, { recursive: true });
+    ensuredDirs.add(dirPath);
+  }
+
+  function flushPendingTerminalChunks(agentId: string): void {
+    const timer = flushTimers.get(agentId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      flushTimers.delete(agentId);
+    }
+    const pending = pendingTerminalChunks.get(agentId);
+    if (!pending || pending.chunks.length === 0) {
+      pendingTerminalChunks.delete(agentId);
+      return;
+    }
+    const { agent, chunks } = pending;
+    pendingTerminalChunks.delete(agentId);
+    const payload = chunks.join("");
+    const prior = deps.getWriteChain(agentId) || Promise.resolve();
+    const next = prior
+      .catch(() => {
+        // keep the chain alive after a failed write
+      })
+      .then(async () => {
+        try {
+          await Promise.all([
+            ensureDir(path.dirname(agent.contextFilePath)),
+            ensureDir(path.dirname(agent.terminalStreamPath))
+          ]);
+          await fs.appendFile(agent.terminalStreamPath, payload, "utf8");
+        } catch {
+          ensuredDirs.delete(path.dirname(agent.contextFilePath));
+          ensuredDirs.delete(path.dirname(agent.terminalStreamPath));
+        }
+      });
+    deps.setWriteChain(agentId, next);
+  }
+
   async function readTerminalStream(terminalStreamPath: string): Promise<string> {
+    for (const [agentId, pending] of pendingTerminalChunks.entries()) {
+      if (pending.agent.terminalStreamPath === terminalStreamPath) {
+        flushPendingTerminalChunks(agentId);
+        await deps.getWriteChain(agentId)?.catch(() => undefined);
+      }
+    }
     try {
       return await fs.readFile(terminalStreamPath, "utf8");
     } catch {
@@ -75,26 +128,26 @@ export function createTranscriptHelpers(deps: TranscriptHelperDeps): TranscriptH
   }
 
   function appendAgentTerminalChunk(agent: AgentSession, chunk: string): void {
-    const prior = deps.getWriteChain(agent.id) || Promise.resolve();
-    const next = prior
-      .catch(() => {
-        // keep the chain alive after a failed write
-      })
-      .then(async () => {
-        try {
-          await Promise.all([
-            fs.mkdir(path.dirname(agent.contextFilePath), { recursive: true }),
-            fs.mkdir(path.dirname(agent.terminalStreamPath), { recursive: true })
-          ]);
-          await fs.appendFile(agent.terminalStreamPath, chunk, "utf8");
-        } catch {
-          // ignore append failures
-        }
-      });
-    deps.setWriteChain(agent.id, next);
+    if (!chunk) {
+      return;
+    }
+    const existing = pendingTerminalChunks.get(agent.id);
+    if (existing) {
+      existing.chunks.push(chunk);
+    } else {
+      pendingTerminalChunks.set(agent.id, { agent, chunks: [chunk] });
+    }
+    if (!flushTimers.has(agent.id)) {
+      const timer = setTimeout(() => {
+        flushPendingTerminalChunks(agent.id);
+      }, TERMINAL_TRANSCRIPT_FLUSH_MS);
+      timer.unref?.();
+      flushTimers.set(agent.id, timer);
+    }
   }
 
   async function clearAgentContext(agent: AgentSession): Promise<void> {
+    flushPendingTerminalChunks(agent.id);
     const prior = deps.getWriteChain(agent.id) || Promise.resolve();
     const next = prior
       .catch(() => {
@@ -112,12 +165,27 @@ export function createTranscriptHelpers(deps: TranscriptHelperDeps): TranscriptH
   }
 
   async function resetAgentTranscript(agent: AgentSession): Promise<void> {
-    try {
-      await fs.mkdir(path.dirname(agent.terminalStreamPath), { recursive: true });
-      await fs.writeFile(agent.terminalStreamPath, "", "utf8");
-    } catch {
-      // ignore transcript reset failures
+    const timer = flushTimers.get(agent.id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      flushTimers.delete(agent.id);
     }
+    pendingTerminalChunks.delete(agent.id);
+    const prior = deps.getWriteChain(agent.id) || Promise.resolve();
+    const next = prior
+      .catch(() => {
+        // keep the chain alive after a failed write
+      })
+      .then(async () => {
+        try {
+          await ensureDir(path.dirname(agent.terminalStreamPath));
+          await fs.writeFile(agent.terminalStreamPath, "", "utf8");
+        } catch {
+          // ignore transcript reset failures
+        }
+      });
+    deps.setWriteChain(agent.id, next);
+    await next;
   }
 
   return {

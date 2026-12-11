@@ -94,9 +94,11 @@ export function TitleBar({
         <div className="flex items-center gap-2 px-1 py-0.5">
           <NoraGlyph className="size-4" />
         </div>
-        <TitleBarSidebarToggle side="left" target={sidebarsSwapped ? "changes" : "workspace"}
-          collapsed={sidebarsSwapped ? isChangesSidebarCollapsed : isWorkspaceSidebarCollapsed}
-          iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar} />
+        {!sidebarsSwapped || hasActiveWorkspace ? (
+          <TitleBarSidebarToggle side="left" target={sidebarsSwapped ? "changes" : "workspace"}
+            collapsed={sidebarsSwapped ? isChangesSidebarCollapsed : isWorkspaceSidebarCollapsed}
+            iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar} />
+        ) : null}
         {showCustomTitleMenus ? (
           <>
             <DropdownMenu
@@ -190,10 +192,12 @@ export function TitleBar({
                 <PanelLeftClose className="size-4" />
                 <span>Toggle workspace sidebar</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onToggleChangesSidebar}>
-                <PanelRightClose className="size-4" />
-                <span>Toggle changes sidebar</span>
-              </DropdownMenuItem>
+              {hasActiveWorkspace ? (
+                <DropdownMenuItem onSelect={onToggleChangesSidebar}>
+                  <PanelRightClose className="size-4" />
+                  <span>Toggle changes sidebar</span>
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onSelect={onToggleLocalTerminalDock}>
                 <PanelRight className="size-4" />
                 <span>Toggle terminal dock</span>
@@ -202,15 +206,19 @@ export function TitleBar({
                 <TerminalSquare className="size-4" />
                 <span>Focus terminal dock</span>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onFocusPreviousSessionTab}>
-                <ChevronLeft className="size-4" />
-                <span>Previous tab</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onFocusNextSessionTab}>
-                <ChevronRight className="size-4" />
-                <span>Next tab</span>
-              </DropdownMenuItem>
+              {hasActiveWorkspace ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onFocusPreviousSessionTab}>
+                    <ChevronLeft className="size-4" />
+                    <span>Previous tab</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onFocusNextSessionTab}>
+                    <ChevronRight className="size-4" />
+                    <span>Next tab</span>
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </DropdownMenu>
           </>
         ) : null}
@@ -242,9 +250,11 @@ export function TitleBar({
           <TitleBarWorkspaceQuickSearch {...workspaceQuickSearch} iconToneClass={titleBarIconToneClass} />
         ) : null}
         <TitleBarRoleSwitcher compact={isNarrowTitleBar} iconToneClass={titleBarIconToneClass} />
-        <TitleBarSidebarToggle side="right" target={sidebarsSwapped ? "workspace" : "changes"}
-          collapsed={sidebarsSwapped ? isWorkspaceSidebarCollapsed : isChangesSidebarCollapsed}
-          iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar} />
+        {sidebarsSwapped || hasActiveWorkspace ? (
+          <TitleBarSidebarToggle side="right" target={sidebarsSwapped ? "workspace" : "changes"}
+            collapsed={sidebarsSwapped ? isWorkspaceSidebarCollapsed : isChangesSidebarCollapsed}
+            iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar} />
+        ) : null}
         {!useMacTitleBarChrome ? (
           <TitleBarControls useMacTitleBarChrome={false} isMaximized={windowUiState.isMaximized} iconToneClass={titleBarIconToneClass} />
         ) : null}

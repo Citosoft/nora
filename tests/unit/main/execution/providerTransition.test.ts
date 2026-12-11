@@ -55,7 +55,7 @@ test("provider change is durable, keeps visible history, and starts a fresh sess
   assert.ok(Buffer.byteLength(prepared.handoff.context) <= 16_000);
   assert.match(prepared.handoff.context, /preserve the public API/);
   assert.ok(!prepared.handoff.context.includes("PRIVATE_REASONING"));
-  const receipt = f.engine.execute(command, { steerFollowUp: false, providerTransition: prepared });
+  const receipt = f.engine.execute(command, { steerFollowUp: "none", providerTransition: prepared });
   assert.equal(f.snapshot().conversation.nativeConversationId, null);
   assert.equal(f.snapshot().conversation.context, null);
   assert.deepEqual(f.snapshot().conversation.provider, { ...next, connection: "unknown" });
@@ -89,9 +89,9 @@ test("switch admission rejects active work, stale snapshots, unsupported setting
   assert.throws(() => f.engine.execute(command), /preparing the handoff/);
   const prepared = await prepareProviderTransition(command, deps); assert.ok(prepared);
   f.engine.recordContext("conversation", { usedTokens: 100, windowTokens: 1000, inputTokens: 90, cachedInputTokens: 0, outputTokens: 10 });
-  assert.throws(() => f.engine.execute(command, { steerFollowUp: false, providerTransition: prepared }), /chat changed/);
+  assert.throws(() => f.engine.execute(command, { steerFollowUp: "none", providerTransition: prepared }), /chat changed/);
   f.submit("competing");
-  assert.throws(() => f.engine.execute(command, { steerFollowUp: false, providerTransition: prepared }), /Finish active work/);
+  assert.throws(() => f.engine.execute(command, { steerFollowUp: "none", providerTransition: prepared }), /Finish active work/);
   await assert.rejects(prepareProviderTransition(command, deps), /Finish active work/);
   assert.deepEqual(f.snapshot().conversation.provider, provider);
 });
@@ -136,7 +136,7 @@ test("handoff survives a provider failure before native acceptance and is consum
       status: "failed", failure: { code: "authentication", message: "Sign in first", retryable: true }, usage: null });
   };
   const prepared = await prepareProviderTransition(command, deps); assert.ok(prepared);
-  f.engine.execute(command, { steerFollowUp: false, providerTransition: prepared });
+  f.engine.execute(command, { steerFollowUp: "none", providerTransition: prepared });
   while (await worker.runNext()) { /* Fail before binding a native turn. */ }
   assert.equal(f.snapshot().conversation.pendingHandoffRunId, "next");
   replacement.start = start;

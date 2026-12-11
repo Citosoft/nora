@@ -5,9 +5,11 @@ import type { WorkflowDesignerProps } from "@/components/app/types/workflowSurfa
 import type { LoopDefinitionDraft, LoopDesignerStep } from "@/components/app/types/loopDesigner.types";
 import { noraLoopClient } from "@/components/app/clients/noraLoopClient";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
+import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { checkoutModelCatalog } from "@/components/app/logic/modelCatalogStore";
 import { buildWorkflowAgentSummaries } from "@/components/app/logic/workflowAgents";
 import { moveWorkflowStage, newWorkflowStage } from "@/components/app/logic/workflowStages";
+import { isAgentToolAvailable } from "@shared/agentToolState";
 import { canReviewLoop, loopReworkError } from "@shared/loopStages";
 import { buildLoopLimitsFromDraft, DEFAULT_LOOP_LIMITS_DRAFT, isLoopLimitsDraftValid, loopLimitsToDraft } from "@shared/loopLimits";
 import { Field } from "@/components/app/shared/Field";
@@ -38,8 +40,16 @@ function isStepValid(step: LoopDesignerStep, draft: LoopDefinitionDraft): boolea
 }
 
 export function WorkflowDesigner({ projectId, agentCatalog, definition, onBack, onSaved }: WorkflowDesignerProps) {
+  const openProviderSettings = useOptionalSessionCenterPorts()?.providerSetup.openProviderSettings;
   const { boot, store } = useNativeRuntimePorts();
-  const tools = useMemo(() => agentCatalog.filter((tool) => boot.providers.some((provider) => provider.kind === tool.id)), [agentCatalog, boot.providers]);
+  const tools = useMemo(
+    () => agentCatalog.filter((tool) => isAgentToolAvailable(tool) && boot.providers.some((provider) => provider.kind === tool.id)),
+    [agentCatalog, boot.providers]
+  );
+  const enabledProviders = useMemo(
+    () => boot.providers.filter((provider) => tools.some((tool) => tool.id === provider.kind)),
+    [boot.providers, tools]
+  );
   const workspace = boot.workspaces.find((entry) => entry.id === projectId) ?? null;
   const nativeWorkspace = workspace?.workspace ?? null;
   const nativeWorkspaceKey = nativeWorkspace ? JSON.stringify(nativeWorkspace) : null;
@@ -96,7 +106,7 @@ export function WorkflowDesigner({ projectId, agentCatalog, definition, onBack, 
     {step === "stages" ? <div className="space-y-4">
       <ol className="space-y-3">{draft.stages.map((stage, stageIndex) => <WorkflowStageEditor key={stage.id}
         stage={stage} stages={draft.stages} expanded={expandedStageId === stage.id}
-        onToggle={() => setExpandedStageId((current) => current === stage.id ? null : stage.id)} index={stageIndex} count={draft.stages.length} bots={bots} tools={tools} providers={boot.providers} catalogs={catalogs}
+        onToggle={() => setExpandedStageId((current) => current === stage.id ? null : stage.id)} index={stageIndex} count={draft.stages.length} bots={bots} tools={tools} providers={enabledProviders} catalogs={catalogs}
         onChange={(partial) => setDraft((current) => ({ ...current, stages: current.stages.map((entry) => entry.id === stage.id ? { ...entry, ...partial } : entry) }))}
         onRemove={() => {
           setDraft((current) => ({ ...current, stages: current.stages.filter((entry) => entry.id !== stage.id) }));
@@ -111,7 +121,10 @@ export function WorkflowDesigner({ projectId, agentCatalog, definition, onBack, 
       <WorkflowLimitsFields value={draft} onChange={(limits) => setDraft((current) => ({ ...current, ...limits }))} />
       <WorkflowAgentList agents={buildWorkflowAgentSummaries(draft.stages, tools, bots)} />
     </div> : null}
-    {!tools.length ? <p role="alert" className="text-sm text-destructive">Install a thread provider before creating a workflow.</p> : null}
+    {!tools.length ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+      <p className="min-w-0 flex-1">Enable or install a provider in Settings → Providers before creating a workflow.</p>
+      {openProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs text-foreground" onClick={openProviderSettings}>Open Providers</Button>}
+    </div> : null}
     {unavailableBot ? <p role="alert" className="text-sm text-destructive">A selected bot is unavailable. Choose another bot or agent.</p> : null}
     {errorMessage ? <p role="alert" className="text-sm text-destructive">{errorMessage}</p> : null}
   </WorkflowSurface>;

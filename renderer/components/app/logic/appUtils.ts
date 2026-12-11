@@ -161,7 +161,7 @@ export function getFocusedTerminal(snapshot: AppState): TerminalSession | null {
 
 export function getFocusedWorkspace(snapshot: AppState): WorkspaceSummary | null {
   if (!snapshot.project) {
-    return snapshot.workspaces[0] ?? null;
+    return null;
   }
 
   return (
@@ -216,26 +216,70 @@ export function applyStateDelta(snapshot: AppState, delta: AppStateDelta): AppSt
   const nextAgentsById = new Map(delta.changedAgents.map((agent) => [agent.id, agent]));
   const nextTerminalsById = new Map(delta.changedTerminals.map((terminal) => [terminal.id, terminal]));
 
-  if ([...nextAgentsById.keys()].some((id) => !snapshot.agents.some((agent) => agent.id === id))) {
-    return null;
+  const hasAgentId = (id: string): boolean =>
+    snapshot.agents.some((agent) => agent.id === id) ||
+    snapshot.workspaces.some((workspace) => workspace.agents.some((agent) => agent.id === id));
+  const hasTerminalId = (id: string): boolean =>
+    snapshot.terminals.some((terminal) => terminal.id === id) ||
+    snapshot.workspaces.some((workspace) => workspace.terminals.some((terminal) => terminal.id === id));
+
+  for (const id of nextAgentsById.keys()) {
+    if (!hasAgentId(id)) {
+      return null;
+    }
   }
-  if ([...nextTerminalsById.keys()].some((id) => !snapshot.terminals.some((terminal) => terminal.id === id))) {
-    return null;
+  for (const id of nextTerminalsById.keys()) {
+    if (!hasTerminalId(id)) {
+      return null;
+    }
   }
 
-  const agents = snapshot.agents.map((agent) => nextAgentsById.get(agent.id) || agent);
-  const terminals = snapshot.terminals.map((terminal) => nextTerminalsById.get(terminal.id) || terminal);
-  const workspaces = snapshot.workspaces.map((workspace) => ({
-    ...workspace,
-    agents: workspace.agents.map((agent) => nextAgentsById.get(agent.id) || agent),
-    terminals: workspace.terminals.map((terminal) => nextTerminalsById.get(terminal.id) || terminal)
-  }));
+  let agentsChanged = false;
+  const agents = snapshot.agents.map((agent) => {
+    const replacement = nextAgentsById.get(agent.id);
+    if (!replacement) return agent;
+    agentsChanged = true;
+    return replacement;
+  });
+  let terminalsChanged = false;
+  const terminals = snapshot.terminals.map((terminal) => {
+    const replacement = nextTerminalsById.get(terminal.id);
+    if (!replacement) return terminal;
+    terminalsChanged = true;
+    return replacement;
+  });
+  let workspacesChanged = false;
+  const workspaces = snapshot.workspaces.map((workspace) => {
+    let wsAgentsChanged = false;
+    const wsAgents = workspace.agents.map((agent) => {
+      const replacement = nextAgentsById.get(agent.id);
+      if (!replacement) return agent;
+      wsAgentsChanged = true;
+      return replacement;
+    });
+    let wsTerminalsChanged = false;
+    const wsTerminals = workspace.terminals.map((terminal) => {
+      const replacement = nextTerminalsById.get(terminal.id);
+      if (!replacement) return terminal;
+      wsTerminalsChanged = true;
+      return replacement;
+    });
+    if (!wsAgentsChanged && !wsTerminalsChanged) {
+      return workspace;
+    }
+    workspacesChanged = true;
+    return {
+      ...workspace,
+      agents: wsAgentsChanged ? wsAgents : workspace.agents,
+      terminals: wsTerminalsChanged ? wsTerminals : workspace.terminals
+    };
+  });
 
   return {
     ...snapshot,
-    agents,
-    terminals,
-    workspaces,
+    agents: agentsChanged ? agents : snapshot.agents,
+    terminals: terminalsChanged ? terminals : snapshot.terminals,
+    workspaces: workspacesChanged ? workspaces : snapshot.workspaces,
     focusedAgentId: delta.focusedAgentId,
     focusedTerminalId: delta.focusedTerminalId,
     errorMessage: delta.errorMessage

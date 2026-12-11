@@ -1,15 +1,17 @@
 import type { BotAvatar, BotAvatarEyes, BotAvatarPalette, BotAvatarShape } from "@shared/types/bots/bots.types";
 
-/** Activity an avatar's eyes express; maps from thread or run state. */
-export type BotAvatarState = "idle" | "thinking" | "speaking" | "waiting" | "failed" | "settled";
+/** Activity an avatar's body and eyes express; maps from thread or run state. */
+export type BotAvatarState = "idle" | "thinking" | "working" | "searching" | "speaking" | "waiting" | "failed" | "settled";
 export type BotAvatarPoint = readonly [number, number];
 export interface BotShapeSpec {
   points(): BotAvatarPoint[];
   /** Moves and scales the face so it sits inside shapes whose visual centre is off-centre. */
   faceOffsetY?: number;
   faceScale?: number;
+  /** True for radially symmetric outlines that read cleanly when rotating a full turn. */
+  spin?: boolean;
 }
-export interface BotShapeGeometry { path: string; faceOffsetY: number; faceScale: number; }
+export interface BotShapeGeometry { path: string; faceOffsetY: number; faceScale: number; spin: boolean; }
 /** Seed-driven face traits: which eyes, how far apart, and when the idle blink falls. */
 export interface BotFaceStyle { eyes: NonNullable<BotAvatar["eyes"]>; gap: number; blinkDelaySeconds: number; }
 export type BotFaceEyeShape =

@@ -16,6 +16,8 @@ export interface TerminalStateHelperDeps {
   setLocalTerminalState: (state: LocalTerminalState | null) => void;
   getTerminalBuffer: (sessionId: string) => string;
   setTerminalBuffer: (sessionId: string, value: string) => void;
+  appendTerminalBuffer?: (sessionId: string, chunk: string) => void;
+  getTerminalBufferTail?: (sessionId: string, maxChars: number) => string;
   deleteTerminalActivity: (sessionId: string) => void;
   getTerminalActivity: (sessionId: string) => number[] | undefined;
   setTerminalActivity: (sessionId: string, timestamps: number[]) => void;
@@ -51,4 +53,6 @@ export interface TerminalStateHelpers {
   updateLocalTerminal: (partial: Partial<LocalTerminalState>) => void;
   updateCatalogTool: (toolId: string, partial: Partial<AgentCatalogEntry>) => void;
   updateAgentSkillCatalog: (nextCatalog: AgentSkillCatalog) => void;
+  cleanupSessionState: (sessionId: string) => void;
+  clearAllSessionState: () => void;
 }

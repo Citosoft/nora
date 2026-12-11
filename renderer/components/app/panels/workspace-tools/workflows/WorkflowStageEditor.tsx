@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { canReviewLoop, loopReworkError } from "@shared/loopStages";
+import { matchProviderInstance } from "@shared/providers/providerInstances";
 import { buildWorkflowAgentSummaries } from "@/components/app/logic/workflowAgents";
 import { WorkflowAgentAvatar } from "./WorkflowAgentAvatar";
 import { WorkflowAgentFields } from "./WorkflowAgentFields";
@@ -45,15 +46,20 @@ export function WorkflowStageEditor({ stage, stages, expanded, onToggle, index, 
         </Select></Field>
         <Field label="Assigned to"><Select value={stage.botId ?? ""} onChange={(event) => {
           const selected = bots.find((entry) => entry.id === event.target.value);
-          onChange(selected ? { botId: selected.id, toolId: selected.binding.kind, instanceId: selected.binding.instanceId, model: selected.binding.model }
+          const matchedProvider = selected ? matchProviderInstance(agentFields.providers, selected.binding.kind, selected.binding.instanceId) : null;
+          onChange(selected ? { botId: selected.id, toolId: selected.binding.kind, instanceId: matchedProvider?.instanceId ?? selected.binding.instanceId, model: selected.binding.model }
             : { botId: null, toolId: agentFields.tools[0]?.id ?? "", instanceId: null, model: null });
         }}>
           <option value="">Nora / agent</option>
           {stage.botId && !bot ? <option value={stage.botId}>Unavailable bot ({stage.botId})</option> : null}
-          {bots.map((entry) => <option key={entry.id} value={entry.id} disabled={(stage.kind === "reviewer" && !canReviewLoop(entry.binding.kind))
-            || !agentFields.providers.some((provider) => provider.instanceId === entry.binding.instanceId && provider.kind === entry.binding.kind)}>
-              <span className="inline-flex min-w-0 items-center gap-2"><BotAvatar avatar={entry.avatar} size={24} className="shrink-0" /><span className="truncate">{entry.name}</span></span>
-            </option>)}
+          {bots.map((entry) => {
+            const unsupportedReviewer = stage.kind === "reviewer" && !canReviewLoop(entry.binding.kind);
+            const matchedProvider = matchProviderInstance(agentFields.providers, entry.binding.kind, entry.binding.instanceId);
+            const unavailableReason = unsupportedReviewer ? "review requires Claude or Codex" : !matchedProvider ? "provider disabled" : null;
+            return <option key={entry.id} value={entry.id} disabled={!!unavailableReason}>
+              <span className="inline-flex min-w-0 items-center gap-2"><BotAvatar avatar={entry.avatar} size={24} className="shrink-0" /><span className="truncate">{entry.name}{unavailableReason ? ` (${unavailableReason})` : ""}</span></span>
+            </option>;
+          })}
         </Select></Field>
         {stage.botId ? <p className="text-xs text-muted-foreground">{bot ? `${bot.name} uses ${bot.binding.kind} / ${bot.binding.model}. Its latest instructions and model are applied when the run starts.` : "Choose an available bot."}</p>
           : <WorkflowAgentFields {...agentFields} tools={agentFields.tools.filter((tool) => stage.kind !== "reviewer" || canReviewLoop(tool.id))} value={stage} onChange={onChange} />}

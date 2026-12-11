@@ -3,7 +3,8 @@ import test from "node:test";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { createThreadLayoutPersistence } from "@/components/app/logic/thread-workspace/persistence";
 import { threadLayoutSchema } from "@/components/app/logic/thread-workspace/schema";
-import { buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
+import { buildThreadNavigation, resolveThreadNavigationScope } from "@/components/app/logic/thread-workspace/navigation";
+import { resolveThreadShellNavigation } from "@/components/app/logic/thread-workspace/shellNavigation";
 import { threadBinding, threadSummary, threadWorkspaceFixture } from "./threadWorkspaceFixtures";
 import { ConversationAccessError } from "@shared/conversations/errors";
 import type { ThreadRunState } from "@/components/app/types/thread-workspace/ports.types";
@@ -464,4 +465,33 @@ test("refresh reconciles pending instructions once host summaries confirm the ru
   assert.equal(reconciled?.text, "");
   assert.equal(store.snapshot().runtime[id]?.error, null);
   assert.equal(createThreadWorkspaceStore(f.deps).snapshot().layout.documents.find((entry) => entry.id === id)?.pending, null);
+});
+
+test("clearWorkspaceFocus clears focused workspace and active thread without triggering shell reveal", () => {
+  const f = threadWorkspaceFixture();
+  const { store, id } = openDraft(f, "Draft in project");
+  store.selectWorkspace(id, "project");
+  const revisionBefore = store.snapshot().focusRevision;
+  assert.equal(store.snapshot().layout.focusedWorkspaceId, "project");
+  assert.equal(store.snapshot().layout.activeId, id);
+
+  store.clearWorkspaceFocus();
+  assert.equal(store.snapshot().layout.focusedWorkspaceId, null);
+  assert.equal(store.snapshot().layout.activeId, null);
+  assert.equal(store.snapshot().focusRevision, revisionBefore);
+  assert.deepEqual(resolveThreadShellNavigation(store.snapshot(), revisionBefore), { kind: "unchanged" });
+  assert.equal(store.snapshot().layout.documents.some((entry) => entry.id === id), true, "saved drafts remain available when reopening");
+  // Restoring from persistence keeps the cleared focus state.
+  const restored = createThreadWorkspaceStore(f.deps);
+  assert.equal(restored.snapshot().layout.focusedWorkspaceId, null);
+  assert.equal(restored.snapshot().layout.activeId, null);
+});
+
+test("resolveThreadNavigationScope distinguishes no open workspace from all workspaces", () => {
+  assert.deepEqual(resolveThreadNavigationScope(false, null, "project"), { kind: "none", workspaceId: null, showWorkspaces: false });
+  assert.deepEqual(resolveThreadNavigationScope(false, undefined, null), { kind: "none", workspaceId: null, showWorkspaces: false });
+  assert.deepEqual(resolveThreadNavigationScope(false, "project", null), { kind: "workspace", workspaceId: "project", showWorkspaces: false });
+  assert.deepEqual(resolveThreadNavigationScope(false, undefined, "project"), { kind: "workspace", workspaceId: "project", showWorkspaces: false });
+  assert.deepEqual(resolveThreadNavigationScope(true, null, "project"), { kind: "all", workspaceId: null, showWorkspaces: true });
+  assert.deepEqual(resolveThreadNavigationScope(true, "project", "project"), { kind: "all", workspaceId: null, showWorkspaces: true });
 });

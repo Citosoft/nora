@@ -10,6 +10,7 @@ export interface LocalTerminalHelperDeps {
   setTerminalBuffer: (sessionId: string, value: string) => void;
   deleteTerminalBuffer: (sessionId: string) => void;
   deleteTerminalActivity: (sessionId: string) => void;
+  cleanupSessionState?: (sessionId: string) => void;
   getRuntimeSession: (sessionId: string) => RuntimeSession | undefined;
   deleteRuntimeSession: (sessionId: string) => void;
   resetLocalTerminalTranscript: () => void;

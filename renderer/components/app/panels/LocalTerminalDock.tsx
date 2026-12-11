@@ -1,5 +1,6 @@
 import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
 import { useLocalTerminalDock } from "@/components/app/context/localTerminalDockContext";
+import { PaneVisibilityProvider } from "@/components/app/context/paneVisibilityContext";
 import {
   clampFloatingTerminalWidth,
   FLOATING_TERMINAL_CLOSE_DELAY_MS,
@@ -383,16 +384,18 @@ export function LocalTerminalDock() {
                   </Button>
                 </div>
               </div>
-              <SessionTerminal
-                sessionId={terminal.id}
-                resetVersion={0}
-                focusVersion={focusVersion}
-                submission={null}
-                canSendInput={canSendInput}
-                resolvedTheme={resolvedTheme}
-                terminalThemeId={terminalThemeId}
-                terminalFontId={terminalFontId}
-              />
+              <PaneVisibilityProvider visible={isOpen}>
+                <SessionTerminal
+                  sessionId={terminal.id}
+                  resetVersion={0}
+                  focusVersion={focusVersion}
+                  submission={null}
+                  canSendInput={canSendInput}
+                  resolvedTheme={resolvedTheme}
+                  terminalThemeId={terminalThemeId}
+                  terminalFontId={terminalFontId}
+                />
+              </PaneVisibilityProvider>
             </div>
           ) : (
             <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center px-6">

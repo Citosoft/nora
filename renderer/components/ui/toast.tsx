@@ -34,7 +34,7 @@ export const ToastViewport = React.forwardRef<
   <ToastPrimitive.Viewport
     ref={ref}
     className={cn(
-      "fixed bottom-4 right-4 z-[120] flex max-h-screen w-[min(400px,calc(100vw-2rem))] flex-col-reverse gap-2.5 p-0 outline-none",
+      "fixed bottom-4 right-4 z-[32000] flex max-h-screen w-[min(400px,calc(100vw-2rem))] flex-col-reverse gap-2.5 p-0 outline-none",
       className
     )}
     {...props}

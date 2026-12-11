@@ -63,10 +63,10 @@ async function readUntrackedPatch(target: WorkspaceTarget, path: string, execGit
 }
 
 /** Runs one read per path in small batches so a large untracked set cannot spawn hundreds of processes at once. */
-async function mapInBatches<T>(paths: readonly string[], read: (path: string) => Promise<T>): Promise<T[]> {
+export async function mapInBatches<Item, T>(items: readonly Item[], read: (item: Item) => Promise<T>): Promise<T[]> {
   const results: T[] = [];
-  for (let index = 0; index < paths.length; index += UNTRACKED_LINE_COUNT_BATCH) {
-    results.push(...await Promise.all(paths.slice(index, index + UNTRACKED_LINE_COUNT_BATCH).map(read)));
+  for (let index = 0; index < items.length; index += UNTRACKED_LINE_COUNT_BATCH) {
+    results.push(...await Promise.all(items.slice(index, index + UNTRACKED_LINE_COUNT_BATCH).map(read)));
   }
   return results;
 }

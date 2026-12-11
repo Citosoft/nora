@@ -1,6 +1,7 @@
 import { NORA_PROVIDER_KIND } from "@shared/providers/providerKinds";
 import { DIRECT_BINDING } from "@shared/bots/chats";
 import { HEARTBEAT_OK_TOKEN, isHeartbeatOkReply } from "@shared/bots/heartbeat";
+import { isBotIntroPrompt, stripBotIntroMarker } from "@shared/bots/intro";
 import { askBotThread, authorOf } from "@main/bots/conversations/runner";
 import { chatBotFor } from "@shared/bots/noraChat";
 import { directWorker } from "./worker";
@@ -53,9 +54,12 @@ export class DirectCoordinator implements ExecutionProvider {
       const page = this.options.host.conversationHistory({ conversationId: conversation.id, scope: "timeline", limit: 200 });
       const items = page.scope === "timeline" ? page.items : [];
       const message = describeMessage(execution.run.instruction, execution.run);
-      const proposal = await this.options.route({ message, bot: direct, signal: controller.signal,
+      const isIntro = isBotIntroPrompt(execution.run.instruction);
+      const proposal = isIntro ? null : await this.options.route({ message, bot: direct, signal: controller.signal,
         recent: directRouterRecent(items), threads, workspaces, defaultWorkspaceId }).catch(() => null);
-      const route = resolveDirectRoute({ route: proposal, message, threads, workspaces, defaultWorkspaceId });
+      const route = isIntro
+        ? { kind: "new" as const, workspaceId: defaultWorkspaceId, title: "Introduction", done: null }
+        : resolveDirectRoute({ route: proposal, message, threads, workspaces, defaultWorkspaceId });
       const workspaceId = route.kind === "new" ? route.workspaceId : threads.find((thread) => thread.id === route.threadId)?.workspaceId ?? defaultWorkspaceId;
       const workspace = workspaces.find((entry) => entry.id === workspaceId) ?? workspaces[0];
       const worker = directWorker(this.options, workspace.id, direct.botId);
@@ -65,7 +69,8 @@ export class DirectCoordinator implements ExecutionProvider {
       const threadId = route.kind === "continue" ? route.threadId
         : await worker.start(conversation, { ...workspace.workspace, access: defaultAccess }, route.title, route.done ? { done: route.done } : {});
       const reply = await askBotThread(this.options, { conversationId: threadId, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
-        instruction: directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null), ...(execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run),
+        instruction: isIntro ? stripBotIntroMarker(execution.run.instruction) : directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null),
+        ...(!isIntro && execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run),
         onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });
       const quietHeartbeatOk = execution.run.instruction.includes(HEARTBEAT_OK_TOKEN) && isHeartbeatOkReply(reply.text);
       if (reply.text && !quietHeartbeatOk) chat.reply(authorOf({ botId: bot.id, name: bot.name, avatar: bot.avatar }), reply.text, threadId);

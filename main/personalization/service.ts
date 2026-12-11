@@ -53,6 +53,7 @@ export class PersonalizationService {
         workspaces: () => this.catalog.list(),
         library: this.options.bots,
         createRoutines: this.options.createRoutines,
+        onBotCreated: this.options.onBotCreated,
         ...(this.options.botHome ? { botHome: this.options.botHome } : {})
       });
       return this.state();

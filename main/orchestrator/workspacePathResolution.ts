@@ -8,7 +8,7 @@ function normalizeSshWorkspaceRoot(value: string): string {
   return value.trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
 }
 
-function localWorkspaceRootsEqual(left: string, right: string): boolean {
+export function localWorkspaceRootsEqual(left: string, right: string): boolean {
   const resolveExisting = (value: string): string => {
     try {
       return fs.realpathSync(value);

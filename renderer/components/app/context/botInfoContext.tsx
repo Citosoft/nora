@@ -1,7 +1,7 @@
 import { createContext, useMemo, useState } from "react";
 import { knownBotIds } from "@shared/bots/catalog";
 import { buildBotInfo } from "@/components/app/logic/botInfo";
-import { buildBotNavigation, NORA_ASSISTANT } from "@/components/app/logic/botNavigation";
+import { buildBotNavigation } from "@/components/app/logic/botNavigation";
 import { buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
@@ -50,8 +50,7 @@ export function BotInfoProvider({ children }: BotInfoProviderProps) {
   const start = (botId: string): void => {
     if (!workspace) return;
     closeTool();
-    if (botId === NORA_ASSISTANT.id) store.openDraft({ workspaceId: workspace.id });
-    else store.openDirect(workspace.id, botId);
+    store.openDirect(workspace.id, botId);
   };
   const editing = editor ? bots.find((entry) => entry.bot.id === editor.botId)?.bot ?? null : null;
   const deleting = deletingId ? bots.find((entry) => entry.bot.id === deletingId)?.bot ?? null : null;

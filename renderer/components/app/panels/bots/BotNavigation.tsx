@@ -3,7 +3,7 @@ import { useBotInfo } from "@/components/app/hooks/useBotInfo";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useWorkspaceBotRoster } from "@/components/app/hooks/useWorkspaceBotRoster";
-import { botStartLabel, buildBotNavigation } from "@/components/app/logic/botNavigation";
+import { botStartLabel, buildBotNavigation, unreadDirectChatCountsByBot } from "@/components/app/logic/botNavigation";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,14 @@ export function BotNavigation({ workspaceId, workspaceName, query, collapsed, on
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const botInfo = useBotInfo();
   const { bots, rows } = useWorkspaceBotRoster(ports.state, workspaceId);
-  const groups = useMemo(() => buildBotNavigation(bots, rows, query, workspaceName), [bots, rows, query, workspaceName]);
+  const unreadDirectBots = useMemo(
+    () => unreadDirectChatCountsByBot(ports.state.summaries, ports.state.unreadThreadIds),
+    [ports.state.summaries, ports.state.unreadThreadIds]
+  );
+  const groups = useMemo(
+    () => buildBotNavigation(bots, rows, query, workspaceName, unreadDirectBots),
+    [bots, rows, query, workspaceName, unreadDirectBots]
+  );
   const groupThreads = useMemo(() => rows.filter((row) => row.group && (!query.trim() || `${row.title} ${row.group.map((member) => member.name).join(" ")}`
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [rows, query]);
   const open = (row: ThreadNavigationRow): void => { onNavigate(); ports.openRow(row); };
@@ -41,9 +48,12 @@ export function BotNavigation({ workspaceId, workspaceName, query, collapsed, on
   });
   if (collapsed) {
     return <nav aria-label="Bots" className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto py-1">
-      {groups.flatMap((group) => group.items).map(({ id, name, avatar, state }) => <Button key={id} type="button" variant="ghost" size="icon" className="size-9"
-        aria-label={botStartLabel({ name })} tooltip={name} onClick={() => onStart(id)}>
-        {avatar ? <BotAvatar avatar={avatar} state={state} size={28} /> : <AppMark className="size-6 shrink-0" />}</Button>)}
+      {groups.flatMap((group) => group.items).map(({ id, name, avatar, state, unreadCount }) => <Button key={id} type="button" variant="ghost" size="icon" className="relative size-9"
+        aria-label={unreadCount > 0 ? `${botStartLabel({ name })}, ${unreadCount} unread` : botStartLabel({ name })} tooltip={name} onClick={() => onStart(id)}>
+        {avatar ? <BotAvatar avatar={avatar} state={state} size={28} /> : <AppMark className="size-6 shrink-0" />}
+        {unreadCount > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-semibold tabular-nums leading-none text-white">
+          {unreadCount > 99 ? "99+" : unreadCount}</span>}
+      </Button>)}
     </nav>;
   }
   return <nav aria-label="Bots" className="min-h-0 flex-1 space-y-3 overflow-y-auto px-1.5 pb-2">

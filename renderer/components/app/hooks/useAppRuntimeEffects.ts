@@ -222,8 +222,13 @@ export function useAppRuntimeEffects({
       return;
     }
 
+    if (!snapshot.project) {
+      setTaskEditorState(null);
+      return;
+    }
+
     const validProjectIds = new Set([
-      ...(snapshot?.project ? [snapshot.project.id] : []),
+      snapshot.project.id,
       ...(snapshot?.workspaces.map((workspace) => workspace.project.id) ?? [])
     ]);
 

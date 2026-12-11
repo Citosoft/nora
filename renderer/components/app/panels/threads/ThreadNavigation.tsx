@@ -16,7 +16,7 @@ import { useThreadPullRequests } from "@/components/app/hooks/useThreadPullReque
 import { useOptionalWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
 import { Button } from "@/components/ui/button";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
-import { applyWorkThreadVisibility, buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
+import { applyWorkThreadVisibility, buildThreadNavigation, resolveThreadNavigationScope } from "@/components/app/logic/thread-workspace/navigation";
 import { useWorkThreadVisibility } from "@/components/app/hooks/useWorkThreadVisibility";
 import { selectCollapsedThreads } from "@/components/app/logic/thread-workspace/collapsedSelection";
 import { buildThreadGroups, resolveThreadGrouping } from "@/components/app/logic/thread-workspace/groups";
@@ -37,18 +37,21 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
   const [bulkSettleOpen, setBulkSettleOpen] = useState(false);
   const [allWorkspaces, setAllWorkspaces] = useState(false);
   const [localGrouping, setLocalGrouping] = useState<ThreadGrouping>("none");
-  const workspaceId = allWorkspaces ? null : scope === undefined ? ports.state.layout.focusedWorkspaceId : scope;
-  const showWorkspaces = workspaceId === null;
+  const resolvedScope = resolveThreadNavigationScope(allWorkspaces, scope, ports.state.layout.focusedWorkspaceId);
+  const noWorkspace = resolvedScope.kind === "none";
+  const workspaceId = resolvedScope.workspaceId;
+  const showWorkspaces = resolvedScope.showWorkspaces;
   const grouping = resolveThreadGrouping(savedGrouping ?? localGrouping, showWorkspaces);
   const workspaces = useMemo(() => new Map<string, WorkspaceAvatarIdentity>(ports.state.boot.workspaces.map((workspace) => [
     workspace.id, { id: workspace.id, name: workspace.name }
   ])), [ports.state.boot.workspaces]);
   const { visibility: workThreads } = useWorkThreadVisibility();
   const listRows = useCallback((view: ThreadNavigationFilter) => {
+    if (noWorkspace) return [];
     const search = effectiveQuery.trim().toLocaleLowerCase();
     return applyWorkThreadVisibility(buildThreadNavigation(ports.state, workspaceId, view), workThreads).filter((row) =>
       `${row.title} ${showWorkspaces ? workspaces.get(row.workspaceId)?.name ?? "" : ""}`.toLocaleLowerCase().includes(search));
-  }, [ports.state, workspaceId, effectiveQuery, showWorkspaces, workspaces, workThreads]);
+  }, [noWorkspace, ports.state, workspaceId, effectiveQuery, showWorkspaces, workspaces, workThreads]);
   const storedRows = useMemo(() => listRows(filter), [listRows, filter]);
   // The Settled filter already lists these, so the foot section only joins the other views.
   const settledRows = useMemo(() => filter === "settled" ? [] : mergeThreadRows(listRows("settled"), [], sourceFilter, sort), [listRows, filter, sourceFilter, sort]);
@@ -58,7 +61,7 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
   const searching = effectiveQuery.trim().length > 0;
   const settledExpanded = settledOpened || (searching && settledRows.length > 0 && settledDismissedFor !== effectiveQuery);
   const setSettledExpanded = (expanded: boolean) => { setSettledOpened(expanded); setSettledDismissedFor(expanded || !searching ? null : effectiveQuery); };
-  const canDiscover = filter === "all" && sourceFilter !== "nora";
+  const canDiscover = !noWorkspace && filter === "all" && sourceFilter !== "nora";
   const resumable = useResumableThreads({ ports, workspaceId, query: effectiveQuery, sourceFilter, sort, enabled: canDiscover });
   const rows = useMemo(() => mergeThreadRows(storedRows, resumable.rows, sourceFilter, sort), [storedRows, resumable.rows, sourceFilter, sort]);
   const providerLabels = useMemo(() => new Map(ports.state.boot.providers.map((provider) => [provider.kind, provider.label])), [ports.state.boot.providers]);
@@ -98,8 +101,8 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
     request={requests[row.id] ?? null} onOpen={openRow} onSetSettled={setSettled}
     onRename={renameRow} onDiscardDraft={discardDraft} onTogglePin={togglePin} />;
   const refreshControl: ThreadRefreshControl = {
-    loading: ports.state.loading || resumable.controls.loading,
-    disabled: ports.state.loading || resumable.controls.loading || resumable.controls.busy,
+    loading: !noWorkspace && (ports.state.loading || resumable.controls.loading),
+    disabled: noWorkspace || ports.state.loading || resumable.controls.loading || resumable.controls.busy,
     onRefresh: () => { ports.refresh(); if (canDiscover) resumable.controls.refresh(); }
   };
   return <section className="flex min-h-0 flex-1 flex-col" aria-label="Threads">
@@ -112,7 +115,7 @@ export function ThreadNavigation({ workspaceId: scope, onNew, query = "", unifie
       {!(group.label && collapsedGroups.has(groupKey(group.id))) && <ThreadGroupRows group={group} expanded={expandedGroups.has(groupKey(group.id))}
         onToggle={() => toggleKey(setExpandedGroups, group.id)} renderRow={renderRow} />}
     </div>)}
-      {!rows.length && <p role="status" className="px-2 py-4 text-xs text-muted-foreground">{ports.state.loading || (canDiscover && resumable.controls.loading) ? "Loading threads…" : query ? settledRows.length ? "Only settled threads match." : "No matching threads." : filter === "all" ? "Start a thread to begin." : "No threads in this view."}</p>}
+      {!rows.length && <p role="status" className="px-2 py-4 text-xs text-muted-foreground">{noWorkspace ? "Open a workspace to see its threads." : ports.state.loading || (canDiscover && resumable.controls.loading) ? "Loading threads…" : query ? settledRows.length ? "Only settled threads match." : "No matching threads." : filter === "all" ? "Start a thread to begin." : "No threads in this view."}</p>}
       <ExternalThreadControls state={resumable.controls} />
     </div>
     <SettledThreadsSection rows={settledRows} expanded={settledExpanded} onExpandedChange={setSettledExpanded} renderRow={renderRow} />

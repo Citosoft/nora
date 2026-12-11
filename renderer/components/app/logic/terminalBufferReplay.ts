@@ -23,10 +23,33 @@ export function mergeTerminalReplayBuffer(snapshotBuffer: string, inFlightLiveCh
   }
 
   const maxOverlap = Math.min(snapshotBuffer.length, liveTail.length);
-  for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
-    if (snapshotBuffer.endsWith(liveTail.slice(0, overlap))) {
-      return `${snapshotBuffer}${liveTail.slice(overlap)}`;
+  const snapshotSuffix = snapshotBuffer.slice(snapshotBuffer.length - maxOverlap);
+  // KMP prefix function on liveTail[0..maxOverlap) finds the longest suffix of snapshotSuffix
+  // that matches a prefix of liveTail in O(maxOverlap) time without per-iteration string slices.
+  const prefix = new Int32Array(maxOverlap);
+  let matched = 0;
+  for (let i = 1; i < maxOverlap; i += 1) {
+    while (matched > 0 && liveTail.charCodeAt(i) !== liveTail.charCodeAt(matched)) {
+      matched = prefix[matched - 1];
     }
+    if (liveTail.charCodeAt(i) === liveTail.charCodeAt(matched)) {
+      matched += 1;
+    }
+    prefix[i] = matched;
+  }
+
+  let overlap = 0;
+  for (let i = 0; i < maxOverlap; i += 1) {
+    while (overlap > 0 && snapshotSuffix.charCodeAt(i) !== liveTail.charCodeAt(overlap)) {
+      overlap = prefix[overlap - 1];
+    }
+    if (snapshotSuffix.charCodeAt(i) === liveTail.charCodeAt(overlap)) {
+      overlap += 1;
+    }
+  }
+
+  if (overlap > 0) {
+    return `${snapshotBuffer}${liveTail.slice(overlap)}`;
   }
 
   return `${snapshotBuffer}${liveTail}`;

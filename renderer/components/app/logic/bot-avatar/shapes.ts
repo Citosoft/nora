@@ -30,16 +30,16 @@ const superellipse = (exponent: number, scaleX: number, scaleY: number, taper = 
 
 const SHAPES: Readonly<Record<BotAvatarShape, BotShapeSpec>> = {
   circle: { points: () => superellipse(2, 1, 1) },
-  squircle: { points: () => superellipse(4, 1, 1) },
+  squircle: { spin: true, points: () => superellipse(4, 1, 1) },
   pill: { points: () => superellipse(5, 1.35, 0.78) },
   pebble: { points: () => superellipse(2.3, 1.15, 0.86) },
   egg: { points: () => superellipse(2, 0.88, 1.05, 0.1) },
   drop: { faceOffsetY: 5, points: () => chaikin(sample(96, (t) => [Math.sin(t) * Math.sin(t / 2) ** 1.2, -Math.cos(t)]), 2) },
   cloud: { faceOffsetY: 2, points: () => chaikin(polar(120, (t) => 0.84 + 0.16 * Math.abs(Math.cos(t * 3.5 + 0.45)) ** 0.6).map(([x, y]) => [x * 1.15, y * 0.92]), 2) },
-  flower: { points: () => polar(120, (t) => 0.8 + 0.2 * Math.cos(5 * t - Math.PI / 2)) },
-  clover: { points: () => chaikin(polar(120, (t) => 0.72 + 0.28 * Math.abs(Math.cos(2 * t + Math.PI / 4)) ** 0.7), 2) },
-  sparkle: { faceScale: 0.85, points: () => chaikin(polygon(4, -Math.PI / 2, [1, 0.5]), 4) },
-  star: { faceOffsetY: 3, faceScale: 0.85, points: () => chaikin(polygon(5, -Math.PI / 2, [1, 0.62]), 4) },
+  flower: { spin: true, points: () => polar(120, (t) => 0.8 + 0.2 * Math.cos(5 * t - Math.PI / 2)) },
+  clover: { spin: true, points: () => chaikin(polar(120, (t) => 0.72 + 0.28 * Math.abs(Math.cos(2 * t + Math.PI / 4)) ** 0.7), 2) },
+  sparkle: { spin: true, faceScale: 0.85, points: () => chaikin(polygon(4, -Math.PI / 2, [1, 0.5]), 4) },
+  star: { spin: true, faceOffsetY: 3, faceScale: 0.85, points: () => chaikin(polygon(5, -Math.PI / 2, [1, 0.62]), 4) },
   heart: { faceOffsetY: -1, points: () => chaikin(sample(96, (t) => [Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16]), 1) },
   ghost: { faceOffsetY: -4, points: () => chaikin([
     ...Array.from({ length: 25 }, (_, index): BotAvatarPoint => { const t = Math.PI + index / 24 * Math.PI; return [Math.cos(t), Math.sin(t) * 0.95]; }),
@@ -47,8 +47,8 @@ const SHAPES: Readonly<Record<BotAvatarShape, BotShapeSpec>> = {
   shield: { faceOffsetY: -3, points: () => chaikin([[-1, -0.95], [1, -0.95], [1, 0.15], [0, 1.1], [-1, 0.15]], 4) },
   leaf: { points: () => rotate(chaikin(sample(96, (t) => [Math.cos(t) * 1.15, Math.sin(t) * 0.7 * (1 - 0.55 * Math.cos(t) ** 2)]), 2), -0.5) },
   triangle: { faceOffsetY: 7, faceScale: 0.85, points: () => chaikin(polygon(3, -Math.PI / 2), 4) },
-  pentagon: { faceOffsetY: 2, points: () => chaikin(polygon(5, -Math.PI / 2), 4) },
-  hexagon: { points: () => chaikin(polygon(6, 0), 4) }
+  pentagon: { spin: true, faceOffsetY: 2, points: () => chaikin(polygon(5, -Math.PI / 2), 4) },
+  hexagon: { spin: true, points: () => chaikin(polygon(6, 0), 4) }
 };
 
 /** Fits an outline into the 100×100 avatar box so every shape reads at the same visual size. */
@@ -67,7 +67,7 @@ export function botShapeGeometry(shape: BotAvatarShape): BotShapeGeometry {
   if (cached) return cached;
   const spec = SHAPES[shape];
   const path = `M${normalize(spec.points()).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join("L")}Z`;
-  const geometry = { path, faceOffsetY: spec.faceOffsetY ?? 0, faceScale: spec.faceScale ?? 1 };
+  const geometry = { path, faceOffsetY: spec.faceOffsetY ?? 0, faceScale: spec.faceScale ?? 1, spin: spec.spin ?? false };
   cache.set(shape, geometry);
   return geometry;
 }

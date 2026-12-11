@@ -31,6 +31,8 @@ export interface AcpOptions {
   /** Bounds initialize and session setup; prompts are bounded only by interrupts. */
   setupTimeoutMs?: number;
   catalogTtlMs?: number;
+  /** Closes the idle ACP child process after this many ms with no active turns. */
+  idleCloseMs?: number;
   /** Overrides polling/settle windows when recovering backgrounded tools after an early `end_turn`. */
   continuation?: AcpContinuationTiming;
 }

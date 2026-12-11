@@ -12,6 +12,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
+import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
 export function GenerateTasksDialog({
@@ -22,6 +23,7 @@ export function GenerateTasksDialog({
   onOpenChange,
   onSubmit
 }: GenerateTasksDialogProps) {
+  const openProviderSettings = useOptionalSessionCenterPorts()?.providerSetup.openProviderSettings;
   const [projectId, setProjectId] = useState("");
   const [brief, setBrief] = useState("");
   const [selectedSpecPath, setSelectedSpecPath] = useState("");
@@ -120,10 +122,29 @@ export function GenerateTasksDialog({
               className="min-h-32"
             />
           </Field>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
+          {!workspaces.length && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Add a workspace before generating tasks.
             </p>
+          )}
+          {error && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+              <p className="min-w-0 flex-1">{error}</p>
+              {openProviderSettings && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 shrink-0 text-xs text-foreground"
+                  onClick={() => {
+                    onOpenChange(false);
+                    openProviderSettings();
+                  }}
+                >
+                  Open Providers
+                </Button>
+              )}
+            </div>
           )}
         </DialogBody>
         <DialogFooter>

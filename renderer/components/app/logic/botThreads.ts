@@ -20,12 +20,13 @@ export function isBotModelOverride(bot: BotSnapshot, provider: ProviderBinding):
 }
 
 const WAITING = new Set<ThreadNavigationStatus>(["Needs approval", "Needs input", "Queue paused", "Delivery unconfirmed", "Outcome unconfirmed"]);
-const THINKING = new Set<ThreadNavigationStatus>(["Queued", "Starting", "Working", "Stopping"]);
+const THINKING = new Set<ThreadNavigationStatus>(["Queued", "Starting", "Stopping"]);
 
 export function botAvatarStateForStatus(status: ThreadNavigationStatus): BotAvatarState {
   if (status === "Settled") return "settled";
   if (status === "Failed") return "failed";
   if (WAITING.has(status)) return "waiting";
+  if (status === "Working") return "working";
   return THINKING.has(status) ? "thinking" : "idle";
 }
 

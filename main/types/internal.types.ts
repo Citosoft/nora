@@ -133,6 +133,7 @@ export interface OrchestratorOptions {
   sessionsIndexPath: string;
   onWorkspaceLoadingProgress?: (payload: { projectId: string; detail: string; command: string | null }) => void;
   onLocalTerminalChanged?: (state: LocalTerminalState | null) => void;
+  isPersonalWorkspace?: (projectRoot: string, projectId?: string | null) => boolean;
 }
 
 export type MountResult = {

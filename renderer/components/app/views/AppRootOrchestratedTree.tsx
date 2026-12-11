@@ -5,6 +5,7 @@ import { useChromeShellPorts } from "@/components/app/hooks/useChromeShellPorts"
 import { useAppChromeComposition } from "@/components/app/hooks/useAppChromeComposition";
 import { useAppMainViewValue } from "@/components/app/hooks/useAppMainViewValue";
 import { useAppModalDialogsValue } from "@/components/app/hooks/useAppModalDialogsValue";
+import { useBotDirectMessageToasts } from "@/components/app/hooks/useBotDirectMessageToasts";
 import { useSettingsRuntimeValue } from "@/components/app/hooks/useSettingsRuntimeValue";
 import { StatusBarContext } from "@/components/app/logic/statusBarContext";
 import { AppMainView } from "@/components/app/views/AppMainView";
@@ -15,16 +16,24 @@ import type { ReactElement } from "react";
 
 export function AppRootOrchestratedTree(): ReactElement {
   const chrome = useChromeShellPorts().compose;
-  const { statusBar, toasts, dismissToast } = useAppRootShellFrame();
+  const { statusBar, toasts, showToast, dismissToast } = useAppRootShellFrame();
 
   const appModalDialogsValue = useAppModalDialogsValue();
   const settingsRuntimeValue = useSettingsRuntimeValue();
+  const settingsOpen = chrome.titleBar.activeView === "settings";
+
+  useBotDirectMessageToasts({
+    settingsOpen,
+    closeSettingsPage: settingsRuntimeValue.closeSettingsPage,
+    showToast,
+    dismissToast
+  });
 
   const appChromeComposition = useAppChromeComposition({
     titleBar: chrome.titleBar,
     topBanners: chrome.topBanners,
     settings: {
-      open: chrome.titleBar.activeView === "settings",
+      open: settingsOpen,
       runtimeValue: settingsRuntimeValue,
       initialGroup: chrome.settingsGroup
     }
