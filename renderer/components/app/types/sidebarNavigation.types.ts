@@ -12,7 +12,14 @@ export interface SidebarIconButtonProps {
   previewing?: boolean;
   /** A count shown on the icon, such as what in the inbox needs the user; hidden at zero. */
   badge?: number;
+  /** Visual tone for the badge pill; defaults to `amber` for waiting requests. */
+  badgeTone?: "amber" | "red";
+  /** Noun used in the accessible label when `badge > 0`; defaults to `"waiting"`. */
+  badgeLabel?: string;
   draggable?: boolean;
+  disabled?: boolean;
+  /** Tooltip shown when `disabled` is true, explaining why the section cannot be opened yet. */
+  disabledReason?: string;
   onPointerEnter?: (event: PointerEvent<HTMLButtonElement>) => void;
   onSelect(): void;
 }

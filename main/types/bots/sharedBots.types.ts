@@ -14,6 +14,8 @@ export interface SharedBotLibrary {
 export interface BotRequestDeps {
   /** Installs an entire routine set or throws without saving any. */
   createRoutines?(inputs: readonly RoutineInput[]): void;
+  /** Called after a brand-new bot has been saved, refreshed, and had its home synced. */
+  onBotCreated?(bot: BotDefinition, workspace: NativeWorkspace | null): void;
   workspaces(): NativeWorkspace[];
   library: SharedBotLibrary;
   botHome?: BotHomeStore;

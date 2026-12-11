@@ -47,7 +47,7 @@ export function BotInfoPanel({ info, workspace, workspaces, now, onStart, onOpen
           <Dialog.Close asChild><Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Close bot info"><X className="size-4" aria-hidden="true" /></Button></Dialog.Close>
         </div>
         <div className="flex gap-2 px-5 pb-4">
-          <Button type="button" size="sm" className="gap-1.5" onClick={onStart}><MessageSquarePlus className="size-3.5" aria-hidden="true" />{info.kind === "nora" ? "New thread" : "Message"}</Button>
+          <Button type="button" size="sm" className="gap-1.5" disabled={!workspace} tooltip={!workspace ? "Open a workspace to message bots" : undefined} onClick={onStart}><MessageSquarePlus className="size-3.5" aria-hidden="true" />Message</Button>
           {info.kind === "bot" && <>
             <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onEdit}><Pencil className="size-3.5" aria-hidden="true" />Edit</Button>
             <Button type="button" variant="ghost" size="sm" className="ml-auto gap-1.5 text-destructive hover:text-destructive" onClick={onDelete}>

@@ -40,10 +40,10 @@ test("mapAcpElicitation maps boolean, enum, titled oneOf, multi-select, and numb
   assert.equal(mapped.details.kind, "question");
   if (mapped.details.kind !== "question") return;
   assert.deepEqual(mapped.details.questions, [
-    { id: "confirm", text: "Proceed with deploy?", options: ["Yes", "No"], multiple: false, allowOther: false },
-    { id: "env", text: "Environment", options: ["Staging", "Production"], multiple: false, allowOther: false },
-    { id: "regions", text: "Regions", options: ["us-east", "eu-west"], multiple: true, allowOther: false },
-    { id: "retries", text: "Retries", options: ["3"], multiple: false, allowOther: true }
+    { id: "confirm", text: "Proceed with deploy?", options: ["Yes", "No"], multiple: false, allowOther: false, required: false },
+    { id: "env", text: "Environment", options: ["Staging", "Production"], multiple: false, allowOther: false, required: false },
+    { id: "regions", text: "Regions", options: ["us-east", "eu-west"], multiple: true, allowOther: false, required: false },
+    { id: "retries", text: "Retries", options: ["3"], multiple: false, allowOther: true, required: false }
   ]);
   const response = mapped.toResponse({
     kind: "question",

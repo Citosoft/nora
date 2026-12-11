@@ -88,13 +88,14 @@ test("window-scoped watches coalesce hints, retry idempotently and detach on nav
     const active = provider.active.get(run.attemptId); assert.ok(active);
     for (let index = 0; index < 20; index++) active.emit({ kind: "item", eventId: `delta-${index}`, conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
       item: { kind: "message", role: "assistant", id: "assistant", runId: run.id, text: `${index}`, complete: false, createdAt: run.createdAt } });
-    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    assert.equal(hints, before); // Streaming deltas flush on a short timer, not per token.
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
     assert.equal(hints, before + 1);
     // A frame inside the window, such as an MCP App widget, loading must not end the window's watches.
     first.emit("did-start-navigation", { isMainFrame: false });
     active.emit({ kind: "item", eventId: "after-frame", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
       item: { kind: "message", role: "assistant", id: "assistant", runId: run.id, text: "after frame", complete: false, createdAt: run.createdAt } });
-    await new Promise<void>((resolve) => queueMicrotask(resolve));
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
     assert.equal(hints, before + 2);
     first.emit("did-start-navigation", { isMainFrame: true });
     const detached = hints;

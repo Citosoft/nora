@@ -34,6 +34,7 @@ async function removeAt(deps: BotRequestDeps, settings: PersonalizationSettings,
 
 /** Bot changes; the main process owns revisions and where each definition is stored. */
 export async function applyBotRequest(request: BotRequest, settings: PersonalizationSettings, deps: BotRequestDeps): Promise<void> {
+  let created: { bot: BotDefinition; workspace: NativeWorkspace | null } | null = null;
   switch (request.kind) {
     case "refresh-bots": break;
     case "save-bot": {
@@ -69,6 +70,7 @@ export async function applyBotRequest(request: BotRequest, settings: Personaliza
         const sharedPath = workspace && bot.scope.kind === "workspace" && bot.scope.storage === "shared" ? workspace.workspace.path : null;
         await deps.botHome.syncFromBotSave(bot, sharedPath, { seedBootstrap: !previousScope && !!request.seedBootstrap });
       }
+      if (!previousScope) created = { bot, workspace };
       break;
     }
     case "delete-bot": await removeAt(deps, settings, request.scope, request.botId); break;
@@ -80,4 +82,5 @@ export async function applyBotRequest(request: BotRequest, settings: Personaliza
     }
   }
   await deps.library.refresh(deps.workspaces());
+  if (created) deps.onBotCreated?.(created.bot, created.workspace);
 }

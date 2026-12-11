@@ -31,6 +31,11 @@ export type ThreadShellNavigation =
   | { kind: "unchanged" }
   | { kind: "reveal"; projectId: string | null };
 
+export type ThreadNavigationScope =
+  | { kind: "all"; workspaceId: null; showWorkspaces: true }
+  | { kind: "workspace"; workspaceId: string; showWorkspaces: false }
+  | { kind: "none"; workspaceId: null; showWorkspaces: false };
+
 export interface ThreadGroupRowsProps { group: ThreadNavigationGroup; expanded: boolean; onToggle(): void; renderRow(row: ThreadListRow): ReactNode; }
 export interface ThreadGroupShowMoreProps { hidden: number; expanded: boolean; label: string | null; onToggle(): void; }
 export interface ThreadGroupHeaderProps { group: ThreadNavigationGroup; collapsed: boolean; onToggle(): void; }

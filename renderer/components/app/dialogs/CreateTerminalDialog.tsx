@@ -99,16 +99,20 @@ export function CreateTerminalDialog({
             />
           </Field>
           <Field label="Shell">
-            <Select
-              value={formState.shellId || ""}
-              onChange={(event) => setFormState((current) => ({ ...current, shellId: event.target.value }))}
-            >
-              {terminalShells.map((shell) => (
-                <option key={shell.id} value={shell.id}>
-                  {shell.label}
-                </option>
-              ))}
-            </Select>
+            {terminalShells.length ? (
+              <Select
+                value={formState.shellId || ""}
+                onChange={(event) => setFormState((current) => ({ ...current, shellId: event.target.value }))}
+              >
+                {terminalShells.map((shell) => (
+                  <option key={shell.id} value={shell.id}>
+                    {shell.label}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <p role="status" className="text-sm text-muted-foreground">No terminal shells were detected on this machine.</p>
+            )}
           </Field>
           <Field label="Attach to">
             <Select
@@ -159,6 +163,7 @@ export function CreateTerminalDialog({
               onCreateTerminal(formState);
             }}
             disabled={!formState.shellId}
+            tooltip={!formState.shellId ? "No terminal shell is available" : undefined}
           >
             Launch terminal
           </Button>

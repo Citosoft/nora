@@ -14,6 +14,7 @@ import type { HostDependencies, HostLifecycle, WorkerGroup } from "@main/types/e
 import type { ExecutionProvider } from "@main/types/execution/provider.types";
 import type { ExternalSessionReader, SuppliedHistory } from "@main/types/execution/externalSessions.types";
 import type { EventSubscription } from "@main/types/execution/engine.types";
+import type { FollowUpSteering } from "@main/types/execution/steering.types";
 import { ConversationEngine } from "./engine";
 import { EffectWorker } from "./effectWorker";
 import { ExecutionOwnership } from "./ownership";
@@ -187,7 +188,9 @@ export class ExecutionHost {
     const owner = command.kind === "submit" ? this.deps.store.header(command.conversationId)?.conversation : null;
     const provider = owner && preferences.followUp === "steer" && !(command.kind === "submit" && command.action)
       ? this.deps.providers.resolve(owner.provider.kind, owner.provider.instanceId) : null;
-    const steerFollowUp = preferences.followUp === "steer" && !!provider?.capabilities.steering && !!provider.steer;
+    const steerFollowUp: FollowUpSteering = preferences.followUp !== "steer" || !owner || (command.kind === "submit" && !!command.action)
+      ? "none"
+      : provider?.capabilities.steering && provider.steer ? "native" : "force";
     const receipt = this.engine.execute(command, { workspace, role, bot, group, direct, importedHistory, fork, steerFollowUp, providerTransition, providerConnection });
     if (firstInstruction && command.kind === "submit" && preferences.automaticTitles && !command.action) {
       const conversation = this.deps.store.header(command.conversationId)?.conversation;
@@ -244,10 +247,10 @@ export class ExecutionHost {
   summaries(projectId?: string): ConversationSummary[] {
     return this.deps.store.summaries(projectId);
   }
-  history(conversationId: string | undefined, after: number, limit = 100): ConversationEventPage {
+  history(conversationId: string | undefined, after: number, limit = 100, excludeItems = false): ConversationEventPage {
     if (!Number.isSafeInteger(after) || after < 0 || after > this.deps.store.cursor()) throw new ExecutionCommandError("cursor", "Hydrate a new snapshot before replay");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new ExecutionCommandError("invalid", "History page size must be between 1 and 200");
-    const events = this.deps.store.events(after, limit, conversationId);
+    const events = this.deps.store.events(after, limit, conversationId, excludeItems);
     return { schemaVersion: 1, after, nextCursor: events.at(-1)?.cursor ?? after, events };
   }
   subscribe(input: EventSubscription): () => void { return this.engine.subscribe(input); }

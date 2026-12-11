@@ -35,7 +35,9 @@ import type { CursorQuestionOutcome, CursorQuestionRequest } from "@main/types/e
 const DEFAULT_REQUEST_LIFETIME_MS = 30 * 60_000;
 const DEFAULT_SETUP_TIMEOUT_MS = 30_000;
 const DEFAULT_CATALOG_TTL_MS = 5 * 60_000;
+const DEFAULT_IDLE_CLOSE_MS = 5 * 60_000;
 const LOGIN_REJECTION_WINDOW_MS = 3_000;
+const MAX_CACHED_SESSION_METADATA = 64;
 type StreamKind = "message" | "reasoning";
 
 /** Drives any Agent Client Protocol agent through Nora's provider contract; one agent process serves every session. */
@@ -44,6 +46,7 @@ export class AcpAdapter implements ExecutionProvider {
   readonly instanceId: string;
   readonly externalSessions: ExternalSessionReader;
   private live: Promise<AcpLiveConnection> | null = null;
+  private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private resumable: boolean | null = null;
   private forkable: boolean | null = null;
   private supportsAdditionalDirs: boolean | null = null;
@@ -52,6 +55,7 @@ export class AcpAdapter implements ExecutionProvider {
   private readonly loadCaptures = new Map<string, SessionUpdate[]>();
   private readonly availableCommandsBySession = new Map<string, readonly AcpAvailableCommand[]>();
   private readonly lastAgentTitle = new Map<string, string>();
+  private readonly itemJsonCache = new WeakMap<TimelineItem, string>();
   private readonly requests: AcpRequests;
   private readonly terminals: AcpTerminalManager;
   private readonly catalogs = new Map<string, { at: number; result: Promise<ProviderCatalogResult> }>();
@@ -118,7 +122,31 @@ export class AcpAdapter implements ExecutionProvider {
     ).catch(() => {});
   }
 
+  private clearIdleClose(): void {
+    if (this.idleCloseTimer !== null) {
+      clearTimeout(this.idleCloseTimer);
+      this.idleCloseTimer = null;
+    }
+  }
+
+  private scheduleIdleClose(): void {
+    this.clearIdleClose();
+    const idleCloseMs = this.options.idleCloseMs ?? DEFAULT_IDLE_CLOSE_MS;
+    if (!this.live || idleCloseMs <= 0) return;
+    if (this.byAttempt.size > 0 || this.bySession.size > 0 || this.loadCaptures.size > 0) return;
+    const targetLive = this.live;
+    this.idleCloseTimer = setTimeout(() => {
+      this.idleCloseTimer = null;
+      if (this.live !== targetLive || this.byAttempt.size > 0 || this.bySession.size > 0 || this.loadCaptures.size > 0) return;
+      this.live = null;
+      this.terminals.releaseAll();
+      void targetLive.then((conn) => conn.close(), () => undefined);
+    }, idleCloseMs);
+    this.idleCloseTimer.unref?.();
+  }
+
   private connect(): Promise<AcpLiveConnection> {
+    this.clearIdleClose();
     if (!this.live) {
       const pending: Promise<AcpLiveConnection> = openAcpConnection(this.options, {
         onUpdate: (notification) => this.onUpdate(notification),
@@ -141,6 +169,7 @@ export class AcpAdapter implements ExecutionProvider {
         this.resumable = Boolean(capabilities?.loadSession || capabilities?.sessionCapabilities?.resume);
         this.forkable = supportsAcpFork(capabilities);
         this.supportsAdditionalDirs = Boolean(capabilities?.sessionCapabilities?.additionalDirectories);
+        this.scheduleIdleClose();
       }, () => { if (this.live === pending) this.live = null; });
     }
     return this.live;
@@ -154,7 +183,10 @@ export class AcpAdapter implements ExecutionProvider {
   }
 
   private onExit(connection: Promise<AcpLiveConnection>): void {
-    if (this.live === connection) this.live = null;
+    if (this.live === connection) {
+      this.live = null;
+      this.clearIdleClose();
+    }
     this.catalogs.clear();
     this.loadCaptures.clear();
     this.availableCommandsBySession.clear();
@@ -251,6 +283,17 @@ export class AcpAdapter implements ExecutionProvider {
       if (turn.sessionId && this.bySession.get(turn.sessionId) === turn) this.bySession.delete(turn.sessionId);
       this.byAttempt.delete(run.attemptId);
       this.requests.cancel(run.attemptId);
+      while (this.availableCommandsBySession.size > MAX_CACHED_SESSION_METADATA) {
+        const oldest = this.availableCommandsBySession.keys().next().value;
+        if (oldest === undefined) break;
+        this.availableCommandsBySession.delete(oldest);
+      }
+      while (this.lastAgentTitle.size > MAX_CACHED_SESSION_METADATA) {
+        const oldest = this.lastAgentTitle.keys().next().value;
+        if (oldest === undefined) break;
+        this.lastAgentTitle.delete(oldest);
+      }
+      this.scheduleIdleClose();
     }
   }
 
@@ -592,9 +635,14 @@ export class AcpAdapter implements ExecutionProvider {
   private item(turn: AcpTurn, item: TimelineItem): void {
     const { snapshot, run } = turn.execution;
     const previous = turn.items.get(item.id);
-    if (previous && JSON.stringify(previous) === JSON.stringify(item)) return;
+    const serialized = JSON.stringify(item);
+    if (previous) {
+      const previousSerialized = this.itemJsonCache.get(previous) ?? JSON.stringify(previous);
+      if (previousSerialized === serialized) return;
+    }
+    this.itemJsonCache.set(item, serialized);
     turn.items.set(item.id, item);
-    const eventId = `item:${createHash("sha256").update(JSON.stringify(item)).digest("hex").slice(0, 32)}`;
+    const eventId = `item:${createHash("sha256").update(serialized).digest("hex").slice(0, 32)}`;
     turn.emit({ kind: "item", eventId, conversationId: snapshot.conversation.id, runId: run.id, attemptId: run.attemptId, item });
   }
 
@@ -696,6 +744,7 @@ export class AcpAdapter implements ExecutionProvider {
   }
 
   async close(): Promise<void> {
+    this.clearIdleClose();
     const live = this.live;
     this.live = null;
     this.terminals.releaseAll();

@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { MessagesSquare, Bot, Inbox, Smartphone, Unplug } from "lucide-react";
 import { APPS_SECTION_ICON } from "@/components/app/constants/appsSectionIcon";
 import { inboxCounts } from "@shared/inbox/projection";
+import { unreadDirectMessageOutcomeIds } from "@/components/app/logic/botDirectMessageToasts";
+import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useInbox } from "@/components/app/hooks/useInbox";
 import { useOptionalSidebarHoverPreview } from "@/components/app/hooks/useSidebarHoverPreview";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
@@ -26,6 +28,7 @@ const MODES: readonly { mode: Exclude<SidebarMode, "mobile">; label: string; ico
 
 /** Persistent navigation for the inbox, threads, bots, apps, the active workspace's tools, connections, model usage and the phone app page. */
 export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
+  const hasActiveWorkspace = Boolean(useCanonicalAppSnapshot()?.project);
   const navigation = useWorkspaceNavigation();
   const hoverPreview = useOptionalSidebarHoverPreview();
   const mode = navigation.preferences.sidebarMode;
@@ -33,6 +36,7 @@ export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
   const { state } = useInbox();
   const time = useThreadTime();
   const waiting = useMemo(() => inboxCounts(state.snapshot.items, new Date(time).toISOString()).needsYou, [state.snapshot.items, time]);
+  const unreadDirectMessages = useMemo(() => unreadDirectMessageOutcomeIds(state.snapshot.items).size, [state.snapshot.items]);
   return <nav aria-label="Sidebar view" style={{ width: SIDEBAR_MODE_STRIP_WIDTH }}
     onPointerEnter={(event) => { if (event.pointerType !== "touch") hoverPreview?.keepOpen(); }}
     onPointerLeave={(event) => { if (event.pointerType !== "touch") hoverPreview?.scheduleClose(); }}
@@ -40,14 +44,22 @@ export function SidebarModeStrip({ edge }: SidebarModeStripProps) {
     <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto">
       {MODES.map(({ mode: entry, label, icon }) => <SidebarIconButton key={entry} label={label} icon={icon}
         commandId={navigationShortcutCommand({ kind: "sidebar-mode", mode: entry })}
-        active={entry === mode && !navigation.route}
-        previewing={hoverPreview?.preview?.kind === "sidebar-mode" && hoverPreview.preview.mode === entry}
-        badge={entry === "inbox" ? waiting : 0}
+        disabled={!hasActiveWorkspace}
+        disabledReason="Open a workspace first"
+        active={hasActiveWorkspace && entry === mode && !navigation.route}
+        previewing={hasActiveWorkspace && hoverPreview?.preview?.kind === "sidebar-mode" && hoverPreview.preview.mode === entry}
+        badge={hasActiveWorkspace ? (entry === "inbox" ? waiting : entry === "bots" ? unreadDirectMessages : 0) : 0}
+        badgeTone={entry === "bots" ? "red" : "amber"}
+        badgeLabel={entry === "bots" ? "unread" : "waiting"}
         onPointerEnter={(event) => {
-          if (event.pointerType === "touch") return;
+          if (!hasActiveWorkspace || event.pointerType === "touch") return;
           hoverPreview?.hoverTarget({ kind: "sidebar-mode", mode: entry });
         }}
-        onSelect={() => { hoverPreview?.clearPreview(); navigation.selectSidebarMode(entry); }} />)}
+        onSelect={() => {
+          if (!hasActiveWorkspace) return;
+          hoverPreview?.clearPreview();
+          navigation.selectSidebarMode(entry);
+        }} />)}
       <SidebarWorkspaceTools edge={edge} />
     </div>
     <div className="mt-auto flex flex-col items-center gap-1 pt-2"

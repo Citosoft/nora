@@ -27,8 +27,9 @@ export function navigationShortcutCommand(target: NavigationShortcutTarget): Nav
   });
 }
 
-/** Whether a shortcut can act now: rail views always can; a tool needs an active workspace that offers it (git tools need Git). */
+/** Whether a shortcut can act now: all work sections and tools require an active workspace (git tools also need Git). */
 export function canRunNavigationShortcut(target: NavigationShortcutTarget, workspace: { git: boolean } | null): boolean {
+  if (workspace === null) return false;
   if (target.kind === "sidebar-mode") return true;
-  return workspace !== null && availableWorkspaceTools(workspace.git).includes(target.tool);
+  return availableWorkspaceTools(workspace.git).includes(target.tool);
 }

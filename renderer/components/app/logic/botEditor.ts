@@ -15,9 +15,12 @@ function modelOf(binding: BotBinding | undefined): ThreadModelDefault | null {
 }
 
 /** Reasoning and policy carry over from the previous binding while the provider is unchanged. */
-function bindingFor(model: ThreadModelDefault, previous: BotBinding | undefined): BotBinding {
-  const sameProvider = previous && previous.kind === model.kind && previous.instanceId === model.instanceId;
-  return { ...model, reasoning: sameProvider ? previous.reasoning : null, permissionPolicy: sameProvider ? previous.permissionPolicy : null };
+function bindingFor(model: ThreadModelDefault, previous: BotBinding | undefined, permissionPolicy?: string | null): BotBinding {
+  const sameProvider = !previous || (previous.kind === model.kind && previous.instanceId === model.instanceId);
+  const resolvedPolicy = permissionPolicy !== undefined
+    ? (sameProvider || permissionPolicy !== previous.permissionPolicy ? permissionPolicy : null)
+    : (sameProvider ? previous?.permissionPolicy ?? null : null);
+  return { ...model, reasoning: previous && sameProvider ? previous.reasoning : null, permissionPolicy: resolvedPolicy };
 }
 
 /** New bots start without a fallback or routine model; both runs use the primary binding. */
@@ -35,19 +38,19 @@ function normalizeCapabilities(capabilities: BotCapabilities | undefined): BotCa
 }
 
 export function newBotEditorDraft(scope: BotScope, model: ThreadModelDefault | null, seed: number): BotEditorDraft {
-  return { name: "", role: "", instructions: "", connectorIds: [], accountConnectors: [], capabilities: {}, seedBootstrap: false, model, ...NO_OPTIONAL_MODELS,
+  return { name: "", role: "", instructions: "", connectorIds: [], accountConnectors: [], capabilities: {}, permissionPolicy: null, seedBootstrap: true, model, ...NO_OPTIONAL_MODELS,
     guardrails: botGuardrailsDraft(undefined, localTimezone()), avatar: { seed }, scope };
 }
 
 /** A new bot prefilled from a template; the template's face is pinned, the seed still varies for future rerolls. */
 export function templateEditorDraft(template: BotTemplate, scope: BotScope, model: ThreadModelDefault | null, seed: number, connectors: readonly Connector[] = [], subject?: ConnectorSubject): BotEditorDraft {
-  return { name: template.name, role: template.role, instructions: template.instructions, connectorIds: templateConnectorIds(template, connectors, subject), accountConnectors: [], capabilities: {}, seedBootstrap: false, model, ...NO_OPTIONAL_MODELS,
+  return { name: template.name, role: template.role, instructions: template.instructions, connectorIds: templateConnectorIds(template, connectors, subject), accountConnectors: [], capabilities: {}, permissionPolicy: null, seedBootstrap: true, model, ...NO_OPTIONAL_MODELS,
     guardrails: botGuardrailsDraft(undefined, localTimezone()), scope, avatar: { seed, ...template.avatar } };
 }
 
 export function botEditorDraft(bot: BotDefinition): BotEditorDraft {
   // Omitted connectorIds on older bots meant "all"; runtime now treats omit as none, so the editor shows an empty selection.
-  return { name: bot.name, role: bot.role, instructions: bot.instructions, connectorIds: bot.connectorIds ?? [], accountConnectors: [...(bot.accountConnectors ?? [])], capabilities: bot.capabilities ? { ...bot.capabilities } : {}, seedBootstrap: false, avatar: bot.avatar, scope: bot.scope,
+  return { name: bot.name, role: bot.role, instructions: bot.instructions, connectorIds: bot.connectorIds ?? [], accountConnectors: [...(bot.accountConnectors ?? [])], capabilities: bot.capabilities ? { ...bot.capabilities } : {}, permissionPolicy: bot.binding.permissionPolicy ?? null, seedBootstrap: false, avatar: bot.avatar, scope: bot.scope,
     model: modelOf(bot.binding), fallbackModel: modelOf(bot.fallbackBinding), routineModel: modelOf(bot.routineBinding),
     guardrails: botGuardrailsDraft(bot.guardrails, localTimezone()) };
 }
@@ -65,7 +68,7 @@ export function botFromEditorDraft(draft: BotEditorDraft, existing: BotDefinitio
     ...(draft.accountConnectors.length ? { accountConnectors: draft.accountConnectors } : {}),
     ...(capabilities ? { capabilities } : {}),
     ...(guardrails.guardrails ? { guardrails: guardrails.guardrails } : {}),
-    binding: bindingFor(draft.model, existing?.binding),
+    binding: bindingFor(draft.model, existing?.binding, draft.permissionPolicy),
     ...(draft.fallbackModel ? { fallbackBinding: bindingFor(draft.fallbackModel, existing?.fallbackBinding) } : {}),
     ...(draft.routineModel ? { routineBinding: bindingFor(draft.routineModel, existing?.routineBinding) } : {}),
     avatar: draft.avatar, scope: draft.scope, revision: existing?.revision ?? 1

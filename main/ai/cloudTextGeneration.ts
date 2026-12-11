@@ -1,9 +1,9 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
-import { generateText } from "ai";
+import type { generateText } from "ai";
 import type { AiProvider, AiSettings } from "@shared/appTypes";
 import type { GeneratedText, TextGenerationRequest, TextGenerationResult } from "@main/types/ai/textGeneration.types";
+
+// The SDKs are loaded on first use: they cost ~100ms of module evaluation that cold start never needs.
+const createGoogleModel = async (apiKey: string, modelId: string) => (await import("@ai-sdk/google")).createGoogleGenerativeAI({ apiKey })(modelId);
 
 const PROVIDER_PRIORITY: AiProvider[] = ["openai", "google", "anthropic"];
 
@@ -20,7 +20,7 @@ export async function generateCloudText(settings: AiSettings, request: TextGener
   const model = resolveProviderModel(settings, provider);
   const output = provider === "google"
     ? await generateWithGoogleFallbacks(settings.apiKeys.google, model, request)
-    : await generateWithModel(createProviderModel(provider, settings.apiKeys[provider], model), model, request);
+    : await generateWithModel(await createProviderModel(provider, settings.apiKeys[provider], model), model, request);
   return { ...output, provider };
 }
 
@@ -30,7 +30,7 @@ async function generateWithGoogleFallbacks(apiKey: string, selectedModel: string
 
   for (const modelId of modelCandidates) {
     try {
-      const model = createGoogleGenerativeAI({ apiKey: apiKey.trim() })(modelId);
+      const model = await createGoogleModel(apiKey.trim(), modelId);
       return await generateWithModel(model, modelId, request);
     } catch (error: unknown) {
       lastError = error;
@@ -46,6 +46,7 @@ async function generateWithGoogleFallbacks(apiKey: string, selectedModel: string
 }
 
 async function generateWithModel(model: Parameters<typeof generateText>[0]["model"], modelId: string, request: TextGenerationRequest): Promise<GeneratedText> {
+  const { generateText } = await import("ai");
   const response = await generateText({
     model,
     system: request.system,
@@ -69,7 +70,7 @@ function resolveProvider(settings: AiSettings): AiProvider | null {
   return configuredProviders[0];
 }
 
-function createProviderModel(provider: AiProvider, apiKey: string, modelId: string) {
+async function createProviderModel(provider: AiProvider, apiKey: string, modelId: string) {
   const trimmedApiKey = apiKey.trim();
   if (!trimmedApiKey) {
     throw new Error(`Missing ${provider} API key for text generation.`);
@@ -77,11 +78,11 @@ function createProviderModel(provider: AiProvider, apiKey: string, modelId: stri
 
   switch (provider) {
     case "openai":
-      return createOpenAI({ apiKey: trimmedApiKey })(modelId);
+      return (await import("@ai-sdk/openai")).createOpenAI({ apiKey: trimmedApiKey })(modelId);
     case "google":
-      return createGoogleGenerativeAI({ apiKey: trimmedApiKey })(modelId);
+      return createGoogleModel(trimmedApiKey, modelId);
     case "anthropic":
-      return createAnthropic({ apiKey: trimmedApiKey })(modelId);
+      return (await import("@ai-sdk/anthropic")).createAnthropic({ apiKey: trimmedApiKey })(modelId);
   }
 }
 

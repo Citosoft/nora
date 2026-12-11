@@ -1,4 +1,4 @@
-import { ThinkingOrb } from "thinking-orbs";
+import { PaneAwareThinkingOrb } from "@/components/app/shared/PaneAwareThinkingOrb";
 import { backgroundTasksStatus } from "@shared/conversations/backgroundTasks";
 import type { BackgroundTasksIndicatorProps } from "@/components/app/types/backgroundTasksIndicator.types";
 
@@ -8,7 +8,7 @@ export function BackgroundTasksIndicator({ tasks }: BackgroundTasksIndicatorProp
   if (!status) return null;
   return <div role="status" aria-live="polite" className="rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
     <p className="flex items-center gap-2">
-      <ThinkingOrb state="working" size={32} className="shrink-0" aria-hidden />
+      <PaneAwareThinkingOrb state="working" size={32} className="shrink-0" aria-hidden />
       <span className="min-w-0 truncate text-shimmer font-medium text-foreground">{status.title}</span>
     </p>
     <ul className="mt-1 space-y-0.5 pl-8">

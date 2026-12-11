@@ -869,7 +869,7 @@ function SignedInAppRootContent({
   return (
     <SignedInShellComposition
       signedIn={signedIn}
-      shellFrameValue={{ statusBar: props.shellFrame.statusBar, toasts: props.shellFrame.toasts, dismissToast: props.shellFrame.dismissToast }}
+      shellFrameValue={{ statusBar: props.shellFrame.statusBar, toasts: props.shellFrame.toasts, showToast: props.shellFrame.showToast, dismissToast: props.shellFrame.dismissToast }}
     >
       <AppRootOrchestratedTree />
       <AgentBrowserPeekCard

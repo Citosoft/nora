@@ -1,3 +1,4 @@
+import { isBotIntroPrompt } from "@shared/bots/intro";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 import { describeMessage } from "@shared/conversations/messageAttachments";
 
@@ -24,5 +25,7 @@ export function openingChatTranscript(messages: readonly MessageItem[]): string 
 
 /** The complete, non-empty messages of a chat timeline (a message of only attachments counts), oldest first. */
 export function chatMessages(items: readonly TimelineItem[]): MessageItem[] {
-  return items.filter((item): item is MessageItem => item.kind === "message" && item.complete && !!describeMessage(item.text, item));
+  return items.filter((item): item is MessageItem => item.kind === "message" && item.complete
+    && !(item.role === "user" && isBotIntroPrompt(item.text))
+    && !!describeMessage(item.text, item));
 }

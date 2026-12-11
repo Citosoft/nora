@@ -5,6 +5,7 @@ import type { EventPayload, RuntimeRequest, TimelineItem } from "@shared/types/c
 import type { ConversationState, StoreReader } from "./store.types";
 import type { PreparedFork } from "./fork.types";
 import type { PreparedProviderTransition } from "./providerTransition.types";
+import type { FollowUpSteering } from "./steering.types";
 
 export interface UndoTarget {
   /** The turn's review item, which carries its observed changes and undo state. */
@@ -29,7 +30,7 @@ export interface DecisionContext {
   /** Host-prepared conversation and copied history for a fork command. */
   fork?: PreparedFork;
   providerTransition?: PreparedProviderTransition;
-  steerFollowUp?: boolean;
+  steerFollowUp?: FollowUpSteering;
   now: string;
   environmentId: string;
   state: ConversationState | null;

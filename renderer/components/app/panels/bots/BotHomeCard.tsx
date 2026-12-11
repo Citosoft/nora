@@ -4,7 +4,6 @@ import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
 import { BOT_ORIGIN_LABELS } from "@/components/app/constants/botOrigins";
 import type { BotHomeCardProps } from "@/components/app/types/botNavigation.types";
-import { NORA_ASSISTANT } from "@/components/app/logic/botNavigation";
 
 export function BotHomeCard({ item, onStart, onShowInfo, onEdit }: BotHomeCardProps) {
   const threads = item.threads.length;
@@ -26,7 +25,7 @@ export function BotHomeCard({ item, onStart, onShowInfo, onEdit }: BotHomeCardPr
         <Pencil className="size-3.5" aria-hidden="true" /></Button>}
     </div>
     <div className="mt-auto flex flex-wrap gap-2">
-      <Button type="button" size="sm" className="gap-1.5" onClick={onStart}><MessageSquarePlus className="size-3.5" aria-hidden="true" />{item.id === NORA_ASSISTANT.id ? "New thread" : "Message"}</Button>
+      <Button type="button" size="sm" className="gap-1.5" disabled={!onStart} tooltip={!onStart ? "Open a workspace to message bots" : undefined} onClick={() => onStart?.()}><MessageSquarePlus className="size-3.5" aria-hidden="true" />Message</Button>
     </div>
   </li>;
 }

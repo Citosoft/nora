@@ -33,6 +33,10 @@ export function SidebarHoverPreviewOverlay({ edge, width, isSidebarCollapsed }: 
   useSidebarTextScramble(containerRef, renderedView, phase);
 
   useEffect(() => {
+    if (!activeProjectId) {
+      setRenderedView(null);
+      return;
+    }
     if (previewView !== null) {
       setRenderedView(previewView);
       setPhase("open");
@@ -47,9 +51,9 @@ export function SidebarHoverPreviewOverlay({ edge, width, isSidebarCollapsed }: 
     setPhase("exiting");
     const timer = window.setTimeout(() => setRenderedView(null), SIDEBAR_HOVER_PREVIEW_TRANSITION_MS);
     return () => window.clearTimeout(timer);
-  }, [activeView, previewView, renderedView]);
+  }, [activeProjectId, activeView, previewView, renderedView]);
 
-  if (!hoverPreview || !renderedView) return null;
+  if (!activeProjectId || !hoverPreview || !renderedView) return null;
 
   return (
     <div

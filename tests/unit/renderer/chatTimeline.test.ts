@@ -57,3 +57,14 @@ test("a branch reads its work thread as a chat: the user's own words and the bot
   assert.deepEqual(entries.map((entry) => entry.kind === "message" ? [entry.id, entry.from, entry.text, entry.author?.name ?? null] : [entry.id]),
     [["p1", "user", "Fix the footer", null], ["a2", "bot", "Fixed it", "Ada"], ["a3", "bot", "Reviewed", "Ada"]]);
 });
+
+test("chat timeline hides synthetic bot-intro user triggers while keeping the bot's opening DM", async () => {
+  const { buildBotIntroInstruction } = await import("@shared/bots/intro");
+  const items: TimelineItem[] = [
+    { kind: "message", id: "sys1", runId: "r1", createdAt: at(0), role: "user", text: buildBotIntroInstruction("Ada", "Release manager"), complete: true },
+    { kind: "message", id: "a1", runId: "r1", createdAt: at(1), role: "assistant", text: "Hi! I'm Ada, your release manager.", complete: true, author: ada, workThreadId: "intro-thread" }
+  ];
+  const entries = buildChatTimeline(items);
+  assert.deepEqual(entries.map((entry) => entry.kind === "message" ? [entry.id, entry.from, entry.text] : [entry.id]),
+    [["a1", "bot", "Hi! I'm Ada, your release manager."]]);
+});

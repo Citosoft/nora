@@ -8,10 +8,13 @@ export function providerDisplayName(provider: NativeProvider, providers: readonl
   return providers.filter((entry) => entry.kind === provider.kind).length > 1 ? `${provider.label} · ${provider.instanceId}` : provider.label;
 }
 
-/** Resolves favourites against the installed providers and whatever catalogs have loaded, keeping the saved order. */
+/** Resolves favourites against the enabled installed providers and whatever catalogs have loaded, keeping the saved order. */
 export function favoriteModelRows(favorites: readonly ThreadModelDefault[], providers: readonly NativeProvider[],
-  catalog: (key: string) => ModelCatalogState): FavoriteModelRow[] {
-  return favorites.map((favorite) => {
+  catalog: (key: string) => ModelCatalogState, disabledProviderKinds?: ReadonlySet<string>): FavoriteModelRow[] {
+  const activeFavorites = disabledProviderKinds?.size
+    ? favorites.filter((favorite) => !disabledProviderKinds.has(favorite.kind))
+    : favorites;
+  return activeFavorites.map((favorite) => {
     const provider = providers.find((entry) => entry.kind === favorite.kind && entry.instanceId === favorite.instanceId) ?? null;
     if (!provider) return { status: "unavailable", favorite, provider, providerLabel: `${favorite.kind} · ${favorite.instanceId}`, reason: "This provider isn't installed on this computer." };
     const providerLabel = providerDisplayName(provider, providers);

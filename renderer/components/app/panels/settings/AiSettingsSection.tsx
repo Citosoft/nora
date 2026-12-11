@@ -1,6 +1,7 @@
 import { parseAiSimpleTaskProvider } from "@shared/ai/settings";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
+import { disabledProviderKinds } from "@/components/app/logic/enabledProviders";
 import { formatAiModelReleasedLabel } from "@/components/app/logic/aiChatSelection";
 import { SettingRow, SettingsSectionHeader } from "@/components/app/panels/settings/settingsUi";
 import { RuntimeTaskModelSetting } from "@/components/app/panels/settings/RuntimeTaskModelSetting";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type {
   AiModelCatalogEntry,
+  AiSimpleTaskProvider,
   AiSimpleTaskSettings,
   AiProvider,
   LocalAiModelStatus,
@@ -68,6 +70,7 @@ function sortModelCatalogNewestFirst(entries: AiModelCatalogEntry[]): AiModelCat
 
 export function AiSettingsSection() {
   const {
+    agentCatalog,
     appSettings,
     updateAiPreferredProvider,
     updateAiApiKey,
@@ -94,6 +97,13 @@ export function AiSettingsSection() {
   const hasModelSelection = activeModelOptions.length > 0;
   const usesLocalSimpleTasks = appSettings.ai.simpleTaskProvider === "local";
   /** The API key and model rows serve both simple tasks and memory reviews (chosen in Settings → Bots). */
+  const disabledProviders = disabledProviderKinds(agentCatalog);
+  const simpleTaskSources: readonly { value: AiSimpleTaskProvider; label: string }[] = [
+    { value: "codex", label: "Codex runtime (existing sign-in)" },
+    { value: "claude", label: "Claude runtime (existing sign-in)" },
+    { value: "cloud", label: "Cloud API (BYOK)" },
+    { value: "local", label: "Local model" }
+  ];
   const usesCloud = appSettings.ai.simpleTaskProvider === "cloud" || appSettings.ai.memoryReview.provider === "cloud";
   const saveSimpleTasks = (patch: Partial<AiSimpleTaskSettings>): void => updateAiSimpleTaskSettings({
     simpleTaskProvider: appSettings.ai.simpleTaskProvider, localLlmModelId: appSettings.ai.localLlmModelId,
@@ -174,10 +184,13 @@ export function AiSettingsSection() {
               saveSimpleTasks({ simpleTaskProvider: parseAiSimpleTaskProvider(event.target.value) })}
             aria-label="Simple AI task provider"
           >
-            <option value="codex"><TaskSourceOptionLabel source="codex" label="Codex runtime (existing sign-in)" /></option>
-            <option value="claude"><TaskSourceOptionLabel source="claude" label="Claude runtime (existing sign-in)" /></option>
-            <option value="cloud"><TaskSourceOptionLabel source="cloud" label="Cloud API (BYOK)" /></option>
-            <option value="local"><TaskSourceOptionLabel source="local" label="Local model" /></option>
+            {simpleTaskSources
+              .filter((source) => !disabledProviders.has(source.value) || source.value === appSettings.ai.simpleTaskProvider)
+              .map((source) => (
+                <option key={source.value} value={source.value}>
+                  <TaskSourceOptionLabel source={source.value} label={disabledProviders.has(source.value) ? `${source.label} (disabled)` : source.label} />
+                </option>
+              ))}
           </Select>
         )}
       />

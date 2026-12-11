@@ -6,7 +6,7 @@ import { isActiveRun } from "@shared/conversations/runActivity";
 import { snapshotRole } from "@shared/personalization/profiles";
 import { NORA_PROVIDER_KIND } from "@shared/providers/providerKinds";
 import { areQuestionAnswersComplete } from "@shared/conversations/questionAnswers";
-import { steeringTarget } from "./steeringAdmission";
+import { forceSteeringTarget, steeringTarget } from "./steeringAdmission";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { formatProviderTransitionText } from "@shared/conversations/providerTransitionSummary";
 import { applyMessagePin } from "./messagePins";
@@ -88,7 +88,7 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
     if (command.initialInstruction) {
       if (!state) throw new ExecutionCommandError("invalid", "The initial thread state could not be created");
       const initial = decideCommand({ kind: "submit", commandId: command.commandId, conversationId: command.conversationId,
-        runId: command.initialInstruction.runId, instruction: command.initialInstruction.instruction }, { ...context, state, steerFollowUp: false });
+        runId: command.initialInstruction.runId, instruction: command.initialInstruction.instruction }, { ...context, state, steerFollowUp: "none" });
       decision.events.push(...initial.events);
       decision.effects.push(...initial.effects);
     }
@@ -208,12 +208,21 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
         ...(command.budget ? { budget: command.budget } : {}),
         attemptId: JSON.stringify([command.conversationId, command.runId, 1]), nativeTurnId: null,
         state: "queued", createdAt: context.now, updatedAt: context.now, failure: null, usage: null, review: "pending" });
-      const target = context.steerFollowUp && !command.action && !change ? steeringTarget(initial) : null;
-      if (target) {
-        const steering = decideCommand({ kind: "steer-queued", commandId: command.commandId, conversationId: command.conversationId,
-          runId: command.runId, targetRunId: target.id }, { ...context, state });
-        decision.events.push(...steering.events); decision.effects.push(...steering.effects);
-        return decision;
+      if (!command.action && !change) {
+        const nativeTarget = context.steerFollowUp === "native" ? steeringTarget(initial) : null;
+        if (nativeTarget) {
+          const steering = decideCommand({ kind: "steer-queued", commandId: command.commandId, conversationId: command.conversationId,
+            runId: command.runId, targetRunId: nativeTarget.id }, { ...context, state });
+          decision.events.push(...steering.events); decision.effects.push(...steering.effects);
+          return decision;
+        }
+        const forceTarget = context.steerFollowUp === "force" ? forceSteeringTarget(initial) : null;
+        if (forceTarget) {
+          const steering = decideCommand({ kind: "force-steer-queued", commandId: command.commandId, conversationId: command.conversationId,
+            runId: command.runId }, { ...context, state });
+          decision.events.push(...steering.events); decision.effects.push(...steering.effects);
+          return decision;
+        }
       }
       break;
     }

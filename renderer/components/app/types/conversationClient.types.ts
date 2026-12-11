@@ -10,7 +10,9 @@ import type { ThreadReference } from "@shared/types/conversation/references.type
 export interface ConversationListener {
   after: number;
   conversationId?: string;
+  excludeItems?: boolean;
   onEvent: (event: ConversationEvent) => void;
+  onEvents?: (events: readonly ConversationEvent[]) => void;
   onError: (error: Error) => void;
 }
 export interface ConversationClient {

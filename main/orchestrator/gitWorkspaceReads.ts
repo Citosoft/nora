@@ -2,8 +2,12 @@ import type { ChangeEntry, CommitHistoryEntry } from "@shared/appTypes";
 import type { WorkspaceGitExec, WorkspaceTarget } from "../types/internal.types";
 import { countDiffLines, mapCommitChangeStatus } from "./changeDiffUtils";
 import { getExecStdout } from "./execErrors";
+import { mapInBatches, splitNulRecords, splitPatchByFile } from "./gitBranchChanges";
 import { parseForgeRepoSummary } from "./forgeRepoParse";
 import { resolveGitTrackingBranch } from "../helpers/gitTrackingBranch";
+
+/** Whole-tree patches can be large; this matches the branch-diff reader's ceiling. */
+const TRACKED_PATCH_MAX_BUFFER = 32 * 1024 * 1024;
 
 const getWorkspaceForgeRepo = async (
   target: WorkspaceTarget,
@@ -107,43 +111,66 @@ const readCurrentBranch = async (target: WorkspaceTarget, execGit: WorkspaceGitE
   return stdout.trim();
 };
 
+/**
+ * Unstaged patches for every tracked file come from one `git diff`; `--name-only -z` shares its configuration, so
+ * its paths align by position with the patch chunks. Only untracked files (no index entry to diff) cost a process
+ * each, in small batches. This keeps a refresh across many worktrees from spawning a process per changed file.
+ */
+const readTrackedPatches = async (target: WorkspaceTarget, execGit: WorkspaceGitExec): Promise<Map<string, string>> => {
+  const patches = new Map<string, string>();
+  try {
+    const [names, patch] = await Promise.all([
+      execGit(target, ["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff"]).then((result) => result.stdout),
+      execGit(target, ["diff", "--no-color", "--no-renames", "--no-ext-diff"], TRACKED_PATCH_MAX_BUFFER).then((result) => result.stdout)
+    ]);
+    const paths = splitNulRecords(names);
+    const chunks = splitPatchByFile(patch);
+    if (paths.length === chunks.length) {
+      paths.forEach((path, index) => patches.set(path, chunks[index]));
+    }
+  } catch {
+    // Entries without a patch report "No diff output available", matching a failed per-file read.
+  }
+  return patches;
+};
+
+const readUntrackedPatch = async (target: WorkspaceTarget, path: string, execGit: WorkspaceGitExec): Promise<string> => {
+  try {
+    return (await execGit(target, ["diff", "--no-index", "--", "/dev/null", path])).stdout;
+  } catch (error: unknown) {
+    return getExecStdout(error);
+  }
+};
+
 const readGitChanges = async (target: WorkspaceTarget, execGit: WorkspaceGitExec): Promise<ChangeEntry[]> => {
   const { stdout: statusStdout } = await execGit(target, ["status", "--short"]);
 
-  const lines = statusStdout
+  const entries = statusStdout
     .split("\n")
     .map((line) => line.trimEnd())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((line) => {
+      const rawPath = line.slice(3).trim();
+      return {
+        status: line.slice(0, 2).trim() || "?",
+        path: rawPath.includes(" -> ") ? rawPath.split(" -> ").at(-1) ?? rawPath : rawPath
+      };
+    });
+  if (!entries.length) {
+    return [];
+  }
 
-  const changes: ChangeEntry[] = [];
-
-  for (const line of lines) {
-    const status = line.slice(0, 2).trim() || "?";
-    const rawPath = line.slice(3).trim();
-    const pathPart = rawPath.includes(" -> ") ? rawPath.split(" -> ").at(-1) ?? rawPath : rawPath;
-
-    let diff = "";
-    try {
-      const args =
-        status === "??"
-          ? ["diff", "--no-index", "--", "/dev/null", pathPart]
-          : ["diff", "--", pathPart];
-      const result = await execGit(target, args);
-      diff = result.stdout;
-    } catch (error: unknown) {
-      diff = getExecStdout(error);
-    }
-
-    changes.push({
-      path: pathPart,
+  const trackedPatches = entries.some((entry) => entry.status !== "??") ? await readTrackedPatches(target, execGit) : new Map<string, string>();
+  return mapInBatches(entries, async ({ status, path }): Promise<ChangeEntry> => {
+    const diff = status === "??" ? await readUntrackedPatch(target, path, execGit) : trackedPatches.get(path) ?? "";
+    return {
+      path,
       status,
       additions: countDiffLines(diff, "+"),
       deletions: countDiffLines(diff, "-"),
-      diff: diff || `No diff output available for ${pathPart}.`
-    });
-  }
-
-  return changes;
+      diff: diff || `No diff output available for ${path}.`
+    };
+  });
 };
 
 const readCommitHistory = async (target: WorkspaceTarget, execGit: WorkspaceGitExec): Promise<CommitHistoryEntry[]> => {

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildBotNavigation, buildBotThreadTree } from "@/components/app/logic/botNavigation";
+import { buildBotNavigation, buildBotThreadTree, unreadDirectChatCountsByBot } from "@/components/app/logic/botNavigation";
 import { applyWorkThreadVisibility } from "@/components/app/logic/thread-workspace/navigation";
 import type { ThreadNavigationRow, ThreadNavigationStatus } from "@/components/app/types/thread-workspace/ports.types";
+import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import { bot } from "../shared/bots/fixtures";
 
 const row = (id: string, botId: string | null, status: ThreadNavigationStatus, updatedAt: string, kind: "thread" | "draft" = "thread"): ThreadNavigationRow => ({
@@ -22,7 +23,7 @@ test("Nora comes first with every bot-less thread, then workspace bots, then glo
   assert.equal(groups[0].items[0].avatar, null);
   assert.equal(groups[0].items[0].state, "waiting");
   assert.deepEqual(groups[2].items[0].threads.map((entry) => entry.id), ["a2", "a1"]);
-  assert.equal(groups[2].items[0].state, "thinking");
+  assert.equal(groups[2].items[0].state, "working");
   assert.equal(groups[1].items[0].state, "idle");
 });
 
@@ -77,4 +78,45 @@ test("bot thread trees retain missing parents, grandchildren and cyclic links wi
   assert.equal(tree[0].children[0].row.id, "grandchild");
   assert.equal(tree[1].children[0].row.id, "b");
   assert.equal(tree[1].children[0].children.length, 0);
+});
+
+test("unreadDirectChatCountsByBot counts active unread DMs per bot and ignores retired chats", () => {
+  const summary = (id: string, botId: string, retiredAt?: string): ConversationSummary => ({
+    conversation: {
+      id,
+      title: botId,
+      createdAt: "2026-12-10T00:00:00Z",
+      updatedAt: "2026-12-10T00:00:00Z",
+      workspace: { environmentId: "env", projectId: "w", checkoutId: "chk", path: "/tmp/w", branch: "main", access: "read" },
+      provider: { kind: "claude", instanceId: "claude", model: "claude-sonnet-4-6", reasoning: null, permissionPolicy: "default" },
+      parentId: null,
+      nativeConversationId: null,
+      archivedAt: null,
+      queuePaused: false,
+      direct: { botId, name: botId, role: "Helper", avatar: { seed: 1 }, scope: { kind: "global" }, workspaceId: "w", retiredAt: retiredAt ?? null }
+    },
+    latestRun: null,
+    queuedCount: 0,
+    pendingRequestCount: 0
+  });
+  const unreadBots = unreadDirectChatCountsByBot(
+    [summary("dm-ada", "ada"), summary("dm-rex-old", "rex", "2026-12-09T00:00:00Z")],
+    ["dm-ada", "dm-rex-old"]
+  );
+  assert.deepEqual([...unreadBots.entries()], [["ada", 1]]);
+
+  const groups = buildBotNavigation(
+    [
+      { bot: bot("ada"), origin: "global", overrides: [] },
+      { bot: bot("rex"), origin: "global", overrides: [] }
+    ],
+    [],
+    "",
+    "Nora",
+    unreadBots
+  );
+  const byId = new Map(groups.flatMap((group) => group.items).map((item) => [item.id, item.unreadCount]));
+  assert.equal(byId.get("ada"), 1);
+  assert.equal(byId.get("rex"), 0);
+  assert.equal(byId.get("nora"), 0);
 });

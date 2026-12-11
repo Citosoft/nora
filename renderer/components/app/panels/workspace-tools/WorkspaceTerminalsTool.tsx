@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
 import { useWorkspaceSidebarActions, useWorkspaceSidebarRuntime } from "@/components/app/context/workspaceSidebarContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
+import { useRecentlyActiveIds } from "@/components/app/hooks/useRecentlyActiveIds";
 import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
+import { MAX_MOUNTED_TERMINAL_PANES } from "@/components/app/constants/mountedTerminalPanes";
+import { releaseDetachedTerminalSession } from "@/components/app/logic/terminalSessionRegistry";
 import { isRunnableTerminalPreset } from "@/components/app/logic/terminalPresets";
 import { createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
 import { resolvePreferredTerminalShellId } from "@/components/app/logic/terminalShellPreferences";
@@ -29,6 +32,12 @@ export function WorkspaceTerminalsTool({ workspace }: WorkspaceToolProps) {
   const { view, updateView } = useWorkspaceView(projectId);
   const knownIds = useRef(new Set(workspace.terminals.map((terminal) => terminal.id)));
   const selected = workspace.terminals.find((terminal) => terminal.id === view.terminalId) ?? workspace.terminals.at(-1);
+  const retainedTerminalIds = useRecentlyActiveIds(selected?.id ?? null, MAX_MOUNTED_TERMINAL_PANES);
+  const releasedTerminalKey = workspace.terminals.filter((terminal) => !retainedTerminalIds.has(terminal.id)).map((terminal) => terminal.id).join("\n");
+  // Tabs nobody has used lately give back their xterm; showing one again replays its output from the main process.
+  useEffect(() => {
+    if (releasedTerminalKey) releasedTerminalKey.split("\n").forEach(releaseDetachedTerminalSession);
+  }, [releasedTerminalKey]);
   const snapshot = useCanonicalAppSnapshot();
   const actions = useWorkspaceSidebarActions();
   const { terminalPresets, terminalQuickLaunchDefaults } = useWorkspaceSidebarRuntime();
@@ -134,7 +143,7 @@ export function WorkspaceTerminalsTool({ workspace }: WorkspaceToolProps) {
       ) : (
         <SessionTabStack>
           {workspace.terminals.map((terminal) => (
-            <SessionTabPane key={terminal.id} visible={selected?.id === terminal.id}>
+            <SessionTabPane key={terminal.id} visible={selected?.id === terminal.id} retained={retainedTerminalIds.has(terminal.id)} deferMount>
               <ManualTerminal
                 terminal={terminal}
                 onSplit={(direction) => { void handleSplitTerminal(terminal.id, direction); }}

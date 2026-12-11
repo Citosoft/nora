@@ -36,7 +36,9 @@ export function BotRoutinesSection({ bot, workspaces, currentWorkspace, openerFo
           onRunNow={() => void state.runNow(routine.id)} onRemove={() => setDeletingId(routine.id)} />)}
       </ul> : <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <CalendarClock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />Give {bot.name} work to do on a schedule, such as a morning summary or a weekly check.</p>}
-    <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={state.busy || full || !available.length} onClick={() => setEditing({ id: null })}>
+    <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={state.busy || full || !available.length}
+      tooltip={full ? "Maximum routines reached for this bot" : !available.length ? "Open a workspace to add a routine" : undefined}
+      onClick={() => setEditing({ id: null })}>
       <Plus className="size-3.5" aria-hidden="true" />Add routine</Button>
     {!editing && !deleting && state.error && <p role="alert" className="text-xs text-destructive">{state.error}</p>}
     {state.stats && state.routines.length > 0 && <RoutineActivitySummary stats={state.stats} />}

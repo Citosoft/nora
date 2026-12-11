@@ -36,3 +36,17 @@ test("provider profiles validate IDs, deduplicate, format labels, and round-trip
   assert.deepEqual(env, { FOO: "bar", BAZ: "qux=1" });
   assert.equal(formatEnvLines(env), "FOO=bar\nBAZ=qux=1");
 });
+
+test("matchProviderInstance matches exact instances and legacy kind-as-instanceId defaults", async () => {
+  const { matchProviderInstance } = await import("@shared/providers/providerInstances");
+  const providers = [
+    { kind: "claude", instanceId: "local" },
+    { kind: "codex", instanceId: "local" },
+    { kind: "claude", instanceId: "work" }
+  ];
+  assert.deepEqual(matchProviderInstance(providers, "codex", "local"), { kind: "codex", instanceId: "local" });
+  assert.deepEqual(matchProviderInstance(providers, "claude", "work"), { kind: "claude", instanceId: "work" });
+  assert.deepEqual(matchProviderInstance(providers, "claude", "claude"), { kind: "claude", instanceId: "local" });
+  assert.deepEqual(matchProviderInstance(providers, "codex", null), { kind: "codex", instanceId: "local" });
+  assert.equal(matchProviderInstance(providers, "claude", "missing-profile"), null);
+});

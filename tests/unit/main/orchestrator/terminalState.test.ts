@@ -122,7 +122,7 @@ test("rapid lastTerminalLine changes do not bypass the state update throttle whi
   assert.equal(harness.getTerminal().isBusy, false);
 });
 
-test("detects running coding agent from PTY foreground process or OSC title and clears when returning to shell", () => {
+test("detects running coding agent from PTY foreground process or OSC title and clears when returning to shell", async () => {
   let fgProcess: string | null = "claude";
   const harness = createHarness(createTerminal(), {
     getForegroundProcess: () => fgProcess
@@ -131,10 +131,13 @@ test("detects running coding agent from PTY foreground process or OSC title and 
   harness.helpers.appendTerminalOutput("term-1", "Claude Code ready\r\n");
   assert.deepEqual(harness.getTerminal().detectedAgent, { toolId: "claude", label: "Claude Code" });
 
+  // The foreground-process lookup is throttled per terminal, so a changed process is seen on the next poll.
+  await new Promise((resolve) => setTimeout(resolve, 1050));
   fgProcess = "zsh";
   harness.helpers.appendTerminalOutput("term-1", "❯ ");
   assert.equal(harness.getTerminal().detectedAgent, null);
 
+  await new Promise((resolve) => setTimeout(resolve, 1050));
   fgProcess = "node";
   harness.helpers.appendTerminalOutput("term-1", "\u001b]0;OpenAI Codex\u0007");
   assert.deepEqual(harness.getTerminal().detectedAgent, { toolId: "codex", label: "Codex" });

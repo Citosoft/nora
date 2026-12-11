@@ -1,3 +1,5 @@
+import { AppMark } from "@/components/app/shared/AppMark";
+import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { AppToast, AppToastDensity, AppToastIcon, AppToastPlacement } from "@/components/app/types/appToast.types";
@@ -17,13 +19,35 @@ import {
 const toastIconFrame: Record<AppToastDensity, string> = { comfortable: "size-8", compact: "size-6" };
 const toastIconGlyph: Record<AppToastDensity, string> = { comfortable: "size-4", compact: "size-3.5" };
 
-const ToastSubjectIcon = ({ icon, density }: { icon: AppToastIcon; density: AppToastDensity }) => (
-  <AgentToolIcon
-    toolId={icon.toolId}
-    label=""
-    className={cn("bg-muted/80", toastIconFrame[density])}
-  />
-);
+const ToastSubjectIcon = ({ icon, density }: { icon: AppToastIcon; density: AppToastDensity }) => {
+  if (icon.kind === "bot") {
+    return (
+      <BotAvatar
+        avatar={icon.avatar}
+        size={density === "compact" ? 24 : 32}
+        label={icon.label}
+        className="shrink-0"
+      />
+    );
+  }
+  if (icon.kind === "app-mark") {
+    return (
+      <div
+        className={cn("flex shrink-0 items-center justify-center rounded-md bg-muted/80", toastIconFrame[density])}
+        aria-hidden
+      >
+        <AppMark className={density === "compact" ? "size-4" : "size-5"} />
+      </div>
+    );
+  }
+  return (
+    <AgentToolIcon
+      toolId={icon.toolId}
+      label=""
+      className={cn("bg-muted/80", toastIconFrame[density])}
+    />
+  );
+};
 
 const ToastVariantIcon = ({ variant, density }: { variant: AppToast["variant"]; density: AppToastDensity }) => {
   if (variant === "success") {
@@ -164,7 +188,7 @@ const ToastActionButton = ({ toast, density }: { toast: AppToast; density: AppTo
     >
       {action.pending ? (
         <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden />
-      ) : (
+      ) : action.icon === "none" ? null : (
         <RefreshCw className="size-3.5 shrink-0 opacity-90" aria-hidden />
       )}
       {action.label}

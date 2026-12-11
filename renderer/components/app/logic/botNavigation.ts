@@ -1,12 +1,30 @@
 import { NORA_BOT_ID } from "@shared/bots/catalog";
 import { botAvatarStateForStatus } from "./botThreads";
 import type { EffectiveBot } from "@shared/types/bots/bots.types";
+import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
 import type { BotNavigationGroup, BotNavigationItem, BotThreadNode } from "@/components/app/types/botNavigation.types";
 import type { ThreadNavigationRow } from "@/components/app/types/thread-workspace/ports.types";
 
-const URGENCY: readonly BotAvatarState[] = ["waiting", "thinking", "failed", "idle"];
+const URGENCY: readonly BotAvatarState[] = ["waiting", "speaking", "working", "searching", "thinking", "failed", "idle"];
+const NO_UNREAD_BOTS: ReadonlyMap<string, number> = new Map();
 export const NORA_ASSISTANT = { id: NORA_BOT_ID, name: "Nora", role: "Your app assistant" } as const;
+
+/** Unread direct-message count per bot for active (non-retired) direct chats. */
+export function unreadDirectChatCountsByBot(
+  summaries: readonly ConversationSummary[],
+  unreadThreadIds: readonly string[]
+): Map<string, number> {
+  if (!unreadThreadIds.length) return new Map();
+  const unread = new Set(unreadThreadIds);
+  const counts = new Map<string, number>();
+  for (const { conversation } of summaries) {
+    if (conversation.direct && !conversation.direct.retiredAt && unread.has(conversation.id)) {
+      counts.set(conversation.direct.botId, (counts.get(conversation.direct.botId) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
 
 function aggregateState(threads: readonly ThreadNavigationRow[]): BotAvatarState {
   const states = new Set(threads.filter((row) => row.target.kind === "thread").map((row) => botAvatarStateForStatus(row.status)));
@@ -16,14 +34,20 @@ function aggregateState(threads: readonly ThreadNavigationRow[]): BotAvatarState
 const newestFirst = (rows: readonly ThreadNavigationRow[]): ThreadNavigationRow[] => [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
 /** Nora first (its threads are every thread without a bot or group), then the workspace's own bots, then global ones. */
-export function buildBotNavigation(bots: readonly EffectiveBot[], rows: readonly ThreadNavigationRow[], query: string, workspaceName: string | null): BotNavigationGroup[] {
+export function buildBotNavigation(
+  bots: readonly EffectiveBot[],
+  rows: readonly ThreadNavigationRow[],
+  query: string,
+  workspaceName: string | null,
+  unreadDirectBots: ReadonlyMap<string, number> = NO_UNREAD_BOTS
+): BotNavigationGroup[] {
   const search = query.trim().toLocaleLowerCase();
   const matches = (name: string, role: string): boolean => !search || `${name} ${role}`.toLocaleLowerCase().includes(search);
   const noraThreads = newestFirst(rows.filter((row) => !row.bot && !row.group));
-  const nora: BotNavigationItem = { ...NORA_ASSISTANT, avatar: null, model: null, origin: "built-in", threads: noraThreads, state: aggregateState(noraThreads) };
+  const nora: BotNavigationItem = { ...NORA_ASSISTANT, avatar: null, model: null, origin: "built-in", threads: noraThreads, state: aggregateState(noraThreads), unreadCount: unreadDirectBots.get(NORA_ASSISTANT.id) ?? 0 };
   const items = bots.filter(({ bot }) => matches(bot.name, bot.role)).map(({ bot, origin }): BotNavigationItem => {
     const threads = newestFirst(rows.filter((row) => row.bot?.botId === bot.id));
-    return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model: bot.binding.model, origin, threads, state: aggregateState(threads) };
+    return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model: bot.binding.model, origin, threads, state: aggregateState(threads), unreadCount: unreadDirectBots.get(bot.id) ?? 0 };
   });
   const local = items.filter((item) => item.origin !== "global");
   const global = items.filter((item) => item.origin === "global");

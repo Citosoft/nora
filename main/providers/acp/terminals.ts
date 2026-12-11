@@ -9,13 +9,17 @@ import { resolveContainedPath } from "./filesystem";
 
 const DEFAULT_OUTPUT_BYTE_LIMIT = 1_048_576;
 const DEFAULT_KILL_GRACE_MS = 2_000;
+const OUTPUT_NOTIFY_THROTTLE_MS = 80;
+const MAX_RELEASED_OUTPUT_ENTRIES = 32;
 
 /**
- * Bounded UTF-8 tail buffer for ACP terminal output. When `limitBytes` is exceeded,
+ * Bounded UTF-8 tail buffer for ACP terminal output. Stores incoming chunks in a queue
+ * to avoid O(N^2) Buffer.concat copies on every chunk; when `limitBytes` is exceeded,
  * bytes are dropped from the start and trimmed forward to the next valid UTF-8 character boundary.
  */
 export class AcpTerminalBuffer {
-  private buffer: Buffer = Buffer.alloc(0);
+  private chunks: Buffer[] = [];
+  private totalBytes = 0;
   private wasTruncated = false;
 
   constructor(private readonly limitBytes: number) {}
@@ -25,23 +29,54 @@ export class AcpTerminalBuffer {
     if (incoming.length === 0) return;
     if (this.limitBytes <= 0) {
       this.wasTruncated = true;
-      this.buffer = Buffer.alloc(0);
+      this.chunks = [];
+      this.totalBytes = 0;
       return;
     }
-    const combined = this.buffer.length > 0 ? Buffer.concat([this.buffer, incoming]) : incoming;
-    if (combined.length <= this.limitBytes) {
-      this.buffer = combined;
-      return;
-    }
+    this.chunks.push(incoming);
+    this.totalBytes += incoming.length;
+    if (this.totalBytes <= this.limitBytes) return;
+
     this.wasTruncated = true;
-    let start = combined.length - this.limitBytes;
+    let overflow = this.totalBytes - this.limitBytes;
+    while (overflow > 0 && this.chunks.length > 0) {
+      const head = this.chunks[0];
+      if (head.length <= overflow) {
+        this.chunks.shift();
+        this.totalBytes -= head.length;
+        overflow -= head.length;
+      } else {
+        this.chunks[0] = head.subarray(overflow);
+        this.totalBytes -= overflow;
+        overflow = 0;
+      }
+    }
     // Skip UTF-8 continuation bytes (10xxxxxx) so truncation always lands on a character boundary.
-    while (start < combined.length && (combined[start] & 0xc0) === 0x80) start++;
-    this.buffer = Buffer.from(combined.subarray(start));
+    while (this.chunks.length > 0) {
+      const head = this.chunks[0];
+      let skip = 0;
+      while (skip < head.length && (head[skip] & 0xc0) === 0x80) skip++;
+      if (skip === 0) break;
+      if (skip >= head.length) {
+        this.chunks.shift();
+        this.totalBytes -= head.length;
+      } else {
+        this.chunks[0] = head.subarray(skip);
+        this.totalBytes -= skip;
+        break;
+      }
+    }
   }
 
   read(): { output: string; truncated: boolean } {
-    return { output: this.buffer.toString("utf8"), truncated: this.wasTruncated };
+    if (this.totalBytes === 0) {
+      return { output: "", truncated: this.wasTruncated };
+    }
+    if (this.chunks.length > 1) {
+      const joined = Buffer.concat(this.chunks, this.totalBytes);
+      this.chunks = [joined];
+    }
+    return { output: this.chunks[0].toString("utf8"), truncated: this.wasTruncated };
   }
 }
 
@@ -53,6 +88,8 @@ interface ManagedTerminal {
   exitStatus: TerminalExitStatus | null;
   exited: Promise<TerminalExitStatus>;
   killTimer: ReturnType<typeof setTimeout> | null;
+  notifyTimer: ReturnType<typeof setTimeout> | null;
+  lastNotifiedAt: number;
 }
 
 /** Manages client-hosted ACP terminals scoped by session, with bounded output and full lifecycle cleanup. */
@@ -103,19 +140,43 @@ export class AcpTerminalManager {
 
     let resolveExit!: (status: TerminalExitStatus) => void;
     const exited = new Promise<TerminalExitStatus>((resolve) => { resolveExit = resolve; });
-    const record: ManagedTerminal = { sessionId: request.sessionId, terminalId, child, buffer, exitStatus: null, exited, killTimer: null };
+    const record: ManagedTerminal = { sessionId: request.sessionId, terminalId, child, buffer, exitStatus: null, exited, killTimer: null, notifyTimer: null, lastNotifiedAt: 0 };
+
+    const flushOutputNotification = (): void => {
+      if (record.notifyTimer) {
+        clearTimeout(record.notifyTimer);
+        record.notifyTimer = null;
+      }
+      record.lastNotifiedAt = Date.now();
+      this.onOutput?.(request.sessionId, terminalId);
+    };
+
+    const scheduleOutputNotification = (): void => {
+      if (!this.onOutput) return;
+      const now = Date.now();
+      if (now - record.lastNotifiedAt >= OUTPUT_NOTIFY_THROTTLE_MS) {
+        flushOutputNotification();
+        return;
+      }
+      if (record.notifyTimer) return;
+      record.notifyTimer = setTimeout(() => {
+        record.notifyTimer = null;
+        flushOutputNotification();
+      }, OUTPUT_NOTIFY_THROTTLE_MS - (now - record.lastNotifiedAt));
+      record.notifyTimer.unref?.();
+    };
 
     const settle = (status: TerminalExitStatus): void => {
       if (record.exitStatus !== null) return;
       if (record.killTimer) { clearTimeout(record.killTimer); record.killTimer = null; }
       record.exitStatus = status;
       resolveExit(status);
-      this.onOutput?.(request.sessionId, terminalId);
+      flushOutputNotification();
     };
 
     const onChunk = (chunk: Buffer): void => {
       buffer.append(chunk);
-      this.onOutput?.(request.sessionId, terminalId);
+      scheduleOutputNotification();
     };
     child.stdout?.on("data", onChunk);
     child.stderr?.on("data", onChunk);
@@ -159,7 +220,17 @@ export class AcpTerminalManager {
   release(request: ReleaseTerminalRequest): ReleaseTerminalResponse {
     const lookupKey = this.key(request.sessionId, request.terminalId);
     const terminal = this.requireTerminal(request.sessionId, request.terminalId);
+    if (terminal.notifyTimer) {
+      clearTimeout(terminal.notifyTimer);
+      terminal.notifyTimer = null;
+    }
+    this.releasedOutputs.delete(lookupKey);
     this.releasedOutputs.set(lookupKey, terminal.buffer.read().output);
+    while (this.releasedOutputs.size > MAX_RELEASED_OUTPUT_ENTRIES) {
+      const oldestKey = this.releasedOutputs.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.releasedOutputs.delete(oldestKey);
+    }
     this.terminateProcess(terminal);
     this.terminals.delete(lookupKey);
     return {};
@@ -199,6 +270,10 @@ export class AcpTerminalManager {
   }
 
   private terminateProcess(terminal: ManagedTerminal): void {
+    if (terminal.notifyTimer) {
+      clearTimeout(terminal.notifyTimer);
+      terminal.notifyTimer = null;
+    }
     if (terminal.exitStatus !== null) return;
     const { child } = terminal;
     if (child.exitCode !== null || child.signalCode !== null) return;

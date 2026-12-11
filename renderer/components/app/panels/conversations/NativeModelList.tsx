@@ -6,9 +6,15 @@ import { Button } from "@/components/ui/button";
 import { NativeModelRow } from "./NativeModelRow";
 
 export function NativeModelList({ provider, state, selectedProviderKey, selectedModelId, locked, favorites, onSelect, onOpenProviderSettings }: ModelListProps) {
-  if (!provider) return <p className="px-3 py-5 text-sm text-muted-foreground">No providers are configured. Install and sign in to a supported runtime to choose a model.</p>;
+  if (!provider) return <div className="space-y-2.5 px-3 py-5">
+    <p className="text-sm text-muted-foreground">No providers are configured. Install and sign in to a supported runtime to choose a model.</p>
+    {onOpenProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenProviderSettings}>Open Providers</Button>}
+  </div>;
   if (state.status === "idle" || state.status === "loading") return <p role="status" className="flex items-center gap-2 px-3 py-5 text-sm text-muted-foreground"><LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />Loading models…</p>;
-  if (state.status === "unavailable") return <p role="alert" className="px-3 py-5 text-sm text-muted-foreground">{state.failure.message}</p>;
+  if (state.status === "unavailable") return <div className="space-y-2.5 px-3 py-5">
+    <p role="alert" className="text-sm text-muted-foreground">{state.failure.message}</p>
+    {onOpenProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenProviderSettings}>Open Providers</Button>}
+  </div>;
   const requiresSignIn = state.catalog.authentication === "required";
   return <div>
     {requiresSignIn && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3">

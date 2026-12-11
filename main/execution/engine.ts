@@ -58,7 +58,7 @@ export class ConversationEngine {
   /** `prepared` carries host-resolved inputs that are not part of the command's durable identity. */
   execute(input: ConversationCommand, prepared: PreparedCommand = {}): CommandReceipt {
     this.deps.assertOwnership();
-    const { workspace: preparedWorkspace, role: preparedRole, bot, group, direct, importedHistory, fork, steerFollowUp = false, providerTransition, providerConnection } = prepared;
+    const { workspace: preparedWorkspace, role: preparedRole, bot, group, direct, importedHistory, fork, steerFollowUp = "none", providerTransition, providerConnection } = prepared;
     const command = conversationCommandSchema.parse(input);
     const decisionCommand = command.kind === "create"
       ? { ...command, ...(preparedWorkspace ? { workspace: workspaceRefSchema.parse(preparedWorkspace) } : {}),

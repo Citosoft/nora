@@ -51,8 +51,16 @@ export function useWorkspaceContentController({
       return;
     }
 
+    if (!snapshot.project) {
+      setTaskEditorState(null);
+      setIsTaskBoardOpen(false);
+      setIsSpecBrowserOpen(false);
+      setIsNoteBrowserOpen(false);
+      return;
+    }
+
     const validProjectIds = new Set([
-      ...(snapshot.project ? [snapshot.project.id] : []),
+      snapshot.project.id,
       ...(snapshot.workspaces.map((workspace) => workspace.project.id) ?? [])
     ]);
 

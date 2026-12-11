@@ -8,10 +8,11 @@ import { BotAccountConnectorFields } from "./BotAccountConnectorFields";
 import { useRuntimeAccountConnectors } from "@/components/app/hooks/useRuntimeAccountConnectors";
 import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Brain, Clock, FileText, Shield, Sparkles, User, Wrench, X } from "lucide-react";
+import { AlertCircle, Brain, Clock, FileText, Shield, Sparkles, User, Wrench, X } from "lucide-react";
 import { BOT_INSTRUCTIONS_MAX, BOT_NAME_MAX, BOT_ROLE_MAX } from "@shared/bots/contracts";
 import { sameBotScope } from "@shared/bots/settingsMutations";
 import { sharedBotFileName, SHARED_BOT_DIRECTORY } from "@shared/bots/botFile";
+import { DialogDismissProvider } from "@/components/app/context/dialogDismissContext";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { botEditorDraft, botFromEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
 import { guardrailsFromDraft } from "@/components/app/logic/botGuardrailsDraft";
@@ -25,6 +26,7 @@ import { BotAvatarEditor } from "./BotAvatarEditor";
 import { BotCapabilitiesFields } from "./BotCapabilitiesFields";
 import { BotGuardrailsFields } from "./BotGuardrailsFields";
 import { BotModelTiersFields } from "./BotModelTiersFields";
+import { BotPermissionPolicyField } from "./BotPermissionPolicyField";
 import { BotHomeFilesSection } from "./BotHomeFilesSection";
 import { BotScopeFields } from "./BotScopeFields";
 import { BotSkillsSection } from "./BotSkillsSection";
@@ -107,6 +109,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-[30000] bg-background/70 backdrop-blur-sm" />
       <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[30001] flex h-[min(680px,calc(100dvh-3rem))] w-[min(920px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border bg-card shadow-panel outline-none">
+        <DialogDismissProvider onDismiss={onClose}>
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="shrink-0 border-b px-6 pt-5">
             <div className="flex items-center justify-between gap-3">
@@ -136,10 +139,10 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             {tab === "general" && (
-              <div className="grid items-start gap-x-8 gap-y-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-                <div className="space-y-4">
+              <div className="grid items-start gap-x-8 gap-y-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+                <div className="space-y-3.5">
                   <BotAvatarEditor avatar={draft.avatar} disabled={busy} onChange={(avatar) => update({ avatar })} />
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1.5 text-sm"><span className="font-medium">Name</span>
@@ -147,34 +150,22 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                     <label className="block space-y-1.5 text-sm"><span className="font-medium">Role</span>
                       <Input value={draft.role} maxLength={BOT_ROLE_MAX} disabled={busy} placeholder="Release manager" onChange={(event) => update({ role: event.target.value })} /></label>
                   </div>
-                  <div className="space-y-1.5 text-sm"><span className="font-medium">Model</span>
-                    {modelWorkspace ? <ProviderModelFields workspace={modelWorkspace.workspace} value={draft.model} disabled={busy} onChange={(model) => update({ model })}
-                      labels={{ provider: "Bot provider", model: "Bot model" }} />
-                      : <p className="text-sm text-muted-foreground">Add a workspace to choose a model.</p>}</div>
-                  {modelWorkspace && <BotModelTiersFields workspace={modelWorkspace.workspace} fallbackModel={draft.fallbackModel} routineModel={draft.routineModel}
-                    disabled={busy} onChange={update} />}
                   <BotScopeFields scope={draft.scope} workspace={workspace} botId={existing?.id ?? null} disabled={busy} onChange={(scope) => update({ scope })} />
                   {leavesRepository && existing && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
                     Saving removes <code>{SHARED_BOT_DIRECTORY}/{sharedBotFileName(existing.id)}</code> from the workspace. Collaborators who use it will lose this bot.</p>}
                 </div>
 
-                <div className="space-y-4">
-                  <label className="block space-y-1.5 text-sm">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium">Soul (<code>SOUL.md</code>)</span>
-                      <span className="text-xs text-muted-foreground">{draft.instructions.length.toLocaleString()} / {BOT_INSTRUCTIONS_MAX.toLocaleString()}</span>
-                    </div>
-                    <Textarea
-                      value={draft.instructions}
-                      maxLength={BOT_INSTRUCTIONS_MAX}
-                      disabled={busy}
-                      rows={13}
-                      className="min-h-[250px] resize-y font-mono text-xs leading-relaxed"
-                      placeholder="Describe who this bot is: its voice, operating principles, how it communicates, and what it must never do."
-                      onChange={(event) => update({ instructions: event.target.value })}
-                    />
-                    <span className="block text-xs text-muted-foreground">Synced with <code>SOUL.md</code> in this bot’s home folder.</span>
-                  </label>
+                <div className="space-y-3.5">
+                  <div className="space-y-1.5 text-sm"><span className="font-medium">Model</span>
+                    {modelWorkspace ? <ProviderModelFields workspace={modelWorkspace.workspace} value={draft.model} disabled={busy} layout="inline"
+                      onChange={(model) => {
+                        const providerChanged = !model || !draft.model || model.kind !== draft.model.kind || model.instanceId !== draft.model.instanceId;
+                        update(providerChanged ? { model, permissionPolicy: null } : { model });
+                      }}
+                      labels={{ provider: "Bot provider", model: "Bot model" }} />
+                      : <p className="text-sm text-muted-foreground">Add a workspace to choose a model.</p>}</div>
+                  {modelWorkspace && <BotModelTiersFields workspace={modelWorkspace.workspace} fallbackModel={draft.fallbackModel} routineModel={draft.routineModel}
+                    disabled={busy} onChange={update} />}
 
                   {!existing && <label className="flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-xs hover:bg-muted/40">
                     <input type="checkbox" className="mt-0.5" disabled={busy} checked={draft.seedBootstrap}
@@ -188,6 +179,25 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                     </span>
                   </label>}
 
+                  {(existing || !draft.seedBootstrap) && (
+                    <label className="block space-y-1.5 text-sm">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-medium">Soul (<code>SOUL.md</code>)</span>
+                        <span className="text-xs text-muted-foreground">{draft.instructions.length.toLocaleString()} / {BOT_INSTRUCTIONS_MAX.toLocaleString()}</span>
+                      </div>
+                      <Textarea
+                        value={draft.instructions}
+                        maxLength={BOT_INSTRUCTIONS_MAX}
+                        disabled={busy}
+                        rows={existing ? 10 : 8}
+                        className={cn("resize-y font-mono text-xs leading-relaxed", existing ? "min-h-[210px]" : "min-h-[165px]")}
+                        placeholder="Describe who this bot is: its voice, operating principles, how it communicates, and what it must never do."
+                        onChange={(event) => update({ instructions: event.target.value })}
+                      />
+                      <span className="block text-xs text-muted-foreground">Synced with <code>SOUL.md</code> in this bot’s home folder.</span>
+                    </label>
+                  )}
+
                   {template && !existing && <BotRoutinePresets template={template} selectedIds={routineIds} workspaces={boot.workspaces} workspaceId={routineWorkspaceId}
                     workspaceLocked={draft.scope.kind === "workspace"} timezone={localTimezone()} disabled={busy} onSelect={setRoutineIds} onWorkspace={setRoutineWorkspace} />}
                   {missingRoutineWorkspace && <p role="alert" className="text-xs text-destructive">Choose an available workspace for the routine presets, or deselect them.</p>}
@@ -198,6 +208,18 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
             {tab === "access" && (
               <div className="max-w-2xl space-y-6">
                 <BotCapabilitiesFields capabilities={draft.capabilities} disabled={busy} onChange={(capabilities) => update({ capabilities })} />
+                {modelWorkspace && (
+                  <div className="border-t pt-5">
+                    <BotPermissionPolicyField
+                      workspace={modelWorkspace.workspace}
+                      model={draft.model}
+                      access={draft.capabilities.defaultAccess}
+                      value={draft.permissionPolicy}
+                      disabled={busy}
+                      onChange={(permissionPolicy) => update({ permissionPolicy })}
+                    />
+                  </div>
+                )}
                 <div className="border-t pt-5 space-y-5">
                   <BotConnectorFields connectorIds={effectiveDraft.connectorIds} connectors={connectors.connectors} error={connectors.loadError} disabled={busy || matchingConnectors}
                     recommendations={template ? templateConnectorMatches(template, []).map((match) => match.entry) : []}
@@ -242,17 +264,24 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
               </div>
             )}
 
-            {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 border-t bg-muted/45 px-6 py-4">
+          <div className="flex shrink-0 items-center gap-3 border-t bg-muted/45 px-6 py-4">
             {existing && <Button type="button" variant="ghost" className={confirmDelete ? "text-destructive hover:text-destructive" : undefined} disabled={busy} onClick={() => void remove()}>
               {confirmDelete ? `Delete ${existing.name}` : "Delete bot"}</Button>}
-            <span className="flex-1" />
+            <div className="min-w-0 flex-1">
+              {error && (
+                <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                  <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0">{error}</span>
+                </p>
+              )}
+            </div>
             <Dialog.Close asChild><Button type="button" variant="ghost" disabled={busy}>Cancel</Button></Dialog.Close>
             <Button type="submit" disabled={busy || matchingConnectors || missingRoutineWorkspace}>{busy ? "Saving…" : existing ? "Save bot" : "Create bot"}</Button>
           </div>
         </form>
+        </DialogDismissProvider>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

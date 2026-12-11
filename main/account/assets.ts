@@ -1,6 +1,15 @@
 export const ACCOUNT_SCHEME = "nora-account";
 export const ACCOUNT_ORIGIN = `${ACCOUNT_SCHEME}://renderer`;
 
+/**
+ * Only packaged non-dev builds may claim the OS `nora-account://` OAuth callback scheme.
+ * macOS dev runs inside a copied `.app` bundle (`app.isPackaged === true`), so `NORA_DEV_WATCH`
+ * also opts out to prevent dev launches from hijacking the installed app's sign-in callback.
+ */
+export function shouldRegisterAccountProtocolClient(isPackaged: boolean, env: NodeJS.ProcessEnv = process.env): boolean {
+  return isPackaged && env.NORA_DEV_WATCH !== "1";
+}
+
 /** Serve only built renderer assets; workspace files and runtime configuration stay behind IPC. */
 export function accountAssetPath(url: string): string | null {
   let parsed: URL;

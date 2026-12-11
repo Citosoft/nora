@@ -1,10 +1,10 @@
 import type { LocalTerminalState, TerminalSession } from "@shared/appTypes";
 import type { RuntimeSession } from "../types/internal.types";
-import { capTerminalOutput } from "./terminalPerformance";
+import { TerminalOutputRingBuffer } from "./terminalPerformance";
 
 export class SessionRuntimeCoordinator {
   private readonly runtimeSessions = new Map<string, RuntimeSession>();
-  private readonly terminalBuffers = new Map<string, string>();
+  private readonly terminalBuffers = new Map<string, TerminalOutputRingBuffer>();
   private readonly terminalActivityTimestamps = new Map<string, number[]>();
   private readonly contextWriteChains = new Map<string, Promise<void>>();
   private readonly liveTerminalSnapshots = new Map<string, TerminalSession>();
@@ -49,11 +49,43 @@ export class SessionRuntimeCoordinator {
   }
 
   getTerminalBuffer(sessionId: string): string {
-    return this.terminalBuffers.get(sessionId) || "";
+    return this.terminalBuffers.get(sessionId)?.toString() || "";
+  }
+
+  getTerminalBufferTail(sessionId: string, maxChars: number): string {
+    return this.terminalBuffers.get(sessionId)?.getTail(maxChars) || "";
+  }
+
+  appendTerminalBuffer(sessionId: string, chunk: string): void {
+    let buffer = this.terminalBuffers.get(sessionId);
+    if (!buffer) {
+      buffer = new TerminalOutputRingBuffer();
+      this.terminalBuffers.set(sessionId, buffer);
+    }
+    buffer.append(chunk);
   }
 
   setTerminalBuffer(sessionId: string, value: string): void {
-    this.terminalBuffers.set(sessionId, capTerminalOutput(value));
+    if (!value) {
+      this.terminalBuffers.delete(sessionId);
+      return;
+    }
+    let buffer = this.terminalBuffers.get(sessionId);
+    if (!buffer) {
+      buffer = new TerminalOutputRingBuffer();
+      this.terminalBuffers.set(sessionId, buffer);
+    }
+    buffer.set(value);
+  }
+
+  killSessions(sessionIds: Iterable<string>): void {
+    for (const sessionId of sessionIds) {
+      this.killRuntimeSession(sessionId);
+      this.deleteTerminalBuffer(sessionId);
+      this.deleteTerminalActivity(sessionId);
+      this.deleteLiveTerminalSnapshot(sessionId);
+      this.deleteContextWriteChain(sessionId);
+    }
   }
 
   deleteTerminalBuffer(sessionId: string): void {

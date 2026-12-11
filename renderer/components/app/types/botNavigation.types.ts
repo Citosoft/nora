@@ -18,6 +18,8 @@ export interface BotNavigationItem {
   threads: readonly ThreadNavigationRow[];
   /** The most urgent state across those threads. */
   state: BotAvatarState;
+  /** Number of unread direct messages waiting from this bot; 0 when read. */
+  unreadCount: number;
 }
 export interface BotNavigationGroup { id: "built-in" | "workspace" | "global"; label: string | null; items: readonly BotNavigationItem[]; }
 export interface BotNavigationProps {
@@ -26,8 +28,6 @@ export interface BotNavigationProps {
   workspaceName: string | null;
   query: string;
   collapsed: boolean;
-  /** Starts a thread with a bot, or with Nora when the id is null. */
-  /** Opens a bot's chat, or starts a Nora thread for null. */
   /** Opens the bot's direct chat; Nora's too. */
   onStart(botId: string): void;
   onNavigate(): void;
@@ -118,12 +118,12 @@ export interface BotsHomeState {
   templates: BotTemplateSuggestions;
   /** The role the suggestions are for, e.g. "Developer"; null when there are none. */
   templateRole: string | null;
-  startThread(botId: string | null): void;
+  messageBot(botId: string): void;
   startGroup(group: GroupRequest): void;
   openThread(row: ThreadNavigationRow): void;
   togglePin(row: ThreadNavigationRow): void;
 }
-export interface BotHomeCardProps { item: BotNavigationItem; onStart(): void; onShowInfo: (() => void) | null; onEdit: (() => void) | null; }
+export interface BotHomeCardProps { item: BotNavigationItem; onStart: (() => void) | null; onShowInfo: (() => void) | null; onEdit: (() => void) | null; }
 export interface BotsIntroProps { onNewBot(): void; faces: readonly BotTemplate[]; }
 
 /** A visible thread and the work it spawned, ordered with the parent first. */

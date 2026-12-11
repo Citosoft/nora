@@ -142,7 +142,7 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
     start() {
       if (++users === 1) {
         epoch++; pendingRefresh = null; reading = false;
-        const stopEvents = deps.client.subscribe({ after: state.boot.cursor, onEvent: (event) => { if (event.payload.kind !== "item") scheduleRefresh(); },
+        const stopEvents = deps.client.subscribe({ after: state.boot.cursor, excludeItems: true, onEvent: (event) => { if (event.payload.kind !== "item") scheduleRefresh(); },
           onError: (cause) => publish({ ...state, error: cause.message }) });
         const stopUnread = deps.unread.subscribe(() => publish(state));
         stop = () => { stopEvents(); stopUnread(); };
@@ -202,6 +202,10 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
       if (!state.boot.workspaces.some((entry) => entry.id === id)) return;
       const activeId = state.layout.openIds.filter((key) => state.layout.documents.find((entry) => entry.id === key)?.workspaceId === id).at(-1) ?? null;
       save({ ...state.layout, focusedWorkspaceId: id, activeId });
+    },
+    clearWorkspaceFocus() {
+      if (state.layout.focusedWorkspaceId === null && state.layout.activeId === null) return;
+      save({ ...state.layout, focusedWorkspaceId: null, activeId: null });
     },
     setWindowFocused(focused) { windowFocused = focused; publish(state); },
     setThreadVisible(visible) { threadVisible = visible; publish(state); },

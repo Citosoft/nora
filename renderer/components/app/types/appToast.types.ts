@@ -1,5 +1,6 @@
 import type { MarkdownRendererLinkClickHandler } from "./markdownRenderer.types";
 import type { DevToastVariant } from "@/components/app/types/settings.types";
+import type { BotAvatar } from "@shared/types/bots/bots.types";
 
 export type AppToastDownloadProgress =
   | { mode: "determinate"; percent: number }
@@ -12,13 +13,18 @@ export type AppToastPlacement = "bottom-right" | "bottom-left";
 export type AppToastDensity = "comfortable" | "compact";
 
 /** Replaces the variant glyph with a specific subject's icon. */
-export type AppToastIcon = { kind: "agent-tool"; toolId: string; label: string };
+export type AppToastIcon =
+  | { kind: "agent-tool"; toolId: string; label: string }
+  | { kind: "bot"; avatar: BotAvatar; label: string }
+  | { kind: "app-mark"; label: string };
 
 export type AppToastPrimaryAction = {
   label: string;
   onClick: () => void;
   disabled?: boolean;
   pending?: boolean;
+  /** Defaults to `refresh` for update actions; use `none` for navigation actions like Open. */
+  icon?: "refresh" | "none";
 };
 
 export interface AppToastDetails {

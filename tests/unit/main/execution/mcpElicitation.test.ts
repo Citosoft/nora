@@ -4,6 +4,7 @@ import { mapMcpElicitation } from "@main/execution/mcpElicitation";
 import { handleClaudeElicitation } from "@main/providers/claude/elicitation";
 import { claudePlanModeInstructions, GENERAL_TASK_PLAN_MODE_INSTRUCTIONS } from "@main/providers/claude/planMode";
 import type { ClaudePrompt } from "@main/types/execution/claude.types";
+import { areQuestionAnswersComplete, normalizeQuestionAnswers } from "@shared/conversations/questionAnswers";
 
 test("mapMcpElicitation maps form schemas with enum, oneOf, multi-select, boolean and numeric fields", () => {
   const mapped = mapMcpElicitation({
@@ -24,10 +25,10 @@ test("mapMcpElicitation maps form schemas with enum, oneOf, multi-select, boolea
   if (mapped.details.kind !== "question") return;
   assert.equal(mapped.details.title, "Configure release");
   assert.deepEqual(mapped.details.questions, [
-    { id: "dryRun", text: "Dry run?", options: ["Yes", "No"], multiple: false, allowOther: false },
-    { id: "channel", text: "Channel", options: ["Beta", "Stable"], multiple: false, allowOther: false },
-    { id: "targets", text: "Targets", options: ["macOS", "Windows"], multiple: true, allowOther: false },
-    { id: "count", text: "Retries", options: ["2"], multiple: false, allowOther: true }
+    { id: "dryRun", text: "Dry run?", options: ["Yes", "No"], multiple: false, allowOther: false, required: false },
+    { id: "channel", text: "Channel", options: ["Beta", "Stable"], multiple: false, allowOther: false, required: false },
+    { id: "targets", text: "Targets", options: ["macOS", "Windows"], multiple: true, allowOther: false, required: false },
+    { id: "count", text: "Retries", options: ["2"], multiple: false, allowOther: true, required: false }
   ]);
   assert.deepEqual(mapped.toResponse({
     kind: "question",
@@ -64,6 +65,39 @@ test("mapMcpElicitation marks fields omitted from schema.required as optional", 
   }), {
     action: "accept",
     content: { choice: "Option A" }
+  });
+});
+
+test("mapMcpElicitation treats all fields as optional when schema.required is omitted", () => {
+  const mapped = mapMcpElicitation({
+    mode: "form",
+    message: "The agent has a question.",
+    requestedSchema: {
+      type: "object",
+      properties: {
+        q0: { type: "string", title: "How would you like to proceed?", enum: ["Extend existing", "Add third option"] },
+        q0_other: { type: "string", title: "Other", description: "Optional free-form answer" }
+      }
+    }
+  }, "elicit-no-required", "Agent");
+  assert.ok(mapped);
+  assert.equal(mapped.details.kind, "question");
+  if (mapped.details.kind !== "question") return;
+  assert.deepEqual(mapped.details.questions, [
+    { id: "q0", text: "How would you like to proceed?", options: ["Extend existing", "Add third option"], multiple: false, allowOther: false, required: false },
+    { id: "q0_other", text: "Other — Optional free-form answer", options: [], multiple: false, allowOther: true, required: false }
+  ]);
+  const selectedOnly = normalizeQuestionAnswers(mapped.details.questions, { q0: ["Extend existing"], q0_other: [""] });
+  assert.equal(areQuestionAnswersComplete(mapped.details.questions, selectedOnly), true);
+  assert.deepEqual(mapped.toResponse({ kind: "question", answers: selectedOnly }), {
+    action: "accept",
+    content: { q0: "Extend existing" }
+  });
+  const otherOnly = normalizeQuestionAnswers(mapped.details.questions, { q0_other: ["Custom approach"] });
+  assert.equal(areQuestionAnswersComplete(mapped.details.questions, otherOnly), true);
+  assert.deepEqual(mapped.toResponse({ kind: "question", answers: otherOnly }), {
+    action: "accept",
+    content: { q0_other: "Custom approach" }
   });
 });
 

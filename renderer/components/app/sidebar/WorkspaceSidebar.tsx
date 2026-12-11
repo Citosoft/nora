@@ -152,7 +152,7 @@ export function WorkspaceSidebar({ previewView }: WorkspaceSidebarProps = {}) {
     }
     if (viewMode === "bots") return { label: "New bot", disabled: false, run: () => setBotEditor((current) => current + 1) };
     if (viewMode === "apps") return { label: "New app", disabled: false, run: showAppsHome };
-    return { label: "New thread", disabled: false, run: () => newThread() };
+    return { label: "New thread", disabled: !workspace, run: () => newThread() };
   })();
 
   const homeAction = (() => {
@@ -190,32 +190,43 @@ export function WorkspaceSidebar({ previewView }: WorkspaceSidebarProps = {}) {
       {!collapsed && workspace && <WorkspaceActions workspace={workspace} />}
       {!collapsed && workspace && <WorkspaceStatusIndicator workspace={workspace} />}
     </div>
-    <div data-sidebar-preview-controls="" className={`w-full shrink-0 ${collapsed ? "flex flex-col items-center gap-1 pb-1" : "space-y-2 px-3 pb-3 pt-2"}`}>
-      <Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-8" : "h-9 w-full justify-start px-2 text-sm font-normal"} disabled={primary.disabled} onClick={primary.run} aria-label={primary.label} tooltip={isThreadPrimary ? <KeybindingTooltip label={primary.label} commandId="open-create-agent" /> : collapsed ? primary.label : undefined}>
-        {isRefreshPrimary
-          ? <RefreshCcw className={`size-4 text-muted-foreground ${forgeItems.loading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
-          : <Plus className="size-4 text-muted-foreground" aria-hidden="true" />}
-        {!collapsed && primary.label}
-      </Button>
-      {viewMode === "bots" && <Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-8" : "-mt-2 h-9 w-full justify-start px-2 text-sm font-normal"}
-        onClick={() => showBotsHome("routines")} aria-label="Routines" tooltip={collapsed ? "Routines" : undefined}>
-        <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />{!collapsed && "Routines"}</Button>}
-      {!collapsed && searchConfig.visible && <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" aria-hidden="true" /><Input type="search" className="h-8 rounded-md border-transparent bg-transparent pl-8 text-xs shadow-none hover:bg-muted/40 focus-visible:border-border" placeholder={searchConfig.placeholder} aria-label={searchConfig.ariaLabel} value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
-    </div>
-    {!collapsed && (error || navigation.preferenceError) && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error ?? navigation.preferenceError}</p>}
-    <div data-sidebar-preview-body="" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-    {workspace && isWorkspaceToolView(viewMode) ? <WorkspaceToolSidebar tool={viewMode} workspace={workspace} query={query} collapsed={collapsed} />
-    : viewMode === "inbox" ? <InboxSidebar collapsed={collapsed} />
-    : viewMode === "apps" ? <AppsSidebar collapsed={collapsed} />
-    : viewMode === "bots" ? <BotNavigation workspaceId={nativeWorkspace?.id ?? null} workspaceName={nativeWorkspace?.name ?? workspace?.project.name ?? null} query={query} collapsed={collapsed}
-      onStart={messageBot} onNavigate={() => { navigation.closeTool(); navigation.setPreferences((current) => (current.sidebarMode === "bots" ? current : { ...current, sidebarMode: "bots" })); }}
-      onShowThreads={() => navigation.setPreferences((current) => ({ ...current, sidebarMode: "threads" }))}
-      onNewGroup={nativeWorkspace ? () => setGroupDialog(true) : undefined} />
-    : <ThreadNavigation workspaceId={nativeWorkspace?.id ?? (workspace ? `unregistered:${workspace.project.id}` : null)} query={query} unified collapsed={collapsed} onExpandSidebar={collapsed ? onToggleCollapsed : undefined} onNavigate={() => { navigation.closeTool(); if (previewView === "threads") navigation.setPreferences((current) => (current.sidebarMode === "threads" ? current : { ...current, sidebarMode: "threads" })); }}
-      sort={navigation.preferences.threadSort} onSortChange={(threadSort) => navigation.setPreferences((current) => ({ ...current, threadSort }))}
-      sourceFilter={navigation.preferences.threadSourceFilter} onSourceFilterChange={(threadSourceFilter) => navigation.setPreferences((current) => ({ ...current, threadSourceFilter }))}
-      grouping={navigation.preferences.threadGrouping} onGroupingChange={(threadGrouping) => navigation.setPreferences((current) => ({ ...current, threadGrouping }))} />}
-    </div>
+    {workspace ? <>
+      <div data-sidebar-preview-controls="" className={`w-full shrink-0 ${collapsed ? "flex flex-col items-center gap-1 pb-1" : "space-y-2 px-3 pb-3 pt-2"}`}>
+        <Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-8" : "h-9 w-full justify-start px-2 text-sm font-normal"} disabled={primary.disabled} onClick={primary.run} aria-label={primary.label} tooltip={isThreadPrimary ? <KeybindingTooltip label={primary.label} commandId="open-create-agent" /> : collapsed ? primary.label : undefined}>
+          {isRefreshPrimary
+            ? <RefreshCcw className={`size-4 text-muted-foreground ${forgeItems.loading ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
+            : <Plus className="size-4 text-muted-foreground" aria-hidden="true" />}
+          {!collapsed && primary.label}
+        </Button>
+        {viewMode === "bots" && <Button variant="ghost" size={collapsed ? "icon" : "default"} className={collapsed ? "size-8" : "-mt-2 h-9 w-full justify-start px-2 text-sm font-normal"}
+          onClick={() => showBotsHome("routines")} aria-label="Routines" tooltip={collapsed ? "Routines" : undefined}>
+          <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />{!collapsed && "Routines"}</Button>}
+        {!collapsed && searchConfig.visible && <div className="relative"><Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" aria-hidden="true" /><Input type="search" className="h-8 rounded-md border-transparent bg-transparent pl-8 text-xs shadow-none hover:bg-muted/40 focus-visible:border-border" placeholder={searchConfig.placeholder} aria-label={searchConfig.ariaLabel} value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
+      </div>
+      {!collapsed && (error || navigation.preferenceError) && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error ?? navigation.preferenceError}</p>}
+      <div data-sidebar-preview-body="" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      {isWorkspaceToolView(viewMode) ? <WorkspaceToolSidebar tool={viewMode} workspace={workspace} query={query} collapsed={collapsed} />
+      : viewMode === "inbox" ? <InboxSidebar collapsed={collapsed} />
+      : viewMode === "apps" ? <AppsSidebar collapsed={collapsed} />
+      : viewMode === "bots" ? <BotNavigation workspaceId={nativeWorkspace?.id ?? null} workspaceName={nativeWorkspace?.name ?? workspace.project.name} query={query} collapsed={collapsed}
+        onStart={messageBot} onNavigate={() => { navigation.closeTool(); navigation.setPreferences((current) => (current.sidebarMode === "bots" ? current : { ...current, sidebarMode: "bots" })); }}
+        onShowThreads={() => navigation.setPreferences((current) => ({ ...current, sidebarMode: "threads" }))}
+        onNewGroup={nativeWorkspace ? () => setGroupDialog(true) : undefined} />
+      : <ThreadNavigation workspaceId={nativeWorkspace?.id ?? `unregistered:${workspace.project.id}`} query={query} unified collapsed={collapsed} onExpandSidebar={collapsed ? onToggleCollapsed : undefined} onNavigate={() => { navigation.closeTool(); if (previewView === "threads") navigation.setPreferences((current) => (current.sidebarMode === "threads" ? current : { ...current, sidebarMode: "threads" })); }}
+        sort={navigation.preferences.threadSort} onSortChange={(threadSort) => navigation.setPreferences((current) => ({ ...current, threadSort }))}
+        sourceFilter={navigation.preferences.threadSourceFilter} onSourceFilterChange={(threadSourceFilter) => navigation.setPreferences((current) => ({ ...current, threadSourceFilter }))}
+        grouping={navigation.preferences.threadGrouping} onGroupingChange={(threadGrouping) => navigation.setPreferences((current) => ({ ...current, threadGrouping }))} />}
+      </div>
+    </> : (
+      <div data-sidebar-preview-body="" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+        {!collapsed && (
+          <div className="flex flex-1 flex-col items-start justify-center gap-1.5 px-4 py-6 text-left">
+            <p className="text-xs font-medium text-foreground">No workspace open</p>
+            <p className="text-xs text-muted-foreground">Choose or add a workspace to start working.</p>
+          </div>
+        )}
+      </div>
+    )}
     <div className="w-full shrink-0"><WorkspaceUtilities collapsed={collapsed} /></div>
     {groupDialog && nativeWorkspace && <NewGroupDialog bots={effectiveBots(native.boot.personalization.bots, nativeWorkspace.id, native.boot.sharedBots)}
       workspaceName={nativeWorkspace.name} onClose={() => setGroupDialog(false)} onCreate={(group) => { setGroupDialog(false); newThread(group); }} />}

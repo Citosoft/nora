@@ -106,3 +106,9 @@ export interface DirectContextIpcDeps {
   preview(request: DirectContextRequest): DirectContextPreview;
   isAllowedSender(event: ConversationInvocation): boolean;
 }
+/** What triggering a newly created bot's opening DM introduction needs. */
+export interface BotIntroDeps {
+  host: Pick<BotConversationHost, "summaries" | "execute">;
+  nextId(): string;
+  workspaces(): readonly ChatWorkspace[];
+}

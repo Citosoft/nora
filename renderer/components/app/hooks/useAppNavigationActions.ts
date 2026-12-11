@@ -73,8 +73,11 @@ export function useAppNavigationActions({
   }, [defaultTerminalShellId, setActiveView, setUiState, snapshotProjectId, terminalQuickLaunchDefaults]);
 
   const openCreateAgentModal = useCallback((): void => {
+    if (!snapshotProjectId) {
+      return;
+    }
     setActiveView("main");
-    void native.launch({ ...(snapshotProjectId ? { projectId: snapshotProjectId } : {}) }).catch((cause: unknown) => {
+    void native.launch({ projectId: snapshotProjectId }).catch((cause: unknown) => {
       setUiState((current) => ({ ...current, activeErrorMessage: readIpcErrorMessage(cause, "Thread could not be opened.") }));
     });
   }, [native.launch, setActiveView, setUiState, snapshotProjectId]);

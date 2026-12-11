@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACCOUNT_ORIGIN, accountAssetPath } from "@main/account/assets";
+import { ACCOUNT_ORIGIN, accountAssetPath, shouldRegisterAccountProtocolClient } from "@main/account/assets";
 
 test("app origin serves built renderer assets", () => {
   assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/`), "index.html");
@@ -22,4 +22,12 @@ test("app origin refuses filesystem paths, runtime configuration and foreign ori
   for (const url of ["file:///etc/passwd", "https://renderer/account.js", "nora-account://other/account.js", "nora-account://user@renderer/account.js", "invalid"]) {
     assert.equal(accountAssetPath(url), null, url);
   }
+});
+
+test("only packaged non-dev builds register the OS account OAuth callback protocol", () => {
+  assert.equal(shouldRegisterAccountProtocolClient(true, {}), true);
+  assert.equal(shouldRegisterAccountProtocolClient(true, { NORA_DEV_WATCH: "0" }), true);
+  assert.equal(shouldRegisterAccountProtocolClient(true, { NORA_DEV_WATCH: "1" }), false);
+  assert.equal(shouldRegisterAccountProtocolClient(false, {}), false);
+  assert.equal(shouldRegisterAccountProtocolClient(false, { NORA_DEV_WATCH: "1" }), false);
 });

@@ -1,4 +1,5 @@
 import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient";
+import { usePaneVisible } from "@/components/app/hooks/usePaneVisible";
 import { mergeTerminalReplayBuffer } from "@/components/app/logic/terminalBufferReplay";
 import {
   getTerminalFontFamily,
@@ -39,6 +40,9 @@ export function useTerminalSession({
   terminalFontId,
   submitEnterMode
 }: UseTerminalSessionArgs): UseTerminalSessionResult {
+  const paneVisible = usePaneVisible();
+  const paneVisibleRef = useRef(paneVisible);
+  paneVisibleRef.current = paneVisible;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const terminalRef = useRef<XtermTerminal | null>(null);
@@ -63,9 +67,30 @@ export function useTerminalSession({
 
     const { terminalTheme: initialTheme, fontFamily: initialFontFamily } = latestPresentationRef.current;
     const entry = getOrCreatePreservedTerminalSession(sessionId, initialTheme, initialFontFamily);
+    entry.setVisible(paneVisibleRef.current);
     entry.attachToViewport(viewportElement);
     terminalRef.current = entry.terminal;
     applySizeRef.current = entry.applySize;
+
+    return () => {
+      entry.setVisible(false);
+      entry.detachFromViewport();
+      applySizeRef.current = null;
+      terminalRef.current = null;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    const containerElement = containerRef.current;
+    const entry = getPreservedTerminalSession(sessionId);
+    if (!containerElement || !entry) {
+      return;
+    }
+
+    entry.setVisible(paneVisible);
+    if (!paneVisible) {
+      return;
+    }
 
     let pendingRafId: number | null = null;
     const scheduleApplySize = (shouldFocus = false) => {
@@ -74,6 +99,9 @@ export function useTerminalSession({
       }
       pendingRafId = window.requestAnimationFrame(() => {
         pendingRafId = null;
+        if (!paneVisibleRef.current) {
+          return;
+        }
         applySizeRef.current?.();
         if (shouldFocus) {
           entry.terminal.focus();
@@ -120,11 +148,8 @@ export function useTerminalSession({
       window.removeEventListener("resize", handleWindowResizeOrFocus);
       window.removeEventListener("focus", handleWindowResizeOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      entry.detachFromViewport();
-      applySizeRef.current = null;
-      terminalRef.current = null;
     };
-  }, [sessionId]);
+  }, [sessionId, paneVisible]);
 
   useEffect(() => {
     const entry = getPreservedTerminalSession(sessionId);
@@ -134,13 +159,16 @@ export function useTerminalSession({
 
     entry.updateCanSendInput(canSendInput);
     entry.updatePresentation(terminalTheme, fontFamily);
+    if (!paneVisible) {
+      return;
+    }
     const rafId = window.requestAnimationFrame(() => {
       entry.applySize();
     });
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [sessionId, canSendInput, terminalTheme, fontFamily]);
+  }, [sessionId, canSendInput, terminalTheme, fontFamily, paneVisible]);
 
   useEffect(() => {
     const entry = getPreservedTerminalSession(sessionId);
@@ -171,6 +199,9 @@ export function useTerminalSession({
       currentEntry.lastAppliedResetVersion = resetVersion;
       rafId = window.requestAnimationFrame(() => {
         rafId = null;
+        if (!paneVisibleRef.current) {
+          return;
+        }
         currentEntry.applySize();
         currentEntry.terminal.focus();
         currentEntry.terminal.textarea?.focus();
@@ -213,7 +244,13 @@ export function useTerminalSession({
   }, [sessionId, submission, canSendInput, submitEnterMode]);
 
   useEffect(() => {
+    if (!paneVisible) {
+      return;
+    }
     const rafId = window.requestAnimationFrame(() => {
+      if (!paneVisibleRef.current) {
+        return;
+      }
       applySizeRef.current?.();
       terminalRef.current?.focus();
       terminalRef.current?.textarea?.focus();
@@ -221,7 +258,7 @@ export function useTerminalSession({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [focusVersion]);
+  }, [focusVersion, paneVisible]);
 
   return {
     containerRef,

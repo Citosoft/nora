@@ -1,3 +1,4 @@
+import { isBotIntroPrompt } from "@shared/bots/intro";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ChatWorkThread, ChatEntry } from "@/components/app/types/chatPanels.types";
 
@@ -30,6 +31,7 @@ export function buildChatTimeline(items: readonly TimelineItem[], threads: reado
     const { item } = event;
     if (item.kind === "milestone") { entries.push({ kind: "notice", id: item.id, text: item.text }); previous = null; continue; }
     if (item.kind !== "message" || !item.text.trim()) continue;
+    if (item.role === "user" && isBotIntroPrompt(item.text)) continue;
     const key = authorKey(item);
     const at = Date.parse(item.createdAt);
     entries.push({ kind: "message", id: item.id, from: item.role === "user" ? "user" : "bot", author: item.author ?? null, text: item.text,

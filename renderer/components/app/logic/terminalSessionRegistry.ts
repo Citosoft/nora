@@ -3,6 +3,7 @@ import { noraTerminalClient } from "@/components/app/clients/noraTerminalClient"
 import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybindingMatching";
 import { getKeybindingSet } from "@/components/app/logic/keybindings/keybindingsStore";
 import {
+  deleteCachedTerminalViewportSize,
   getCachedTerminalViewportSize,
   setCachedTerminalViewportSize
 } from "@/components/app/logic/terminalViewportSizeCache";
@@ -15,6 +16,8 @@ import { Terminal as XtermTerminal, type ITheme } from "@xterm/xterm";
 const DEFAULT_TERMINAL_FONT_SIZE = 12;
 const DEFAULT_TERMINAL_LINE_HEIGHT = 1.0;
 const MIN_FIT_VIEWPORT_PX = 16;
+const DEFAULT_TERMINAL_SCROLLBACK = 2500;
+const MAX_PENDING_HIDDEN_CHARS = 200_000;
 
 interface InternalTerminalEntry extends PreservedTerminalSessionEntry {
   receiveLiveData: (data: string) => void;
@@ -43,7 +46,7 @@ function createPreservedTerminalSessionEntry(
     fontSize: DEFAULT_TERMINAL_FONT_SIZE,
     lineHeight: DEFAULT_TERMINAL_LINE_HEIGHT,
     rows: 36,
-    scrollback: 5000,
+    scrollback: DEFAULT_TERMINAL_SCROLLBACK,
     theme
   });
 
@@ -62,10 +65,48 @@ function createPreservedTerminalSessionEntry(
   let attachedViewportElement: HTMLDivElement | null = null;
   let isOpened = false;
   let isDisposed = false;
+  let isVisible = true;
   let lastThemeKey = JSON.stringify(theme);
   let lastFontFamily = fontFamily;
   let lastSize = getCachedTerminalViewportSize(sessionId) ?? { cols: 0, rows: 0 };
   let replayCaptureBuckets: string[][] = [];
+  let pendingHiddenChunks: string[] = [];
+  let pendingHiddenLength = 0;
+
+  const enqueueHiddenChunk = (data: string): void => {
+    if (!data) {
+      return;
+    }
+    if (data.length >= MAX_PENDING_HIDDEN_CHARS) {
+      const trimmed = data.slice(data.length - MAX_PENDING_HIDDEN_CHARS);
+      pendingHiddenChunks = [trimmed];
+      pendingHiddenLength = trimmed.length;
+      return;
+    }
+    pendingHiddenChunks.push(data);
+    pendingHiddenLength += data.length;
+    while (pendingHiddenLength > MAX_PENDING_HIDDEN_CHARS && pendingHiddenChunks.length > 0) {
+      const overflow = pendingHiddenLength - MAX_PENDING_HIDDEN_CHARS;
+      const head = pendingHiddenChunks[0];
+      if (head.length <= overflow) {
+        pendingHiddenChunks.shift();
+        pendingHiddenLength -= head.length;
+      } else {
+        pendingHiddenChunks[0] = head.slice(overflow);
+        pendingHiddenLength -= overflow;
+      }
+    }
+  };
+
+  const flushPendingHiddenChunks = (): void => {
+    if (isDisposed || !pendingHiddenChunks.length) {
+      return;
+    }
+    const payload = pendingHiddenChunks.length === 1 ? pendingHiddenChunks[0] : pendingHiddenChunks.join("");
+    pendingHiddenChunks = [];
+    pendingHiddenLength = 0;
+    terminal.write(payload);
+  };
 
   const ensureOpened = (): void => {
     if (isOpened || isDisposed || !mountElement.isConnected) {
@@ -74,10 +115,14 @@ function createPreservedTerminalSessionEntry(
 
     terminal.open(mountElement);
     isOpened = true;
+    terminal.options.cursorBlink = isVisible;
+    if (isVisible) {
+      flushPendingHiddenChunks();
+    }
 
     if (typeof document !== "undefined" && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
-        if (isDisposed || !isOpened || !mountElement.isConnected) {
+        if (isDisposed || !isOpened || !isVisible || !mountElement.isConnected) {
           return;
         }
         entry.applySize();
@@ -97,6 +142,10 @@ function createPreservedTerminalSessionEntry(
       entry.liveEventCount += 1;
       for (const bucket of replayCaptureBuckets) {
         bucket.push(data);
+      }
+      if (!isVisible || !isOpened || !attachedViewportElement) {
+        enqueueHiddenChunk(data);
+        return;
       }
       terminal.write(data);
     },
@@ -122,13 +171,35 @@ function createPreservedTerminalSessionEntry(
       viewportElement.replaceChildren(mountElement);
       attachedViewportElement = viewportElement;
       ensureOpened();
-      if (isOpened && terminal.rows > 0) {
-        terminal.refresh(0, terminal.rows - 1);
+      if (isOpened && isVisible) {
+        flushPendingHiddenChunks();
+        if (terminal.rows > 0) {
+          terminal.refresh(0, terminal.rows - 1);
+        }
       }
     },
     detachFromViewport: () => {
       mountElement.remove();
       attachedViewportElement = null;
+      if (!isDisposed && isOpened) {
+        terminal.options.cursorBlink = false;
+      }
+    },
+    isAttached: () => attachedViewportElement !== null,
+    setVisible: (nextVisible: boolean) => {
+      if (isDisposed || isVisible === nextVisible) {
+        return;
+      }
+      isVisible = nextVisible;
+      if (isOpened) {
+        terminal.options.cursorBlink = nextVisible;
+      }
+      if (nextVisible && isOpened && attachedViewportElement) {
+        flushPendingHiddenChunks();
+        if (terminal.rows > 0) {
+          terminal.refresh(0, terminal.rows - 1);
+        }
+      }
     },
     updateCanSendInput: (canSendInput) => {
       runtimeState.canSendInput = canSendInput;
@@ -145,7 +216,7 @@ function createPreservedTerminalSessionEntry(
       }
     },
     applySize: () => {
-      if (isDisposed || !isOpened || !attachedViewportElement || !mountElement.isConnected) {
+      if (isDisposed || !isOpened || !isVisible || !attachedViewportElement || !mountElement.isConnected) {
         return;
       }
 
@@ -178,6 +249,9 @@ function createPreservedTerminalSessionEntry(
       }
       isDisposed = true;
       replayCaptureBuckets = [];
+      pendingHiddenChunks = [];
+      pendingHiddenLength = 0;
+      deleteCachedTerminalViewportSize(sessionId);
       entry.detachFromViewport();
       terminal.dispose();
       terminalSessionRegistry.delete(sessionId);
@@ -260,4 +334,16 @@ export function prunePreservedTerminalSessions(activeSessionIds: Iterable<string
       entry.dispose();
     }
   });
+}
+
+/**
+ * Frees a terminal's xterm instance and scrollback while nothing shows it. Safe because the main process keeps the
+ * session's output: the next mount creates a fresh entry and replays that buffer. A terminal that is on screen
+ * anywhere (tab, split or dock) is left alone.
+ */
+export function releaseDetachedTerminalSession(sessionId: string): void {
+  const entry = terminalSessionRegistry.get(sessionId);
+  if (entry && !entry.isAttached()) {
+    entry.dispose();
+  }
 }

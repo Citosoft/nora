@@ -31,6 +31,8 @@ export interface CodexOptions {
   policies: Readonly<Record<string, CodexPolicy>>;
   now: () => string;
   requestLifetimeMs?: number;
+  /** Closes the idle codex app-server subprocess after this many ms with no active turns. */
+  idleCloseMs?: number;
 }
 export interface CodexActive extends ProviderExecution {
   emit: EmitProviderUpdate;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LoaderCircle, MessageSquarePlus } from "lucide-react";
 import { resolveForgeDetailProvider } from "@/components/app/logic/forge-items/detail";
+import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { ForgeDetailDocumentHeader } from "@/components/app/panels/forge-detail/ForgeDetailDocumentHeader";
 import { ForgeDetailHeader } from "@/components/app/panels/forge-detail/ForgeDetailHeader";
@@ -24,6 +25,7 @@ export function IssueDetailPanel({
   onCommentSubmit,
   onStartIssueThread
 }: IssueDetailPanelProps) {
+  const openProviderSettings = useOptionalSessionCenterPorts()?.providerSetup.openProviderSettings;
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const provider = resolveForgeDetailProvider(detail, repoProvider);
@@ -91,7 +93,16 @@ export function IssueDetailPanel({
               )}
               <span>{starting ? "Starting thread…" : "Start fix thread"}</span>
             </Button>
-            {startError && <p role="alert" className="w-full text-xs text-destructive">{startError}</p>}
+            {startError && (
+              <div role="alert" className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-destructive">
+                <p className="min-w-0 flex-1">{startError}</p>
+                {openProviderSettings && (
+                  <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-xs text-foreground" onClick={openProviderSettings}>
+                    Open Providers
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           <section aria-label="Issue description" className="border-b border-border/60 pb-8">

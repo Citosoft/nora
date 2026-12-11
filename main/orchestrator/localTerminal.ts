@@ -78,6 +78,7 @@ export function createLocalTerminalHelpers(deps: LocalTerminalHelperDeps): Local
 
     deps.deleteTerminalBuffer(localTerminal.id);
     deps.deleteTerminalActivity(localTerminal.id);
+    deps.cleanupSessionState?.(localTerminal.id);
     deps.setLocalTerminalState(null);
     deps.notifyLocalTerminalChanged();
     return null;

@@ -1,6 +1,7 @@
 import type { BotBinding, BotDefinition, BotSnapshot } from "@shared/types/bots/bots.types";
 import type { Conversation, ConversationRun, ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { BotAskInput, BotModelTier, BotReply, BotRunnerDeps, BotThreadOptions, ConversationWatchInput } from "@main/types/bots/conversations.types";
+import { defaultBotPermissionPolicy } from "@shared/bots/permissionPolicy";
 import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const TERMINAL = new Set<ConversationRun["state"]>(["completed", "failed", "interrupted"]);
@@ -28,7 +29,7 @@ async function checkBinding(deps: BotRunnerDeps, binding: BotBinding, workspace:
   if (verifyModel && models.length && !models.some((entry) => entry.id === binding.model)) {
     return { kind: "unavailable", message: `${owner} model "${binding.model}" is unavailable on ${binding.kind}.` };
   }
-  const policy = binding.permissionPolicy ?? catalog.catalog.policies[0]?.id;
+  const policy = binding.permissionPolicy ?? defaultBotPermissionPolicy(catalog.catalog.policies, workspace.access)?.id;
   return policy ? { kind: "ready", provider: { ...binding, permissionPolicy: policy } } : { kind: "unavailable", message: `${owner} provider is unavailable.` };
 }
 

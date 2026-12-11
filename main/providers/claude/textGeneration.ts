@@ -1,4 +1,4 @@
-import { query, type ModelUsage } from "@anthropic-ai/claude-agent-sdk";
+import type { ModelUsage } from "@anthropic-ai/claude-agent-sdk";
 import type { RuntimeTextInput, GeneratedText } from "@main/types/ai/textGeneration.types";
 
 /** Every model call of the query, cached input included; the model that did most of the work names the result. */
@@ -20,6 +20,8 @@ export async function generateClaudeText(input: RuntimeTextInput): Promise<Gener
   const outputFormat = input.request.outputSchema
     ? { type: "json_schema" as const, schema: input.request.outputSchema }
     : undefined;
+  // Loaded on first use: the SDK costs ~90ms of module evaluation that cold start never needs.
+  const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const session = query({ prompt: input.request.user, options: {
     cwd: input.cwd, pathToClaudeCodeExecutable: input.executable, env: input.environment, ...(input.model ? { model: input.model } : {}),
     systemPrompt: input.request.system, tools: [], mcpServers: {}, strictMcpConfig: true,
