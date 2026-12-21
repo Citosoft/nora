@@ -1,6 +1,7 @@
 import type { ThreadSourceFilter, ThreadSort } from "./thread-workspace/list.types";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { LucideIcon } from "lucide-react";
+import type { HomeWidgetRef } from "./work-home/widgets.types";
 import type { WorkspaceSummary, RecentProject, WorktreeRecord, ForgeBranchPullRequestStatus, WorkspaceScriptLauncher } from "@shared/appTypes";
 import type { WorkspaceWorkspaceActionsMenuItemsProps } from "@/components/app/types/workspaceSidebarActionsMenu.types";
 import type { WorkThreadVisibility, ThreadGrouping } from "@/components/app/types/thread-workspace/navigation.types";
@@ -37,13 +38,20 @@ export interface SidebarPreferences {
   workspaceViews: Record<string, WorkspaceViewPreferences>;
   /** Slide open a mode or tool's sidebar when hovering its rail icon. */
   sidebarRailHoverPreview: boolean;
+  /** App panels pinned to Work Home, in the order shown. */
+  homeWidgets: HomeWidgetRef[];
 }
 export interface SidebarModeHomeProps { mode: SidebarMode; botsHome: BotsHomePage; }
 export interface WorkspaceToolRoute { projectId: string; tool: WorkspaceToolId; }
 export interface WorkspaceToolRequest extends WorkspaceToolRoute { revision: number; }
 export interface WorkspaceNavigationValue {
+  /** The open workspace tool, or null while a thread or the global home is showing. */
   route: WorkspaceToolRoute | null;
   openedTools: readonly WorkspaceToolRoute[];
+  /** Whether the global home covers the center. Opening anything else, or selecting a thread, closes it. */
+  globalHomeOpen: boolean;
+  openGlobalHome(): void;
+  closeGlobalHome(): void;
   openTool(projectId: string, tool: WorkspaceToolId): void;
   closeTool(): void;
   returnToThread(): void;

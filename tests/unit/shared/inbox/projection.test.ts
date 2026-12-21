@@ -85,3 +85,26 @@ test("an app alert is an inbox item that opens its app, in the tier the alert ch
   assert.deepEqual(inboxTarget(needsYou as InboxItem), { kind: "app", appId: "app-1" });
   assert.equal(inboxTier(update as InboxItem), "update");
 });
+
+test("an organisation approval projects as a needs-you inbox item targeting the inbox", () => {
+  const { snapshot } = projectInbox(sources({
+    orgApprovals: [{
+      server: "https://teams.withnora.run",
+      orgId: "org_1234567890abcdef",
+      orgName: "Acme Corp",
+      approvalId: "apr_1234567890abcdef",
+      title: "Release workflow: Sign-off",
+      message: "Check the changelog before shipping.",
+      workflowName: "Release workflow",
+      requestedBy: "Alice Chen",
+      approver: { kind: "role", role: "admin" },
+      createdAt: "2026-11-19T10:00:00.000Z",
+      expiresAt: "2026-11-22T10:00:00.000Z"
+    }]
+  }), ledger(), "2026-11-19T11:00:00.000Z");
+  const [item] = snapshot.items;
+  assert.equal(item?.kind, "org-approval");
+  assert.equal(item?.id, inboxItemId.orgApproval("https://teams.withnora.run", "org_1234567890abcdef", "apr_1234567890abcdef"));
+  assert.equal(inboxTier(item as InboxItem), "needs-you");
+  assert.deepEqual(inboxTarget(item as InboxItem), { kind: "inbox" });
+});

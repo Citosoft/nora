@@ -13,6 +13,9 @@ export interface DesktopRemoteAccessOptions {
   host: RuntimeApiOptions["host"];
   /** Served to phones over the runtime API, and watched for what to push to them. */
   inbox: RuntimeApiOptions["inbox"] & Pick<InboxService, "subscribe">;
+  respondOrgApproval?: RuntimeApiOptions["respondOrgApproval"];
+  readOrgThread?: RuntimeApiOptions["readOrgThread"];
+  replyOrgThread?: RuntimeApiOptions["replyOrgThread"];
   boot: RuntimeApiOptions["boot"];
   management: NonNullable<RuntimeApiOptions["management"]>;
   /** The user's "Notify my phone" setting. */

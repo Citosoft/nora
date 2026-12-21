@@ -28,8 +28,10 @@ function workTree(summaries: readonly ConversationSummary[], roots: readonly str
 
 function workThreads(summaries: readonly ConversationSummary[], workspaces: readonly NativeWorkspace[]): ChatWorkThread[] {
   return summaries.map(({ conversation, latestRun, pendingRequestCount, queuedCount }) => ({
+    parentId: conversation.parentId,
     connection: conversation.provider.connection ?? "unknown",
     providerKind: conversation.provider.kind,
+    instanceId: conversation.provider.instanceId,
     model: conversation.provider.model,
     canSettle: !conversation.archivedAt && canSettleThread({
       target: { kind: "thread", conversationId: conversation.id }, queuedCount,

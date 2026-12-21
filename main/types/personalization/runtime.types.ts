@@ -10,9 +10,12 @@ export interface PersonalizationServiceOptions {
   createRoutines?(inputs: readonly RoutineInput[]): void;
   /** Called after a brand-new bot has been saved and refreshed (e.g. to trigger its opening DM). */
   onBotCreated?(bot: BotDefinition, workspace: NativeWorkspace | null): void;
+  /** Opens Nora's chat in this workspace and has her send her first-load greeting. */
+  welcomeNora?(workspace: NativeWorkspace): void;
   cursor(): number;
   environmentId: string;
   providers: readonly NativeProvider[];
+  installProvider?(kind: "claude" | "codex"): Promise<void>;
   /** Re-discovers installed runtimes, registering new ones with the execution host, and returns the current list. */
   refreshProviders?(): Promise<readonly NativeProvider[]>;
   chooseFolder(): Promise<{ path: string; name: string } | null>;

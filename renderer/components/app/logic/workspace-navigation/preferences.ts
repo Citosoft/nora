@@ -5,6 +5,7 @@ import type { SidebarPreferences } from "@/components/app/types/workspaceNavigat
 import type { WorkThreadVisibility } from "@/components/app/types/thread-workspace/navigation.types";
 import { defaultWorkspaceView } from "./viewState";
 import { workspaceAvatarColors } from "./avatar";
+import { MAX_HOME_WIDGETS } from "@/components/app/logic/work-home/widgets";
 
 export const SIDEBAR_PREFERENCES_KEY = "nora-sidebar-navigation";
 /** Bots' work threads stay out of thread lists until someone chooses to show them. */
@@ -39,10 +40,12 @@ const preferencesSchema = z.preprocess(withWorkThreads, z.object({
   threadSort: threadSortSchema.catch("recent"),
   workspaceAvatarColors: z.record(z.string(), z.enum(workspaceAvatarColors.map((color) => color.id))).catch({}),
   workspaceViews: z.record(z.string(), viewSchema).catch({}),
-  sidebarRailHoverPreview: z.boolean().catch(true)
+  sidebarRailHoverPreview: z.boolean().catch(true),
+  // Older saves have none. Entries that fail to parse are dropped together, never the other preferences.
+  homeWidgets: z.array(z.object({ appId: z.string().min(1), panelId: z.string().min(1) })).transform((widgets) => widgets.slice(0, MAX_HOME_WIDGETS)).catch([])
 }));
 function defaultSidebarPreferences(): SidebarPreferences {
-  return { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
+  return { sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
 }
 export function parseSidebarPreferences(raw: string | null): SidebarPreferences {
   if (!raw) return defaultSidebarPreferences();

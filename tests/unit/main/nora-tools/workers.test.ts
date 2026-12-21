@@ -35,7 +35,7 @@ function setup(workerWorkspaces?: NoraWorkerWorkspaces) {
     return checkout;
   } };
   const options = { workerWorkspaces: workspaces, host, nextId: () => `id${++sequence}`, boot: () => boot, saveBot: async () => {},
-    memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never };
+    memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never, connectors: {} as never };
   const workers = createWorkerOperations(options);
   const threads = createThreadOperations(options);
   const parent = conversation("nora", { title: "Release", provider: { kind: "claude", instanceId: "claude", model: "claude-opus-5-5", reasoning: "high", permissionPolicy: "full-access" } });

@@ -4,6 +4,7 @@ import type { AccountAction, AccountConfig, AccountState } from "@shared/types/a
 import type { SettingsCloudClient } from "@main/types/settings-sync/client.types";
 
 export interface AccountRuntimeOptions {
+  scheme?: string;
   rendererDirectory: string;
   configPath: string;
   mainWindow(): BrowserWindow | null;

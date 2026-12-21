@@ -1,3 +1,6 @@
+import { defaultExperience, effectiveExperience } from "@shared/personalization/experience";
+import { AssistantSetup } from "../panels/personalization/AssistantSetup";
+import { WorkSetup } from "../panels/personalization/WorkSetup";
 import { launchThreadDraft } from "@/components/app/logic/thread-workspace/launchDraft";
 import { noraToolsStatus } from "@shared/nora-tools/catalog";
 import { materializeLegacyContext } from "@/components/app/logic/thread-workspace/legacyContext";
@@ -28,6 +31,7 @@ const NO_FAVORITES: readonly ThreadModelDefault[] = [];
 export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) {
   const [boot, setBoot] = useState<NativeBoot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [setup, setSetup] = useState<"account" | "assistant" | null>(null);
   const [busy, setBusy] = useState(false);
   const request = useCallback(async (input: PersonalizationRequest): Promise<NativeBoot> => {
     const next = await nativePersonalizationClient.request(input); setBoot(next); return next;
@@ -64,10 +68,22 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
   if (!boot || !ports) return <SetupWindowShell><div role={error ? "alert" : "status"} className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-sm"><p>{error ?? "Opening Nora…"}</p>{error && <Button onClick={reload}>Reconnect</Button>}</div></SetupWindowShell>;
   if (!boot.personalization.defaultRole) return <SetupWindowShell backdrop={<DotTerrain className="size-full" clearing />}><RoleOnboarding busy={busy} error={error} onComplete={async (role) => {
     if (busy) return; setBusy(true); setError(null);
-    try { await request({ kind: "onboard", role }); }
+    try { setSetup(defaultExperience(role) === "work" ? "account" : null); await request({ kind: "onboard", role }); }
     catch (cause) { setError(readIpcErrorMessage(cause, "Setup could not be saved. Try again.")); }
     finally { setBusy(false); }
   }} /></SetupWindowShell>;
+  if (setup && effectiveExperience(boot.personalization) === "work") return <NativeRuntimeContext.Provider value={ports}>
+    <SetupWindowShell><div className="m-auto w-full max-w-xl overflow-auto p-6">
+      {setup === "account" ? <WorkSetup onDone={() => setSetup("assistant")} /> : <>
+        <AssistantSetup onSavingChange={setBusy} />
+        <div className="mx-auto mt-6 flex max-w-md justify-end">
+          <Button disabled={busy} onClick={() => setSetup(null)}>
+            {boot.personalization.noraChatModel ? "Continue" : "Skip for now"}
+          </Button>
+        </div>
+      </>}
+    </div></SetupWindowShell>
+  </NativeRuntimeContext.Provider>;
   return <NativeRuntimeContext.Provider value={ports}><InboxContext.Provider value={inbox}><FavoriteModelsContext.Provider value={favoriteModels}>
     <ThreadWorkspaceComposition store={ports.store}>{children}</ThreadWorkspaceComposition>
   </FavoriteModelsContext.Provider></InboxContext.Provider></NativeRuntimeContext.Provider>;

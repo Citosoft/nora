@@ -1,44 +1,7 @@
 import type { ForgeOAuthDevicePrompt, ForgeOAuthProviderConfig, ForgeOAuthResult, OAuthProvider } from "@shared/appTypes";
 import { shell } from "electron";
-import fs from "node:fs";
-import path from "node:path";
+import { readOAuthConfigValue } from "./helpers/oauthBuildConfig";
 import type { ProviderRuntimeConfig } from "./types/internal.types";
-
-const OAUTH_BUILD_CONFIG_PATH = path.resolve(__dirname, "..", "runtime", "oauth-build-config.json");
-
-type OAuthBuildConfig = Partial<Record<
-  | "NORA_GITHUB_CLIENT_ID"
-  | "NORA_GITHUB_OAUTH_HOST"
-  | "NORA_GITLAB_CLIENT_ID"
-  | "NORA_GITLAB_OAUTH_HOST",
-  string
->>;
-
-let cachedOAuthBuildConfig: OAuthBuildConfig | null = null;
-
-function getOAuthBuildConfig(): OAuthBuildConfig {
-  if (cachedOAuthBuildConfig) {
-    return cachedOAuthBuildConfig;
-  }
-
-  try {
-    const raw = fs.readFileSync(OAUTH_BUILD_CONFIG_PATH, "utf8");
-    const parsed = JSON.parse(raw) as OAuthBuildConfig;
-    cachedOAuthBuildConfig = parsed;
-    return parsed;
-  } catch {
-    cachedOAuthBuildConfig = {};
-    return cachedOAuthBuildConfig;
-  }
-}
-
-function readOAuthConfigValue(key: keyof OAuthBuildConfig): string {
-  const bakedValue = getOAuthBuildConfig()[key];
-  if (bakedValue !== undefined) {
-    return bakedValue;
-  }
-  return process.env[key] || "";
-}
 
 function getProviderRuntimeConfig(provider: OAuthProvider): ProviderRuntimeConfig | null {
   if (provider === "github") {

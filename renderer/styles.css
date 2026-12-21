@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@container (min-width: 42rem) {
+  .global-home-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 48rem) {
+  .global-home-columns { grid-template-columns: minmax(0, 1fr) minmax(18rem, 34%); }
+}
+
 @font-face {
   font-family: "Inter";
   src: url("./fonts/Inter-Variable.woff2") format("woff2");
@@ -935,6 +942,21 @@
     .pixel-text-in { animation: pixelTextIn 200ms ease-out both; }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .nora-thinking { animation: botAvatarThinkBody 3.4s ease-in-out infinite; }
+    .nora-thinking .nora-gaze { animation: noraGaze 3.4s ease-in-out infinite; }
+    .nora-thinking .nora-eyes {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: botAvatarThinkEyes 3.4s ease-in-out infinite;
+    }
+  }
+  @keyframes noraGaze {
+    0%, 18%, 100% { transform: translate(-0.45px, -0.3px); }
+    36%, 60% { transform: translate(0.45px, -0.3px); }
+    74%, 84% { transform: translate(0, 0.2px); }
+  }
+
   /* Bot avatars (Line style): the outline takes the bot's deep colour on light themes and its light colour on dark. */
   .bot-avatar { overflow: visible; color: var(--bot-avatar-deep); }
   .dark .bot-avatar { color: var(--bot-avatar-light); }
@@ -1835,4 +1857,44 @@
 .glass-range-slider:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Workflow empty state: the animated example flow. Motion only runs when the user has not asked for less. */
+.wf-canvas {
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 45%, hsl(var(--primary) / 0.10), transparent 70%),
+    radial-gradient(hsl(var(--foreground) / 0.07) 1px, transparent 1px) 0 0 / 22px 22px,
+    hsl(var(--card) / 0.5);
+}
+
+.wf-trace {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.wf-trace[data-on="true"] {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 900ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes wfMarch { to { stroke-dashoffset: -20; } }
+@keyframes wfToastIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes wfPress {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.94); filter: brightness(1.25); }
+}
+@keyframes wfRingPulse {
+  0%, 100% { box-shadow: 0 0 0 1px hsl(var(--primary) / 0.55), 0 0 24px -2px hsl(var(--primary) / 0.45); }
+  50% { box-shadow: 0 0 0 1px hsl(var(--primary) / 0.85), 0 0 34px 0 hsl(var(--primary) / 0.65); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wf-march { animation: wfMarch 1.4s linear infinite; }
+  .wf-march-reverse { animation: wfMarch 1.8s linear infinite reverse; }
+  .wf-toast { animation: wfToastIn 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+  .wf-press { animation: wfPress 360ms ease-in-out 2100ms both; }
+  .wf-ring[data-on="true"] { animation: wfRingPulse 1.6s ease-in-out infinite; }
 }

@@ -6,12 +6,16 @@ import type { PersonalizationBridge, NativeBoot } from "@shared/ipc/types/person
 import type { RemoteIdentity, RemoteTokenVerifier } from "../auth.types";
 import type { RemotePresenceRecorder } from "../presence.types";
 import type { RemoteAuditEntry } from "@shared/types/remote-access/remoteAccess.types";
-import type { RuntimeApiErrorCode, RealtimeServerMessage } from "@shared/types/remote-access/runtimeApi.types";
+import type { Approval } from "@shared/types/org-server/approvals.types";
+import type { ReadOrgThreadRemoteQuery, ReadOrgThreadRemoteResponse, ReplyOrgThreadRemoteRequest, ReplyOrgThreadRemoteResponse, RespondOrgApprovalRemoteRequest, RuntimeApiErrorCode, RealtimeServerMessage } from "@shared/types/remote-access/runtimeApi.types";
 
 export type RemoteExecutionHost = Pick<ExecutionHost, "environmentId" | "execute" | "catalog" | "header" | "summaries" | "history" | "conversationHistory" | "eventCursor" | "subscribe">;
 export interface RuntimeApiOptions {
   host: RemoteExecutionHost;
   inbox: Pick<InboxService, "snapshot" | "execute">;
+  respondOrgApproval?(request: RespondOrgApprovalRemoteRequest): Promise<Approval>;
+  readOrgThread?(query: ReadOrgThreadRemoteQuery): Promise<ReadOrgThreadRemoteResponse>;
+  replyOrgThread?(request: ReplyOrgThreadRemoteRequest): Promise<ReplyOrgThreadRemoteResponse>;
   boot(): NativeBoot;
   management?: Pick<PersonalizationBridge, "request">;
   attachments?: { save(payload: SaveComposerAttachmentPayload): Promise<ComposerAttachment> };

@@ -52,6 +52,7 @@ async function generateWithModel(model: Parameters<typeof generateText>[0]["mode
     system: request.system,
     prompt: request.user,
     abortSignal: AbortSignal.any([AbortSignal.timeout(90_000), ...(request.signal ? [request.signal] : [])]),
+    maxOutputTokens: request.maxOutputTokens,
     temperature: 0.2
   });
   const { inputTokens, outputTokens } = response.usage;

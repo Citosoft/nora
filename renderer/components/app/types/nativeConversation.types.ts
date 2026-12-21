@@ -9,6 +9,7 @@ export interface NativeTurnTimeProps { run: ConversationRun; startedAt: string; 
 export interface NativeConversationDeps {
   client: ConversationClient;
   conversationId: string | null;
+  activityOnly?: boolean;
 }
 export interface NativeDraftIntent {
   create: Extract<ConversationCommand, { kind: "create" }> | null;

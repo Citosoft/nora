@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, RefreshCw, Star, Users, X } from "lucide-react";
 import { formatProfileLabel, PERSONAL_PROFILE_ID } from "@shared/providers/providerInstances";
@@ -10,6 +11,7 @@ import { useFavoriteModels } from "@/components/app/hooks/useFavoriteModels";
 import { useOpenProviderSettings } from "@/components/app/hooks/useOpenProviderSettings";
 import { providerDisplayName } from "@/components/app/logic/favoriteModelRows";
 import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import { getKnownProviderConnection } from "@/components/app/logic/providerConnectionStore";
 import { bindingChangeHint } from "@/components/app/logic/modelBinding";
 import type { ModelPopoverProps } from "@/components/app/types/modelPicker.types";
 import { NativeFavoriteModelList } from "./NativeFavoriteModelList";
@@ -48,9 +50,9 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
   const providerFocus = useRef<HTMLButtonElement>(null);
   const headingId = useId();
   const browsingSelected = showingFavorites ? selectedIsFavorite : !!browsed && nativeProviderKey(browsed) === selectedKey;
-  const modelLabel = selectedModel?.name || selectedModelId || "Choose model";
+  const modelLabel = selectedModel?.name || (selectedModelId ? modelName(selectedModelId, selectedProvider?.kind) : "Choose model");
   const subagentLabel = settings.subagentModel
-    ? settings.catalog?.models.find((model) => model.id === settings.subagentModel)?.name || settings.subagentModel : null;
+    ? settings.catalog?.models.find((model) => model.id === settings.subagentModel)?.name || modelName(settings.subagentModel, selectedProvider?.kind) : null;
   const isOpen = !locked && open;
   const railKeys = [FAVORITES_VIEW, ...visibleProviders.map((provider) => nativeProviderKey(provider))];
   const currentRailKey = showingFavorites ? FAVORITES_VIEW : browsed ? nativeProviderKey(browsed) : FAVORITES_VIEW;
@@ -133,7 +135,9 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
           {visibleProviders.map((provider) => {
             const key = nativeProviderKey(provider);
             const cachedCatalog = store.get(key);
-            const connection = cachedCatalog.status === "available" ? cachedCatalog.catalog.connection : undefined;
+            const connection = cachedCatalog.status === "available"
+              ? cachedCatalog.catalog.connection
+              : getKnownProviderConnection(provider.kind, provider.instanceId);
             const active = browsed && key === nativeProviderKey(browsed);
             return <Button key={key} ref={active ? providerFocus : undefined} type="button" size="icon" variant="ghost" aria-pressed={!!active}
               aria-label={`${provider.label} (${formatProfileLabel(provider.instanceId)})`} tooltip={`${provider.label} · ${formatProfileLabel(provider.instanceId)}`}

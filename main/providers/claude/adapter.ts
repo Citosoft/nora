@@ -252,7 +252,8 @@ export class ClaudeAdapter implements ExecutionProvider {
               context: frame.context ? { ...frame.context, updatedAt: this.options.now() } : null }); break;
           case "finished":
             active.settled = true;
-            emit({ ...base, eventId: frame.eventId, kind: "finished", status: frame.status, failure: frame.failure, usage: frame.usage }); break;
+            emit({ ...base, eventId: frame.eventId, kind: "finished", status: frame.status, failure: frame.failure, usage: frame.usage,
+              ...(frame.cost ? { cost: frame.cost } : {}), ...(frame.servedModel ? { servedModel: frame.servedModel } : {}) }); break;
         }
       }
       if (!active.settled) throw new Error("Claude stream ended without a result");

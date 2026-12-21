@@ -1,6 +1,9 @@
-import { createContext, useCallback, useEffect, useMemo } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import { inboxClient } from "@/components/app/clients/inboxClient";
+import { organizationClient } from "@/components/app/clients/organizationClient";
+import { SharedThreadViewerDialog } from "@/components/app/dialogs/SharedThreadViewerDialog";
 import { isChat } from "@/components/app/logic/directChats";
+import type { LocalSharedThreadTarget } from "@/components/app/types/sharedThreads.types";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkflowLaunch } from "@/components/app/hooks/useWorkflowLaunch";
@@ -16,6 +19,7 @@ export function InboxOpenProvider({ children }: InboxOpenProviderProps) {
   const { closeTool, setPreferences } = useWorkspaceNavigation();
   const { openRun } = useWorkflowLaunch();
   const onOpenConnectorSettings = useOptionalSessionCenterPorts()?.onOpenConnectorSettings;
+  const [activeSharedThread, setActiveSharedThread] = useState<LocalSharedThreadTarget | null>(null);
   const open = useCallback((target: InboxTarget): void => {
     switch (target.kind) {
       case "thread": {
@@ -30,11 +34,30 @@ export function InboxOpenProvider({ children }: InboxOpenProviderProps) {
       case "workflow": openRun(target.projectId, target.runId); return;
       case "connectors": onOpenConnectorSettings?.(); return;
       case "app": closeTool(); setPreferences((current) => ({ ...current, sidebarMode: "apps", activeAppId: target.appId })); store.showHome(); return;
+      case "org-thread": {
+        void organizationClient.listThreadLinks().then((links) => {
+          const owned = links.find((entry) => entry.server === target.server && entry.orgId === target.orgId && entry.threadId === target.threadId);
+          if (owned) {
+            closeTool();
+            store.openThread(owned.conversationId);
+          } else {
+            setActiveSharedThread({ server: target.server, orgId: target.orgId, threadId: target.threadId });
+          }
+        }).catch(() => {
+          setActiveSharedThread({ server: target.server, orgId: target.orgId, threadId: target.threadId });
+        });
+        return;
+      }
       case "inbox": closeTool(); setPreferences((current) => ({ ...current, sidebarMode: "inbox" })); store.showHome(); return;
     }
   }, [closeTool, store, openRun, onOpenConnectorSettings, setPreferences]);
   // A clicked inbox notification shows its item, even a thread hidden from the sidebar.
   useEffect(() => inboxClient.onOpen(open), [open]);
   const value = useMemo<InboxOpenValue>(() => ({ open }), [open]);
-  return <InboxOpenContext.Provider value={value}>{children}</InboxOpenContext.Provider>;
+  return (
+    <InboxOpenContext.Provider value={value}>
+      {children}
+      <SharedThreadViewerDialog target={activeSharedThread} onClose={() => setActiveSharedThread(null)} />
+    </InboxOpenContext.Provider>
+  );
 }

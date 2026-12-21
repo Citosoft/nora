@@ -1,7 +1,11 @@
-import { CONNECTOR_OAUTH_CALLBACK_PORT, isAllowedConnectorUrl } from "@shared/connectors/contracts";
+import { storedAuth, visibleAuth } from "./authSettings";
+import { checkMail, isLocalMail } from "./mail/server";
+import { microsoftMail } from "./mail/microsoft";
+import { galleryEntryForUrl } from "@shared/connectors/gallery";
+import { CONNECTOR_OAUTH_CALLBACK_PORT, connectorInputSchema, isAllowedConnectorUrl } from "@shared/connectors/contracts";
 import { availableConnectors, CONNECTOR_ACCESS_ALL, connectorSelectedFor } from "@shared/connectors/access";
 import type { Connector, ConnectorInput, ConnectorSubject } from "@shared/types/connectors/connectors.types";
-import type { ConnectorRuntimeState, ConnectorService, ConnectorServiceOptions, StoredConnector } from "@main/types/connectors/connectors.types";
+import type { ConnectorAuthorizationHints, ConnectorRuntimeState, ConnectorService, ConnectorServiceOptions, StoredConnector } from "@main/types/connectors/connectors.types";
 import { createConnectorCredentials } from "./credentials";
 import { createConnectorGateway } from "./gateway";
 import { ConnectorOAuthClient } from "./oauthClient";
@@ -38,10 +42,10 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
 
   const view = (connector: StoredConnector): Connector => {
     const state = connector.enabled ? states.get(connector.id) ?? CHECKING : DISABLED;
+    const logo = state.logo ?? galleryEntryForUrl(connector.url)?.logo;
     return { id: connector.id, name: connector.name, serverName: connector.serverName, url: connector.url, enabled: connector.enabled,
-      auth: connector.auth.kind === "header" ? { kind: "header", name: connector.auth.name }
-        : { kind: "oauth", customClient: !!connector.auth.clientId, signedIn: !!store.secrets(connector.id).tokens },
-      access: connector.access, status: state.status, tools: state.tools, ...(state.logo ? { logo: state.logo } : {}), ...(state.message ? { message: state.message } : {}) };
+      auth: visibleAuth(connector, store),
+      access: connector.access, status: state.status, tools: state.tools, ...(logo ? { logo } : {}), ...(state.message ? { message: state.message } : {}) };
   };
   const list = (): Connector[] => store.list().map(view);
   const publish = (): void => options.onChanged(list());
@@ -57,13 +61,13 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
   };
 
   /** Only the latest check of a connector records its result, so a slow earlier one never overwrites a newer status. */
-  async function check(id: string): Promise<void> {
+  async function check(id: string, verify = false): Promise<void> {
     const connector = store.get(id);
     if (!connector?.enabled) return;
     const sequence = (checks.get(id) ?? 0) + 1;
     checks.set(id, sequence);
     setState(id, CHECKING);
-    const probe = await probeConnector(connector, credentials, fetchFn).catch((error: unknown): ConnectorRuntimeState => {
+    const probe = await (isLocalMail(connector) ? checkMail(store, connector, verify) : probeConnector(connector, credentials, fetchFn)).catch((error: unknown): ConnectorRuntimeState => {
       console.error(`Connector ${connector.name} could not be checked`, error);
       return { status: "failed", tools: [], message: "Nora could not check this connector. Refresh to try again." };
     });
@@ -72,11 +76,13 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
   const checkInBackground = (id: string): void => { void check(id); };
 
   const needsAuth = (id: string): void => { if (states.get(id)?.status !== "needs-auth") setState(id, NEEDS_AUTH); };
-  const toolClient = createConnectorToolClient({ store, credentials, onNeedsAuth: needsAuth, ...(fetchFn ? { fetch: fetchFn } : {}) });
+  const clientOptions = { store, credentials, onNeedsAuth: needsAuth,
+    ...(options.authPrompts ? { authPrompts: options.authPrompts } : {}),
+    ...(options.policyGate ? { policyGate: options.policyGate } : {}), ...(fetchFn ? { fetch: fetchFn } : {}) };
+  const toolClient = createConnectorToolClient(clientOptions);
   const forgetSession = (id: string): void => { void toolClient.forget(id); };
-  const gateway = createConnectorGateway({ store, credentials, ...(fetchFn ? { fetch: fetchFn } : {}),
-    onNeedsAuth: needsAuth, logoFor: (id) => states.get(id)?.logo, toolsFor: (id) => knownTools.get(id) ?? [],
-    ...(options.authPrompts ? { authPrompts: options.authPrompts } : {}) });
+  const gateway = createConnectorGateway({ ...clientOptions,
+    logoFor: (id) => states.get(id)?.logo, toolsFor: (id) => knownTools.get(id) ?? [] });
   /**
    * OAuth connectors that still need sign-in stay attachable so a tool call can open the authorize card; header connectors
    * without credentials cannot be fixed interactively mid-turn and stay out.
@@ -95,6 +101,11 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
 
   for (const connector of store.list()) if (connector.enabled) checkInBackground(connector.id);
 
+  const authorizationHintsFor = (url: string): ConnectorAuthorizationHints => {
+    const entry = galleryEntryForUrl(url);
+    return { ...(entry?.scope ? { scope: entry.scope } : {}), ...(entry?.unchallengedSignIn ? { unchallengedSignIn: true } : {}) };
+  };
+
   async function runSignIn(connector: StoredConnector, signal: AbortSignal): Promise<void> {
     const callback = await openOAuthCallback(options.callbackPort ?? CONNECTOR_OAUTH_CALLBACK_PORT);
     try {
@@ -110,7 +121,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       const code = callback.waitForCode(client.state(), waiting.signal);
       code.catch(() => undefined);
       try {
-        await authorizeConnector(connector.url, client, code, signal, fetchFn);
+        await authorizeConnector(connector.url, client, code, signal, fetchFn, authorizationHintsFor(connector.url));
       } finally {
         signal.removeEventListener("abort", stop);
         waiting.abort(new Error("The sign-in finished."));
@@ -122,21 +133,21 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
 
   return {
     list,
-    async create(input: ConnectorInput) {
+    async create(request: ConnectorInput) {
+      const input = connectorInputSchema.parse(request);
+      if (input.auth.kind === "apple" && process.platform !== "darwin") throw new Error("Apple Mail requires macOS.");
+      const { auth, secrets } = storedAuth(input.auth);
       const connector: StoredConnector = { id: options.nextId(), name: input.name, url: input.url, enabled: true,
         serverName: uniqueServerName(input.name, new Set(store.list().map((entry) => entry.serverName))),
-        auth: input.auth.kind === "header" ? { kind: "header", name: input.auth.name }
-          : { kind: "oauth", ...(input.auth.clientId ? { clientId: input.auth.clientId } : {}) },
-        access: input.access ?? CONNECTOR_ACCESS_ALL };
-      store.add(connector, input.auth.kind === "header" ? { headerValue: input.auth.value }
-        : input.auth.clientSecret ? { clientSecret: input.auth.clientSecret } : {});
-      checkInBackground(connector.id);
+        auth, access: input.access ?? CONNECTOR_ACCESS_ALL };
+      store.add(connector, secrets);
+      void check(connector.id, true);
       return list();
     },
     async setEnabled(id, enabled) {
       existing(id);
       store.update(id, { enabled });
-      if (enabled) checkInBackground(id); else { forgetSession(id); checks.set(id, (checks.get(id) ?? 0) + 1); states.delete(id); publish(); }
+      if (enabled) checkInBackground(id); else { signIns.get(id)?.abort(); forgetSession(id); checks.set(id, (checks.get(id) ?? 0) + 1); states.delete(id); publish(); }
       return list();
     },
     async setAccess(id, access) {
@@ -155,7 +166,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     },
     async signIn(id) {
       const connector = existing(id);
-      if (connector.auth.kind !== "oauth") throw new Error("This connector uses a fixed header and has no sign-in.");
+      if (connector.auth.kind !== "oauth" && connector.auth.kind !== "microsoft") throw new Error("This connector uses a fixed header and has no sign-in.");
       signIns.get(id)?.abort(new Error("A newer sign-in replaced this one."));
       const controller = new AbortController();
       signIns.set(id, controller);
@@ -163,7 +174,8 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
       store.updateSecrets(id, { tokens: undefined, discovery: undefined });
       try {
-        await runSignIn(connector, controller.signal);
+        if (connector.auth.kind === "microsoft") await microsoftMail(store, id, connector.auth.account, controller.signal);
+        else await runSignIn(connector, controller.signal);
         store.updateSecrets(id, { requiresSignIn: undefined });
       }
       catch (error) {
@@ -181,7 +193,8 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     async signOut(id) {
       const connector = existing(id);
       signIns.get(id)?.abort(new Error("Signed out."));
-      credentials.requireSignIn(connector);
+      if (connector.auth.kind === "microsoft") store.updateSecrets(id, { microsoftCache: undefined });
+      else credentials.requireSignIn(connector);
       forgetSession(id);
       checks.set(id, (checks.get(id) ?? 0) + 1);
       setState(id, NEEDS_AUTH);
@@ -189,16 +202,16 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     },
     async refresh(id) {
       const targets = id ? [existing(id)] : store.list().filter((connector) => connector.enabled);
-      await Promise.all(targets.map((connector) => check(connector.id)));
+      await Promise.all(targets.map((connector) => check(connector.id, true)));
       return list();
     },
     endpoints: (subject, only, conversationIds) => Promise.all(usableFor(subject, only).map((connector) => gateway.endpoint(connector, conversationIds))),
     activeCount: (subject, only) => usableFor(subject, only).length,
     tools: {
-      call(connectorId, tool, args, subject) {
+      call(connectorId, tool, args, { subject, caller }) {
         const connector = store.get(connectorId);
         if (!connector?.enabled || !availableFor(connector, subject)) return Promise.reject(new ConnectorToolError("unavailable", "This connector is not available here."));
-        return toolClient.callTool(connectorId, tool, args);
+        return toolClient.callTool(connectorId, tool, args, caller);
       },
       available: (subject) => availableConnectors(store.list(), subject, selectionFor(subject)).map(view)
     },

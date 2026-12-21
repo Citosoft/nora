@@ -1,12 +1,14 @@
+import type { Experience } from "@shared/types/personalization/roles.types";
 import type { AppSettings } from "@shared/appTypes";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 
 export function shouldOpenPersonalWorkspaceIntro(
+  experience: Experience,
   workspaceKind: NativeWorkspace["kind"] | undefined,
   dismissed: boolean,
   blocked: boolean
 ): boolean {
-  return workspaceKind === "personal" && !dismissed && !blocked;
+  return experience === "developer" && workspaceKind === "personal" && !dismissed && !blocked;
 }
 
 export function shouldOpenAnalyticsConsentDialog(

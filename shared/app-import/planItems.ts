@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { getKeybindingCommand } from "@shared/keybindings/commands";
 import type { AppImportItemSupport, AppImportThemeMode } from "@shared/types/app-import/appImportApply.types";
 import type { AppImportPlanEntry, AppImportPlanItem } from "@shared/types/app-import/appImportItem.types";
@@ -39,7 +40,7 @@ function settingSupport(setting: AppImportSetting): AppImportItemSupport {
 function settingLabel(setting: AppImportSetting): string {
   switch (setting.kind) {
     case "defaultProvider": return `Default agent: ${providerName(setting.provider)}`;
-    case "defaultModel": return `Default model: ${providerName(setting.model)} ${setting.model.model}`;
+    case "defaultModel": return `Default model: ${providerName(setting.model)} ${modelName(setting.model.model)}`;
     case "cliBinaryPath": return `${providerName(setting.provider)} CLI path: ${setting.path}`;
     case "cliDefaultArgs": return `${providerName(setting.provider)} CLI arguments: ${setting.args}`;
     case "defaultShell": return `Default shell: ${setting.shell}`;

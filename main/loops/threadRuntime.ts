@@ -2,7 +2,6 @@ import { askBotThread } from "@main/bots/conversations/runner";
 import { defaultBotPermissionPolicy } from "@shared/bots/permissionPolicy";
 import { isProviderKind } from "@shared/providers/providerKinds";
 import { matchProviderInstance } from "@shared/providers/providerInstances";
-import { assertLoopReviewer } from "@shared/loopStages";
 import type { LoopThreadRuntime } from "@main/types/loopRunner.types";
 import type { LoopThreadRuntimeDeps } from "@main/types/loopThreadRuntime.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
@@ -24,6 +23,10 @@ export function createLoopThreadRuntime(deps: LoopThreadRuntimeDeps): LoopThread
       const roles = [];
       for (const role of run.roles) {
         signal.throwIfAborted();
+        if (role.kind !== "writer" && role.kind !== "reviewer") {
+          roles.push(role);
+          continue;
+        }
         const conversationId = role.conversationId ?? `workflow:${run.id}:${role.roleId}`;
         const existing = host.header(conversationId)?.conversation;
         if (existing) {
@@ -38,7 +41,6 @@ export function createLoopThreadRuntime(deps: LoopThreadRuntimeDeps): LoopThread
         if (role.botId && !snapshot) throw new Error(`${role.name}'s saved bot snapshot is missing. Start a new run.`);
         const kind = snapshot?.binding.kind ?? role.toolId;
         if (!isProviderKind(kind) || kind === "nora") throw new Error(`${role.name} needs an installed execution provider.`);
-        if (role.kind === "reviewer") assertLoopReviewer(kind, role.name);
         const provider = matchProviderInstance(deps.boot().providers, kind, snapshot?.binding.instanceId ?? role.instanceId);
         if (!provider) throw new Error(`${role.name}'s provider instance is unavailable.`);
         const access = { ...checkout, access: role.kind === "reviewer" ? "read" as const : "write" as const };

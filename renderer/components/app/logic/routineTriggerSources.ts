@@ -1,11 +1,13 @@
 import { availableConnectors } from "@shared/connectors/access";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import { isNoraChat } from "@shared/bots/noraChat";
+import type { RoutineOwner } from "@/components/app/types/botRoutines.types";
 import type { Routine, RoutineTrigger } from "@shared/types/bots/routines.types";
 import type { Connector } from "@shared/types/connectors/connectors.types";
 
-/** Connectors a routine may poll: the enabled ones this bot has opted into and may use in the routine's workspace. */
-export function routinePollConnectors(connectors: readonly Connector[], bot: Pick<BotDefinition, "id" | "connectorIds">, workspaceId: string): Connector[] {
-  return availableConnectors(connectors, { workspaceId, botId: bot.id }, bot.connectorIds ?? []);
+/** Connectors a routine may poll: the enabled ones the owner may use in the routine's workspace, from those a bot has opted into (Nora keeps them all). */
+export function routinePollConnectors(connectors: readonly Connector[], owner: Pick<RoutineOwner, "id" | "connectorIds">, workspaceId: string): Connector[] {
+  const chosen = isNoraChat(owner.id) ? connectors.map((connector) => connector.id) : owner.connectorIds ?? [];
+  return availableConnectors(connectors, { workspaceId, botId: owner.id }, chosen);
 }
 
 /** Whether following `start`'s chain of source routines reaches `target`. */

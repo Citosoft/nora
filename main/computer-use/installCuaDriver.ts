@@ -38,28 +38,39 @@ export interface InstallCuaDriverResult {
   version: string;
 }
 
-const IGNORED_ASSET_SUFFIXES = [".sha256", ".sha256sum", ".sig", ".pem", ".asc", ".bundle", ".sbom", ".json", ".txt"];
+const IGNORED_ASSET_SUFFIXES = [".sha256", ".sha256sum", ".sig", ".pem", ".asc", ".bundle", ".sbom", ".json", ".txt", ".whl", ".sh", ".ps1"];
+const IGNORED_CHECKSUM_SUFFIXES = [".json", ".sig", ".pem", ".asc", ".bundle"];
 
 function isArchiveOrBinaryAsset(name: string): boolean {
   const lower = name.toLowerCase();
   if (lower.includes("sha256") || lower.includes("checksum")) return false;
+  // Exclude npm native addon tarballs (`trycua-cua-driver-<os>-<arch>-<ver>.tgz`) and skills bundles,
+  // which do not contain the standalone `cua-driver` CLI executable.
+  if (lower.startsWith("trycua-") || lower.includes("-skills.") || lower.endsWith("-skills.tar.gz")) return false;
   return !IGNORED_ASSET_SUFFIXES.some((suffix) => lower.endsWith(suffix));
+}
+
+function assetVariantRank(name: string): number {
+  const lower = name.toLowerCase();
+  if (lower.includes("-cli.")) return 0;
+  if (lower.includes("-binary.")) return 1;
+  return 2;
 }
 
 function targetMatchersFor(platform: NodeJS.Platform, arch: string): readonly string[] {
   if (platform === "darwin") {
     return arch === "arm64"
-      ? ["aarch64-apple-darwin", "darwin-arm64", "macos-arm64", "universal-apple-darwin", "darwin-universal", "macos-universal"]
-      : ["x86_64-apple-darwin", "darwin-x64", "darwin-amd64", "macos-x64", "universal-apple-darwin", "darwin-universal", "macos-universal"];
+      ? ["aarch64-apple-darwin", "darwin-arm64", "darwin-aarch64", "macos-arm64", "macos-aarch64", "universal-apple-darwin", "darwin-universal", "macos-universal"]
+      : ["x86_64-apple-darwin", "darwin-x86_64", "darwin-x64", "darwin-amd64", "macos-x86_64", "macos-x64", "universal-apple-darwin", "darwin-universal", "macos-universal"];
   }
   if (platform === "win32") {
     return arch === "arm64"
-      ? ["aarch64-pc-windows", "windows-arm64", "win32-arm64", "win-arm64"]
-      : ["x86_64-pc-windows", "windows-x64", "windows-amd64", "win32-x64", "win-x64"];
+      ? ["aarch64-pc-windows", "windows-arm64", "windows-aarch64", "win32-arm64", "win-arm64"]
+      : ["x86_64-pc-windows", "windows-x86_64", "windows-x64", "windows-amd64", "win32-x64", "win-x64"];
   }
   return arch === "arm64"
     ? ["aarch64-unknown-linux", "linux-arm64", "linux-aarch64"]
-    : ["x86_64-unknown-linux", "linux-x64", "linux-amd64", "linux-x86_64"];
+    : ["x86_64-unknown-linux", "linux-x86_64", "linux-x64", "linux-amd64"];
 }
 
 /** Selects the best matching `cua-driver` release asset for the given OS and CPU architecture. */
@@ -74,10 +85,33 @@ export function selectCuaDriverAsset(
   });
   const matchers = targetMatchersFor(platform, arch);
   for (const matcher of matchers) {
-    const found = candidates.find((asset) => asset.name.toLowerCase().includes(matcher));
-    if (found) return found;
+    const matching = candidates.filter((asset) => asset.name.toLowerCase().includes(matcher));
+    if (matching.length > 0) {
+      matching.sort((a, b) => assetVariantRank(a.name) - assetVariantRank(b.name));
+      return matching[0] ?? null;
+    }
   }
   return null;
+}
+
+/** Selects the SHA-256 checksum manifest asset (e.g. `SHA256SUMS`) for a release, ignoring sigstore/signature files. */
+export function selectChecksumsAsset(
+  assets: readonly GitHubReleaseAsset[],
+  assetName: string
+): GitHubReleaseAsset | null {
+  const usable = assets.filter((entry) => {
+    const lower = entry.name.toLowerCase();
+    return !IGNORED_CHECKSUM_SUFFIXES.some((suffix) => lower.endsWith(suffix));
+  });
+  const sha256Sums = usable.find((entry) => entry.name.toLowerCase() === "sha256sums");
+  if (sha256Sums) return sha256Sums;
+  const checksumsTxt = usable.find((entry) => entry.name.toLowerCase() === "checksums.txt");
+  if (checksumsTxt) return checksumsTxt;
+  const lowerAsset = assetName.toLowerCase();
+  return usable.find((entry) => {
+    const lower = entry.name.toLowerCase();
+    return lower === `${lowerAsset}.sha256` || lower === `${lowerAsset}.sha256sum`;
+  }) ?? null;
 }
 
 /** Parses a standard `SHA256SUMS` file and returns the expected lowercase hex digest for `assetName`, if present. */
@@ -178,15 +212,17 @@ async function extractArchive(archivePath: string, extractDir: string, platform:
   await fsPromises.copyFile(archivePath, path.join(extractDir, targetName));
 }
 
-async function findBinaryRecursive(dir: string, targetName: string): Promise<string | null> {
+async function findBinaryRecursive(dir: string, targetName: string, caseInsensitive: boolean): Promise<string | null> {
   const entries = await fsPromises.readdir(dir, { withFileTypes: true });
+  const expectedLower = targetName.toLowerCase();
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
-    if (entry.isFile() && entry.name === targetName) {
+    const matches = caseInsensitive ? entry.name.toLowerCase() === expectedLower : entry.name === targetName;
+    if (entry.isFile() && matches) {
       return full;
     }
     if (entry.isDirectory()) {
-      const nested = await findBinaryRecursive(full, targetName);
+      const nested = await findBinaryRecursive(full, targetName, caseInsensitive);
       if (nested) return nested;
     }
   }
@@ -261,7 +297,7 @@ export async function installCuaDriver(options: InstallCuaDriverOptions = {}): P
       });
     });
 
-    const checksumsAsset = (matchingRelease.assets ?? []).find((entry) => entry.name.toLowerCase().includes("sha256"));
+    const checksumsAsset = selectChecksumsAsset(matchingRelease.assets ?? [], asset.name);
     if (checksumsAsset) {
       emit({ phase: "verifying", version, percent: 99, message: "Verifying SHA-256 checksum…" });
       const checksumRes = await fetchImpl(checksumsAsset.browser_download_url, {
@@ -284,9 +320,9 @@ export async function installCuaDriver(options: InstallCuaDriverOptions = {}): P
     emit({ phase: "extracting", version, percent: 99, message: "Extracting cua-driver…" });
     await extractArchive(archivePath, extractDir, platform);
 
-    const extractedBinary = await findBinaryRecursive(extractDir, binName);
+    const extractedBinary = await findBinaryRecursive(extractDir, binName, platform === "win32");
     if (!extractedBinary) {
-      throw new Error(`Downloaded archive did not contain ${binName}.`);
+      throw new Error(`Downloaded archive (${asset.name}) did not contain ${binName}.`);
     }
 
     await fsPromises.mkdir(installDir, { recursive: true });

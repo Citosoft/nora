@@ -1,6 +1,6 @@
 import { createSettingsOperations } from "./settings";
 import type { NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
-import type { NoraToolOperationOptions, NoraSettingsOptions } from "@main/types/nora-tools/operations.types";
+import type { NoraConnectorOptions, NoraToolOperationOptions, NoraSettingsOptions } from "@main/types/nora-tools/operations.types";
 import { createAppOperations } from "./app";
 import { createAppsOperations } from "./apps";
 import { createBrowserOperations } from "./browser";
@@ -8,6 +8,7 @@ import { createComputerUseOperations } from "./computerUse";
 import { createObsidianOperations } from "./obsidian";
 import { createAskOperations } from "./asks";
 import { createMemoryOperations } from "./memory";
+import { createConnectorOperations } from "./connectors";
 import { createSecretOperations } from "./secrets";
 import { createBotOperations } from "./bots";
 import { createBotHomeOperations } from "./botHome";
@@ -24,22 +25,20 @@ import { createWorkerOperations } from "./workers";
  * Composes every tool domain. Nora, bot and plain-worker threads get different tool sets, and a bot answering in a group or
  * direct chat also reads that chat; the chats themselves get none (they run on Nora's coordinators).
  */
-export function createNoraToolOperations(options: NoraToolOperationOptions & NoraSettingsOptions): NoraToolDeps {
+export function createNoraToolOperations(options: NoraToolOperationOptions & NoraSettingsOptions & NoraConnectorOptions): NoraToolDeps {
   const tasks = createTaskOperations(options);
   return {
     context(conversationId) {
       const conversation = options.host.header(conversationId)?.conversation;
       if (!conversation || conversation.group || conversation.direct) return null;
-      if (!conversation.bot) {
-        // Bot-less workers stay usable for the brief without Nora admin/app/workflow catalogues.
-        return { conversation, audience: conversation.source?.kind === "worker" ? "worker" : "nora" };
-      }
+      if (!conversation.bot && conversation.source?.kind === "worker") return { conversation, audience: "worker" };
       const parent = conversation.parentId ? options.host.header(conversation.parentId)?.conversation : undefined;
-      return { conversation, audience: "bot", ...(parent?.group || parent?.direct ? { chat: parent } : {}) };
+      return { conversation, audience: conversation.bot ? "bot" : "nora", ...(parent?.group || parent?.direct ? { chat: parent } : {}) };
     },
     asks: createAskOperations(options),
     memory: createMemoryOperations(options),
     secrets: createSecretOperations(options),
+    connectors: createConnectorOperations(options),
     bots: createBotOperations(options),
     botHome: createBotHomeOperations(options),
     app: createAppOperations(options),

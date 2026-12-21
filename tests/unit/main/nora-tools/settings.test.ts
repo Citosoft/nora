@@ -1,5 +1,8 @@
+import { defaultExperience } from "@shared/personalization/experience";
+import { bot } from "../../shared/bots/fixtures";
 import { settingsPortsFixture } from "./settingsFixture";
-import { agentSettingsPatchSchema } from "@shared/nora-tools/settings";
+import { agentSettingsPatchSchema, agentSettingsSchema } from "@shared/nora-tools/settings";
+import { windowSettingsReplySchema } from "@shared/nora-tools/windowSettings";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { noraFixture } from "./fixture";
@@ -8,8 +11,9 @@ import { createSettingsOperations } from "@main/nora-tools/operations/settings";
 import { DEFAULT_APP_SETTINGS } from "@shared/appTypes";
 import { noraToolsStatus } from "@shared/nora-tools/catalog";
 
-test("settings tools return all preferences and apply partial nested updates", async () => {
+test("settings tools return safe preferences and apply partial nested updates", async () => {
   const f = noraFixture();
+  assert.equal(agentSettingsPatchSchema.safeParse({ personalization: { experience: "developer" } }).success, false);
   const before = structuredClone(f.settings);
   const read = await f.deps.settings.read();
   assert.equal("ai" in read.general, true);
@@ -28,6 +32,8 @@ test("settings tools return all preferences and apply partial nested updates", a
 test("settings tools reject unknown fields, empty patches, invalid values and missing providers without saving", async () => {
   const f = noraFixture();
   for (const patch of [{}, { general: {} }, { general: { confirmSplitViewDelete: "false" } }, { general: { unsupported: true } },
+    { general: { ai: { apiKeys: { openai: "private" } } } }, { local: { githubToken: "private" } },
+    { local: { gitlabToken: "private" } }, { local: { vercelToken: "private" } },
     { threads: { settleAfterDays: 0 } }, { threads: { claudeAutoCompactTokens: 1 } },
     // Consent has to come from the person, so agents cannot change either privacy choice.
     { general: { analyticsConsentStatus: "granted" } }, { general: { usageStatisticsEnabled: false } }]) {
@@ -73,36 +79,76 @@ test("settings operations merge against the latest serialized settings and notif
 test("settings tools change theme, appearance, local preferences and sync through their owning stores", async () => {
   const f = noraFixture();
   const result = await f.deps.settings.update({ appearance: { themeMode: "dark", accentColor: "violet", uiFontId: "inter" },
-    local: { defaultIdeId: "vscode", githubToken: "test-token" }, syncEnabled: true });
+    local: { defaultIdeId: "vscode" }, syncEnabled: true });
   assert.equal(result.appearance.themeMode, "dark");
   assert.equal(result.appearance.accentColor, "violet");
   assert.equal(result.appearance.uiFontId, "inter");
   assert.equal(result.appearance.terminalThemeId, "app");
   assert.equal(result.local.defaultIdeId, "vscode");
-  assert.equal(result.local.githubToken, "test-token");
+  assert.deepEqual(Object.keys(result.local).sort(), ["defaultIdeId", "forceMacTitleBarPreview"]);
   assert.equal(result.syncEnabled, true);
   assert.equal(f.settingsNotifications, 0);
   assert.deepEqual(await f.deps.settings.read(), result);
 });
 
-test("all persisted settings are exposed and nested AI, voice, terminal and personalization edits preserve siblings", async () => {
+test("read and update omit sensitive settings without clearing the stored values", async () => {
   const f = noraFixture();
+  const marker = "private-fixture-value";
+  const stored = f.settings;
+  stored.ai.apiKeys = { openai: marker, google: marker, anthropic: marker };
+  stored.providerProfiles = [{ id: "work", label: "Work", providers: [], env: { TOKEN: marker }, secretEnv: { KEY: marker } }];
+  stored.externalSecrets.references.push({ name: "KEY", purpose: "Test", projectId: null, providerId: "test", reference: marker });
+  stored.terminalPresets = [{ id: "dev", name: "Dev", workingDirectory: "/workspace", commands: [marker] }];
+  stored.computerUse.driverPath = marker;
+  stored.obsidian.vaults = [{ id: "test", name: "Test", path: marker }];
+  stored.personalization.bots = { global: [bot("helper", { kind: "global" }, { instructions: marker })], workspaces: {} };
+  stored.personalization.defaultRole = { id: "custom", description: marker };
+  stored.personalization.workspaceRoles.w = { id: "custom", description: marker };
+  Object.assign(stored, { futurePrivateField: marker });
+  Object.assign(stored.ai, { futurePrivateField: marker });
+  Object.assign(stored.personalization, { futurePrivateField: marker });
+  const before = structuredClone(stored);
   const read = await f.deps.settings.read();
-  assert.deepEqual(Object.keys(read.general).sort(), Object.keys(DEFAULT_APP_SETTINGS).filter((key) => key !== "personalization").sort());
-  const before = structuredClone(f.settings);
   const updated = await f.deps.settings.update({ general: {
-    ai: { apiKeys: { openai: "test-key" }, modelByProvider: { openai: "test-model" }, simpleTaskProvider: "codex" },
-    voice: { localModelId: "whisper-tiny.en" }, lifecycle: { launchAtLogin: true }, terminalQuickLaunchDefaults: { name: "Dev" },
-    terminalPresets: [{ id: "dev", name: "Dev", workingDirectory: "/workspace", commands: ["npm run dev"] }]
+    ai: { modelByProvider: { openai: "test-model" }, simpleTaskProvider: "codex" },
+    voice: { localModelId: "whisper-tiny.en" }, lifecycle: { launchAtLogin: true }, terminalQuickLaunchDefaults: { name: "Dev" }
   }, personalization: { defaultRole: { id: "developer" }, workspaceRoles: { w: { id: "designer" } } } });
-  assert.equal(updated.general.ai.apiKeys.openai, "test-key");
-  assert.equal(updated.general.ai.apiKeys.google, before.ai.apiKeys.google);
+  for (const response of [read, updated]) {
+    assert.ok(!JSON.stringify(response).includes(marker));
+    assert.ok(!("apiKeys" in response.general.ai));
+    assert.ok(!("providerProfiles" in response.general));
+    assert.ok(!("externalSecrets" in response.general));
+    assert.ok(!("terminalPresets" in response.general));
+    assert.ok(!("bots" in response.personalization));
+  }
+  assert.deepEqual(read.personalization.defaultRole, { id: "custom" });
+  assert.deepEqual(f.settings.ai.apiKeys, before.ai.apiKeys);
+  assert.deepEqual(f.settings.providerProfiles, before.providerProfiles);
+  assert.deepEqual(f.settings.terminalPresets, before.terminalPresets);
   assert.equal(updated.general.ai.modelByProvider.openai, "test-model");
   assert.equal(updated.general.voice.dictationProvider, before.voice.dictationProvider);
   assert.equal(updated.general.lifecycle.launchAtLogin, true);
   assert.equal(updated.general.lifecycle.keepRunningInBackground, before.lifecycle.keepRunningInBackground);
   assert.equal(updated.general.terminalQuickLaunchDefaults.target, before.terminalQuickLaunchDefaults.target);
   assert.equal(updated.personalization.defaultRole?.id, "developer");
+  // The tools expose only the role id, so the experience is read from the id.
+  const role = updated.personalization.defaultRole;
+  assert.ok(role);
+  assert.equal(defaultExperience(role), "developer");
   assert.equal(updated.personalization.workspaceRoles.w.id, "designer");
-  assert.equal(updated.general.terminalPresets.length, 1);
+});
+
+test("a window cannot send integration credentials and the response filter also drops legacy fields", async () => {
+  const safe = await noraFixture().deps.settings.read();
+  const local = { ...safe.local, githubToken: "private", gitlabToken: "private", vercelToken: "private",
+    gitlabHost: "private", futureCredential: "private" };
+  const appearance = { ...safe.appearance, userDisplayName: "private" };
+  assert.equal(windowSettingsReplySchema.safeParse({ id: "test", status: "success", settings: { appearance, local } }).success, false);
+  assert.deepEqual(agentSettingsSchema.parse({ ...safe, appearance, local }), safe);
+});
+
+test("settings reject malformed stored preferences without returning validation details", async () => {
+  const f = noraFixture();
+  Object.assign(f.settings.ai, { preferredProvider: "private-fixture-value" });
+  await assert.rejects(f.deps.settings.read(), { message: "Nora could not read the available preferences." });
 });

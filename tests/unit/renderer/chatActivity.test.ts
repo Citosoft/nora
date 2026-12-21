@@ -59,3 +59,14 @@ test("activity previews stay compact and deterministic across history reloads", 
   assert.ok(!first[0].detail.includes("\n"));
   assert.deepEqual(buildChatActivity([], [thread]), first);
 });
+
+test("only outstanding requests and actions from this chat are shown, not old coordinator waits", () => {
+  const notice: TimelineItem = { kind: "milestone", id: "notice", runId: "a", createdAt: at(1), text: "Nora is waiting for you." };
+  const thread = task("awaiting-input");
+  const action = { id: "call", threadId: thread.id, title: "Add a routine", kind: "completed" as const, createdAt: at(2) };
+  const events = buildChatActivity([notice, { ...notice, id: "later", text: "Nora is waiting on you" }], [thread],
+    [action, { ...action, id: "other", threadId: "unrelated" }]);
+  assert.deepEqual(events.map(event => event.kind), ["waiting", "completed", "started"]);
+  assert.equal(events[1].title, "Add a routine");
+  assert.ok(!buildChatActivity([notice], [task("completed")]).some(event => event.kind === "waiting" || event.kind === "notice"));
+});

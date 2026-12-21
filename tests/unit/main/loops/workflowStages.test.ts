@@ -6,7 +6,7 @@ import { bot } from "../../shared/bots/fixtures";
 
 test("workflows accept more than five stages, reject empty lists and preserve order", () => {
   const stages = Array.from({ length: 12 }, (_, index) => stage(`stage-${index}`, index % 2 ? "reviewer" : "writer"));
-  assert.deepEqual(definition(stages).stages, stages);
+  assert.deepEqual(definition(stages).stages, stages.map((entry) => ({ ...entry, type: "agent" })));
   assert.throws(() => definition([]), /at least one stage/);
 });
 

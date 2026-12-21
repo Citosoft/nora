@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { ContentBlock, PermissionOption, PlanEntry, StopReason, ToolCall, ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { ApprovalDetails, ApprovalRequest, ExecutionFailure, ToolActivity, ToolDetails, ToolState, TimelineItem } from "@shared/types/conversation/contracts.types";
+import type { AcpAutoSwitchTarget } from "@main/types/execution/acp.types";
 import type { JsonValue } from "@main/types/execution/json.types";
+import { ACP_ALLOW_AND_AUTO } from "./sessionControls";
 import { formatToolContent, formatToolInput } from "@main/providers/toolPresentation";
 import { extractWebSourcesFromJson, extractWebSourcesFromText, isWebSearchToolName, mergeWebSources } from "@shared/conversations/webSources";
 import type { ToolWebSource } from "@shared/types/conversation/contracts.types";
@@ -127,9 +129,10 @@ export function acpApprovalDetails(toolCall: ToolCallUpdate): ApprovalDetails | 
   }
 }
 
-/** ACP option ids are used directly as Nora option ids so a response maps back without a lookup table. */
-export function acpApprovalOptions(options: readonly PermissionOption[]): ApprovalRequest["options"] {
-  return options.map((option) => {
+/** ACP option ids are used directly as Nora option ids so a response maps back without a lookup table, except the optional synthetic auto-switch option. */
+export function acpApprovalOptions(options: readonly PermissionOption[],
+  autoSwitch?: { target: AcpAutoSwitchTarget; label: string } | null): ApprovalRequest["options"] {
+  const mapped: ApprovalRequest["options"] = options.map((option) => {
     switch (option.kind) {
       case "allow_once": return { id: option.optionId, label: option.name, intent: "allow", scope: "once" };
       case "allow_always": return { id: option.optionId, label: option.name, intent: "allow", scope: "persistent" };
@@ -138,6 +141,17 @@ export function acpApprovalOptions(options: readonly PermissionOption[]): Approv
       default: return { id: option.optionId, label: option.name };
     }
   });
+  const allowOnceIndex = options.findIndex((option) => option.kind === "allow_once");
+  if (autoSwitch && allowOnceIndex >= 0 && !options.some((option) => option.optionId === ACP_ALLOW_AND_AUTO)) {
+    mapped.splice(allowOnceIndex + 1, 0, {
+      id: ACP_ALLOW_AND_AUTO,
+      label: `Allow and switch to ${autoSwitch.target.label}`,
+      intent: "allow",
+      switchesPolicy: autoSwitch.target.policyId,
+      description: `Allow this action and switch ${autoSwitch.label} to ${autoSwitch.target.label} for the rest of this thread.`
+    });
+  }
+  return mapped;
 }
 
 export function acpPlanSteps(entries: readonly PlanEntry[]): Extract<TimelineItem, { kind: "plan" }>["steps"] {

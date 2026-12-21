@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useState } from "react";
 import { Archive, CircleAlert, CircleCheck, CircleHelp, Clock3, LoaderCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -15,6 +16,7 @@ const ACTIVITY_ICONS: Record<ChatWorkPhase, LucideIcon> = {
 /** A compact work row; age and settle share a slot so hover never shifts the title or model. */
 export function ChatWorkRow({ thread, now, onOpenThread, onSettleThread }: ChatWorkRowProps) {
   const [settlement, setSettlement] = useState<ChatWorkSettleState>({ status: "idle" });
+  const model = modelName(thread.model, thread.providerKind);
   const providerLabel = providerIconPresentation(thread.providerKind, thread.providerKind, thread.connection).label;
   const Icon = thread.waiting ? CircleHelp : ACTIVITY_ICONS[thread.phase];
   const spinning = thread.phase === "in-progress" && !thread.waiting;
@@ -31,14 +33,14 @@ export function ChatWorkRow({ thread, now, onOpenThread, onSettleThread }: ChatW
   return <div>
     <div className="group/work-row flex items-center rounded-md hover:bg-accent">
       <button type="button" onClick={() => onOpenThread(thread.id)}
-        title={[thread.title, providerLabel, thread.model, thread.status, thread.workspaceName].filter(Boolean).join(" · ")}
-        aria-label={`Open ${thread.title}, ${providerLabel}, ${thread.model}, ${thread.status}`}
+        title={[thread.title, providerLabel, model, thread.status, thread.workspaceName].filter(Boolean).join(" · ")}
+        aria-label={`Open ${thread.title}, ${providerLabel}, ${model}, ${thread.status}`}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs focus-visible:outline focus-visible:outline-ring">
         <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${color} ${spinning ? "motion-safe:animate-spin" : ""}`} />
         <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-        <span className="flex min-w-0 max-w-[40%] items-center gap-1 text-[9px] text-muted-foreground" title={thread.model}>
+        <span className="flex min-w-0 max-w-[40%] items-center gap-1 text-[9px] text-muted-foreground" title={model}>
           <AgentToolIcon connection={thread.connection} toolId={thread.providerKind} label={thread.providerKind} className="size-4" />
-          <span className="truncate">{thread.model}</span>
+          <span className="truncate">{model}</span>
         </span>
       </button>
       <div className="mr-1 grid h-6 min-w-7 shrink-0 place-items-center [&>*]:[grid-area:1/1]">

@@ -1,5 +1,7 @@
 import { AppImportFlowView } from "@/components/app/panels/app-import/AppImportFlowView";
 import { useAppImportFlow } from "@/components/app/hooks/useAppImportFlow";
+import { AssistantSetup } from "@/components/app/panels/personalization/AssistantSetup";
+import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { OnboardingSkillStep } from "@/components/app/dialogs/OnboardingSkillStep";
 import { OnboardingToolsStep } from "@/components/app/dialogs/OnboardingToolsStep";
 import { useOnboardingSkillInstall } from "@/components/app/hooks/useOnboardingSkillInstall";
@@ -29,7 +31,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Copy, LoaderCircle, RefreshCc
 import type { MouseEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type OnboardingStep = "dependencies" | "tools" | "skill" | "appearance" | "settings" | "import" | "bots" | "workspace";
+type OnboardingStep = "dependencies" | "tools" | "skill" | "appearance" | "settings" | "import" | "bots" | "assistant" | "workspace";
 type DependencyCopyState = "idle" | "copying" | "copied" | "failed";
 
 export type OnboardingDialogProps = {
@@ -81,7 +83,7 @@ const THEME_OPTION_LABELS: Record<ThemeMode, string> = {
   light: "Light",
   dark: "Dark"
 };
-const ONBOARDING_STEPS: OnboardingStep[] = ["dependencies", "tools", "skill", "appearance", "settings", "import", "bots", "workspace"];
+const ONBOARDING_STEPS: OnboardingStep[] = ["dependencies", "tools", "skill", "appearance", "settings", "import", "bots", "assistant", "workspace"];
 const ONBOARDING_STEP_COPY: Record<OnboardingStep, { title: string; description: string }> = {
   dependencies: {
     title: "Check local dependencies",
@@ -106,6 +108,10 @@ const ONBOARDING_STEP_COPY: Record<OnboardingStep, { title: string; description:
   import: {
     title: "Bring in your work",
     description: "Import projects from Claude and Codex, and threads, settings, appearance and shortcuts from T3 Code or Orca. Your files stay where they are."
+  },
+  assistant: {
+    title: "Meet your assistant",
+    description: "Choose the model Nora uses when you message it directly."
   },
   bots: {
     title: "Bring in your bots",
@@ -163,7 +169,9 @@ export function OnboardingDialog({
   const [step, setStep] = useState<OnboardingStep>("dependencies");
   const appImport = useAppImportFlow({ scope: "work", enabled: open && step === "import", onThemeMode: onThemeModeChange });
   const botImport = useAppImportFlow({ scope: "bots", enabled: open && step === "bots", onThemeMode: onThemeModeChange });
-  const importing = appImport.applying || botImport.applying;
+  const { boot } = useNativeRuntimePorts();
+  const [savingModel, setSavingModel] = useState(false);
+  const navigationLocked = appImport.applying || botImport.applying || savingModel;
   const [isSkipConfirmOpen, setIsSkipConfirmOpen] = useState(false);
   const [activeToolPopover, setActiveToolPopover] = useState<ToolPopoverState | null>(null);
   const [expandedDependencyIds, setExpandedDependencyIds] = useState<StartupDependencyId[]>([]);
@@ -291,7 +299,7 @@ export function OnboardingDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={(nextOpen) => {
-      if (!nextOpen && !importing) {
+      if (!nextOpen && !navigationLocked) {
         handleOnboardingDismissAttempt();
       }
     }}>
@@ -310,7 +318,7 @@ export function OnboardingDialog({
         )}
       >
         <DialogBody className="flex min-h-0 flex-col gap-5">
-          <WizardProgress ariaLabel="Onboarding" steps={progressSteps} activeStep={step} onStepChange={(next) => { if (!importing) setStep(next); }} />
+          <WizardProgress ariaLabel="Onboarding" steps={progressSteps} activeStep={step} onStepChange={(next) => { if (!navigationLocked) setStep(next); }} />
           <div className="space-y-2 pb-3 pt-3">
             <DialogTitle className="text-2xl">{stepCopy.title}</DialogTitle>
             <DialogDescription>{stepCopy.description}</DialogDescription>
@@ -487,6 +495,8 @@ export function OnboardingDialog({
             <AppImportFlowView flow={appImport} />
           ) : step === "bots" ? (
             <AppImportFlowView flow={botImport} />
+          ) : step === "assistant" ? (
+            <AssistantSetup refreshProviders onSavingChange={setSavingModel} />
           ) : step === "skill" ? (
             <OnboardingSkillStep installed={isNoraSkillInstalled} available={canInstallNoraSkill}
               state={skillInstall.state} onInstall={() => { void skillInstall.startInstall(); }} />
@@ -748,7 +758,7 @@ export function OnboardingDialog({
 
         <DialogFooter>
           <div className="flex w-full items-center justify-between gap-2">
-            <Button variant="ghost" onClick={handleOnboardingDismissAttempt} disabled={importing}>
+            <Button variant="ghost" onClick={handleOnboardingDismissAttempt} disabled={navigationLocked}>
               Skip onboarding
             </Button>
             <div className="flex items-center gap-2">
@@ -756,7 +766,7 @@ export function OnboardingDialog({
                 <Button
                   variant="outline"
                   onClick={() => setStep(previousStep)}
-                  disabled={importing}
+                  disabled={navigationLocked}
                 >
                   Back
                 </Button>
@@ -770,8 +780,9 @@ export function OnboardingDialog({
                   Continue
                 </Button>
               ) : nextStep ? (
-                <Button onClick={() => setStep(nextStep)} disabled={importing}>
-                  {step === "skill" && !isNoraSkillInstalled && skillInstall.state.kind !== "installing" ? "Skip for now" : "Continue"}
+                <Button onClick={() => setStep(nextStep)} disabled={navigationLocked}>
+                  {(step === "assistant" && !boot.personalization.noraChatModel)
+                    || (step === "skill" && !isNoraSkillInstalled && skillInstall.state.kind !== "installing") ? "Skip for now" : "Continue"}
                 </Button>
               ) : (
                 <Button onClick={onStart}>

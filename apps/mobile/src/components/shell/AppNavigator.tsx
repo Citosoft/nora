@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PushDecision } from "./PushDecision";
 import { Stack } from "expo-router";
 import { useAppAccount } from "@/hooks/useAppAccount";
 import { DemoFrame } from "@/components/demo/DemoFrame";
@@ -16,13 +17,14 @@ const signedInScreens = ["index", "computers", "settings", "about", "runtimes/[r
 export function AppNavigator() {
   const account = useAppAccount();
   const { colors } = useTheme();
-  usePushNotificationTaps();
+  const { decision, setDecision } = usePushNotificationTaps();
   if (account.status === "loading") return <AuthLoading />;
   const signedIn = account.status === "signed-in" || account.status === "demo";
   return (
     <RemoteAccessProvider>
       <PushNotificationsProvider>
       <SignedInData signedIn={signedIn}>
+        {decision ? <PushDecision request={decision} clear={setDecision} /> : null}
         <DemoFrame>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } }}>
             <Stack.Protected guard={!signedIn}>

@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, SquareArrowOutUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export function ChatThreadDetail({ thread, bot, botInHeader, chatId, onBack, onO
   const status = chatThreadStatus(thread);
   const featured = turns.filter((turn) => turn.reply).at(-1) ?? null;
   const requests = chatId ? <ChatRequests conversationId={chatId} threadId={thread.id} /> : null;
-  const details = [["Done means", view?.header.conversation.done], ["Workspace", thread.workspaceName], ["Model", thread.model]] as const;
+  const details = [["Done means", view?.header.conversation.done], ["Workspace", thread.workspaceName], ["Model", modelName(thread.model, thread.providerKind)]] as const;
   return <section aria-label={`${thread.title} details`} className="flex min-h-0 flex-1 flex-col">
     <nav aria-label="Thread" className="flex shrink-0 items-center justify-between px-2.5 pt-2">
       <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-1.5 text-xs text-muted-foreground hover:text-foreground" onClick={onBack}>

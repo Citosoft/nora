@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acpControlChanges, acpControlPlan, ACP_AGENT_DEFAULT } from "@main/providers/acp/sessionControls";
-import { acpDiffPatch, acpTurnOutcome, applyAcpToolUpdate } from "@main/providers/acp/normalize";
+import { ACP_AGENT_DEFAULT, ACP_ALLOW_AND_AUTO, acpAutoSwitchTarget, acpControlChanges, acpControlPlan } from "@main/providers/acp/sessionControls";
+import { acpApprovalOptions, acpDiffPatch, acpTurnOutcome, applyAcpToolUpdate } from "@main/providers/acp/normalize";
 import { timelineItemSchema } from "@shared/conversations/contracts";
 
 const identity = { id: "tool", runId: "run", createdAt: "2026-10-21T10:00:00.000Z" };
@@ -42,4 +42,63 @@ test("ACP controls fall back to agent defaults and reject selections the agent d
   assert.deepEqual(acpControlChanges(setup, { model: ACP_AGENT_DEFAULT, reasoning: null, permissionPolicy: "yolo" }),
     { ok: true, changes: [{ kind: "config", configId: "mode", value: "yolo" }] });
   assert.equal(acpControlChanges(setup, { model: "other", reasoning: null, permissionPolicy: "safe" }).ok, false);
+});
+
+test("ACP auto-switch target resolves Auto mode only from confirmation modes", () => {
+  const antigravitySetup = {
+    modes: {
+      currentModeId: "default",
+      availableModes: [
+        { id: "default", name: "Default" },
+        { id: "accept-edits", name: "Accept edits" },
+        { id: "auto", name: "Auto" },
+        { id: "plan", name: "Plan" }
+      ]
+    }
+  };
+  assert.deepEqual(acpAutoSwitchTarget(antigravitySetup, "default"),
+    { policyId: "auto", label: "Auto", change: { kind: "mode", modeId: "auto" } });
+  assert.deepEqual(acpAutoSwitchTarget(antigravitySetup, "accept-edits"),
+    { policyId: "auto", label: "Auto", change: { kind: "mode", modeId: "auto" } });
+  assert.deepEqual(acpAutoSwitchTarget(antigravitySetup, ACP_AGENT_DEFAULT),
+    { policyId: "auto", label: "Auto", change: { kind: "mode", modeId: "auto" } });
+  assert.equal(acpAutoSwitchTarget(antigravitySetup, "auto"), null);
+  assert.equal(acpAutoSwitchTarget(antigravitySetup, "plan"), null);
+  assert.equal(acpAutoSwitchTarget({ modes: { currentModeId: "auto", availableModes: antigravitySetup.modes.availableModes } }, ACP_AGENT_DEFAULT), null);
+
+  const configOnlySetup = {
+    configOptions: [{
+      id: "mode", name: "Mode", category: "mode", type: "select" as const, currentValue: "default",
+      options: [{ value: "default", name: "Default" }, { value: "auto", name: "Auto" }]
+    }]
+  };
+  assert.deepEqual(acpAutoSwitchTarget(configOnlySetup, "default"),
+    { policyId: "auto", label: "Auto", change: { kind: "config", configId: "mode", value: "auto" } });
+
+  const yoloSetup = {
+    modes: { currentModeId: "safe", availableModes: [{ id: "safe", name: "Safe" }, { id: "yolo", name: "Auto" }] }
+  };
+  assert.equal(acpAutoSwitchTarget(yoloSetup, "safe"), null);
+});
+
+test("ACP approval options splice Allow and switch to Auto right after allow_once", () => {
+  const target = { policyId: "auto", label: "Auto", change: { kind: "mode" as const, modeId: "auto" } };
+  const options = acpApprovalOptions(
+    [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Deny", kind: "reject_once" }],
+    { target, label: "Antigravity" }
+  );
+  assert.deepEqual(options, [
+    { id: "allow", label: "Allow", intent: "allow", scope: "once" },
+    {
+      id: ACP_ALLOW_AND_AUTO,
+      label: "Allow and switch to Auto",
+      intent: "allow",
+      switchesPolicy: "auto",
+      description: "Allow this action and switch Antigravity to Auto for the rest of this thread."
+    },
+    { id: "deny", label: "Deny", intent: "deny", scope: "once" }
+  ]);
+  // Without an allow_once choice, the synthetic switch option is omitted.
+  const withoutAllowOnce = acpApprovalOptions([{ optionId: "deny", name: "Deny", kind: "reject_once" }], { target, label: "Antigravity" });
+  assert.deepEqual(withoutAllowOnce.map((option) => option.id), ["deny"]);
 });

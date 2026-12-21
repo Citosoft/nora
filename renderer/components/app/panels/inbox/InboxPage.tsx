@@ -4,6 +4,7 @@ import { INBOX_VIEW_LABELS } from "@/components/app/logic/inbox/sections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InboxSectionList } from "./InboxSectionList";
+import { SharedThreadsSection } from "./SharedThreadsSection";
 
 const EMPTY_MESSAGES = {
   all: "Approvals, questions and finished work from your agents and bots show up here.",
@@ -38,6 +39,7 @@ export function InboxPage() {
       {model.error && <p role="alert" className="text-sm text-destructive">{model.error}</p>}
       {model.loading ? <p role="status" className="text-sm text-muted-foreground">Loading your inbox…</p>
         : <InboxSectionList sections={model.sections} now={model.now} actions={model.actions} emptyMessage={EMPTY_MESSAGES[model.view]} />}
+      <SharedThreadsSection />
     </div>
   </section>;
 }

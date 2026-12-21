@@ -25,7 +25,7 @@ function sources(text = "Add runtime generation") {
   return { calls, prompts, models, generators };
 }
 
-for (const provider of ["cloud", "local", "codex", "claude"] satisfies AiSimpleTaskProvider[]) {
+for (const provider of ["cloud", "local", "codex", "claude", "antigravity", "cursor"] satisfies AiSimpleTaskProvider[]) {
   test(`${provider} is selected explicitly for both commit messages and thread names`, async () => {
     const fake = sources();
     const settings = { ...DEFAULT_APP_SETTINGS, ai: { ...DEFAULT_APP_SETTINGS.ai, simpleTaskProvider: provider } };
@@ -104,5 +104,16 @@ test("background Claude text tasks default to Haiku rather than the plan's defau
   assert.equal(runtimeTextModel("claude", null), "haiku");
   assert.equal(runtimeTextModel("claude", "claude-sonnet-5-5"), "claude-sonnet-5-5");
   assert.equal(runtimeTextModel("codex", null), null, "Codex keeps its own default");
+  assert.equal(runtimeTextModel("antigravity", null), null, "ACP runtimes keep their own default");
+  assert.equal(runtimeTextModel("antigravity", "gemini-3-flash"), "gemini-3-flash");
   assert.equal(simpleTaskModelLabel({ ...DEFAULT_APP_SETTINGS.ai, simpleTaskProvider: "claude" }), "claude · Haiku");
+  assert.equal(simpleTaskModelLabel({ ...DEFAULT_APP_SETTINGS.ai, simpleTaskProvider: "antigravity" }), "antigravity · Runtime default");
+  assert.equal(
+    simpleTaskModelLabel({
+      ...DEFAULT_APP_SETTINGS.ai,
+      simpleTaskProvider: "antigravity",
+      runtimeModelByProvider: { codex: null, claude: null, antigravity: "gemini-3-flash" }
+    }),
+    "antigravity · gemini-3-flash"
+  );
 });

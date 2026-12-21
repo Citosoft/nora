@@ -1,7 +1,9 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { TitleBarSidebarToggle } from "@/components/app/chrome/TitleBarSidebarToggle";
 import { TitleBarControls } from "@/components/app/chrome/TitleBarControls";
 import { TitleBarRoleSwitcher } from "@/components/app/chrome/TitleBarRoleSwitcher";
 import { TitleBarWorkspaceQuickSearch } from "@/components/app/chrome/TitleBarWorkspaceQuickSearch";
+import { WorkQuickSearch } from "@/components/app/panels/quick-search/WorkQuickSearch";
 import { useTitleBarContentInset } from "@/components/app/hooks/useTitleBarContentInset";
 import { useTitleBarLayout } from "@/components/app/hooks/useTitleBarLayout";
 import { canShowTitleBarLeadingSlot } from "@/components/app/logic/titleBarContentInset";
@@ -77,6 +79,7 @@ export function TitleBar({
       return true;
     });
   }, [recentWorkspaces]);
+  const work = useExperience() === "work";
   const titleBarIconToneClass = resolvedTheme === "light" ? "text-slate-700" : "text-muted-foreground";
 
   return (
@@ -94,12 +97,12 @@ export function TitleBar({
         <div className="flex items-center gap-2 px-1 py-0.5">
           <NoraGlyph className="size-4" />
         </div>
-        {!sidebarsSwapped || hasActiveWorkspace ? (
+        {!sidebarsSwapped || (!work && hasActiveWorkspace) ? (
           <TitleBarSidebarToggle side="left" target={sidebarsSwapped ? "changes" : "workspace"}
             collapsed={sidebarsSwapped ? isChangesSidebarCollapsed : isWorkspaceSidebarCollapsed}
             iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar} />
         ) : null}
-        {showCustomTitleMenus ? (
+        {showCustomTitleMenus && !work ? (
           <>
             <DropdownMenu
               align="start"
@@ -246,11 +249,11 @@ export function TitleBar({
         />
       </div>
       <div className="app-no-drag ml-auto flex shrink-0 items-center justify-end gap-0">
-        {workspaceQuickSearch ? (
-          <TitleBarWorkspaceQuickSearch {...workspaceQuickSearch} iconToneClass={titleBarIconToneClass} />
-        ) : null}
+        {workspaceQuickSearch ? (work
+          ? <WorkQuickSearch config={workspaceQuickSearch} />
+          : <TitleBarWorkspaceQuickSearch {...workspaceQuickSearch} iconToneClass={titleBarIconToneClass} />) : null}
         <TitleBarRoleSwitcher compact={isNarrowTitleBar} iconToneClass={titleBarIconToneClass} />
-        {sidebarsSwapped || hasActiveWorkspace ? (
+        {sidebarsSwapped || (!work && hasActiveWorkspace) ? (
           <TitleBarSidebarToggle side="right" target={sidebarsSwapped ? "workspace" : "changes"}
             collapsed={sidebarsSwapped ? isWorkspaceSidebarCollapsed : isChangesSidebarCollapsed}
             iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar} />

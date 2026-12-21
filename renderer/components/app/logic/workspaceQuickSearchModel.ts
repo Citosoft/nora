@@ -1,24 +1,6 @@
 import { getPathLeafName } from "@/components/app/logic/pathLeaf";
-import type {
-  WorkspaceQuickSearchGroupId,
-  WorkspaceQuickSearchGroups,
-  WorkspaceQuickSearchRow,
-  WorkspaceQuickSearchSource
-} from "@/components/app/types/titlebarWorkspaceSearch.types";
-
-const GROUP_ORDER: WorkspaceQuickSearchGroupId[] = [
-  "agents",
-  "terminals",
-  "tasks",
-  "specs",
-  "notes",
-  "files"
-];
-
-const MAX_PER_GROUP = 25;
-
-/** Shown when the palette opens with an empty query (Command palette browse mode). */
-const BROWSE_MAX_PER_GROUP = 12;
+import type { QuickSearchRow } from "@/components/app/types/quick-search/quickSearch.types";
+import type { WorkspaceQuickSearchPick, WorkspaceQuickSearchSource } from "@/components/app/types/titlebarWorkspaceSearch.types";
 
 const shouldSkipFilePath = (path: string): boolean => {
   const normalized = path.replace(/\\/g, "/").toLowerCase();
@@ -28,27 +10,6 @@ const shouldSkipFilePath = (path: string): boolean => {
     || normalized.includes("/.git/")
     || normalized.startsWith(".git/")
   );
-};
-
-const normalizeTokens = (query: string): string[] =>
-  query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
-
-const matchesTokens = (haystack: string, tokens: string[]): boolean => {
-  if (!tokens.length) {
-    return false;
-  }
-
-  for (const token of tokens) {
-    if (!haystack.includes(token)) {
-      return false;
-    }
-  }
-
-  return true;
 };
 
 const worktreeSearchFragments = (workspace: string, worktreePath: string | null): string[] => {
@@ -68,8 +29,9 @@ const worktreeSearchFragments = (workspace: string, worktreePath: string | null)
   return parts;
 };
 
-export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource): WorkspaceQuickSearchGroups => {
-  const rows: WorkspaceQuickSearchGroups = { agents: [], terminals: [], tasks: [], specs: [], notes: [], files: [] };
+/** The developer workspace's rows, grouped by `WORKSPACE_QUICK_SEARCH_GROUPS` ids and ordered within each group. */
+export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource): QuickSearchRow<WorkspaceQuickSearchPick>[] => {
+  const rows: QuickSearchRow<WorkspaceQuickSearchPick>[] = [];
 
   for (const agent of source.agents) {
     const searchText = [
@@ -101,7 +63,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
     const subtitle = subtitleParts.length ? subtitleParts.join(" · ") : agent.toolLabel;
 
-    rows.agents.push({
+    rows.push({
       key: `agent:${agent.id}`,
       group: "agents",
       title: agent.name,
@@ -121,7 +83,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
       .join(" ")
       .toLowerCase();
     const terminalBranch = terminal.branch.trim();
-    rows.terminals.push({
+    rows.push({
       key: `terminal:${terminal.id}`,
       group: "terminals",
       title: terminal.name,
@@ -133,7 +95,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
   for (const task of source.tasks) {
     const searchText = [task.title, task.path, task.projectName, task.projectId].join(" ").toLowerCase();
-    rows.tasks.push({
+    rows.push({
       key: `task:${task.projectId}:${task.path}`,
       group: "tasks",
       title: task.title,
@@ -145,7 +107,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
   for (const spec of source.specs) {
     const searchText = [spec.title, spec.path, spec.projectName, spec.projectId].join(" ").toLowerCase();
-    rows.specs.push({
+    rows.push({
       key: `spec:${spec.projectId}:${spec.path}`,
       group: "specs",
       title: spec.title,
@@ -157,7 +119,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
   for (const note of source.notes) {
     const searchText = [note.title, note.path, note.projectName, note.projectId].join(" ").toLowerCase();
-    rows.notes.push({
+    rows.push({
       key: `note:${note.projectId}:${note.path}`,
       group: "notes",
       title: note.title,
@@ -173,7 +135,7 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
   for (const path of sortedPaths) {
     const searchText = path.toLowerCase();
-    rows.files.push({
+    rows.push({
       key: `file:${path}`,
       group: "files",
       title: path.split("/").pop() || path,
@@ -185,16 +147,3 @@ export const buildWorkspaceQuickSearchRows = (source: WorkspaceQuickSearchSource
 
   return rows;
 };
-
-export function workspaceQuickSearchResults(groups: WorkspaceQuickSearchGroups, query: string): WorkspaceQuickSearchRow[] {
-  const tokens = normalizeTokens(query);
-  return GROUP_ORDER.flatMap((group) => {
-    if (!tokens.length) return groups[group].slice(0, BROWSE_MAX_PER_GROUP);
-    const matches: WorkspaceQuickSearchRow[] = [];
-    for (const row of groups[group]) {
-      if (matchesTokens(row.searchText, tokens)) matches.push(row);
-      if (matches.length === MAX_PER_GROUP) break;
-    }
-    return matches;
-  });
-}

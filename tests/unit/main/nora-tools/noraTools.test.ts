@@ -106,6 +106,25 @@ test("Nora and bot threads get their own tool sets; group and direct chats and u
   assert.equal(f.deps.context("missing"), null);
 });
 
+test("Nora and specialist chat threads can report a short activity through MCP", async (t) => {
+  const f = noraFixture();
+  f.conversations.set("dm", conversation("dm", { direct: { botId: "ada", name: "Ada", role: "", avatar: { seed: 1 }, scope: { kind: "global" }, workspaceId: "w", retiredAt: null } }));
+  const server = createNoraToolServer(f.deps, () => {});
+  t.after(() => server.close());
+  for (const id of ["nora-work", "bot-work"]) {
+    const work = conversation(id, { parentId: "dm", ...(id === "bot-work" ? { bot: snapshotBot(bot("ada")) } : {}) });
+    f.conversations.set(id, work);
+    const endpoint = await server.resolve(work);
+    assert.ok(endpoint);
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(endpoint.url), { requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } } }));
+    t.after(() => client.close());
+    const call = (activity: string) => client.callTool({ name: "report_activity", arguments: { activity } });
+    assert.deepEqual((await call("Looking up train times")).content, [{ type: "text", text: "Looking up train times" }]);
+    assert.equal((await call("first line\nsecond line")).isError, true);
+  }
+});
+
 test("a bot answering in a chat reads that chat's messages, newest last, paging back with skip", () => {
   const f = noraFixture();
   const ada = { kind: "bot" as const, botId: "ada", name: "Ada", avatar: { seed: 1 } };
@@ -215,14 +234,28 @@ test("the loopback server serves every catalog tool only to the thread its token
   assert.notEqual(movedTask.isError, true);
   assert.match(JSON.stringify(movedTask.content), /\[Second\]\(nora:\/\/tasks\/open\?projectId=w&taskId=b\)/);
   assert.match(JSON.stringify((await client.callTool({ name: "read_task", arguments: { id: "b" } })).content), /Complete the work/);
+  f.settings.ai.apiKeys.openai = "private-mcp-fixture";
   const preferences = await client.callTool({ name: "get_settings", arguments: {} });
   assert.match(JSON.stringify(preferences.content), /automaticTitles/);
-  assert.match(JSON.stringify(preferences.content), /apiKeys/);
+
   const updated = await client.callTool({ name: "update_settings", arguments: { appearance: { themeMode: "dark" }, general: { confirmSplitViewDelete: false }, threads: { automaticTitles: false } } });
   assert.notEqual(updated.isError, true);
+  for (const result of [preferences, updated]) {
+    assert.doesNotMatch(JSON.stringify(result), /private-mcp-fixture|apiKeys|githubToken|gitlabToken|vercelToken|secretEnv|externalSecrets|providerProfiles/);
+  }
+  const changeSettings = listed.find(entry => entry.name === "update_settings");
+  assert.ok(changeSettings);
+  assert.doesNotMatch(JSON.stringify(changeSettings.inputSchema), /apiKeys|githubToken|gitlabToken|vercelToken/);
+  assert.equal(f.settings.ai.apiKeys.openai, "private-mcp-fixture");
   assert.equal((await f.deps.settings.read()).appearance.themeMode, "dark");
   assert.equal(f.settings.confirmSplitViewDelete, false);
   assert.equal(f.settings.personalization.threads?.automaticTitles, false);
+  const setChatModel = (model: string) => client.callTool({ name: "update_settings", arguments: {
+    personalization: { noraChatModel: { kind: "codex", instanceId: "codex", model } }
+  } });
+  assert.notEqual((await setChatModel("gpt-6")).isError, true);
+  assert.equal((await setChatModel("missing")).isError, true);
+  assert.equal(f.settings.personalization.noraChatModel?.model, "gpt-6");
   const invalidSettings = await client.callTool({ name: "update_settings", arguments: { general: { confirmSplitViewDelete: "no" } } });
   assert.equal(invalidSettings.isError, true);
   const connectorId = "11111111-1111-4111-8111-111111111111";

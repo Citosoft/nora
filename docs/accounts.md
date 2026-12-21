@@ -14,13 +14,16 @@ Changes are tracked per setting with deterministic revision ordering. Separate i
 
 The main process uses Clerk's native Frontend API with the encrypted client token already managed by the Electron SDK. No Clerk secret key or custom backend is required. Only allowlisted, validated settings go into `unsafeMetadata.noraSettingsSync`; unrelated metadata is preserved. Cloud format 2 stores immutable revisions. Earlier format-1 preferences migrate on the next sync without resetting values or revision timestamps. Sync refuses unknown future versions, invalid values and writes that would exceed a conservative metadata size budget. Failed sync never deletes local settings.
 
+## Admin role
+
+Clerk users do not have a built-in global role field. To grant a user Nora's account-level admin UI (creating organisations, managing custom servers, and viewing server diagnostics), set `{ "role": "admin" }` in their **Public metadata** in the Clerk Dashboard (**Users → select user → Metadata → Public**). `publicMetadata` is read-only from the client; Nora also accepts `{ "roles": ["admin"] }`.
+
 ## Development setup
 
 1. Create a Clerk application and enable the Native API under **Configure → Developers → Native applications**.
 2. Add `NORA_CLERK_PUBLISHABLE_KEY=pk_test_…` to the ignored root `.env`. `VITE_CLERK_PUBLISHABLE_KEY` is also accepted by the build scripts. Never add a Clerk secret key to the app or its build environment.
-3. Add `nora-account://renderer/` to the native SSO redirect allowlist.
-4. Allow the renderer origin `nora-account://renderer` on the Clerk instance. Run `node scripts/configure-clerk.mjs ins_…`, using the instance ID shown in Clerk. The script prompts for a secret key without echoing or saving it, verifies the instance, preserves existing origins and adds only Nora's origin. It verifies the saved configuration before reporting success. This is a one-time administration step; the app never needs the secret key.
-5. Run `npm run dev`. Email verification codes and passwords work in development. Social sign-in on macOS and Linux requires a packaged app so the operating system can deliver its callback.
+3. Configure the desktop origins (`nora-account://renderer` for packaged builds and `nora-account-dev://renderer` for development) and native SSO redirect allowlist (`nora-account://renderer/` and `nora-account-dev://renderer/`) on the Clerk instance. Run `node scripts/configure-clerk.mjs ins_…`, using the instance ID shown in Clerk. The script prompts for a secret key without echoing or saving it, verifies the instance, preserves existing origins and redirect URLs, and adds Nora's desktop entries. It verifies the saved configuration before reporting success. This is a one-time administration step; the app never needs the secret key.
+4. Run `npm run dev`. Development builds use `nora-account-dev://renderer/` so email verification codes, passwords, and social sign-in callbacks work without hijacking the installed Nora app's `nora-account://` handler.
 
 The build writes only the public key to `dist/runtime/account-config.json`. Builds with no key retain local functionality and explain that account sign-in is unavailable.
 

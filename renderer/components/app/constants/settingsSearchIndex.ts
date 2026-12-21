@@ -1,7 +1,9 @@
+import { HOME_TRIAGE_SETTING } from "@/components/app/constants/homeTriage";
 import type { SettingsSearchEntry } from "@/components/app/types/settingsSearch.types";
 import { KEYBINDING_COMMANDS } from "@shared/keybindings/commands";
 
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
+  { group: "organizations", title: "Organisations", keywords: ["team", "organization", "multiplayer", "members", "roles", "invite", "library", "activity", "self-hosted", "server", "publish", "install"] },
   { group: "remoteAccess", title: "Enable Nora Relay", keywords: ["remote access", "phone", "mobile", "cloudflare", "tunnel", "internet"] },
   { group: "remoteAccess", title: "Runtime name", keywords: ["rename", "computer", "device"] },
   { group: "remoteAccess", title: "Open on phone", keywords: ["link", "copy", "mobile", "url"] },
@@ -19,7 +21,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "appearance", title: "File Editor Theme", keywords: ["monaco", "code", "syntax"] },
   { group: "appearance", title: "Terminal Theme", keywords: ["palette", "colors"] },
   { group: "appearance", title: "Terminal Font", keywords: ["monospace"] },
-  { group: "general", title: "Work role", keywords: ["personalization", "onboarding", "change role", "custom", "developer", "designer", "product", "writing", "research", "operations"] },
+  { group: "general", title: "Work role", keywords: ["experience", "work mode", "developer tools", "personalization", "onboarding", "change role", "custom", "developer", "designer", "product", "writing", "research", "operations"] },
   { group: "general", title: "Default IDE", keywords: ["editor", "vscode", "cursor", "open"] },
   { group: "general", title: "Project State Location", keywords: [".nora", "tasks", "specs", "notes", "storage"] },
   { group: "general", title: "Default Agent Launch Target", keywords: ["new agent", "worktree"] },
@@ -78,6 +80,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "integrations", title: "GitLab Token", keywords: ["forge", "merge requests", "access token"] },
   { group: "integrations", title: "Vercel Token", keywords: ["deployments", "access token"] },
   { group: "vault", title: "Saved secrets", keywords: ["password", "api key", "token", "credentials", "keychain", "secure", "environment variable"] },
+  { ...HOME_TRIAGE_SETTING, keywords: ["email", "gmail", "outlook", "imap", "inbox", "suggestions", "home", "follow-ups", "tasks", "calendar", "usage", "limits", "frequency", "batches", "reviews"] },
   { group: "ai", title: "Simple AI Tasks", keywords: ["commit message", "thread name", "runtime", "codex", "claude", "local", "cloud"] },
   { group: "ai", title: "Local Model", keywords: ["llama", "gguf", "on-device"] },
   { group: "ai", title: "Preferred Provider", keywords: ["openai", "anthropic", "google"] },

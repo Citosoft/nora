@@ -7,6 +7,7 @@ import type { RuntimeApiOptions } from "@main/types/remote-access/http/runtime.t
 import type { RuntimeCapability } from "@shared/types/remote-access/runtimeApi.types";
 import type { RuntimeRoute } from "@main/types/remote-access/http/routes.types";
 import { RuntimeFailure } from "./failure";
+import { readRemoteOrgThread } from "./inbox";
 import { REMOTE_INBOX_ITEM_KINDS } from "@shared/inbox/contracts";
 import { remoteEventPage, remoteHeader } from "./remoteRuns";
 import { listRemoteBots } from "./botChats";
@@ -21,6 +22,8 @@ export function requireRemoteConversation(options: RuntimeApiOptions, id: string
 /** File sending needs upload storage; settings and bot management need the management service. */
 function offersCapability(options: RuntimeApiOptions, capability: RuntimeCapability): boolean {
   if (capability === "attachments.upload" || capability === "messages.attachments") return Boolean(options.attachments);
+  if (capability === "org.approvals") return Boolean(options.respondOrgApproval);
+  if (capability === "org.threads") return Boolean(options.readOrgThread && options.replyOrgThread);
   return Boolean(options.management) || (capability !== "settings.manage" && capability !== "bots.manage");
 }
 
@@ -66,6 +69,7 @@ export async function readRuntimeRoute(options: RuntimeApiOptions, route: Runtim
       return Response.json(tasksResponseSchema.parse({ tasks }));
     }
     case "inbox": return Response.json(inboxResponseSchema.parse({ items: options.inbox.snapshot().items.filter((item) => REMOTE_INBOX_ITEM_KINDS.has(item.kind)) }));
+    case "inbox-org-thread": return readRemoteOrgThread(options, query);
     default: throw new RuntimeFailure("not-found", "This runtime endpoint does not exist.");
   }
 }

@@ -1,9 +1,30 @@
 import type { SessionConfigOption, SessionConfigSelectOption } from "@agentclientprotocol/sdk";
-import type { AcpControlChange, AcpControlPlan, AcpControlResolution, AcpSessionSetup } from "@main/types/execution/acp.types";
+import type { AcpAutoSwitchTarget, AcpControlChange, AcpControlPlan, AcpControlResolution, AcpSessionSetup } from "@main/types/execution/acp.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 
 /** Used when an agent exposes no model or mode choice: the session keeps whatever the agent is configured with. */
 export const ACP_AGENT_DEFAULT = "agent-default";
+/** Synthetic approval option id that allows the action once and switches the ACP session to Auto mode. */
+export const ACP_ALLOW_AND_AUTO = "nora:allowAndAuto";
+
+const NON_AUTO_SWITCH_MODES: ReadonlySet<string> = new Set([
+  "auto",
+  "plan",
+  "architect",
+  "read-only",
+  "readonly",
+  "dontask",
+  "dont-ask",
+  "dont_ask",
+  "bypass",
+  "bypasspermissions",
+  "bypass-permissions",
+  "bypass_permissions",
+  "yolo",
+  "full",
+  "full-access",
+  "full_access"
+]);
 
 type SelectOption = Extract<SessionConfigOption, { type: "select" }>;
 
@@ -59,4 +80,21 @@ export function acpControlChanges(setup: AcpSessionSetup, binding: Pick<Provider
     if (change) changes.push(change);
   }
   return { ok: true, changes };
+}
+
+/** The Auto mode target a permission prompt can switch to, when the session exposes `auto` and is currently in a confirmation mode. */
+export function acpAutoSwitchTarget(setup: AcpSessionSetup | null | undefined, currentPolicy: string): AcpAutoSwitchTarget | null {
+  if (!setup) return null;
+  const modeOption = selectOption(setup, "mode");
+  const currentMode = currentPolicy !== ACP_AGENT_DEFAULT
+    ? currentPolicy
+    : setup.modes?.currentModeId ?? modeOption?.currentValue ?? null;
+  if (!currentMode || NON_AUTO_SWITCH_MODES.has(currentMode.trim().toLowerCase())) return null;
+  const mode = setup.modes?.availableModes.find((entry) => entry.id === "auto");
+  if (mode) return { policyId: mode.id, label: mode.name.trim() || "Auto", change: { kind: "mode", modeId: mode.id } };
+  const choice = modeOption ? choices(modeOption).find((entry) => entry.value === "auto") : undefined;
+  if (choice && modeOption) {
+    return { policyId: choice.value, label: choice.name.trim() || "Auto", change: { kind: "config", configId: modeOption.id, value: choice.value } };
+  }
+  return null;
 }

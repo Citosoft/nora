@@ -17,6 +17,7 @@ import { useAppPreferences } from "@/components/app/hooks/useAppPreferences";
 import { useAppRootShellFrame } from "@/components/app/hooks/useAppRootShellFrame";
 import { useAppRootSnapshotCommands } from "@/components/app/hooks/useAppRootSnapshotCommands";
 import { useAppToolInstallFlows } from "@/components/app/hooks/useAppToolInstallFlows";
+import { useNoraWelcome } from "@/components/app/hooks/useNoraWelcome";
 import { useProviderUpdateToasts } from "@/components/app/hooks/useProviderUpdateToasts";
 import { noraToolingManagementClient } from "@/components/app/clients/noraToolingManagementClient";
 import { useAppUiCommands } from "@/components/app/hooks/useAppUiCommands";
@@ -312,6 +313,7 @@ function AppRootRuntimeContent({
     showToast,
     captureError
   });
+  useNoraWelcome(!dialogs.isOnboardingOpen);
   const providerUpdates = useProviderUpdateToasts({
     checkProviderUpdates: noraToolingManagementClient.checkProviderUpdates,
     showToast,

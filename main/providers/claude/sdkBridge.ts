@@ -4,6 +4,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { readClaudeStream } from "./readStream";
+import { createCumulativeSpendMeter } from "@main/providers/turnSpend";
 import { questionGuidance } from "@main/execution/questionGuidance";
 import { claudeApprovalDetails } from "./approvals";
 import type { ClaudeInputQueue, ClaudeOpenInput, ClaudeSession, ClaudeRuntimeOptions } from "@main/types/execution/claude.types";
@@ -79,6 +80,8 @@ function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions
   // The runtime has one MCP call limit, so the longest any server needs applies to all of them.
   const toolTimeoutSeconds = Math.max(0, ...input.mcpServers.map((server) => server.toolTimeoutSeconds ?? 0));
   let permissionMode = input.permissionMode;
+  // A resumed or forked session's first total already includes earlier turns, so its first share is unknown.
+  const spend = createCumulativeSpendMeter(input.resume || input.forkFrom ? null : 0);
   const native = query({ prompt: prompts, options: {
     ...outputOptions,
     cwd: input.cwd, model: input.model, permissionMode: input.permissionMode,
@@ -141,7 +144,7 @@ function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions
     readTurn: (source) => readClaudeStream(source, 5000, async () => {
       const policy = await native.getContextUsage({ detail: "summary" });
       return policy.isAutoCompactEnabled ? policy.autoCompactThreshold : undefined;
-    }, async () => claudeMcpAppLookup(await native.mcpServerStatus()))
+    }, async () => claudeMcpAppLookup(await native.mcpServerStatus()), spend)
   });
 }
 

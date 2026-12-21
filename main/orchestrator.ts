@@ -135,6 +135,7 @@ import { readCliVersion } from "./provider-updates/cliVersion";
 import { createNpmLatestVersionReader } from "./provider-updates/npmRegistry";
 import { getAntigravityUsageStatus } from "./agent-usage/antigravityUsageStatus";
 import { getClaudeUsageStatus } from "./agent-usage/claudeUsageStatus";
+import { getCodexUsageStatus } from "./agent-usage/codexUsageStatus";
 import { getCursorUsageStatus } from "./agent-usage/cursorUsageStatus";
 import { createToolStatusHelpers } from "./orchestrator/toolStatus";
 import { createTranscriptHelpers } from "./orchestrator/transcripts";
@@ -435,7 +436,7 @@ export class Orchestrator implements OrchestratorFacade {
       getShellArgs,
       getToolEnv: (toolId) => this.toolingRuntimeService.getToolEnv(toolId),
       getExecStdout,
-      getInteractiveCodexStatus: (tool) => this.toolingRuntimeService.getInteractiveCodexStatus(tool),
+      getCodexUsageStatus,
       getClaudeUsageStatus,
       getCursorUsageStatus,
       getAntigravityUsageStatus
@@ -1363,6 +1364,7 @@ export class Orchestrator implements OrchestratorFacade {
         upsertSession: (sessions, session) => this.upsertSession(sessions, session),
         upsertWorktree: (worktrees, worktree) => this.upsertWorktree(worktrees, worktree),
         upsertWorkspaceSummary: (workspaces, workspace) => this.upsertWorkspaceSummary(workspaces, workspace),
+        persistBackgroundWorktree: (worktree) => this.sessionIndexStore.saveWorktree(worktree),
         persistWorkspaceState: (state) => this.persistenceHelpers.persistWorkspaceState(state)
       },
       input

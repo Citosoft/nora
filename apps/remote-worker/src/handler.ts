@@ -16,12 +16,13 @@ import {
   sendPushRequestSchema,
   sendPushResponseSchema
 } from "@shared/remote-access/push";
+import { issueServerTokenRequestSchema, issueServerTokenResponseSchema, serverTokenJwksSchema } from "@shared/org-server/serverTokens";
 import type { z } from "zod";
 import { authenticate } from "./auth";
 import { decideCors, preflightResponse, withCors } from "./cors";
 import { DirectoryFailure } from "./errors/directoryFailure";
 import { UpstreamError } from "./errors/upstreamError";
-import { contractResponse, errorResponse } from "./http/responses";
+import { contractResponse, errorResponse, jsonResponse } from "./http/responses";
 import { matchRoute } from "./router";
 import type { DirectoryHandlerDeps } from "./types/handler.types";
 import type { RateLimitScope } from "./types/rateLimit.types";
@@ -49,9 +50,15 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
     return errorResponse("invalid", "Method not allowed.", { status: 405, headers: { Allow: match.allow.join(", ") } });
   }
 
+  if (match.route.kind === "jwks") return jwksResponse(deps);
+
   // Pushes are started only by the desktop runtime, never by a browser, even one on an allowed origin.
   if (match.route.kind === "push-send" && request.headers.get("Origin") !== null) {
     return errorResponse("forbidden", "Notifications can only be sent from a Nora computer.");
+  }
+  // Server tokens are requested only by the desktop, so a page on an allowed origin cannot mint one for any server.
+  if (match.route.kind === "server-token" && request.headers.get("Origin") !== null) {
+    return errorResponse("forbidden", "Server sign-in can only be requested from a Nora computer.");
   }
 
   const userId = await authenticate(request, deps.verifier);
@@ -70,7 +77,17 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
   }
 }
 
-async function dispatch(route: DirectoryRoute, request: Request, userId: string, deps: DirectoryHandlerDeps): Promise<Response> {
+/** Public and cacheable: verifying servers fetch it without credentials. */
+function jwksResponse(deps: DirectoryHandlerDeps): Response {
+  const jwks = deps.serverTokens.jwks();
+  if (jwks === null) return errorResponse("not-found", "Not found.");
+  const parsed = serverTokenJwksSchema.safeParse(jwks);
+  if (!parsed.success) return errorResponse("internal", "Unexpected server error.");
+  return jsonResponse(parsed.data, 200, { "Cache-Control": "public, max-age=300" });
+}
+
+async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, request: Request, userId: string,
+  deps: DirectoryHandlerDeps): Promise<Response> {
   const { service } = deps;
   switch (route.kind) {
     case "list":
@@ -106,10 +123,14 @@ async function dispatch(route: DirectoryRoute, request: Request, userId: string,
       const body = await readJsonBody(request, sendPushRequestSchema, MAX_PUSH_SEND_BODY_BYTES);
       return contractResponse(sendPushResponseSchema, await deps.push.send(userId, body));
     }
+    case "server-token": {
+      const body = await readJsonBody(request, issueServerTokenRequestSchema);
+      return contractResponse(issueServerTokenResponseSchema, await deps.serverTokens.issue(userId, body.audience));
+    }
   }
 }
 
-function rateLimitScopes(route: DirectoryRoute): readonly RateLimitScope[] {
+function rateLimitScopes(route: Exclude<DirectoryRoute, { kind: "jwks" }>): readonly RateLimitScope[] {
   switch (route.kind) {
     case "provision":
     case "rotate":
@@ -121,6 +142,7 @@ function rateLimitScopes(route: DirectoryRoute): readonly RateLimitScope[] {
     case "list":
     case "rename":
     case "delete":
+    case "server-token":
       return ["general"];
   }
 }
@@ -141,9 +163,41 @@ function parsePathId(raw: string, schema: z.ZodType<string>, message: string): s
   return parsed.data;
 }
 
+async function readTextBounded(request: Request, maxBytes: number): Promise<string> {
+  const lengthHeader = request.headers.get("Content-Length");
+  if (lengthHeader !== null) {
+    const declared = Number(lengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) throw new DirectoryFailure("invalid", "Request body too large.");
+  }
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new DirectoryFailure("invalid", "Request body too large.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}
+
 async function readJsonBody<T>(request: Request, schema: z.ZodType<T>, maxBytes = MAX_BODY_BYTES): Promise<T> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > maxBytes) throw new DirectoryFailure("invalid", "Request body too large.");
+  const text = await readTextBounded(request, maxBytes);
   let json: unknown;
   try {
     json = JSON.parse(text);

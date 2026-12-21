@@ -1,3 +1,4 @@
+import { projectWorkspace } from "./projectWorkspace";
 import type {
   CreateAgentPayload,
   CreateTerminalPayload,
@@ -18,13 +19,14 @@ export function createWorktreeSelectionHelpers(deps: WorktreeSelectionDeps): Wor
     agentName: string,
     onCreatingWorktree?: (session: SessionRecord, worktree: WorktreeRecord) => Promise<void>
   ): Promise<{ session: SessionRecord; worktree: WorktreeRecord; createdWorktree: boolean }> {
-    const state = deps.getSnapshot();
+    const snapshot = deps.getSnapshot();
+    const state = projectWorkspace(snapshot, project.id) ?? { sessions: [], worktrees: [] };
     const existingSessions = state.sessions.filter((session) => session.projectId === project.id);
     const target = payload.target;
     let session =
       (target.kind === "session-default" && target.sessionId
         ? existingSessions.find((item) => item.id === target.sessionId)
-        : existingSessions.find((item) => item.id === state.currentSessionId)) ||
+        : existingSessions.find((item) => item.id === snapshot.currentSessionId)) ||
       existingSessions[0] ||
       (await deps.createInitialSessionState(project)).session;
 

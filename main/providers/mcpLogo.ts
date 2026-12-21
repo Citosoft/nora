@@ -1,3 +1,4 @@
+import { googleWorkspaceLogo } from "@shared/connectors/gallery";
 import { z } from "zod";
 import type { McpLogoSources } from "@main/types/execution/mcpLogo.types";
 import type { McpServerLogo } from "@shared/types/provider/mcp.types";
@@ -33,13 +34,17 @@ function iconLogo(icons: readonly unknown[] | null | undefined): McpServerLogo |
 }
 
 /**
- * Prefers icons the server advertises (MCP `serverInfo.icons`), then its website, then the domain of its HTTP endpoint;
+ * Google Workspace has bundled product logos. Otherwise prefer icons the server advertises (MCP `serverInfo.icons`), then its website, then the domain of its HTTP endpoint;
  * local stdio servers have none of these and get no logo.
  */
 export function resolveMcpServerLogo({ serverInfo, endpointUrl }: McpLogoSources): McpServerLogo | undefined {
   const info = serverInfoSchema.safeParse(serverInfo);
   const { icons, websiteUrl } = info.success ? info.data : { icons: null, websiteUrl: null };
-  const host = httpsUrl(websiteUrl)?.hostname ?? httpsUrl(endpointUrl)?.hostname;
+  const endpoint = httpsUrl(endpointUrl)?.hostname;
+  const website = httpsUrl(websiteUrl)?.hostname;
+  const product = googleWorkspaceLogo(endpoint ?? "") ?? googleWorkspaceLogo(website ?? "");
+  if (product) return product;
+  const host = website ?? endpoint;
   const domain = host ? registrableDomain(host) : null;
   const logo = iconLogo(icons) ?? (domain ? { kind: "domain", domain } : null);
   const result = mcpServerLogoSchema.safeParse(logo);

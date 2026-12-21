@@ -1,3 +1,4 @@
+import { bindingModelName } from "@shared/providers/modelName";
 import { useMemo } from "react";
 import { Star } from "lucide-react";
 import { sameModel } from "@shared/personalization/favoriteModels";
@@ -25,7 +26,7 @@ export function NativeFavoriteModelList({ providers, disabledProviderKinds, stor
       const description = row.status === "unavailable" ? `${row.providerLabel} · ${row.reason}`
         : row.status === "loading" ? `${row.providerLabel} · Loading…` : row.providerLabel;
       return <NativeModelRow key={`${row.favorite.kind}:${row.favorite.instanceId}:${row.favorite.model}`}
-        label={ready ? ready.model.name || ready.model.id : row.favorite.model} description={description}
+        label={ready?.model.name || bindingModelName(row.favorite)} description={description}
         icon={<AgentToolIcon connection={connection} toolId={row.favorite.kind} label="" className="size-5" />}
         selected={!!row.provider && nativeProviderKey(row.provider) === selectedProviderKey && row.favorite.model === selectedModelId}
         disabled={locked || !ready || signInRequired} favorite favoriteDisabled={!!favorites.pending && sameModel(favorites.pending, row.favorite)}

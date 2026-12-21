@@ -5,7 +5,7 @@ import { applyConversationEvent, mergeRunHistory, mergeTimeline } from "@shared/
 import { loadNativeRunHistory } from "@/components/app/logic/nativeRunHistory";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
-export function useNativeConversation({ client, conversationId }: NativeConversationDeps) {
+export function useNativeConversation({ client, conversationId, activityOnly = false }: NativeConversationDeps) {
   const [view, setView] = useState<ConversationView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -14,11 +14,11 @@ export function useNativeConversation({ client, conversationId }: NativeConversa
     let stop = (): void => {};
     setView(null); setError(null);
     if (conversationId) void (async () => {
-      const [header, history] = await Promise.all([client.header(conversationId), client.history({ conversationId, scope: "timeline", limit: 100 })]);
+      const [header, history] = await Promise.all([client.header(conversationId), client.history({ conversationId, scope: "timeline", limit: activityOnly ? 12 : 100 })]);
       if (disposed) return;
       if (!header) throw new Error("Conversation was not found on its execution host");
       if (history.scope !== "timeline") throw new Error("Incompatible conversation history");
-      const runHistory = await loadNativeRunHistory(client, conversationId, history.items);
+      const runHistory = activityOnly ? { runs: header.activeRuns, nextBefore: null } : await loadNativeRunHistory(client, conversationId, history.items);
       if (disposed) return;
       startTransition(() => setView({ header, items: history.items, nextBefore: history.nextBefore, runHistory }));
       stop = client.subscribe({
@@ -36,7 +36,7 @@ export function useNativeConversation({ client, conversationId }: NativeConversa
       });
     })().catch((cause: unknown) => { if (!disposed) setError(readIpcErrorMessage(cause, "Conversation is unavailable")); });
     return () => { disposed = true; stop(); };
-  }, [client, conversationId, revision]);
+  }, [client, conversationId, revision, activityOnly]);
   const older = useCallback(async (): Promise<void> => {
     if (!view?.nextBefore || !conversationId) return;
     try {

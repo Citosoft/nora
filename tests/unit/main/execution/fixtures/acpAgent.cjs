@@ -20,7 +20,20 @@ function requestClient(method, params) {
 }
 function record(method) { if (log) appendFileSync(log, `${method}\n`); }
 
-const setup = {
+const setup = mode === "approval-auto-switch" ? {
+  modes: {
+    currentModeId: "default",
+    availableModes: [
+      { id: "default", name: "Default" },
+      { id: "accept-edits", name: "Accept edits" },
+      { id: "auto", name: "Auto" },
+      { id: "plan", name: "Plan" }
+    ]
+  },
+  configOptions: [
+    { id: "model", name: "Model", category: "model", type: "select", currentValue: "m1", options: [{ value: "m1", name: "Model One" }, { value: "m2", name: "Model Two" }] }
+  ]
+} : {
   modes: { currentModeId: "ask", availableModes: [{ id: "ask", name: "Ask" }, { id: "code", name: "Code" }] },
   configOptions: [
     { id: "model", name: "Model", category: "model", type: "select", currentValue: "m1", options: [{ value: "m1", name: "Model One" }, { value: "m2", name: "Model Two" }] },
@@ -51,7 +64,7 @@ async function prompt(id, params) {
       { name: "review", description: "Review changes", input: { hint: "file" } },
       { name: "compact", description: "Compact context" }
     ] });
-    update(sessionId, { sessionUpdate: "usage_update", used: 4096, size: 128000 });
+    update(sessionId, { sessionUpdate: "usage_update", used: 4096, size: 128000, cost: { amount: 0.03, currency: "USD" } });
     update(sessionId, { sessionUpdate: "current_mode_update", currentModeId: "ask" });
     update(sessionId, { sessionUpdate: "config_option_update", configOptions: [
       { id: "model", name: "Model", category: "model", type: "select", currentValue: "m1", options: [{ value: "m1", name: "M1" }, { value: "m2", name: "M2" }] },
@@ -122,6 +135,22 @@ async function prompt(id, params) {
   }
   update(sessionId, { sessionUpdate: "tool_call", toolCallId: "t1", title: "List files", kind: "execute", status: "pending",
     rawInput: { command: "ls", apiToken: "secret-value" } });
+  if (mode === "approval-auto-switch") {
+    const first = await requestClient("session/request_permission", { sessionId,
+      toolCall: { toolCallId: "t1", title: "Run echo one", kind: "execute", rawInput: { command: "echo one" } },
+      options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Deny", kind: "reject_once" }] });
+    const firstOutcome = first.outcome.outcome === "selected" ? first.outcome.optionId : "cancelled";
+    if (firstOutcome === "cancelled") { reply(id, { stopReason: "cancelled" }); activePrompt = null; return; }
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
+    const second = await requestClient("session/request_permission", { sessionId,
+      toolCall: { toolCallId: "t2", title: "Run echo two", kind: "execute", rawInput: { command: "echo two" } },
+      options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Deny", kind: "reject_once" }] });
+    const secondOutcome = second.outcome.outcome === "selected" ? second.outcome.optionId : "cancelled";
+    if (secondOutcome === "cancelled") { reply(id, { stopReason: "cancelled" }); activePrompt = null; return; }
+    update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "t2", status: "completed" });
+    update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `decisions:${firstOutcome},${secondOutcome}` } });
+    reply(id, { stopReason: "end_turn" }); activePrompt = null; return;
+  }
   if (mode === "approval" || mode === "approval-hold") {
     const response = await requestClient("session/request_permission", { sessionId,
       toolCall: { toolCallId: "t1", title: "Run ls", kind: "execute", rawInput: { command: "ls" } },
@@ -202,7 +231,10 @@ function handle(message) {
       return reply(id, { ...setup });
     }
     case "session/close": return reply(id, {});
-    case "session/set_mode": return reply(id, {});
+    case "session/set_mode":
+      if (log) appendFileSync(log, `set-mode:${params.modeId}\n`);
+      if (mode === "approval-auto-switch") update(params.sessionId, { sessionUpdate: "current_mode_update", currentModeId: params.modeId });
+      return reply(id, {});
     case "session/set_config_option": return reply(id, { configOptions: setup.configOptions });
     case "session/prompt": return void prompt(id, params);
     case "session/cancel":

@@ -1,4 +1,4 @@
-import type { RoleId } from "@shared/types/personalization/roles.types";
+import type { Experience, RoleId } from "@shared/types/personalization/roles.types";
 import { WORKSPACE_TOOLS } from "@/components/app/constants/workspaceTools";
 import type { WorkspaceToolId, WorkspaceToolItem, WorkspaceToolPinPlacement } from "@/components/app/types/workspaceNavigation.types";
 
@@ -19,15 +19,25 @@ export function defaultWorkspaceToolPins(role: RoleId | null): readonly Workspac
   return role ? ROLE_WORKSPACE_TOOL_PINS[role] : UNSET_ROLE_PINS;
 }
 
-export function workspaceToolItems(tools: readonly WorkspaceToolId[]): WorkspaceToolItem[] {
-  return tools.flatMap((id) => WORKSPACE_TOOLS.find((tool) => tool.id === id) ?? []);
+export function workspaceToolItems(tools: readonly WorkspaceToolId[], experience: Experience = "developer"): WorkspaceToolItem[] {
+  return tools.flatMap((id) => {
+    const item = WORKSPACE_TOOLS.find((tool) => tool.id === id);
+    if (!item) return [];
+    return experience === "work" && id === "documents" ? { ...item, label: "Knowledge" } : item;
+  });
 }
 
-export function workspaceToolLabels(tools: readonly WorkspaceToolId[]): string[] {
-  return workspaceToolItems(tools).map((tool) => tool.label);
+export function workspaceToolLabels(tools: readonly WorkspaceToolId[], experience: Experience = "developer"): string[] {
+  return workspaceToolItems(tools, experience).map((tool) => tool.label);
 }
 
-export function availableWorkspaceTools(git: boolean): WorkspaceToolId[] {
+const workTools = {
+  worktrees: false, "merge-requests": false, issues: false, files: false, documents: true,
+  library: true, tasks: true, terminals: false, browser: true, workflows: true
+} satisfies Record<WorkspaceToolId, boolean>;
+
+export function availableWorkspaceTools(git: boolean, experience: Experience = "developer"): WorkspaceToolId[] {
+  if (experience === "work") return WORKSPACE_TOOLS.filter(({ id }) => workTools[id]).map(({ id }) => id);
   return [...(git ? ["worktrees", "merge-requests", "issues"] as const : []), "files", "documents", "library", "tasks", "terminals", "browser", "workflows"];
 }
 

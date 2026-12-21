@@ -19,4 +19,4 @@ export interface WorkspaceViewStoreInput {
   setPreferences: Dispatch<SetStateAction<SidebarPreferences>>;
 }
 
-export type WorkspaceToolNavigation = Pick<WorkspaceNavigationValue, "route" | "openedTools" | "openTool" | "closeTool" | "returnToThread">;
+export type WorkspaceToolNavigation = Pick<WorkspaceNavigationValue, "route" | "openedTools" | "globalHomeOpen" | "openGlobalHome" | "closeGlobalHome" | "openTool" | "closeTool" | "returnToThread">;

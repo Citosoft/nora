@@ -10,7 +10,7 @@ export const NORA_TOOLS = {
   report_workflow_stage: {
     audience: ["nora", "bot"],
     title: "Report a workflow stage result",
-    description: "Workflow stage threads only: report this stage's outcome and a concise summary using the current attempt_id from its instructions. Work stages use complete or continue; review stages use approve or changes_requested. After a successful report, finish the turn. Nora advances only after the native turn completes successfully."
+    description: "Workflow stage threads only: report this stage's outcome and a concise summary using the current attempt_id from its instructions. Work stages use complete or continue; review stages use approve or changes_requested. Include optional structured JSON output for downstream conditions and actions. After a successful report, finish the turn. Nora advances only after the native turn completes successfully."
   },
   ask_bot: {
     audience: ["nora", "bot"],
@@ -66,6 +66,13 @@ export const NORA_TOOLS = {
     title: "Delete a saved secret",
     description: "Delete a saved secret by name and scope (from list_secrets) when the user asks or it is invalid."
   },
+  report_activity: {
+    audience: ["member"],
+    title: "Show chat progress",
+    description: "Show the user a short description of your current step in the chat status line. Use before each meaningful step of longer work. "
+      + "Write a brief action in the user's language, e.g. 'Reading email', 'Composing a reply' or 'Looking up train times'. "
+      + "Omit names, private details, commands, tool identifiers and trailing punctuation. Skip quick answers."
+  },
   chat_history: {
     audience: ["member"],
     title: "Read the chat",
@@ -117,14 +124,14 @@ export const NORA_TOOLS = {
   },
   list_routines: {
     audience: ["nora", "bot"],
-    title: "List a bot's routines",
-    description: "List the scheduled routines for a bot (from list_bots; bots may omit bot_id for their own), with each routine's id, name, schedule, timezone, whether it is active, "
+    title: "List routines",
+    description: "List scheduled routines: your own when bot_id is omitted (Nora's, or the bot you are), or a bot's (from list_bots), with each routine's id, name, schedule, timezone, whether it is active, "
       + "where runs land (chat or thread), missed-run policy, quiet HEARTBEAT_OK setting and next run time."
   },
   create_routine: {
     audience: ["nora", "bot"],
-    title: "Add a bot routine",
-    description: "Add a scheduled routine to a bot (bots manage their own routines and may omit bot_id): a name, instruction for each run, schedule and where runs land. "
+    title: "Add a routine",
+    description: "Add a scheduled routine, to yourself when bot_id is omitted (Nora's own routines run as Nora, with all her tools and connectors) or to a bot (bots manage their own routines): a name, instruction for each run, schedule and where runs land. "
       + "Defaults to this thread's workspace and the machine timezone; workspace bots always run in their own workspace. "
       + "Schedules use the routine's timezone (daily/weekdays/weekly/monthly/hourly/once/custom cron, or interval). "
       + "Set quiet_when_ok true (and optionally use_heartbeat_file true) for periodic check-ins that stay silent on HEARTBEAT_OK. "
@@ -132,27 +139,28 @@ export const NORA_TOOLS = {
   },
   update_routine: {
     audience: ["nora", "bot"],
-    title: "Update a bot routine",
+    title: "Update a routine",
     description: "Change an existing routine by id (from list_routines; bots update only their own); only the fields you pass change. "
       + "Use it to rename, rewrite the instruction, change the schedule or timezone, move between chat and thread, "
-      + "change the missed-run policy, toggle quiet_when_ok/use_heartbeat_file, or pause/resume with active. The routine stays on the same bot."
+      + "change the missed-run policy, toggle quiet_when_ok/use_heartbeat_file, or pause/resume with active. The routine stays with the same owner."
   },
   remove_routine: {
     audience: ["nora", "bot"],
-    title: "Remove a bot routine",
+    title: "Remove a routine",
     description: "Delete one of a bot's routines by id (from list_routines; bots remove only their own). Stops unfinished runs of that routine. The bot itself is unchanged."
   },
   get_settings: {
     audience: ["nora"],
     title: "Read Nora settings",
-    description: "Read all Nora app settings, including appearance, general preferences, AI and voice configuration, integration settings, personalization, thread defaults and sync."
+    description: "Read non-sensitive Nora preferences, including appearance, model choices, voice, thread defaults and sync. Credentials, provider environments and private configuration are excluded."
   },
   update_settings: {
     audience: ["nora"],
     title: "Change Nora settings",
-    description: "Change any Nora app setting. Pass only fields to change under appearance, general, local, personalization or threads, or set syncEnabled. AI, voice and terminal defaults merge; arrays and keyed maps replace. Other settings are preserved. "
+    description: "Change supported non-sensitive preferences. Manage credentials in Settings, never in chat. Pass only fields to change under appearance, general, local, personalization or threads, or set syncEnabled. AI, voice and terminal defaults merge; arrays and keyed maps replace. Other settings are preserved. "
       + "Use get_settings first to see current values and list_models for provider instance IDs. Null resets model defaults. "
-      + "Hardware acceleration requires an app restart; thread defaults apply to subsequent runs or new threads as appropriate. Returns the saved settings. Example: {appearance: {themeMode: 'dark'}}."
+      + "To switch Nora’s own chat model, set personalization.noraChatModel to {kind, instanceId, model} from list_models. Verify the returned value before confirming. The next direct message uses it, including on existing tasks. The current reply stays on its original model. "
+      + "Hardware acceleration requires an app restart; thread defaults apply to subsequent runs or new threads as appropriate. Returns the same safe preferences as get_settings. Example: {appearance: {themeMode: 'dark'}}."
   },
   list_workspaces: {
     audience: ["nora"],
@@ -262,27 +270,29 @@ export const NORA_TOOLS = {
   list_workflows: {
     audience: ["nora"],
     title: "List workspace workflows",
-    description: "List this workspace's saved workflows (ordered work and review stages assigned to agents or saved bots), "
-      + "with each one's id, agents, limits and latest run."
+    description: "List this workspace's saved workflows (agent, condition, connector and approval stages), "
+      + "with each one's id, agents, limits, trigger (and whether it is enabled) and latest run."
   },
   create_workflow: {
     audience: ["nora"],
     title: "Create a workspace workflow",
-    description: "Save a reusable workflow in this workspace: any number of ordered work and review stages assigned to agents or saved bots, "
-      + "repeating until every work stage completes and every review approves, or a limit is reached. Each stage runs in its own persistent thread. Agents are installed provider kinds or instance ids such as claude or codex (omit to use this thread's provider); "
-      + "omit model to use the runtime default. Use reworkStageId to return to an earlier work stage; omit it to return to stage 1. Write instructions in the second person. It appears in the Workflows tool at once; start it with run_workflow."
+    description: "Save a reusable workflow in this workspace: ordered agent, condition, connector-action and approval stages, "
+      + "repeating until every work stage completes and every review approves, or a limit is reached. Each agent stage runs in its own persistent thread. Agents are installed provider kinds or instance ids such as claude or codex (omit to use this thread's provider); "
+      + "omit model to use the runtime default. Use reworkStageId to return to an earlier work stage; omit it to return to stage 1. Write instructions in the second person. "
+      + "Optionally set trigger (manual, schedule, connector-poll or workflow-finished) so it starts by itself; automatic triggers start paused until trigger_enabled is true, which you should only set when the user asked. "
+      + "It appears in the Workflows tool at once; start it with run_workflow."
   },
   update_workflow: {
     audience: ["nora"],
     title: "Update a workspace workflow",
-    description: "Change a saved workflow's name, description, stages or limits by id (from list_workflows); only the fields you pass change. "
+    description: "Change a saved workflow's name, description, stages, limits, trigger or trigger_enabled by id (from list_workflows); only the fields you pass change. "
       + "Stages, when passed, replace the complete ordered list; at least one is required. Runs already started keep the version they started with."
   },
   run_workflow: {
     audience: ["nora"],
     title: "Run a workspace workflow",
     description: "Start a saved workflow on a goal: an objective, a task from list_tasks, or both. It runs in the background in a new managed worktree "
-      + "(or the project folder when the workspace is not a Git repository), and needs this thread's workspace to be the one open in Nora. "
+      + "(or the project folder when the workspace is not a Git repository), even when another workspace is selected. "
       + "Returns the run id; check progress with read_workflow_run. Only start a run when the user asked for it."
   },
   read_workflow_run: {
@@ -301,6 +311,34 @@ export const NORA_TOOLS = {
     title: "How to build a Nora app",
     description: "Read the guide for building apps: dashboards and mini apps over the user's connectors that live in Nora's Apps section. "
       + "It lists every UI component and action an app may use and how sources, select expressions and actions fit together. Read it before create_app or update_app."
+  },
+  list_connectors: {
+    audience: ["nora"],
+    title: "List connectors",
+    description: "List the user's connectors (id, status, whether on, tool count, why one is not connected) and the gallery services they could add, with what each does. "
+      + "Check this before adding one, and after sign-in to confirm it connected."
+  },
+  add_connector: {
+    audience: ["nora"],
+    title: "Add a connector",
+    description: "Add a connector from the gallery (gallery_id from list_connectors) or any server's own https URL (name and url); it signs in with the server's OAuth. "
+      + "For gallery setup in chat, offer the Connect card instead of calling this tool. Otherwise follow with sign_in_connector. Custom OAuth clients and API keys require the Add connector form."
+  },
+  sign_in_connector: {
+    audience: ["nora"],
+    title: "Sign in to a connector",
+    description: "Request connector sign-in and wait for completion. In chat the user must choose Authorize on the card before the browser opens. "
+      + "Returns the connector's status afterwards; its tools reach new turns once it is connected."
+  },
+  update_connector: {
+    audience: ["nora"],
+    title: "Turn a connector on or off, or re-check it",
+    description: "Turn a connector on or off with enabled, or omit enabled to reconnect and re-read its status and tools."
+  },
+  remove_connector: {
+    audience: ["nora"],
+    title: "Remove a connector",
+    description: "Remove a connector and its saved sign-in. Do this only when the user asks; apps and bots that use it lose access."
   },
   list_connector_tools: {
     audience: ["nora"],

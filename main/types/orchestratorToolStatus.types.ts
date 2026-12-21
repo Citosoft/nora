@@ -1,8 +1,8 @@
 import type { AgentCatalogEntry, ToolUsageInfo } from "@shared/appTypes";
 import type { AntigravityUsageStatusInput } from "./agent-usage/antigravityUsage.types";
 import type { ClaudeUsageStatusInput } from "./agent-usage/claudeUsageLimits.types";
+import type { CodexUsageStatusInput } from "./agent-usage/codexUsage.types";
 import type { CursorUsageStatusInput } from "./agent-usage/cursorUsage.types";
-import type { CliStatusCapture } from "./agent-usage/toolUsageInfo.types";
 
 export interface ToolStatusHelperDeps {
   nowIso: () => string;
@@ -20,7 +20,7 @@ export interface ToolStatusHelperDeps {
   getShellArgs: (command: string) => string[];
   getToolEnv: (toolId: string) => Record<string, string>;
   getExecStdout: (error: unknown) => string;
-  getInteractiveCodexStatus: (tool: AgentCatalogEntry) => Promise<CliStatusCapture>;
+  getCodexUsageStatus: (input: CodexUsageStatusInput) => Promise<ToolUsageInfo>;
   getClaudeUsageStatus: (input: ClaudeUsageStatusInput) => Promise<ToolUsageInfo>;
   getCursorUsageStatus: (input: CursorUsageStatusInput) => Promise<ToolUsageInfo>;
   getAntigravityUsageStatus: (input: AntigravityUsageStatusInput) => Promise<ToolUsageInfo>;

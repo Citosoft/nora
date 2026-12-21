@@ -1,3 +1,4 @@
+import { chatConnectorOffers } from "@shared/connectors/chatOffers";
 import { isBotIntroPrompt } from "@shared/bots/intro";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { ChatWorkThread, ChatEntry } from "@/components/app/types/chatPanels.types";
@@ -35,6 +36,7 @@ export function buildChatTimeline(items: readonly TimelineItem[], threads: reado
     const key = authorKey(item);
     const at = Date.parse(item.createdAt);
     entries.push({ kind: "message", id: item.id, from: item.role === "user" ? "user" : "bot", author: item.author ?? null, text: item.text,
+      offers: item.role === "assistant" && item.complete ? chatConnectorOffers(item.text) : undefined,
       createdAt: item.createdAt, complete: item.complete, workThreadId: item.workThreadId ?? null,
       continued: !!previous && previous.key === key && at - previous.at < BURST_MS });
     previous = { key, at };

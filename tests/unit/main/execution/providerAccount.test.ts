@@ -47,5 +47,6 @@ test("Claude connection icons follow credential precedence and leave ambiguous t
   assert.equal(normalizeClaudeConnection({ apiProvider: "bedrock", subscriptionType: "max" }), "api");
   assert.equal(normalizeClaudeConnection({ tokenSource: "CLAUDE_CODE_OAUTH_TOKEN" }), "unknown");
   assert.equal(normalizeClaudeConnection({ tokenSource: "CLAUDE_CODE_OAUTH_TOKEN", subscriptionType: "max" }), "subscription");
+  assert.equal(normalizeClaudeConnection({ tokenSource: "oauth", email: "me@example.test" }), "subscription");
   assert.equal(normalizeClaudeConnection({ apiProvider: "firstParty" }), "unknown");
 });

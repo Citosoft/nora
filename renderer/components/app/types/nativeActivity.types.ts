@@ -6,7 +6,10 @@ import type { ApprovalRequest, RequestResponse, TimelineItem, ToolActivity } fro
 import type { NativeTurnTimeProps } from "./nativeConversation.types";
 import type { McpAppToolCall } from "./mcpApp.types";
 
-export interface NativeToolActivityProps { item: ToolActivity; connector?: McpServer; }
+/** How a tool call reads in a thread: a human label instead of the runtime's `mcp__server__tool` name, and the connector whose logo it shows. */
+export interface ToolCallDisplay { label: string; connector?: McpServer; }
+/** `display` defaults to the call's friendly name without a connector logo, for surfaces that have no server list. */
+export interface NativeToolActivityProps { item: ToolActivity; display?: ToolCallDisplay; }
 export interface NativeToolHistoryProps { items: readonly ToolActivity[]; servers?: readonly McpServer[]; }
 export type ReasoningActivity = Extract<TimelineItem, { kind: "reasoning" }>;
 export interface NativeReasoningProps { items: readonly ReasoningActivity[]; }

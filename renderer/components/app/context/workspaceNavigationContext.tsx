@@ -1,5 +1,6 @@
+import { openRoleHome } from "@/components/app/logic/workspace-navigation/roleHome";
 import { trackAnalyticsEvent } from "@/lib/analytics";
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWorkspaceToolNavigation } from "@/components/app/hooks/useWorkspaceToolNavigation";
 import { useNavigationShortcuts } from "@/components/app/hooks/useNavigationShortcuts";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
@@ -26,7 +27,20 @@ export function WorkspaceNavigationProvider({ children }: WorkspaceNavigationPro
     }
   }, [preferences]);
   const setPreferences = updatePreferences;
-  const { route, openedTools, openTool, closeTool, returnToThread } = useWorkspaceToolNavigation({ preferences, setPreferences });
+  const { route, openedTools, globalHomeOpen, openGlobalHome, closeGlobalHome, openTool, closeTool, returnToThread } = useWorkspaceToolNavigation({ preferences, setPreferences });
+  const { personalization } = state.boot;
+  const role = personalization.defaultRole;
+  const previous = useRef(role);
+  useLayoutEffect(() => {
+    const before = previous.current;
+    previous.current = role;
+    if (!before || !role) return;
+    if (before.id !== role.id ||
+        (before.id === "custom" && role.id === "custom" && before.description !== role.description)) {
+      openRoleHome({ closeTool, setPreferences }, showHome);
+    }
+  }, [role, closeTool, setPreferences, showHome]);
+
   // Choosing Bots, Apps or Inbox opens its home; going back to Threads keeps an open regular thread,
   // or switches off a bot chat onto the workspace's open thread / home so bot chats stay in Bots view.
   const selectSidebarMode = useCallback((sidebarMode: SidebarMode): void => {
@@ -55,9 +69,9 @@ export function WorkspaceNavigationProvider({ children }: WorkspaceNavigationPro
     }
   }, [closeTool, setPreferences, showHome, state, threadTabs.focus]);
   useNavigationShortcuts({ openTool, selectSidebarMode });
-  const threadVisible = !route;
+  const threadVisible = !route && !globalHomeOpen;
   useEffect(() => { setThreadVisible(threadVisible); }, [setThreadVisible, threadVisible]);
-  const value = useMemo<WorkspaceNavigationValue>(() => ({ route, openedTools, openTool, closeTool, returnToThread, selectSidebarMode, preferences, setPreferences, preferenceError }),
-    [route, openedTools, openTool, closeTool, returnToThread, selectSidebarMode, preferences, setPreferences, preferenceError]);
+  const value = useMemo<WorkspaceNavigationValue>(() => ({ route, openedTools, globalHomeOpen, openGlobalHome, closeGlobalHome, openTool, closeTool, returnToThread, selectSidebarMode, preferences, setPreferences, preferenceError }),
+    [route, openedTools, globalHomeOpen, openGlobalHome, closeGlobalHome, openTool, closeTool, returnToThread, selectSidebarMode, preferences, setPreferences, preferenceError]);
   return <WorkspaceNavigationContext.Provider value={value}>{children}</WorkspaceNavigationContext.Provider>;
 }

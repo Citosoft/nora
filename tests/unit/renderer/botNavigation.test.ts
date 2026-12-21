@@ -17,7 +17,9 @@ test("Nora comes first with every bot-less thread, then workspace bots, then glo
     { bot: bot("rex", { kind: "workspace", workspaceId: "w", storage: "shared" }), origin: "shared" as const, overrides: [] }
   ];
   const rows = [row("a1", "ada", "Completed", "2026-11-01T00:00:00Z"), row("a2", "ada", "Working", "2026-11-02T00:00:00Z"), row("plain", null, "Needs input", "2026-11-03T00:00:00Z")];
-  const groups = buildBotNavigation(bots, rows, "", "Nora");
+  const groups = buildBotNavigation(bots, rows, "", "Nora", { noraModel: "gpt-6" });
+  assert.equal(groups[0].items[0].model, "gpt-6");
+  assert.equal(groups[2].items[0].model, bots[0].bot.binding.model);
   assert.deepEqual(groups.map((group) => [group.label, group.items.map((item) => item.id)]), [[null, ["nora"]], ["In Nora", ["rex"]], ["Everywhere", ["ada"]]]);
   assert.deepEqual(groups[0].items[0].threads.map((entry) => entry.id), ["plain"]);
   assert.equal(groups[0].items[0].avatar, null);
@@ -113,7 +115,7 @@ test("unreadDirectChatCountsByBot counts active unread DMs per bot and ignores r
     [],
     "",
     "Nora",
-    unreadBots
+    { unreadDirectBots: unreadBots }
   );
   const byId = new Map(groups.flatMap((group) => group.items).map((item) => [item.id, item.unreadCount]));
   assert.equal(byId.get("ada"), 1);

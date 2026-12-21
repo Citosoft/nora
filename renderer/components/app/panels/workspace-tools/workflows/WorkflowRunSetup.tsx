@@ -1,8 +1,11 @@
 import { useProjectBots } from "@/components/app/hooks/useProjectBots";
+import { useExperience } from "@/components/app/hooks/useExperience";
+import { RunGoalTemplatePicker } from "./RunGoalTemplatePicker";
+import { RunStepsNote } from "./RunStepsNote";
 import type { WorkflowRunSetupProps } from "@/components/app/types/workflowSurface.types";
 import { noraLoopClient } from "@/components/app/clients/noraLoopClient";
 import { noraWorkspaceClient } from "@/components/app/clients/noraWorkspaceClient";
-import { LOOP_RUN_GOAL_TEMPLATE_GROUPS, LOOP_RUN_GOAL_TEMPLATES } from "@/components/app/constants/loopRunGoalTemplates";
+import { LOOP_RUN_GOAL_TEMPLATES } from "@/components/app/constants/loopRunGoalTemplates";
 import { WORKTREE_BRANCH_PREFIX_OPTIONS } from "@/components/app/constants/worktreeBranchPrefixOptions";
 import { DEFAULT_LOOP_WORKTREE_BRANCH_PREFIX } from "@shared/loopWorktree";
 import { LoopRunReviewFeedbackPicker } from "@/components/app/dialogs/LoopRunReviewFeedbackPicker";
@@ -14,8 +17,6 @@ import { buildLoopRunSetupDefaults } from "@/components/app/logic/buildLoopRunSe
 import { formatWorktreeBranchPreview } from "@/components/app/logic/formatWorktreeBranchPreview";
 import {
   LOOP_RUN_REVIEW_FEEDBACK_TEMPLATE_ID,
-  LOOP_RUN_SPEC_TEMPLATE_ID,
-  LOOP_RUN_TASK_TEMPLATE_ID,
   shouldShowLoopRunReviewFeedbackPicker,
   shouldShowLoopRunSpecPicker,
   shouldShowLoopRunTaskPicker
@@ -49,8 +50,8 @@ const LOOP_RUN_STEPS: LoopRunStep[] = ["goal", "limits", "review"];
 
 const LOOP_RUN_STEP_COPY: Record<LoopRunStep, { title: string; description: string }> = {
   goal: {
-    title: "Choose the run goal",
-    description: "Start from a common task, then point the workflow at a spec, task, or custom outcome."
+    title: "Set the goal",
+    description: "Tell the workflow what to work on. You can adjust the limits and review everything before it starts."
   },
   limits: {
     title: "Set run guardrails",
@@ -96,6 +97,7 @@ function goalSourceLabel(
 
 export function WorkflowRunSetup({ definition, task, onBack, onStarted }: WorkflowRunSetupProps) {
   const bots = useProjectBots(definition.projectId);
+  const experience = useExperience();
   const snapshot = useCanonicalAppSnapshot();
   // Plain (non-git) folders run the writer in the project folder instead of a managed worktree.
   const createsWorktree = !snapshot?.project || isGitProject(snapshot.project);
@@ -172,7 +174,7 @@ export function WorkflowRunSetup({ definition, task, onBack, onStarted }: Workfl
     if (!templateId) {
       setLimitsDraft(loopLimitsToDraft(definition.limits));
       setGoalKind("custom");
-      setObjective("");
+      setObjective(definition.defaultGoal);
       reviewFeedback.reset();
       return;
     }
@@ -266,9 +268,14 @@ export function WorkflowRunSetup({ definition, task, onBack, onStarted }: Workfl
           {stepIndex > 0 ? <ArrowLeft className="size-4" aria-hidden="true" /> : null}
           {stepIndex === 0 ? "Cancel" : "Back"}
         </Button>
-        {stepIndex < LOOP_RUN_STEPS.length - 1 ? <Button className="ml-auto" onClick={goForward} disabled={!isStepReady(step)}>
-          Continue<ArrowRight className="size-4" aria-hidden="true" />
-        </Button> : <Button className="ml-auto" disabled={isStarting || !canStart} onClick={() => void start()}>
+        {stepIndex < LOOP_RUN_STEPS.length - 1 ? <div className="ml-auto flex items-center gap-2">
+          {step === "goal" && definition.defaultGoal ? <Button variant="outline" disabled={isStarting || !canStart} onClick={() => void start()}>
+            {isStarting ? "Starting…" : "Start now"}
+          </Button> : null}
+          <Button onClick={goForward} disabled={!isStepReady(step)}>
+            Continue<ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
+        </div> : <Button className="ml-auto" disabled={isStarting || !canStart} onClick={() => void start()}>
           {isStarting ? "Starting…" : "Start workflow"}
         </Button>}
       </>}
@@ -277,35 +284,6 @@ export function WorkflowRunSetup({ definition, task, onBack, onStarted }: Workfl
       <WorkflowStepHeader title={stepCopy.title} description={stepCopy.description} />
 
       {step === "goal" ? <div className="space-y-5">
-        <Field label="Goal template">
-          <Select value={selectedTemplateId} onChange={(event) => handleTemplateChange(event.target.value)}>
-            <option value="">Start without a template</option>
-            {LOOP_RUN_GOAL_TEMPLATE_GROUPS.map((group) => (
-              <optgroup key={group.id} label={group.label}>
-                {group.templates.map((template) => (
-                  <option
-                    key={template.id}
-                    value={template.id}
-                    disabled={
-                      (template.id === LOOP_RUN_SPEC_TEMPLATE_ID && specs.length === 0)
-                      || (template.id === LOOP_RUN_TASK_TEMPLATE_ID && tasks.length === 0)
-                      || (
-                        template.id === LOOP_RUN_REVIEW_FEEDBACK_TEMPLATE_ID
-                        && reviewFeedback.workItems.length === 0
-                        && !reviewFeedback.isLoadingOverview
-                      )
-                    }
-                  >
-                    {template.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-          <span className="text-xs font-normal text-muted-foreground">
-            {selectedTemplate?.description ?? "Templates prefill the goal and sensible guardrails."}
-          </span>
-        </Field>
         {showSpecPicker ? <Field label="Spec">
           <Select
             value={selectedSpecPath}
@@ -324,18 +302,22 @@ export function WorkflowRunSetup({ definition, task, onBack, onStarted }: Workfl
             {tasks.map((task) => <option key={task.path} value={task.path}>{task.title}</option>)}
           </Select>
         </Field> : null}
+        <RunStepsNote agents={agents} />
         {showReviewFeedbackPicker ? <LoopRunReviewFeedbackPicker reviewFeedback={reviewFeedback} /> : null}
-        <Field label={hasGoalSource ? "Additional instructions" : "Run goal"}>
+        <Field label={hasGoalSource ? "Additional instructions" : "What should this run do?"}>
           <Textarea
             autoFocus={!hasGoalSource}
             className="min-h-32 resize-none"
             placeholder={hasGoalSource
               ? "Optional extra guidance beyond the selected file…"
-              : "Describe the outcome this run should accomplish…"}
+              : definition.goalHint || "Describe what you want, such as the topic, the audience or the files to work on…"}
             value={objective}
             onChange={(event) => setObjective(event.target.value)}
           />
         </Field>
+        {experience === "developer" ? <RunGoalTemplatePicker selectedId={selectedTemplateId} selectedDescription={selectedTemplate?.description ?? null}
+          availability={{ specs: specs.length > 0, tasks: tasks.length > 0, reviewFeedback: reviewFeedback.workItems.length > 0 || reviewFeedback.isLoadingOverview }}
+          onChange={handleTemplateChange} /> : null}
       </div> : null}
 
       {step === "limits" ? <div className="space-y-4">

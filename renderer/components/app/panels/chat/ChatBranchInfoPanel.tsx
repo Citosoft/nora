@@ -16,7 +16,7 @@ export function ChatBranchInfoPanel({ target, bot, model, chatWorkspaceName, onO
   const rows = [
     ["Status", chatBranchStatus(target)],
     ["Workspace", thread?.workspaceName ?? chatWorkspaceName ?? "Where the chat is working"],
-    ["Model", model ?? `${bot.name}'s own`],
+    ["Model", model ?? "Automatic"],
     ["Started", thread ? formatChatMoment(thread.createdAt) : "When you send the first message"]
   ] as const;
   return <aside aria-label={branch ? "Branch details" : "Task details"} className="thin-scrollbar hidden w-72 shrink-0 overflow-y-auto border-l px-4 py-4 text-xs md:block">

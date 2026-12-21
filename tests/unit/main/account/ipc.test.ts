@@ -30,12 +30,12 @@ test("only the trusted main frame can open dialogs and report account identity",
   assert.throws(() => invoke(ACCOUNT_CHANNELS.open, foreignEvent));
   assert.throws(() => invoke(ACCOUNT_CHANNELS.read, foreignEvent));
   assert.throws(() => invoke(ACCOUNT_CHANNELS.config, foreignEvent));
-  assert.throws(() => invoke(ACCOUNT_CHANNELS.publish, foreignEvent, { status: "signed-in", user: { id: "forged", name: "Forged", imageUrl: null } }));
+  assert.throws(() => invoke(ACCOUNT_CHANNELS.publish, foreignEvent, { status: "signed-in", user: { id: "forged", name: "Forged", imageUrl: null, role: "member" } }));
   invoke(ACCOUNT_CHANNELS.open, workspaceEvent);
   assert.equal(opens, 1);
   assert.deepEqual(invoke(ACCOUNT_CHANNELS.config, workspaceEvent), { publishableKey: "pk_test_example" });
-  invoke(ACCOUNT_CHANNELS.publish, workspaceEvent, { status: "signed-in", user: { id: "user_1", name: "Daniel", imageUrl: null } });
-  assert.deepEqual(invoke(ACCOUNT_CHANNELS.read, workspaceEvent), { status: "signed-in", user: { id: "user_1", name: "Daniel", imageUrl: null } });
+  invoke(ACCOUNT_CHANNELS.publish, workspaceEvent, { status: "signed-in", user: { id: "user_1", name: "Daniel", imageUrl: null, role: "member" } });
+  assert.deepEqual(invoke(ACCOUNT_CHANNELS.read, workspaceEvent), { status: "signed-in", user: { id: "user_1", name: "Daniel", imageUrl: null, role: "member" } });
   assert.throws(() => invoke(ACCOUNT_CHANNELS.publish, workspaceEvent, { status: "error", message: "" }));
   dispose();
   assert.equal(handlers.size, 0);

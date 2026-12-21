@@ -1,3 +1,4 @@
+import { MANUAL_TRIGGER_FIELDS } from "@shared/loops/triggers";
 import { createLoopStore } from "@main/loops/loopStore";
 import type { LoopDefinition, LoopRun } from "@shared/appTypes";
 import assert from "node:assert/strict";
@@ -7,9 +8,10 @@ import path from "node:path";
 import test from "node:test";
 
 const definition: LoopDefinition = {
-  id: "loop-1", projectId: "project-1", name: "Loop", description: "",
-  stages: [{ id: "writer", kind: "writer", name: "Writer", toolId: "codex", model: null, instructions: "Implement" }],
+  id: "loop-1", projectId: "project-1", name: "Loop", description: "", goalHint: "", defaultGoal: "",
+  stages: [{ type: "agent", id: "writer", kind: "writer", name: "Writer", toolId: "codex", model: null, instructions: "Implement" }],
    limits: { maxIterations: 10, maxDurationMs: 3_600_000, roleTimeoutMs: 60_000 },
+   ...MANUAL_TRIGGER_FIELDS,
   createdAt: "2026-06-09T00:00:00.000Z", updatedAt: "2026-06-09T00:00:00.000Z"
 };
 
@@ -63,13 +65,29 @@ test("loop store back-fills description and role models for definitions saved be
   try {
     const store = createLoopStore({ resolveStatePath: async (_projectId, relativePath) => path.join(root, relativePath) });
     const { description: _omitted, ...withoutDescription } = definition;
-    const { model: _model, ...legacyWriter } = definition.stages[0];
+    const { model: _model, type: _type, ...legacyWriter } = definition.stages[0];
     const { stages: _stages, ...legacyBase } = withoutDescription;
     const legacy = { ...legacyBase, writer: legacyWriter, reviewers: [] };
     const directory = path.join(root, ".nora/loops/definitions");
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, `${definition.id}.json`), JSON.stringify(legacy), "utf8");
     assert.deepEqual(await store.listDefinitions("project-1"), [definition]);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("loop store reads definitions saved before triggers as manual and disabled, without rewriting them", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "nora-loop-store-trigger-"));
+  try {
+    const store = createLoopStore({ resolveStatePath: async (_projectId, relativePath) => path.join(root, relativePath) });
+    const { trigger: _trigger, triggerEnabled: _enabled, ...stored } = definition;
+    const directory = path.join(root, ".nora/loops/definitions");
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, `${definition.id}.json`), JSON.stringify(stored), "utf8");
+    const [loaded] = await store.listDefinitions("project-1");
+    assert.deepEqual([loaded?.trigger, loaded?.triggerEnabled], [{ kind: "manual" }, false]);
+    assert.equal(await fs.readFile(path.join(directory, `${definition.id}.json`), "utf8"), JSON.stringify(stored));
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

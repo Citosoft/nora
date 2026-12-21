@@ -3,7 +3,7 @@ import test from "node:test";
 import { CONNECTOR_GALLERY } from "@shared/connectors/gallery";
 import { galleryTableRows, queryGalleryTable } from "@/components/app/logic/connectorGalleryTable";
 
-const rows = galleryTableRows(CONNECTOR_GALLERY, ["https://mcp.linear.app/mcp/"]);
+const rows = galleryTableRows(CONNECTOR_GALLERY, ["https://mcp.linear.app/mcp/"], []);
 const names = (query: Parameters<typeof queryGalleryTable>[1]) => queryGalleryTable(rows, query).map((row) => row.entry.name);
 const base = { search: "", category: "all" as const, sort: "name" as const, direction: "asc" as const };
 

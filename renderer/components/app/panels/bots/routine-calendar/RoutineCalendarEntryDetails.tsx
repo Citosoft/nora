@@ -1,6 +1,6 @@
 import { ExternalLink, Pause, Pencil, Play, Zap } from "lucide-react";
 import { describeRoutineWhen, formatRoutineInstant } from "@shared/bots/routines/describe";
-import { BotAvatar } from "@/components/app/shared/BotAvatar";
+import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";
 import { Button } from "@/components/ui/button";
 import { ROUTINE_CALENDAR_STATUS_STYLES, ROUTINE_RUN_KIND_NOTES } from "@/components/app/constants/routineLabels";
 import type { RoutineCalendarEntry } from "@shared/types/bots/routines.types";
@@ -21,7 +21,7 @@ export function RoutineCalendarEntryDetails({ item, openerFor, routineName, onEd
   const detail = note(entry);
   return <div className="space-y-3">
     <div className="flex items-start gap-2.5">
-      {bot && <BotAvatar avatar={bot.avatar} size={32} />}
+      {bot && <SpeakerAvatar botId={routine.botId} avatar={bot.avatar} size={32} />}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{routine.name}</p>
         <p className="truncate text-xs text-muted-foreground">{bot?.name ?? "A bot that is no longer available"} · {describeRoutineWhen(routine, routineName)}</p>

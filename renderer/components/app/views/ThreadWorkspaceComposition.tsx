@@ -31,7 +31,9 @@ export function ThreadWorkspaceComposition({ store, children }: ThreadWorkspaceC
     discardDraft: store.discardDraft,
     focusWorkspace: store.focusWorkspace,
     showHome: store.showHome,
-    openDraft: (workspaceId: string) => { store.openDraft({ workspaceId }); },
+    openDraft: (workspaceId: string, text?: string, botId?: string) => {
+      store.openDraft({ workspaceId, text, ...(botId && { direct: { botId } }) });
+    },
     openRow: (row: Parameters<ThreadNavigationPorts["openRow"]>[0]) => {
       if (row.target.kind === "draft") store.focusDocument(row.target.documentId);
       else store.openThread(row.target.conversationId);

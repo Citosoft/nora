@@ -10,7 +10,7 @@ export function ChatWorkPanel({ threads, activity, onOpenThread, onSettleThread 
   const now = useThreadTime();
   const groups = groupChatWorkThreads(threads);
   return <div className="thin-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-2 py-3 text-sm">
-    {!groups.length && <p className="px-2 text-xs text-muted-foreground">No work yet. Threads show up here once work starts.</p>}
+    {!groups.length && !activity.length && <p className="px-2 text-xs text-muted-foreground">No work yet. Threads show up here once work starts.</p>}
     {groups.map((group) => <ChatWorkSection key={group.phase} title={group.title} count={group.threads.length}>
       {group.threads.map((thread) => <ChatWorkRow key={thread.id} thread={thread} now={now}
         onOpenThread={onOpenThread} onSettleThread={onSettleThread} />)}

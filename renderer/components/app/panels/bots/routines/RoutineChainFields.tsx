@@ -1,10 +1,12 @@
 import { Select } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { ROUTINE_CHAIN_STATUS_LABELS } from "@/components/app/constants/routineLabels";
+import { RadioCardGroup } from "@/components/app/shared/RadioCardGroup";
 import type { RoutineChainFieldsProps, RoutineChainStatus } from "@/components/app/types/botRoutines.types";
+import type { RadioCardOption } from "@/components/app/types/radioCardGroup.types";
 
 const label = "text-xs font-medium text-muted-foreground";
-const STATUSES = Object.keys(ROUTINE_CHAIN_STATUS_LABELS) as RoutineChainStatus[];
+const STATUS_OPTIONS: readonly RadioCardOption<RoutineChainStatus>[] = (Object.keys(ROUTINE_CHAIN_STATUS_LABELS) as RoutineChainStatus[])
+  .map((id) => ({ id, label: ROUTINE_CHAIN_STATUS_LABELS[id] }));
 
 /** Which of the bot's routines this one follows, and whether it waits for that routine to succeed. */
 export function RoutineChainFields({ draft, disabled, sources, onChange }: RoutineChainFieldsProps) {
@@ -16,15 +18,9 @@ export function RoutineChainFields({ draft, disabled, sources, onChange }: Routi
         <option value="">Choose a routine</option>
         {sources.map((routine) => <option key={routine.id} value={routine.id}>{routine.name}</option>)}
       </Select></label>
-    <div className="grid gap-2" role="radiogroup" aria-label="When to run">
+    <div className="grid gap-2">
       <span className={label}>When it finishes</span>
-      <div className="grid grid-cols-2 gap-2">
-        {STATUSES.map((status) => <label key={status}
-          className={cn("flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm", draft.onStatus === status ? "border-primary bg-primary/5" : "hover:bg-muted/60")}>
-          <input type="radio" name="routine-chain-status" checked={draft.onStatus === status} onChange={() => onChange({ onStatus: status })} />
-          {ROUTINE_CHAIN_STATUS_LABELS[status]}
-        </label>)}
-      </div>
+      <RadioCardGroup legend="When to run" options={STATUS_OPTIONS} value={draft.onStatus} columnsClassName="grid-cols-2" onChange={(onStatus) => onChange({ onStatus })} />
     </div>
   </fieldset>;
 }

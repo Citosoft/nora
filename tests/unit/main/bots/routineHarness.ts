@@ -5,6 +5,8 @@ import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { RoutineInput } from "@shared/types/bots/routines.types";
 import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { RoutineStore } from "@main/types/bots/routines.types";
+import { createBotThread, createNoraThread } from "@main/bots/conversations/runner";
+import { chatBotFor, isNoraChat } from "@shared/bots/noraChat";
 import { bot } from "../../shared/bots/fixtures";
 import { fakeHost } from "./fakeHost";
 
@@ -31,8 +33,13 @@ export function setup(start: string, options: RoutineHarnessOptions = {}) {
   const timers: { callback: () => void; at: number }[] = [];
   const changed: string[] = [];
   const errors: unknown[] = [];
+  const runner = { host: fake.host, nextId: () => `id${++sequence}` };
   const scheduler = createRoutineScheduler({ store, host: fake.host, nextId: () => `id${++sequence}`, clock: () => now,
-    bot: (workspaceId, botId) => workspaceId === "app" && botId === "ada" ? ada : null,
+    bot: chatBotFor((workspaceId, botId) => workspaceId === "app" && botId === "ada" ? ada : null),
+    // Mirrors main's wiring: a bot's routine thread is a bot thread, Nora's is an ordinary Nora thread.
+    startThread: (_workspaceId, botId, workspace, title, threadOptions) => isNoraChat(botId)
+      ? createNoraThread(runner, null, workspace, title, { kind: "claude", instanceId: "claude", model: "claude-opus-5-5", reasoning: "high", permissionPolicy: "default" }, threadOptions)
+      : createBotThread(runner, null, ada, workspace, title, threadOptions),
     workspaces: () => [{ id: "app", name: "App", workspace: ref }],
     schedule: (callback, delayMs) => { const timer = { callback, at: now + delayMs }; timers.push(timer); return () => { timers.splice(timers.indexOf(timer), 1); }; },
     // Runs that never answer time out quickly so a pending run cannot keep the test process alive.

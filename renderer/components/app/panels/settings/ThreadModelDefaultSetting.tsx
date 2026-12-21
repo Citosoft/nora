@@ -45,17 +45,17 @@ export function ThreadModelDefaultSetting({ target = "thread", providerKinds }: 
       : <p className="text-sm text-muted-foreground">Add a workspace to choose a default model.</p>} />;
 }
 
-function ThreadModelDefaultFields({ workspace, target = "thread", providerKinds }: ThreadModelDefaultFieldsProps) {
+export function ThreadModelDefaultFields({ onSavingChange, suggestProvider = false, workspace, target = "thread", providerKinds }: ThreadModelDefaultFieldsProps) {
   const { boot, request } = useNativeRuntimePorts();
   const config = TARGETS[target];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (model: ThreadModelDefault | null): Promise<void> => {
-    setBusy(true); setError(null);
+    setBusy(true); onSavingChange?.(true); setError(null);
     try { await request(config.request(model)); }
     catch (cause) { setError(readIpcErrorMessage(cause, "The default model could not be saved. Try again.")); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onSavingChange?.(false); }
   };
-  return <ProviderModelFields workspace={workspace} value={config.saved(boot)} onChange={(model) => void save(model)} disabled={busy} error={error} {...(providerKinds ? { providerKinds } : {})}
+  return <ProviderModelFields suggestProvider={suggestProvider} workspace={workspace} value={config.saved(boot)} onChange={(model) => void save(model)} disabled={busy} error={error} {...(providerKinds ? { providerKinds } : {})}
     labels={config.labels} {...(config.unsupportedReason ? { unsupportedReason: config.unsupportedReason } : {})} />;
 }

@@ -1,3 +1,4 @@
+import { isPlainPersonal } from "@main/personalization/plainPersonal";
 import type { ProjectSummary, WorkspaceLocation } from "@shared/appTypes";
 import { createMissingProjectFolderError } from "@shared/projectFolderErrors";
 import { createHash } from "node:crypto";
@@ -124,6 +125,9 @@ export function createGetProjectMetadata(deps: ProjectMetadataDependencies) {
     target: WorkspaceTarget,
     reporter?: (detail: string, command: string) => Promise<void> | void
   ): Promise<GitProjectInfo> {
+    if (deps.getWorkspaceLocation(target).kind === "local" && await isPlainPersonal(target.path)) {
+      return { versionControl: "none", rootPath: path.resolve(target.path), gitCommonDir: "", baseBranch: "" };
+    }
     await reporter?.("Checking repository root...", await deps.getGitProgressCommand(target, ["rev-parse", "--show-toplevel"]));
     let topLevel: string;
     try {

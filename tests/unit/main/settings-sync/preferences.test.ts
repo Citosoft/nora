@@ -1,3 +1,4 @@
+import { effectiveExperience } from "@shared/personalization/experience";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_APP_SETTINGS } from "@shared/appTypes";
@@ -35,4 +36,13 @@ test("lifecycle preferences remain local when capturing and applying cloud setti
   assert.equal("lifecycle" in portable, false);
   const next = applySettings(settings, syncAppearance, { automaticTitles: false }, portable, []);
   assert.deepEqual(next.lifecycle, settings.lifecycle);
+});
+
+test("syncing a work role also changes the layout and keeps workspace overrides", () => {
+  const settings = structuredClone(DEFAULT_APP_SETTINGS);
+  settings.personalization.defaultRole = { id: "developer" };
+  settings.personalization.workspaceRoles = { code: { id: "developer" } };
+  const next = applySettings(settings, syncAppearance, { defaultRole: { id: "operations" } }, captureSettings(settings, syncAppearance), []);
+  assert.equal(effectiveExperience(next.personalization), "work");
+  assert.deepEqual(next.personalization.workspaceRoles, settings.personalization.workspaceRoles);
 });

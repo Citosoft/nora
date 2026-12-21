@@ -68,9 +68,14 @@ export function buildStagePrompt(definition: LoopDefinition, role: LoopRunRole, 
     const stage = definition.stages.find((entry) => entry.id === result.roleId);
     return `${stage?.name ?? result.roleId} (${result.outcome}): ${result.summary}`;
   }).join("\n\n");
+  const stageIndex = definition.stages.findIndex((entry) => entry.id === role.roleId);
+  const nextStage = stageIndex >= 0 ? definition.stages[stageIndex + 1] : undefined;
+  const approvalGuidance = nextStage?.kind === "approval"
+    ? `\n\nThe next stage ("${nextStage.name}") is a human organisation approval. Write a clear, self-contained Markdown summary in report_workflow_stage (including key excerpts, draft content, or outcomes) so the approver can review it without access to your local files. You may also pass optional review_files (workspace-relative text/Markdown file paths to snapshot) and links ({ label, url }) to attach to the approval.`
+    : "";
   if (role.kind === "reviewer") {
     const prompt = buildReviewerPrompt(definition, role, goal, handoff, token);
-    return previous ? `${prompt}\n\nPrevious pass results:\n${aggregateFeedback(previous)}` : prompt;
+    return `${previous ? `${prompt}\n\nPrevious pass results:\n${aggregateFeedback(previous)}` : prompt}${approvalGuidance}`;
   }
-  return `${buildWriterPrompt(definition, role, goal, previous, token)}\n\nEarlier stages in this pass:\n${handoff || "This is the first stage."}`;
+  return `${buildWriterPrompt(definition, role, goal, previous, token)}\n\nEarlier stages in this pass:\n${handoff || "This is the first stage."}${approvalGuidance}`;
 }

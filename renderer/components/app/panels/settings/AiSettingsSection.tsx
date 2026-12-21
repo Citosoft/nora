@@ -1,7 +1,9 @@
-import { parseAiSimpleTaskProvider } from "@shared/ai/settings";
+import { HomeTriageSettings } from "./HomeTriageSettings";
+import { isAiRuntimeTaskProvider, parseAiSimpleTaskProvider } from "@shared/ai/settings";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
-import { disabledProviderKinds } from "@/components/app/logic/enabledProviders";
+import { buildTaskSourceOptions } from "@/components/app/logic/taskSourceOptions";
 import { formatAiModelReleasedLabel } from "@/components/app/logic/aiChatSelection";
 import { SettingRow, SettingsSectionHeader } from "@/components/app/panels/settings/settingsUi";
 import { RuntimeTaskModelSetting } from "@/components/app/panels/settings/RuntimeTaskModelSetting";
@@ -13,8 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type {
   AiModelCatalogEntry,
-  AiSimpleTaskProvider,
-  AiSimpleTaskSettings,
   AiProvider,
   LocalAiModelStatus,
   LocalAiRuntimeStatus,
@@ -69,6 +69,7 @@ function sortModelCatalogNewestFirst(entries: AiModelCatalogEntry[]): AiModelCat
 }
 
 export function AiSettingsSection() {
+  const { boot } = useNativeRuntimePorts();
   const {
     agentCatalog,
     appSettings,
@@ -97,18 +98,19 @@ export function AiSettingsSection() {
   const hasModelSelection = activeModelOptions.length > 0;
   const usesLocalSimpleTasks = appSettings.ai.simpleTaskProvider === "local";
   /** The API key and model rows serve both simple tasks and memory reviews (chosen in Settings → Bots). */
-  const disabledProviders = disabledProviderKinds(agentCatalog);
-  const simpleTaskSources: readonly { value: AiSimpleTaskProvider; label: string }[] = [
-    { value: "codex", label: "Codex runtime (existing sign-in)" },
-    { value: "claude", label: "Claude runtime (existing sign-in)" },
-    { value: "cloud", label: "Cloud API (BYOK)" },
-    { value: "local", label: "Local model" }
-  ];
+  const simpleTaskSources = useMemo(
+    () => buildTaskSourceOptions({
+      providers: boot.providers,
+      agentCatalog,
+      selected: appSettings.ai.simpleTaskProvider,
+      includeLocal: true
+    }),
+    [boot.providers, agentCatalog, appSettings.ai.simpleTaskProvider]
+  );
+  const simpleTaskRuntimeProvider = isAiRuntimeTaskProvider(appSettings.ai.simpleTaskProvider)
+    ? appSettings.ai.simpleTaskProvider
+    : null;
   const usesCloud = appSettings.ai.simpleTaskProvider === "cloud" || appSettings.ai.memoryReview.provider === "cloud";
-  const saveSimpleTasks = (patch: Partial<AiSimpleTaskSettings>): void => updateAiSimpleTaskSettings({
-    simpleTaskProvider: appSettings.ai.simpleTaskProvider, localLlmModelId: appSettings.ai.localLlmModelId,
-    runtimeModelByProvider: appSettings.ai.runtimeModelByProvider, memoryReview: appSettings.ai.memoryReview, ...patch
-  });
   const selectedLocalModelId = appSettings.ai.localLlmModelId;
   const isLocalModelInstalled = modelStatus?.state === "installed";
   const isLocalRuntimeInstalled = runtimeStatus?.state === "installed";
@@ -176,33 +178,31 @@ export function AiSettingsSection() {
 
       <SettingRow
         title="Simple AI Tasks"
-        description="Choose the source for commit messages and automatic names for new threads."
+        description="Choose the model source for commit messages, automatic thread names and optional Home triage."
         control={(
           <Select
             value={appSettings.ai.simpleTaskProvider}
             onChange={(event) =>
-              saveSimpleTasks({ simpleTaskProvider: parseAiSimpleTaskProvider(event.target.value) })}
+              updateAiSimpleTaskSettings({ simpleTaskProvider: parseAiSimpleTaskProvider(event.target.value) })}
             aria-label="Simple AI task provider"
           >
-            {simpleTaskSources
-              .filter((source) => !disabledProviders.has(source.value) || source.value === appSettings.ai.simpleTaskProvider)
-              .map((source) => (
-                <option key={source.value} value={source.value}>
-                  <TaskSourceOptionLabel source={source.value} label={disabledProviders.has(source.value) ? `${source.label} (disabled)` : source.label} />
-                </option>
-              ))}
+            {simpleTaskSources.map((source) => (
+              <option key={source.value} value={source.value}>
+                <TaskSourceOptionLabel source={source.value} label={source.label} />
+              </option>
+            ))}
           </Select>
         )}
       />
 
-      {appSettings.ai.simpleTaskProvider === "codex" || appSettings.ai.simpleTaskProvider === "claude" ? (
+      {simpleTaskRuntimeProvider ? (
         <RuntimeTaskModelSetting
           title="Runtime Model"
           description="The model simple tasks use. A small, fast model keeps commit messages and thread names quick and cheap."
-          provider={appSettings.ai.simpleTaskProvider}
-          value={appSettings.ai.runtimeModelByProvider[appSettings.ai.simpleTaskProvider]}
-          onChange={(model) => saveSimpleTasks({
-            runtimeModelByProvider: { ...appSettings.ai.runtimeModelByProvider, [appSettings.ai.simpleTaskProvider]: model }
+          provider={simpleTaskRuntimeProvider}
+          value={appSettings.ai.runtimeModelByProvider[simpleTaskRuntimeProvider] ?? null}
+          onChange={(model) => updateAiSimpleTaskSettings({
+            runtimeModelByProvider: { ...appSettings.ai.runtimeModelByProvider, [simpleTaskRuntimeProvider]: model }
           })}
         />
       ) : usesLocalSimpleTasks ? (
@@ -216,7 +216,7 @@ export function AiSettingsSection() {
                   className="min-w-0 flex-1"
                   value={selectedLocalModelId}
                   onChange={(event) =>
-                    saveSimpleTasks({ simpleTaskProvider: "local", localLlmModelId: parseLocalLlmModelId(event.target.value) })}
+                    updateAiSimpleTaskSettings({ simpleTaskProvider: "local", localLlmModelId: parseLocalLlmModelId(event.target.value) })}
                   aria-label="Local model"
                 >
                   {LOCAL_LLM_MODELS.map((modelId) => (
@@ -367,6 +367,8 @@ export function AiSettingsSection() {
           />
         </>
       ) : null}
+
+      <HomeTriageSettings />
     </div>
   );
 }

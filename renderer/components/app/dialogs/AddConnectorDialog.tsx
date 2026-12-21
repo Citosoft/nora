@@ -1,3 +1,7 @@
+import { MAIL_URLS } from "@shared/connectors/mail";
+import { MailConnectionFields } from "./MailConnectionFields";
+import { needsOwnClient } from "@shared/connectors/gallery";
+import { BUNDLED_OAUTH_FAMILIES } from "@/components/app/logic/bundledOAuthFamilies";
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -42,9 +46,11 @@ export function AddConnectorDialog({ open, onOpenChange, onCreate, accessChoices
     setStep(resolved.step);
     setError(resolved.error);
   };
-  const index = ADD_CONNECTOR_STEPS.indexOf(step);
-  const previous = ADD_CONNECTOR_STEPS[index - 1];
-  const next = ADD_CONNECTOR_STEPS[index + 1];
+  const local = preset?.registration === "local";
+  const steps = local ? STEPS.slice(1) : STEPS;
+  const index = steps.findIndex((entry) => entry.id === step);
+  const previous = steps[index - 1]?.id;
+  const next = steps[index + 1]?.id;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -66,14 +72,16 @@ export function AddConnectorDialog({ open, onOpenChange, onCreate, accessChoices
         <DialogContent className="w-[min(34rem,calc(100vw-2rem))]" onClose={() => onOpenChange(false)}
           headerTitle={<Dialog.Title className="flex items-center gap-2">{preset ? <McpServerLogo logo={preset.logo} /> : <Plug className="size-4 text-primary" />}{preset ? `Add ${preset.name}` : "Add connector"}</Dialog.Title>}>
           <DialogHeader>
-            <WizardProgress ariaLabel="Add connector" steps={STEPS} activeStep={step} onStepChange={goTo} />
-            <Dialog.Description className="text-sm text-muted-foreground">{DESCRIPTIONS[step]}</Dialog.Description>
+            <WizardProgress ariaLabel="Add connector" steps={steps} activeStep={step} onStepChange={goTo} />
+            <Dialog.Description className="text-sm text-muted-foreground">{step === "auth" && local ? "Read recent inbox messages without deleting them or marking them as read." : DESCRIPTIONS[step]}</Dialog.Description>
           </DialogHeader>
           {/* The form sits inside the dialog chrome so the header's close button never submits it. */}
           <form className="flex min-h-0 flex-col" onSubmit={(event) => void submit(event)} aria-describedby={error ? errorId : undefined}>
             <DialogBody className="space-y-4">
-              {step === "server" ? <AddConnectorServerStep form={form} update={update} />
-                : step === "auth" ? <>{preset?.setup && <AddConnectorPresetNotice preset={preset} />}<AddConnectorAuthStep form={form} update={update} clientRequired={preset?.registration === "client"} /></>
+              {step === "auth" && form.url === MAIL_URLS.fastmail && <p className="text-sm text-muted-foreground">For Home triage, choose read-only access on Fastmail’s consent screen.</p>}
+              {step === "auth" && local ? <MailConnectionFields form={form} update={update} />
+                : step === "server" ? <AddConnectorServerStep form={form} update={update} />
+                : step === "auth" ? <>{preset?.setup && needsOwnClient(preset, BUNDLED_OAUTH_FAMILIES) && <AddConnectorPresetNotice preset={preset} />}<AddConnectorAuthStep form={form} update={update} clientRequired={!!preset && needsOwnClient(preset, BUNDLED_OAUTH_FAMILIES)} /></>
                 : <ConnectorAccessFields value={form.access} choices={accessChoices} onChange={(access) => update({ access })} />}
               {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p> : null}
             </DialogBody>

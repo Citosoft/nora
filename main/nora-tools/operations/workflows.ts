@@ -2,7 +2,8 @@ import { findEffectiveBot } from "@shared/bots/catalog";
 import { matchProviderInstance } from "@shared/providers/providerInstances";
 import type { LoopDefinition, LoopRoleDefinition, LoopRun } from "@shared/appTypes";
 import { buildLoopLimitsFromDraft, DEFAULT_LOOP_LIMITS_DRAFT, loopLimitsToDraft } from "@shared/loopLimits";
-import { DEFAULT_LOOP_WORKTREE_BRANCH_PREFIX } from "@shared/loopWorktree";
+import { MANUAL_TRIGGER_FIELDS } from "@shared/loops/triggers";
+import { launchWorkflowRun } from "@main/loops/launchRun";
 import type {
   NoraTaskOperations, NoraToolContext, NoraWorkflowOperations, WorkflowLimitsToolInput, WorkflowRoleToolInput, WorkflowRunControl
 } from "@main/types/nora-tools/noraTools.types";
@@ -45,11 +46,16 @@ export function createWorkflowOperations(options: NoraToolOperationOptions, task
     return provider;
   };
   const role = (input: WorkflowRoleToolInput, context: NoraToolContext): LoopRoleDefinition => {
+    const id = input.id ?? `stage-${options.nextId()}`;
+    const direct = { id, name: input.name, toolId: "", model: null, instructions: "" };
+    if (input.kind === "condition") return { ...direct, ...input, type: "condition" };
+    if (input.kind === "connector-action") return { ...direct, ...input, type: "connector-action" };
+    if (input.kind === "approval") return { ...direct, ...input, type: "approval" };
     const boot = options.boot();
     const bot = input.botId ? findEffectiveBot(boot.personalization.bots, context.conversation.workspace.projectId, boot.sharedBots, input.botId) : null;
     if (input.botId && !bot) throw new Error(`No bot with id "${input.botId}" is available in this workspace.`);
     const provider = agentOf(input.agent, context, bot?.binding);
-    return { id: input.id ?? `stage-${options.nextId()}`, kind: input.kind, name: input.name,
+    return { id, type: "agent", kind: input.kind, name: input.name,
       toolId: provider.kind, instanceId: provider.instanceId, model: bot?.binding.model ?? input.model ?? null,
       instructions: input.instructions, ...(input.reworkStageId ? { reworkStageId: input.reworkStageId } : {}), ...(bot ? { botId: bot.id } : {}) };
   };
@@ -72,9 +78,10 @@ export function createWorkflowOperations(options: NoraToolOperationOptions, task
     async create(input, context) {
       const { store, project } = target(context);
       return store.runner.saveDefinition({ projectId: project.id, definition: {
-        id: `loop-${options.nextId()}`, name: input.name, description: input.description ?? "",
+        id: `loop-${options.nextId()}`, name: input.name, description: input.description ?? "", goalHint: input.goalHint ?? "", defaultGoal: input.defaultGoal ?? "",
         stages: input.stages.map((stage) => role(stage, context)),
-        limits: limits(null, input.limits)
+        limits: limits(null, input.limits),
+        ...MANUAL_TRIGGER_FIELDS, ...(input.trigger ? { trigger: input.trigger, triggerEnabled: input.triggerEnabled ?? false } : {})
       } });
     },
     async update(input, context) {
@@ -84,29 +91,25 @@ export function createWorkflowOperations(options: NoraToolOperationOptions, task
         ...existing,
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.goalHint !== undefined ? { goalHint: input.goalHint } : {}),
+        ...(input.defaultGoal !== undefined ? { defaultGoal: input.defaultGoal } : {}),
         stages: input.stages ? input.stages.map((stage) => role(stage, context)) : existing.stages,
-        limits: input.limits ? limits(existing.limits, input.limits) : existing.limits
+        limits: input.limits ? limits(existing.limits, input.limits) : existing.limits,
+        ...(input.trigger ? { trigger: input.trigger, triggerEnabled: input.triggerEnabled ??
+          (input.trigger.kind === existing.trigger.kind && existing.triggerEnabled) } : {}),
+        ...(!input.trigger && input.triggerEnabled !== undefined ? { triggerEnabled: input.triggerEnabled } : {})
       } });
     },
     async run(input, context) {
       const { store, project } = target(context);
       const definition = await definitionOf(store, project.id, input.id);
-      const placement = store.runPlacement(project.id);
-      if (placement === "unavailable") {
-        throw new Error(`Workflows run in the workspace open in Nora's window. Open ${project.name} there, then try again.`);
-      }
       const task = input.taskId ? (await tasks.read(input.taskId, context)).task : null;
       const objective = input.objective ?? "";
       if (!objective && !task) throw new Error("Give the run an objective, a task_id, or both.");
-      const run = await store.runner.startRun({
-        projectId: project.id, definitionId: definition.id, objective, taskPath: task?.path ?? null,
-        target: placement === "worktree" ? { kind: "new" } : { kind: "root" },
-        // Main slugifies the branch name and the runner makes it unique per run.
-        worktreeBranch: placement === "worktree" ? { prefix: DEFAULT_LOOP_WORKTREE_BRANCH_PREFIX, name: task?.title ?? (objective || definition.name) } : null
+      return launchWorkflowRun(store, {
+        projectId: project.id, projectName: project.name, definitionId: definition.id, objective, taskPath: task?.path ?? null,
+        branchSeed: task?.title ?? (objective || definition.name)
       });
-      // The runner records preparation failures on a paused run rather than throwing; report them as the failure they are.
-      if (run.status === "paused" && !run.startedAt) throw new Error(`The workflow run could not start: ${run.stopReason ?? "unknown error"} (run id ${run.id}).`);
-      return run;
     },
     async readRun(runId, context) {
       const { store, project } = target(context);

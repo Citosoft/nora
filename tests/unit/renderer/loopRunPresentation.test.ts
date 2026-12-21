@@ -1,3 +1,4 @@
+import { MANUAL_TRIGGER_FIELDS } from "@shared/loops/triggers";
 import { buildLoopRunOutput, buildLoopRunStages, isLoopRunActive, loopRunEventStatus, loopRunStageStatus, loopRunStatusLabel, parseLoopRunOutput } from "@/components/app/logic/loopRunPresentation";
 import type { LoopRun } from "@shared/appTypes";
 import assert from "node:assert/strict";
@@ -12,10 +13,11 @@ function createRun(overrides: Partial<LoopRun> = {}): LoopRun {
       id: "workflow-1",
       projectId: "project-1",
       name: "Implementation",
-      description: "",
+      description: "", goalHint: "", defaultGoal: "",
       stages: [{ id: "writer", kind: "writer", name: "Writer", toolId: "codex", model: null, instructions: "Implement" }, { id: "reviewer", kind: "reviewer", name: "Reviewer", toolId: "claude", model: null, instructions: "Review" }],
 
       limits: { maxIterations: 5, maxDurationMs: 60_000, roleTimeoutMs: 10_000 },
+      ...MANUAL_TRIGGER_FIELDS,
       createdAt: "2026-06-10T10:00:00.000Z",
       updatedAt: "2026-06-10T10:00:00.000Z"
     },

@@ -12,3 +12,24 @@ export function moveWorkflowStage(stages: readonly LoopRoleDefinition[], index: 
   [result[index], result[target]] = [result[target], result[index]];
   return result;
 }
+
+export function isStageReady(stage: LoopRoleDefinition): boolean {
+  if (!stage.name.trim()) return false;
+  switch (stage.kind) {
+    case "condition": return !!stage.expression.trim();
+    case "connector-action": return !!stage.connectorId.trim() && !!stage.toolName.trim();
+    case "approval": return !!stage.instructions.trim();
+    default: return !!stage.toolId && !!stage.instructions.trim();
+  }
+}
+
+export function changeStageKind(stage: LoopRoleDefinition, kind: LoopRoleDefinition["kind"], toolId: string): LoopRoleDefinition {
+  const base = { id: stage.id, name: stage.name, instructions: "", toolId: "", model: null };
+  switch (kind) {
+    case "condition": return { ...base, kind, type: kind, expression: "", whenTrue: null, whenFalse: null };
+    case "connector-action": return { ...base, kind, type: kind, connectorId: "", toolName: "", arguments: {} };
+    case "approval": return { ...base, kind, type: kind, instructions: stage.instructions, approval: { approver: { kind: "me" } } };
+    default: return stage.kind === "writer" || stage.kind === "reviewer"
+      ? { ...stage, kind } : { ...base, type: "agent", kind, toolId };
+  }
+}

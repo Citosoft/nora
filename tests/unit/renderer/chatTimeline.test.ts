@@ -27,7 +27,7 @@ test("a chat shows only messages and notices, grouping each author's bursts", ()
 });
 
 test("chat tabs list open work threads oldest first, keep a settled one while selected, and fall back to the chat", () => {
-  const thread = (id: string, createdAt: string, settled = false, workspaceId = "app") => ({ id, connection: "unknown" as const, providerKind: "claude" as const, model: "model", canSettle: !settled, latestRun: null, phase: "pending" as const, author: { ...ada, role: "Helper" }, status: "Ready", botId: "ada", title: id, workspaceId, workspaceName: "App", working: false, waiting: false,
+  const thread = (id: string, createdAt: string, settled = false, workspaceId = "app") => ({ id, parentId: "chat", connection: "unknown" as const, providerKind: "claude" as const, instanceId: "local", model: "model", canSettle: !settled, latestRun: null, phase: "pending" as const, author: { ...ada, role: "Helper" }, status: "Ready", botId: "ada", title: id, workspaceId, workspaceName: "App", working: false, waiting: false,
     settled, branch: null, createdAt, updatedAt: createdAt });
   const threads = [thread("newer", at(5)), thread("done", at(1), true), thread("older", at(2)), thread("elsewhere", at(3), false, "site")];
   assert.deepEqual(chatTabThreads(threads, CHAT_TAB, "app").map((entry) => entry.id), ["older", "newer"]);
@@ -67,4 +67,19 @@ test("chat timeline hides synthetic bot-intro user triggers while keeping the bo
   const entries = buildChatTimeline(items);
   assert.deepEqual(entries.map((entry) => entry.kind === "message" ? [entry.id, entry.from, entry.text] : [entry.id]),
     [["a1", "bot", "Hi! I'm Ada, your release manager."]]);
+});
+
+test("only completed bot replies turn explicit trailing service offers into chat cards", () => {
+  const message = { kind: "message", id: "a", runId: "r", createdAt: at(1), role: "assistant",
+    text: "Pick a service.\n\nConnect GitHub\nConnect Google Calendar", complete: true, author: ada } as const;
+  for (const [entry] of [buildChatTimeline([message]), buildBranchTimeline([message], ada)]) {
+    assert.ok(entry.kind === "message");
+    assert.equal(entry.offers?.body, "Pick a service.");
+    assert.deepEqual(entry.offers?.services.map(service => service.id), ["github", "google-calendar"]);
+    assert.equal(entry.text, message.text);
+  }
+  const ordinary = buildChatTimeline([{ ...message, role: "user" }, { ...message, complete: false },
+    { ...message, text: "Connect GitHub\nwith your account." }, { ...message, text: "Connect https://unlisted.example/mcp" },
+    { ...message, text: "To connect GitHub, ask me." }]);
+  for (const entry of ordinary) assert.ok(entry.kind === "message" && !entry.offers);
 });

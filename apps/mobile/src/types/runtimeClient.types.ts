@@ -7,8 +7,9 @@ import type { z } from "zod";
 import type { timelinePageSchema } from "@shared/conversations/gateway";
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
 import type { ConversationEventPage, ConversationSummary } from "@shared/types/conversation/queries.types";
+import type { Approval } from "@shared/types/org-server/approvals.types";
 import type { ActionDecisionRequest, CancelTaskRequest, ConversationDetailResponse, CreateBotChatRequest, CreateConversationRequest, RealtimeTicketResponse,
-  ProviderOptionsResponse, RemoteBot, RemoteProject, RemoteTask, RuntimeInfo, SendMessageRequest } from "@shared/types/remote-access/runtimeApi.types";
+  ProviderOptionsResponse, ReadOrgThreadRemoteQuery, ReadOrgThreadRemoteResponse, RemoteBot, RemoteProject, RemoteTask, ReplyOrgThreadRemoteRequest, ReplyOrgThreadRemoteResponse, RespondOrgApprovalRemoteRequest, RuntimeInfo, SendMessageRequest } from "@shared/types/remote-access/runtimeApi.types";
 import type { FetchLike, TokenProvider } from "./http.types";
 
 export type TimelinePage = z.infer<typeof timelinePageSchema>;
@@ -66,4 +67,8 @@ export interface RuntimeClient {
   inbox(): Promise<InboxSnapshot>;
   /** Applies a read, done or snooze mark; requires `inbox.update`. */
   updateInbox(command: InboxCommand): Promise<InboxSnapshot>;
+  /** Answers an organisation approval; requires `org.approvals`. */
+  respondOrgApproval(request: RespondOrgApprovalRemoteRequest): Promise<Approval>;
+  readOrgThread(query: ReadOrgThreadRemoteQuery): Promise<ReadOrgThreadRemoteResponse>;
+  replyOrgThread(request: ReplyOrgThreadRemoteRequest): Promise<ReplyOrgThreadRemoteResponse>;
 }

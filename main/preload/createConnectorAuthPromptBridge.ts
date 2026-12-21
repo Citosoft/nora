@@ -12,7 +12,7 @@ export function createConnectorAuthPromptBridge(): ConnectorAuthPromptBridge {
   return {
     async request(input) {
       const reply = connectorAuthPromptGatewayReplySchema.safeParse(await invokeIpc(connectorAuthPromptsChannel, input));
-      if (!reply.success) throw new Error("Nora returned an incompatible response for connector sign-in prompts");
+      if (!reply.success) throw new Error("Nora returned an incompatible response for connector prompts");
       if (!reply.data.ok) throw new Error(reply.data.message);
       return reply.data.prompts;
     },

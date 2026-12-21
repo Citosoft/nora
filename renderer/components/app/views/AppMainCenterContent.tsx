@@ -12,7 +12,7 @@ import { SpecCenter as AppSpecCenter } from "@/components/app/specs/SpecCenter";
 import { TaskCenter as AppTaskCenter } from "@/components/app/tasks/TaskCenter";
 
 export function AppMainCenterContent() {
-  const { route } = useWorkspaceNavigation();
+  const { route, globalHomeOpen } = useWorkspaceNavigation();
   const {
     taskPanelProps,
     isTaskBoardOpen,
@@ -22,16 +22,17 @@ export function AppMainCenterContent() {
     workspaceSessionPanelProps
   } = useAppMainCenterContent();
 
+  const showGlobalHome = globalHomeOpen || shouldShowProjectSelectorScreen;
   const overlay = taskPanelProps ? <AppTaskPanel />
     : isTaskBoardOpen ? <AppTaskCenter />
     : isSpecBrowserOpen ? <AppSpecCenter />
     : isNoteBrowserOpen ? <AppNoteCenter />
-    : shouldShowProjectSelectorScreen ? <AppProjectSelectorScreen /> : null;
+    : showGlobalHome ? <AppProjectSelectorScreen /> : null;
   const obscured = !!overlay;
   const sessionPaneActive = !obscured && !route;
   return (
     <WorkspaceSessionPanelProvider value={workspaceSessionPanelProps}>
-      <WorkspaceTitleBarTabs obscured={obscured} shouldShowProjectSelectorScreen={shouldShowProjectSelectorScreen} />
+      <WorkspaceTitleBarTabs obscured={obscured} shouldShowProjectSelectorScreen={showGlobalHome} />
       <SessionTabStack className="h-full">
         <SessionTabPane visible={sessionPaneActive}>
           <AppWorkspaceSessionPanel />

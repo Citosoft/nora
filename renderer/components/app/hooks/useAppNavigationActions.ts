@@ -1,7 +1,7 @@
 import { useNativeRuntimePorts } from "./useNativeRuntimePorts";
 import { createQuickTerminalDialogDefaults } from "@/components/app/logic/terminalQuickLaunch";
 import type { AppView, UiState } from "@/components/app/types";
-import type { SettingsGroup } from "@/components/app/types/settings.types";
+import type { SettingsDestination, SettingsGroup } from "@/components/app/types/settings.types";
 import type { AppSettings } from "@shared/appTypes";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
@@ -19,14 +19,14 @@ export function useAppNavigationActions({
 }: {
   activeView: AppView;
   setActiveView: Dispatch<SetStateAction<AppView>>;
-  setSettingsGroup: Dispatch<SetStateAction<SettingsGroup>>;
+  setSettingsGroup: Dispatch<SetStateAction<SettingsDestination>>;
   setUiState: Dispatch<SetStateAction<UiState>>;
   snapshotProjectId: string | null;
   defaultTerminalShellId: string | null;
   terminalQuickLaunchDefaults: AppSettings["terminalQuickLaunchDefaults"];
   handleOpenWorkspaceBrowser: (projectId: string, url?: string) => void;
 }): {
-  openSettingsPage: (group?: SettingsGroup) => void;
+  openSettingsPage: (group?: SettingsGroup, title?: string) => void;
   toggleSettingsPage: () => void;
   openAddRemoteWorkspaceModal: () => void;
   openCreateTerminalModal: () => void;
@@ -34,8 +34,8 @@ export function useAppNavigationActions({
   openWorkspaceBrowserFromTitleBar: () => void;
 } {
   const native = useNativeRuntimePorts();
-  const openSettingsPage = useCallback((group: SettingsGroup = "appearance") => {
-    setSettingsGroup(group);
+  const openSettingsPage = useCallback((group: SettingsGroup = "appearance", title?: string) => {
+    setSettingsGroup(title ? { group, title } : group);
     setActiveView("settings");
   }, [setActiveView, setSettingsGroup]);
 

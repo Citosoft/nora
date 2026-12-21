@@ -1,11 +1,10 @@
+import { projectWorkspace } from "@main/orchestrator/projectWorkspace";
 import type { AppState, WorktreeRecord } from "@shared/appTypes";
 import type { WorktreeCheckoutSyncDeps } from "@main/types/worktreeCheckoutSync.types";
 
 /** Ready worktree paths per local project, from the open project's live list or each workspace summary. */
 export function readyWorktreePaths(state: AppState, projectId: string): string[] {
-  const worktrees = state.project?.id === projectId ? state.worktrees
-    : state.workspaces.find((workspace) => workspace.project.id === projectId)?.worktrees ?? [];
-  return sortedReadyPaths(worktrees);
+  return sortedReadyPaths(projectWorkspace(state, projectId)?.worktrees ?? []);
 }
 
 function sortedReadyPaths(worktrees: WorktreeRecord[]): string[] {

@@ -1,3 +1,5 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
+import { ModelSetup } from "./ModelSetup";
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
 import { SettingRow, SettingsSectionHeader, ToggleButton } from "@/components/app/panels/settings/settingsUi";
 import { WorkRoleSetting } from "@/components/app/panels/settings/WorkRoleSetting";
@@ -11,6 +13,7 @@ import { ChevronDown, Code2, SlidersHorizontal } from "lucide-react";
 import { useMemo } from "react";
 
 export function GeneralSettingsSection() {
+  const work = useExperience() === "work";
   const {
     missingOptionalStartupDependencyCount,
     openStartupDependenciesDialog,
@@ -36,10 +39,12 @@ export function GeneralSettingsSection() {
     <div className="max-w-4xl">
       <SettingsSectionHeader
         title="General"
-        description="Core project preferences and defaults."
+        description="Your work role, models and preferences."
         icon={SlidersHorizontal}
       />
       <WorkRoleSetting />
+      <ModelSetup />
+      {!work && <>
       {missingOptionalStartupDependencyCount > 0 ? (
         <SettingRow
           title="Optional Startup Dependencies"
@@ -151,6 +156,7 @@ export function GeneralSettingsSection() {
           </Select>
         )}
       />
+      </>}
       <SettingRow
         title="Desktop notifications"
         description={`While ${APP_SHORT_NAME} is not focused, notify when a thread or bot is waiting for your approval or answer, or an agent finishes a burst of work. Clicking a waiting notification opens that thread.`}

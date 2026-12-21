@@ -14,7 +14,7 @@ const GENERATION_TIMEOUT_MS = 90_000;
 export async function generateLocalText(
   modelId: LocalLlmModelId,
   request: TextGenerationRequest,
-  maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS
+  maxOutputTokens = request.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS
 ): Promise<string> {
   const status = await getLocalAiModelStatus(modelId);
   if (status.state !== "installed") {

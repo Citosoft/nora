@@ -15,6 +15,7 @@ import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
 import { settingAnchorAttributes } from "@/components/app/logic/settingsSearch";
 import { ProviderAccountStatus } from "@/components/app/panels/settings/ProviderAccountStatus";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
+import { getKnownProviderConnection } from "@/components/app/logic/providerConnectionStore";
 import type { ProviderProfilesCardProps } from "@/components/app/types/settings.types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -227,10 +228,11 @@ export function ProviderProfilesCard({ installedProviderKinds, onChanged }: Prov
                       const key = providerInstanceAccountKey(kind, profile.id);
                       const accountView = instanceAccounts.views.get(key);
                       const methods = instanceAccounts.loginMethods.get(key) ?? NO_LOGIN_METHODS;
+                      const connection = accountView?.status === "ready" ? accountView.connection : getKnownProviderConnection(kind, profile.id);
                       return (
                         <li key={key} className="flex flex-col gap-1.5 px-3.5 py-2.5">
                           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-                            <AgentToolIcon toolId={kind} label="" className="size-4 shrink-0" />
+                            <AgentToolIcon connection={connection} toolId={kind} label="" className="size-4 shrink-0" />
                             <span className="capitalize">{kind}</span>
                           </div>
                           {accountView && (

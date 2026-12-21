@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { routineRunSchema, routineSchema } from "@shared/bots/routines/contracts";
 import type { Routine, RoutineRun } from "@shared/types/bots/routines.types";
-import type { RoutinePollState, RoutineStore } from "@main/types/bots/routines.types";
+import type { RoutineStore } from "@main/types/bots/routines.types";
+import type { PollState } from "@main/types/scheduling/poll.types";
 
 /** History kept per routine; older runs are dropped as new ones are written. */
 const RUNS_PER_ROUTINE = 50;
@@ -65,7 +66,7 @@ export function openRoutineStore(path: string): RoutineStore {
       const row = database.prepare("SELECT data FROM routine_poll_state WHERE routine_id = ?").get(routineId) as { data: string } | undefined;
       if (!row) return null;
       try {
-        const parsed = JSON.parse(row.data) as RoutinePollState;
+        const parsed = JSON.parse(row.data) as PollState;
         return parsed && typeof parsed === "object" && parsed.seen && typeof parsed.seen === "object" ? parsed : null;
       } catch {
         return null;

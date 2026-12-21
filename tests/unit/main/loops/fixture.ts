@@ -25,7 +25,7 @@ export function loopFixture(options: LoopFixtureOptions = {}) {
   const store = { listDefinitions: async () => [saved], saveDefinition: async () => {}, deleteDefinition: async () => {},
     listRuns: async () => [...runs.values()], getRun: async (_project: string, runId: string) => runs.get(runId) ?? null,
     saveRun: async (run: LoopRun) => { runs.set(run.id, structuredClone(run)); }, deleteRun: async (_project: string, runId: string) => { runs.delete(runId); } };
-  const runner = createLoopRunner({ store, resolveBot: options.resolveBot,
+  const runner = createLoopRunner({ store, connectors: options.connectors, personalApprovals: options.personalApprovals, resolveBot: options.resolveBot,
     nowIso: options.nowIso ?? (() => new Date().toISOString()), randomId: () => `id-${++id}`,
     prepareWorktree: options.prepareWorktree ?? (async ({ payload, onProgress }) => {
       branches.push(payload.worktreeBranch?.name ?? "root");
@@ -43,6 +43,7 @@ export function loopFixture(options: LoopFixtureOptions = {}) {
         }
         return result;
       } },
+    orgApprovals: options.orgApprovals,
     notifyRunChanged: () => {}, notifyRunDeleted: () => {}, notifyRunOutput: () => {}, notifyDefinitionChanged: (value) => broadcasts.push(value),
     resolveWorkspaceStatePath: async (_project, path) => path
   });

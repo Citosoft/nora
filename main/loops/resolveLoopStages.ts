@@ -1,5 +1,4 @@
 import { snapshotBot } from "@shared/bots/snapshot";
-import { assertLoopReviewer } from "@shared/loopStages";
 import type { LoopRoleDefinition } from "@shared/appTypes";
 import type { LoopRunnerDeps, ResolvedLoopStage } from "@main/types/loopRunner.types";
 
@@ -12,7 +11,6 @@ export function resolveLoopStages(stages: readonly LoopRoleDefinition[], project
     const definition = resolveBot?.(projectId, stage.botId);
     if (!definition) throw new Error(`Bot "${stage.botId}" is unavailable in this workspace.`);
     const bot = snapshotBot(definition);
-    if (stage.kind === "reviewer") assertLoopReviewer(bot.binding.kind, bot.name);
     return { ...stage, toolId: bot.binding.kind,
       model: bot.binding.model, botSnapshot: bot };
   });

@@ -14,6 +14,7 @@ export function matchRuntimeRoute(method: string, pathname: string): RuntimeRout
       case "/v1/conversations": return { kind: "conversations" };
       case "/v1/tasks": return { kind: "tasks" };
       case "/v1/inbox": return { kind: "inbox" };
+      case "/v1/inbox/org-thread": return { kind: "inbox-org-thread" };
       case "/v1/events": return { kind: "events" };
     }
     const match = /^\/v1\/conversations\/([^/]+)(\/timeline)?$/.exec(pathname);
@@ -26,6 +27,8 @@ export function matchRuntimeRoute(method: string, pathname: string): RuntimeRout
     if (pathname === "/v1/conversations") return { kind: "create" };
     if (pathname === "/v1/realtime/ticket") return { kind: "ticket" };
     if (pathname === "/v1/inbox") return { kind: "inbox-command" };
+    if (pathname === "/v1/inbox/org-approval") return { kind: "inbox-org-approval" };
+    if (pathname === "/v1/inbox/org-thread-reply") return { kind: "inbox-org-thread-reply" };
     const send = /^\/v1\/conversations\/([^/]+)\/messages$/.exec(pathname);
     if (send) return { kind: "send", id: decodeURIComponent(send[1]) };
     const decision = /^\/v1\/actions\/([^/]+)\/decision$/.exec(pathname);

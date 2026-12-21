@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import type { mailAuthSchema } from "@shared/connectors/mail";
 import type { OAuthClientInformationMixed, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { Dispatcher } from "undici";
@@ -9,7 +11,8 @@ import type { McpTool } from "@shared/types/provider/mcp.types";
 import type { JsonValue } from "@main/jsonValue";
 
 /** Non-secret authentication settings kept in the clear. */
-export type StoredConnectorAuth = { kind: "oauth"; clientId?: string } | { kind: "header"; name: string };
+export type MailAuth = z.infer<typeof mailAuthSchema>;
+export type StoredConnectorAuth = MailAuth | { kind: "oauth"; clientId?: string } | { kind: "header"; name: string };
 export interface StoredConnector {
   id: string;
   name: string;
@@ -26,6 +29,8 @@ export interface ConnectorOAuthTokens { tokens: OAuthTokens; savedAt: number; }
 /** Everything secret about a connector, encrypted at rest as one value. */
 export interface ConnectorSecrets {
   requiresSignIn?: boolean;
+  imapPassword?: string;
+  microsoftCache?: Record<string, string>;
   headerValue?: string;
   clientSecret?: string;
   client?: ConnectorOAuthClient;
@@ -42,7 +47,7 @@ export interface ConnectorStore {
   /** Merges into the stored secrets; a key set to `undefined` is removed. */
   updateSecrets(id: string, patch: Partial<ConnectorSecrets>): void;
 }
-export interface ConnectorStoreOptions { path: string; codec: SecretCodec; }
+export interface ConnectorStoreOptions { path: string; codec: SecretCodec; mailCodec?: SecretCodec; }
 
 /** What Nora learned the last time it connected to a connector. */
 export interface ConnectorProbe {
@@ -83,6 +88,8 @@ export interface ConnectorGateway {
   endpoint(connector: StoredConnector, conversationIds?: readonly string[]): Promise<RunMcpServer>;
   close(): Promise<void>;
 }
+export type MailApproval = (message: import("@shared/types/connectors/authPrompt.types").MailDraft, signal: AbortSignal) => Promise<boolean>;
+
 export interface ConnectorGatewayOptions {
   store: ConnectorStore;
   credentials: ConnectorCredentials;
@@ -93,29 +100,36 @@ export interface ConnectorGatewayOptions {
   logoFor?(id: string): import("@shared/types/provider/mcp.types").McpServerLogo | undefined;
   /** Tools Nora last saw on the connector, listed to a runtime that connects while it is signed out. */
   toolsFor?(id: string): readonly McpTool[];
+  /** Optional organisation connector governance policy gate checked before forwarding `tools/call`. */
+  policyGate?: import("@main/types/org-server/policy.types").ConnectorPolicyGate;
   fetch?: typeof fetch;
 }
 
 /** What a connector tool returned, as the MCP SDK shapes it; `structuredContent` is preferred when the tool declares an output schema. */
 export interface ConnectorToolCallResult { content: readonly { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean; }
 /** Calls connector tools from main itself (for apps), with the same credentials and refresh as the gateway. */
+/** What is known about a server's sign-in beyond its own challenge, taken from the connector gallery. */
+export interface ConnectorAuthorizationHints { scope?: string; unchallengedSignIn?: boolean; }
 export interface ConnectorToolClient {
-  callTool(connectorId: string, tool: string, args: Record<string, JsonValue>): Promise<ConnectorToolCallResult>;
+  callTool(connectorId: string, tool: string, args: Record<string, JsonValue>, caller: ConnectorCaller): Promise<ConnectorToolCallResult>;
   listTools(connectorId: string): Promise<McpTool[]>;
   /** Drops the connector's session so the next call reconnects with current credentials. */
   forget(connectorId: string): Promise<void>;
   close(): Promise<void>;
 }
 export interface ConnectorToolClientOptions {
+  authPrompts?: import("@main/types/connectors/authPrompt.types").ConnectorAuthPromptBroker;
   store: ConnectorStore;
   credentials: ConnectorCredentials;
   onNeedsAuth(id: string): void;
+  policyGate?: import("@main/types/org-server/policy.types").ConnectorPolicyGate;
   fetch?: typeof fetch;
 }
 
 export interface ConnectorServiceOptions {
   /** Resolves current bot settings per request, so saved changes also affect existing threads. */
   connectorIdsForBot?(subject: ConnectorSubject): readonly string[] | undefined;
+  policyGate?: import("@main/types/org-server/policy.types").ConnectorPolicyGate;
   store: ConnectorStore;
   openExternal(url: string): Promise<void>;
   onChanged(connectors: Connector[]): void;
@@ -123,7 +137,7 @@ export interface ConnectorServiceOptions {
   /** Port the OAuth callback tries first, so dynamically registered clients usually keep a valid redirect URI. */
   callbackPort?: number;
   fetch?: typeof fetch;
-  /** Thread authorize prompts for OAuth connectors that are not signed in when a tool call needs them. */
+  /** Thread prompts for OAuth sign-in and individual outgoing mail approvals. */
   authPrompts?: import("@main/types/connectors/authPrompt.types").ConnectorAuthPromptBroker;
 }
 export interface ConnectorNetworkRequestInit extends RequestInit { dispatcher: Dispatcher; }
@@ -141,9 +155,29 @@ export interface ConnectorService extends RunContextConnectors {
   tools: ConnectorToolAccess;
   close(): Promise<void>;
 }
+/** What made a connector tool call, so policy approvals and usage records can say who or what acted. */
+export type ConnectorCaller =
+  | { readonly kind: "conversation"; readonly conversationId: string }
+  | { readonly kind: "app"; readonly appId: string }
+  | { readonly kind: "routine"; readonly routineId: string }
+  | { readonly kind: "workflow"; readonly workflowId: string }
+  | { readonly kind: "task-import"; readonly sourceId: string }
+  /** The calendar read for the Work Home schedule. */
+  | { readonly kind: "calendar" }
+  | { readonly kind: "home-mail" }
+  | { readonly kind: "home-triage" }
+  /** A gateway endpoint opened without a conversation, such as a connector probe. */
+  | { readonly kind: "unattributed" };
+
+/** Whose connector access applies (`subject`) and what is making the call (`caller`). */
+export interface ConnectorCallContext {
+  readonly subject: ConnectorSubject;
+  readonly caller: ConnectorCaller;
+}
+
 /** Tool calls on behalf of a subject (an app is a Nora-owned subject in its workspace), refused for connectors it cannot reach. */
 export interface ConnectorToolAccess {
-  call(connectorId: string, tool: string, args: Record<string, JsonValue>, subject: ConnectorSubject): Promise<ConnectorToolCallResult>;
+  call(connectorId: string, tool: string, args: Record<string, JsonValue>, context: ConnectorCallContext): Promise<ConnectorToolCallResult>;
   /** Connectors the subject can use, with their tools and input schemas as last probed. */
   available(subject: ConnectorSubject): Connector[];
 }

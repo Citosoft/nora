@@ -46,6 +46,7 @@ test("DirectCoordinator suppresses chat posts on quiet HEARTBEAT_OK replies and 
     nextId: () => `id${++seq}`,
     now: () => "2026-12-03T09:00:00.000Z",
     bot: () => readonlyBot,
+    noraChatModel: () => null,
     noraBinding: async () => noraProvider,
     workspaces: () => [{ id: "app", name: "App", workspace: ref }],
     route: async () => ({ kind: "new", workspaceId: "app", title: "Heartbeat", done: null })

@@ -1,7 +1,10 @@
+export type AccountRole = "admin" | "member";
+
 export interface AccountUser {
   id: string;
   name: string;
   imageUrl: string | null;
+  role: AccountRole;
 }
 
 export type AccountState =

@@ -20,6 +20,7 @@ export type PrepareLoopRunWorktreeDeps = {
   upsertSession: (sessions: AppState["sessions"], session: AppState["sessions"][number]) => AppState["sessions"];
   upsertWorktree: (worktrees: AppState["worktrees"], worktree: WorktreeRecord) => AppState["worktrees"];
   upsertWorkspaceSummary: (workspaces: AppState["workspaces"], workspace: AppState["workspaces"][number]) => AppState["workspaces"];
+  persistBackgroundWorktree: (worktree: WorktreeRecord) => Promise<void>;
   persistWorkspaceState: (state: AppState) => Promise<void>;
 };
 

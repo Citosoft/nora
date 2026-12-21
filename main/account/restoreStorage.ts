@@ -14,10 +14,10 @@ const fileExists = (path: string) => access(path).then(() => true, () => false);
  * renderer process and delays the main window's load, so a marker file beside the renderer's storage (both live in
  * userData and are cleared together) lets every launch after the first skip it.
  */
-export async function restoreStorage(rendererDirectory: string, completionMarkerPath: string): Promise<void> {
+export async function restoreStorage(rendererDirectory: string, completionMarkerPath: string, origin: string = ACCOUNT_ORIGIN): Promise<void> {
   if (await fileExists(completionMarkerPath)) return;
   const window = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
-  const current = `${ACCOUNT_ORIGIN}/storage-migration`;
+  const current = `${origin}/storage-migration`;
   const read = async () => {
     const input: unknown = await window.webContents.executeJavaScript("Object.entries(localStorage)");
     return entriesSchema.parse(input);

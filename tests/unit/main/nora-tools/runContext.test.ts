@@ -40,6 +40,7 @@ test("Nora threads get their own notes and the continuity guidance; bots get the
   assert.match(session(nora), /- \[n1\] Prefers dark mode/);
   assert.doesNotMatch(session(nora), /Ada's note/);
   const ada = await resolve(conversation("bot", { bot: snapshotBot(bot("ada")) }));
+  for (const context of [nora, ada]) assert.match(session(context), /Connect GitHub/);
   assert.match(session(ada), /- \[n2\] Ada's note/);
   assert.doesNotMatch(session(ada), /You are Nora|Prefers dark mode/);
 });

@@ -8,7 +8,7 @@ import { loopLimitsToDraft } from "@shared/loopLimits";
 /** A run launched from a task starts on the Complete task template with that task selected, on a branch named after it. */
 export function buildLoopRunSetupDefaults(definition: LoopDefinition, task: WorkflowRunTask | null): LoopRunSetupDefaults {
   const limitsDraft = loopLimitsToDraft(definition.limits);
-  const blank: LoopRunSetupDefaults = { templateId: "", goalKind: "custom", selectedTaskPath: "", objective: "", limitsDraft, branchName: definition.name };
+  const blank: LoopRunSetupDefaults = { templateId: "", goalKind: "custom", selectedTaskPath: "", objective: definition.defaultGoal, limitsDraft, branchName: definition.name };
   if (!task) return blank;
   const template = LOOP_RUN_GOAL_TEMPLATES.find((entry) => entry.id === LOOP_RUN_TASK_TEMPLATE_ID);
   const applied = template

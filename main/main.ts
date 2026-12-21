@@ -9,6 +9,20 @@ import { appsInstallRequestedChannel } from "@shared/apps/gateway";
 import { createDesktopRemoteAccess } from "./remote-access/desktop";
 import { createTurnAttachmentReader } from "./helpers/composerAttachments";
 import { registerRemoteAccessIpc } from "./ipc/registerRemoteAccessIpc";
+import { registerOrganizationIpc } from "./ipc/registerOrganizationIpc";
+import { createDesktopOrganizations } from "./org-server/desktop";
+import { startOrgUsage } from "./org-server/usage/runtime";
+import type { OrgUsageRuntime } from "./types/org-server/usage.types";
+import { createOrgApprovalsCoordinator } from "./org-server/approvals";
+import { createSharedThreadLinksStore } from "./org-server/threadLinksStore";
+import { createOrgThreadsCoordinator } from "./org-server/threads";
+import type { OrgThreadsCoordinator } from "./types/org-server/threads.types";
+import { createOrgPolicyEnforcer } from "./org-server/policy";
+import { createInviteLinkRequests } from "./org-server/inviteRequests";
+import { parseApprovalAppLink } from "@shared/org-server/approvalLinks";
+import { parseThreadAppLink } from "@shared/org-server/threadLinks";
+import { organizationChangedChannel, organizationEventChannel } from "@shared/org-server/gateway";
+import type { OrganizationService } from "./types/org-server/service.types";
 import { remoteAccessChangedChannel } from "@shared/remote-access/gateway";
 import { createDesktopLifecycle } from "./helpers/desktop-lifecycle/desktopLifecycle";
 import { createLoginItemAdapter } from "./helpers/desktop-lifecycle/loginItem";
@@ -24,7 +38,9 @@ import { registerWindowSettingsIpc } from "./ipc/registerWindowSettingsIpc";
 import { createWindowSettingsPort } from "./helpers/windowSettingsPort";
 import { WINDOW_SETTINGS_CHANNELS } from "@shared/nora-tools/windowSettings";
 import { APP_SHORT_NAME } from "@shared/appMeta";
-import { isGitProject } from "@shared/projectVersionControl";
+import { createPersonalApprovals } from "./loops/personalApprovals";
+import { workflowRunPlacement } from "./loops/launchRun";
+import { projectWorkspace } from "./orchestrator/projectWorkspace";
 import { APP_RUNTIME_SETTINGS } from "@shared/constants/appRuntimeSettings";
 import type {
   AnalyticsRuntimeConfig,
@@ -44,7 +60,7 @@ import { openNativeRuntime } from "./helpers/nativeRuntime";
 import { withMainOwnedSettings } from "./helpers/mainOwnedSettings";
 import { createWindowStartup } from "./helpers/windowStartup";
 import { createAccountRuntime } from "./account/runtime";
-import { ACCOUNT_SCHEME } from "./account/assets";
+import { resolveAccountScheme } from "./account/assets";
 import { createMcpAppFrames } from "./helpers/mcpAppFrames";
 import { registerAccountIpc } from "./ipc/registerAccountIpc";
 import { registerSettingsSyncIpc } from "./ipc/registerSettingsSyncIpc";
@@ -57,6 +73,13 @@ import { registerSlashCommandsIpc } from "./ipc/registerSlashCommandsIpc";
 import { registerPersonalizationIpc } from "./ipc/registerPersonalizationIpc";
 import { registerBotHomeIpc } from "./ipc/registerBotHomeIpc";
 import { registerBotMemoryIpc } from "./ipc/registerBotMemoryIpc";
+import { createHomeTriage } from "./focus/triage";
+import { createExtraSignalCollector } from "./focus/sources/collectSignals";
+import { safeStorageSecretCodec } from "./helpers/secretEncryption";
+import { registerHomeFocusIpc } from "./ipc/registerHomeFocusIpc";
+import { registerCalendarIpc } from "./ipc/registerCalendarIpc";
+import { createCalendarService } from "./calendar/calendarService";
+import { googleCalendarProvider } from "./calendar/googleCalendarProvider";
 import { registerBotRoutineIpc } from "./ipc/registerBotRoutineIpc";
 import { registerConnectorIpc } from "./ipc/registerConnectorIpc";
 import { registerConnectorAuthPromptIpc } from "./ipc/registerConnectorAuthPromptIpc";
@@ -158,20 +181,36 @@ import { unmountRemoteWorkspace } from "./remoteMounts";
 import type { MainServices } from "./services/mainServices";
 import { createLoopStore } from "./loops/loopStore";
 import { createLoopRunner } from "./loops/loopRunner";
+import { createLoopTriggerService } from "./loops/loopTriggers";
+import { createLoopTriggerStateStore } from "./loops/loopTriggerState";
+import { defaultSchedule } from "./scheduling/dueTimer";
+import type { LoopTriggerService } from "./types/loopTriggers.types";
 import { createLoopThreadRuntime } from "./loops/threadRuntime";
 import type { LoopRunner } from "./types/loopRunner.types";
 import { createWorktreeCheckoutSync, readyWorktreePaths } from "./helpers/worktreeCheckoutSync";
 import { applyAppProfile } from "./helpers/appProfile";
 
 // First statement: everything below reads Nora state paths or Electron userData.
-applyAppProfile(app, { homeDirectory: os.homedir(), productName: APP_SHORT_NAME });
+applyAppProfile(app, { homeDirectory: os.homedir(), productName: APP_SHORT_NAME, developmentProfileName: process.env.NORA_DEV_PROFILE });
 
 let mainWindow: BrowserWindow | null = null;
 let orchestrator: OrchestratorFacade;
 let services: MainServices;
 let nativeRuntime: NativeRuntime;
 let loopRunner: LoopRunner;
+let loopTriggers: LoopTriggerService | null = null;
 let remoteAccess: RemoteAccessService | null = null;
+let organizations: OrganizationService | null = null;
+let orgUsage: OrgUsageRuntime | null = null;
+let orgThreads: OrgThreadsCoordinator | null = null;
+const orgApprovals = createOrgApprovalsCoordinator({
+  organizations: () => organizations,
+  onInboxChanged: () => { inbox?.service.refreshOrgApprovals(); }
+});
+const orgPolicy = createOrgPolicyEnforcer({
+  organizations: () => organizations,
+  approvals: orgApprovals
+});
 const browserCdpService = createBrowserCdpService({
   openVisibleTab: (request) => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -229,8 +268,14 @@ const appShutdown = createAppShutdown({
     desktopLifecycle.dispose();
     terminalDataBatcher.dispose();
     await remoteAccess?.shutdown();
+    orgPolicy.dispose();
+    orgApprovals.dispose();
+    orgThreads?.dispose();
+    await orgUsage?.dispose();
+    organizations?.shutdown();
     await settingsSync.dispose();
     accountRuntime.dispose();
+    loopTriggers?.dispose();
     loopRunner?.dispose();
     inbox?.stop();
     await nativeRuntime?.shutdown();
@@ -256,6 +301,8 @@ const windowGlass = createWindowGlassController({
 });
 let lastWindowThemeMode: "system" | "light" | "dark" = "system";
 let lastWindowResolvedTheme: "light" | "dark" = "dark";
+// Keep the original ledger path so the shared budget includes earlier email reviews.
+const homeTriage = createHomeTriage({ settings: () => appSettings.ai, file: path.join(getStateDir(), "mail-triage.json"), codec: safeStorageSecretCodec });
 const settingsUpdates = createSettingsUpdates({ read: () => appSettings,
   save: async (next) => {
     const previous = appSettings;
@@ -264,6 +311,7 @@ const settingsUpdates = createSettingsUpdates({ read: () => appSettings,
     return appSettings;
   },
   onSaved: () => {
+    homeTriage.settingsChanged();
     settingsSync.localChanged();
     desktopLifecycle.settingsChanged();
     island?.settingsChanged();
@@ -278,6 +326,7 @@ const settingsUpdates = createSettingsUpdates({ read: () => appSettings,
 const workspaceLoadingTimingByProject = new Map<string, { startedAt: number; lastStepAt: number }>();
 const SQUIRREL_WINDOW_LIFETIME_MS = APP_RUNTIME_SETTINGS.main.squirrelWindowLifetimeMs;
 const STATE_BROADCAST_INTERVAL_MS = APP_RUNTIME_SETTINGS.main.stateBroadcastIntervalMs;
+const inviteLinkRequests = createInviteLinkRequests(() => windowStartup.activate());
 const appInstallRequests = createAppInstallRequests((id) => {
   if (isDevelopmentMode) console.info(`[nora apps] Received install link: ${id}`);
   windowStartup.activate();
@@ -457,12 +506,14 @@ loadEnvFile(process.cwd());
 
 const shouldExitForSquirrelLifecycle = handleSquirrelLifecycle(SQUIRREL_WINDOW_LIFETIME_MS);
 const hasSingleInstanceLock = shouldExitForSquirrelLifecycle ? false : app.requestSingleInstanceLock();
-const mcpAppFrames = createMcpAppFrames(ACCOUNT_SCHEME);
+const accountScheme = resolveAccountScheme(app.isPackaged);
+const mcpAppFrames = createMcpAppFrames(accountScheme);
 const accountRuntime = createAccountRuntime({
+  scheme: accountScheme,
   configPath: path.join(__dirname, "..", "runtime", "account-config.json"),
   rendererDirectory: path.join(__dirname, "..", "renderer"),
   mainWindow: () => mainWindow,
-  onSessionChanged: () => { settingsSync.sessionChanged(); remoteAccess?.sessionChanged(); },
+  onSessionChanged: () => { settingsSync.sessionChanged(); remoteAccess?.sessionChanged(); organizations?.sessionChanged(); },
   hostedFrames: (url) => mcpAppFrames.respond(url)
 });
 /** User keybinding overrides; also the main-process entry point (`applyKeybindingOverrides`) for importers. */
@@ -651,6 +702,7 @@ function registerIpc(): void {
     !!mainWindow && !mainWindow.isDestroyed() && event.sender.id === mainWindow.webContents.id
       && event.senderFrame === mainWindow.webContents.mainFrame && event.senderFrame.url === mainWindow.webContents.getURL();
   if (remoteAccess) registerRemoteAccessIpc({ ipc: ipcMain, service: remoteAccess, isAllowedSender });
+  if (organizations) registerOrganizationIpc({ ipc: ipcMain, service: organizations, threads: orgThreads ?? undefined, isAllowedSender });
   registerAccountIpc({ ipc: ipcMain, runtime: accountRuntime, isAllowedSender });
   registerWindowSettingsIpc({ ipc: ipcMain, port: windowSettingsPort, isAllowedSender });
   registerSettingsSyncIpc({ ipc: ipcMain, service: settingsSync, isAllowedSender });
@@ -679,6 +731,21 @@ function registerIpc(): void {
   });
   registerBotMemoryIpc({ ipc: ipcMain, isAllowedSender, memory: nativeRuntime.memory, reviews: nativeRuntime.memoryReviewLog, now: () => new Date() });
   registerBotRoutineIpc({ ipc: ipcMain, isAllowedSender, routines: nativeRuntime.routines });
+  const focusWorkspaces = () => nativeRuntime.personalization.state().workspaces.map(({ id, name, kind, workspace }) => ({ id, name, kind, path: workspace.path }));
+  registerHomeFocusIpc({
+    ipc: ipcMain,
+    isAllowedSender,
+    triage: homeTriage,
+    connectors: nativeRuntime.connectors.tools,
+    workspaces: focusWorkspaces,
+    extraSources: createExtraSignalCollector({
+      workspaces: focusWorkspaces,
+      connectors: nativeRuntime.connectors.tools,
+      forge: { getForgeOverview: (projectId, options) => services.forge.getForgeOverview(projectId, options) },
+      obsidian: nativeRuntime.obsidian
+    })
+  });
+  registerCalendarIpc({ ipc: ipcMain, isAllowedSender, calendar: createCalendarService({ connectors: nativeRuntime.connectors.tools, providers: [googleCalendarProvider] }) });
   if (inbox) registerInboxIpc({ ipc: ipcMain, isAllowedSender, inbox: inbox.service });
   if (island) registerIslandIpc({ ipc: ipcMain, runtime: island, isAllowedSender });
   registerConnectorIpc({ ipc: ipcMain, isAllowedSender, connectors: nativeRuntime.connectors });
@@ -754,7 +821,7 @@ function registerIpc(): void {
 
   registerSessionIpc({ services, withSnapshot });
 
-  registerLoopIpc({ loopRunner });
+  registerLoopIpc({ loopRunner, loopTriggers: () => loopTriggers });
 
   registerAgentUsageIpc();
 
@@ -841,17 +908,18 @@ async function bootstrap(): Promise<void> {
   services = orchestrator.createServices();
   const loopStore = createLoopStore({
     resolveStatePath: (projectId, relativePath) => {
-      const project = services.snapshot.getSnapshot().workspaces
-        .map((workspace) => workspace.project)
-        .find((candidate) => candidate.id === projectId) ?? services.snapshot.getSnapshot().project;
-      if (project?.id === projectId && project.location?.kind === "ssh") {
+      const project = projectWorkspace(services.snapshot.getSnapshot(), projectId)?.project;
+      if (project?.location?.kind === "ssh") {
         throw new Error("Workflows currently require a local or mounted workspace.");
       }
       return services.workspace.resolveWorkspaceStatePath({ projectId, path: relativePath });
     }
   });
+  const personalApprovals = createPersonalApprovals();
   loopRunner = createLoopRunner({
+    personalApprovals,
     store: loopStore,
+    connectors: () => nativeRuntime.connectors.tools,
     resolveBot: (projectId, botId) => {
       const boot = nativeRuntime.personalization.state();
       const workspaceId = boot.workspaces.find((entry) => entry.id === projectId)?.id;
@@ -862,8 +930,10 @@ async function bootstrap(): Promise<void> {
     prepareWorktree: (input) => orchestrator.prepareLoopRunWorktree(input),
     runtime: createLoopThreadRuntime({ host: () => nativeRuntime.host, boot: () => nativeRuntime.personalization.state(),
       registerCheckouts: (projectId, paths) => nativeRuntime.catalog.setProjectCheckouts(projectId, paths), nextId: randomUUID }),
+    orgApprovals,
     notifyRunChanged: (run) => {
       inbox?.service.observeWorkflowRun(run);
+      loopTriggers?.observeRun(run);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("loop-run:changed", run);
       }
@@ -875,6 +945,7 @@ async function bootstrap(): Promise<void> {
       }
     },
     notifyDefinitionChanged: (definition) => {
+      void loopTriggers?.refresh();
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send("loop-definition:changed", definition);
       }
@@ -882,6 +953,7 @@ async function bootstrap(): Promise<void> {
     resolveWorkspaceStatePath: (projectId, relativePath) =>
       services.workspace.resolveWorkspaceStatePath({ projectId, path: relativePath })
   });
+  const runPlacement = (projectId: string) => workflowRunPlacement(services.snapshot.getSnapshot(), projectId);
   // Threads can run in any of a project's worktrees; the native catalog learns them once the runtime is up.
   const syncWorktreeCheckouts = createWorktreeCheckoutSync({
     sync: (projectId) => nativeRuntime.personalization.syncCheckouts(projectId),
@@ -913,6 +985,7 @@ async function bootstrap(): Promise<void> {
     onRoutinesChanged: (botId) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(botRoutinesChangedChannel, { botId }); },
     onBotHomeChanged: (botId) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(botHomeChangedChannel, { botId }); },
     openExternal: (url) => shell.openExternal(url),
+    connectorPolicy: orgPolicy,
     onConnectorsChanged: (connectors) => { inbox?.service.refreshConnectors(); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(connectorsChangedChannel, connectors); },
     onConnectorAuthPromptsChanged: (prompts) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(connectorAuthPromptsChangedChannel, prompts); },
     onComputerUsePromptsChanged: (prompts) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(computerUsePromptsChangedChannel, prompts); },
@@ -939,12 +1012,7 @@ async function bootstrap(): Promise<void> {
       write: async (projectId, path, content) => { await services.workspace.writeWorkspaceFile({ projectId, path, content }); } },
     workflows: {
       runner: loopRunner,
-      // Runs prepare against the project open in the window, in a new worktree when it is a Git repository.
-      runPlacement: (projectId) => {
-        const project = services.snapshot.getSnapshot().project;
-        if (project?.id !== projectId) return "unavailable";
-        return isGitProject(project) ? "worktree" : "project-folder";
-      }
+      runPlacement
     },
     terminals: createNoraTerminalStore({
       workspaceTerminals: () => services.snapshot.getSnapshot().terminals,
@@ -957,6 +1025,22 @@ async function bootstrap(): Promise<void> {
     })
   });
   analytics?.observeRuns(nativeRuntime.host);
+  loopTriggers = createLoopTriggerService({
+    store: createLoopTriggerStateStore(getStateDir(), (error) => console.error("Could not read workflow trigger state", error)),
+    projects: () => nativeRuntime.personalization.state().workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name })),
+    listDefinitions: (projectId) => loopRunner.listDefinitions(projectId),
+    listRuns: (projectId) => loopRunner.listRuns(projectId),
+    launch: { runner: loopRunner, runPlacement },
+    connectors: nativeRuntime.connectors.tools,
+    clock: Date.now,
+    schedule: defaultSchedule,
+    onError: (error) => console.error("Workflow trigger failed", error),
+    onStatusChanged: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("loop-trigger:changed", status);
+    }
+  });
+  void loopTriggers.start().catch((error) => console.error("Could not start workflow triggers", error));
+  orgUsage = startOrgUsage({ host: nativeRuntime.host, organizations: () => organizations, stateDirectory: getStateDir() });
   analytics?.reportInventory(() => {
     const threads = nativeRuntime.host.summaries();
     return { boot: nativeRuntime.personalization.state(), settings: appSettings, connectors: nativeRuntime.connectors.list(),
@@ -965,10 +1049,13 @@ async function bootstrap(): Promise<void> {
   });
   inbox = startInboxRuntime({ host: nativeRuntime.host, stateDirectory: getStateDir(), getMainWindow: () => mainWindow, getAppIcon, focusMainWindow,
     notificationsEnabled: () => appSettings.agentCompletionNotificationsEnabled,
-    projectIds: () => nativeRuntime.personalization.state().workspaces.filter((entry) => entry.kind !== "personal").map((entry) => entry.id),
+    respondWorkflow: personalApprovals.respond,
+    projectIds: () => nativeRuntime.personalization.state().workspaces.map((entry) => entry.id),
     listWorkflowRuns: (projectId) => loopRunner.listRuns(projectId),
     workspaceForProject: (projectId) => nativeRuntime.personalization.state().workspaces.find((entry) => entry.id === projectId)?.id ?? null,
-    connectors: () => nativeRuntime.connectors.list(), alerts: () => nativeRuntime.apps.activeAlerts() });
+    connectors: () => nativeRuntime.connectors.list(), alerts: () => nativeRuntime.apps.activeAlerts(),
+    orgApprovals: () => orgApprovals.inboxApprovals(),
+    orgThreads: () => orgThreads?.inboxThreads() ?? [] });
   island = startIsland({ settings: () => appSettings.notchIsland, host: nativeRuntime.host, readWork: readActiveWork,
     onAgentsChanged: (listener) => orchestrator.onStateChanged(listener),
     paths: { preload: path.join(__dirname, "islandPreload.js"), html: path.join(__dirname, "..", "renderer", "island.html") },
@@ -982,11 +1069,74 @@ async function bootstrap(): Promise<void> {
     openNora: () => windowStartup.activate() });
   remoteAccess = createDesktopRemoteAccess({ directory: getStateDir(), attachmentDirectory: app.getPath("userData"), runtimeVersion: app.getVersion(), name: os.hostname(),
     management: nativeRuntime.personalization, account: accountRuntime, host: nativeRuntime.host, inbox: inbox.service, boot: () => nativeRuntime.personalization.state(),
+    respondOrgApproval: async (req) => {
+      if (!organizations) throw new Error("Organisations are not available.");
+      const outcome = await organizations.run(req.server, { kind: "respond-approval", orgId: req.orgId, approvalId: req.approvalId, input: req.input });
+      if (!outcome.ok) throw new Error(outcome.message);
+      if (!("approval" in outcome.value)) throw new Error("Unexpected approval response.");
+      orgApprovals.refresh();
+      return outcome.value.approval;
+    },
+    readOrgThread: async (query) => {
+      if (!organizations) throw new Error("Organisations are not available.");
+      const outcome = await organizations.run(query.server, {
+        kind: "get-thread",
+        orgId: query.orgId,
+        threadId: query.threadId
+      });
+      if (!outcome.ok) throw new Error(outcome.message);
+      if (!("thread" in outcome.value) || !("messages" in outcome.value)) throw new Error("Unexpected shared thread response.");
+      if (outcome.value.thread.unreadCount > 0) {
+        void organizations.run(query.server, {
+          kind: "mark-thread-read",
+          orgId: query.orgId,
+          threadId: query.threadId,
+          input: { lastReadSeq: outcome.value.thread.latestSeq }
+        }).then(() => orgThreads?.refresh()).catch(() => undefined);
+      }
+      return outcome.value;
+    },
+    replyOrgThread: async (req) => {
+      if (!organizations) throw new Error("Organisations are not available.");
+      const outcome = await organizations.run(req.server, {
+        kind: "post-thread-messages",
+        orgId: req.orgId,
+        threadId: req.threadId,
+        input: {
+          messages: [{
+            clientMsgId: `mobile:${crypto.randomUUID()}`,
+            authorKind: "user",
+            body: req.body,
+            mentions: []
+          }]
+        }
+      });
+      if (!outcome.ok) throw new Error(outcome.message);
+      if (!("thread" in outcome.value) || !("messages" in outcome.value)) throw new Error("Unexpected shared thread response.");
+      orgThreads?.refresh();
+      return outcome.value;
+    },
     phonePushEnabled: () => appSettings.phonePushNotificationsEnabled,
     onChanged: (view) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(remoteAccessChangedChannel, view); }
   });
   desktopLifecycle.attachRemoteAccess(remoteAccess);
   await remoteAccess.start();
+  const sendToWindow = (channel: string, payload: unknown): void => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload); };
+  orgThreads = createOrgThreadsCoordinator({
+    organizations: () => organizations,
+    linksStore: createSharedThreadLinksStore(getStateDir(), (error) => console.warn("Shared thread links could not be read:", error)),
+    host: nativeRuntime.host,
+    ownerName: () => {
+      const state = accountRuntime.state();
+      return state.status === "signed-in" ? state.user.name : "Owner";
+    },
+    onInboxChanged: () => { inbox?.service.refreshOrgThreads(); }
+  });
+  organizations = createDesktopOrganizations({ directory: getStateDir(), account: accountRuntime,
+    onChanged: (view) => { orgApprovals.onOrganizationsChanged(view); orgThreads?.onOrganizationsChanged(view); orgPolicy.onOrganizationsChanged(view); orgUsage?.onOrganizationsChanged(view); sendToWindow(organizationChangedChannel, view); },
+    onEvent: (event) => { orgApprovals.onOrganizationEvent(event); orgThreads?.onOrganizationEvent(event); orgPolicy.onOrganizationEvent(event); sendToWindow(organizationEventChannel, event); } });
+  inviteLinkRequests.attach(organizations);
+  void organizations.start().catch((error: unknown) => console.warn("Organisations could not start:", error instanceof Error ? error.message : "unknown error"));
   syncWorktreeCheckouts(services.snapshot.getSnapshot());
   registerIpc();
   await settingsSync.initialize();
@@ -1001,14 +1151,27 @@ async function bootstrap(): Promise<void> {
 }
 
 if (!shouldExitForSquirrelLifecycle && hasSingleInstanceLock) {
+  const handleApprovalLink = (value: string): boolean => {
+    if (!parseApprovalAppLink(value)) return false;
+    orgApprovals.refresh();
+    showInboxTarget({ kind: "inbox" });
+    return true;
+  };
+  const handleThreadLink = (value: string): boolean => {
+    const parsed = parseThreadAppLink(value);
+    if (!parsed) return false;
+    orgThreads?.refresh();
+    showInboxTarget({ kind: "org-thread", server: parsed.server, orgId: parsed.orgId, threadId: parsed.threadId });
+    return true;
+  };
   app.on("second-instance", (_event, argv, workingDirectory) => {
     windowStartup.activate();
-    for (const value of argv) appInstallRequests.enqueue(value);
+    for (const value of argv) if (!inviteLinkRequests.enqueue(value) && !handleApprovalLink(value) && !handleThreadLink(value)) appInstallRequests.enqueue(value);
     enqueueParsedLaunchCommand(argv, workingDirectory || process.cwd());
   });
 
-  app.on("open-url", (event, url) => { if (appInstallRequests.enqueue(url)) event.preventDefault(); });
-  for (const value of process.argv) appInstallRequests.enqueue(value);
+  app.on("open-url", (event, url) => { if (inviteLinkRequests.enqueue(url) || handleApprovalLink(url) || handleThreadLink(url) || appInstallRequests.enqueue(url)) event.preventDefault(); });
+  for (const value of process.argv) if (!inviteLinkRequests.enqueue(value) && !handleApprovalLink(value)) appInstallRequests.enqueue(value);
   void app.whenReady().then(() => {
     if (process.defaultApp && process.argv[1]) app.setAsDefaultProtocolClient(APP_INSTALL_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
     else app.setAsDefaultProtocolClient(APP_INSTALL_SCHEME);

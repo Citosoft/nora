@@ -6,13 +6,14 @@ import { askBotThread } from "@main/bots/conversations/runner";
 import { buildRoutineCalendar } from "@shared/bots/routines/calendar";
 import type { Routine, RoutineActivityStats, RoutineInput, RoutineRun, RoutineRunStatus } from "@shared/types/bots/routines.types";
 import type { RoutineScheduler, RoutineSchedulerDeps } from "@main/types/bots/routines.types";
-import { pollConnectorTrigger } from "./connectorPoll";
+import { pollConnectorTrigger } from "@main/scheduling/connectorPoll";
+import { createDueTimer, defaultSchedule } from "@main/scheduling/dueTimer";
+import { isDue, dueAtMs } from "@main/scheduling/item";
+import { settleMissedOccurrences } from "@main/scheduling/missed";
 import { routineTarget } from "./dispatch";
 import { routinePrompt } from "./prompt";
 
 const RUN_TIMEOUT_MS = 12 * 60 * 60_000;
-/** setTimeout cannot wait longer than ~24.8 days; long waits re-arm in steps instead. */
-const MAX_TIMER_MS = 6 * 60 * 60_000;
 const RECENT_RUNS = 30;
 const MAX_CHAIN_DEPTH = 4;
 const DAY_MS = 24 * 60 * 60_000;
@@ -47,10 +48,9 @@ function computeActivityStats(routines: readonly Routine[], runs: readonly Routi
  */
 export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineScheduler {
   const clock = deps.clock ?? Date.now;
-  const schedule = deps.schedule ?? ((callback, delayMs) => { const timer = setTimeout(callback, delayMs); timer.unref?.(); return () => clearTimeout(timer); });
+  const schedule = deps.schedule ?? defaultSchedule;
   const active = new Map<string, AbortController>();
   const pending = new Set<Promise<void>>();
-  let cancelTimer: (() => void) | null = null;
   let running = false;
   const nowIso = (): string => new Date(clock()).toISOString();
 
@@ -237,8 +237,8 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
       const polled = await pollConnectorTrigger({
         trigger: routine.trigger,
         connectors: deps.connectorTools,
-        workspaceId: workspace.id,
-        botId: bot.id,
+        subject: { workspaceId: workspace.id, botId: bot.id },
+        caller: { kind: "routine", routineId: routine.id },
         previous: deps.store.getPollState(routine.id) ?? null,
         manual: true,
         nowIso: nowIso()
@@ -250,7 +250,7 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
       }
     }
     const runner = { host: deps.host, nextId: deps.nextId };
-    const { conversationId, workspaceId } = await routineTarget(runner, routine, bot, workspace);
+    const { conversationId, workspaceId } = await routineTarget(runner, deps.startThread, routine, bot, workspace);
     const current = deps.store.get(routine.id);
     if (current && routine.runIn === "thread" && current.threadId !== conversationId) save({ ...current, threadId: conversationId });
     updateRun(run.id, { status: "running", conversationId });
@@ -296,8 +296,8 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
       const polled = await pollConnectorTrigger({
         trigger,
         connectors: deps.connectorTools,
-        workspaceId: routine.workspaceId,
-        botId: routine.botId,
+        subject: { workspaceId: routine.workspaceId, botId: routine.botId },
+        caller: { kind: "routine", routineId: routine.id },
         previous: deps.store.getPollState(routine.id) ?? null,
         manual: false,
         nowIso: nowIso()
@@ -315,20 +315,22 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
     pending.add(work);
   }
 
+  const dueTimer = createDueTimer({
+    clock,
+    schedule,
+    dueTimes: () => deps.store.all().flatMap((routine) => dueAtMs(routine) ?? []),
+    onDue: () => processDue(),
+    onError: deps.onError
+  });
   function arm(): void {
-    cancelTimer?.(); cancelTimer = null;
-    if (!running) return;
-    const due = deps.store.all().flatMap((routine) => routine.active && routine.nextRunAt ? [Date.parse(routine.nextRunAt)] : []);
-    if (!due.length) return;
-    const delay = Math.min(Math.max(0, Math.min(...due) - clock()), MAX_TIMER_MS);
-    cancelTimer = schedule(() => { cancelTimer = null; try { processDue(); } catch (error) { deps.onError(error); arm(); } }, delay);
+    if (running) dueTimer.arm(); else dueTimer.cancel();
   }
 
   /** Occurrences from while Nora was closed are summarised on one cancelled run; `run-once` keeps the newest due so it runs now. */
   function settleMissed(): void {
     const now = new Date(clock());
     for (const routine of deps.store.all()) {
-      if (!routine.active || !routine.nextRunAt || Date.parse(routine.nextRunAt) > now.getTime()) continue;
+      if (!routine.nextRunAt || !isDue(routine, now.getTime())) continue;
       if (routine.trigger?.kind === "after-routine") {
         save({ ...routine, nextRunAt: null, updatedAt: nowIso() });
         continue;
@@ -337,28 +339,21 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
         save({ ...routine, nextRunAt: now.toISOString(), updatedAt: nowIso() });
         continue;
       }
-      if (routine.schedule.kind === "once") {
-        if (routine.missedPolicy === "skip") {
-          newRun(routine, "scheduled", routine.nextRunAt, "cancelled", { missed: { count: 1, until: null }, error: "Nora was closed at this time." });
-          save({ ...routine, active: false, nextRunAt: null, updatedAt: nowIso() });
-        }
-        continue;
+      const settlement = settleMissedOccurrences({ schedule: routine.schedule, timezone: routine.timezone, missedPolicy: routine.missedPolicy, nextRunAt: routine.nextRunAt, now });
+      if (settlement.kind === "keep") continue;
+      const { record } = settlement;
+      if (record) {
+        newRun(routine, "scheduled", record.scheduledFor, "cancelled",
+          { missed: { count: record.count, until: record.until }, error: "Nora was closed at this time." });
       }
-      const missed = missedOccurrences(routine.schedule, routine.timezone, new Date(routine.nextRunAt), now);
-      const dropped = routine.missedPolicy === "run-once" ? missed.count - (missed.truncated ? 0 : 1) : missed.count;
-      const until = routine.missedPolicy === "run-once" ? missed.previous : missed.last;
-      if (dropped > 0 && until) {
-        newRun(routine, "scheduled", routine.nextRunAt, "cancelled",
-          { missed: { count: dropped, until: dropped > 1 ? until.toISOString() : null }, error: "Nora was closed at this time." });
-      }
-      save({ ...routine, nextRunAt: (routine.missedPolicy === "run-once" ? missed.last : missed.next).toISOString(), updatedAt: nowIso() });
+      save({ ...routine, ...(settlement.deactivate ? { active: false } : {}), nextRunAt: settlement.nextRunAt, updatedAt: nowIso() });
     }
   }
 
   function processDue(): void {
     const now = new Date(clock());
     for (const routine of deps.store.all()) {
-      if (!routine.active || !routine.nextRunAt || Date.parse(routine.nextRunAt) > now.getTime()) continue;
+      if (!routine.nextRunAt || !isDue(routine, now.getTime())) continue;
       if (routine.trigger?.kind === "after-routine") continue;
       if (routine.trigger?.kind === "connector-poll") {
         const guard = checkGuardrailsBeforeRun(routine, now, true);
@@ -401,7 +396,7 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
       // Routines kept due by `run-once` start right away.
       schedule(() => { if (running) processDue(); }, 0);
     },
-    stop() { running = false; cancelTimer?.(); cancelTimer = null; },
+    stop() { running = false; dueTimer.cancel(); },
     list: (botId) => {
       const routines = deps.store.list(botId);
       const allRecent = deps.store.runs(botId, 200);

@@ -1,3 +1,4 @@
+import { bindingModelName, modelName } from "@shared/providers/modelName";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ProviderTransitionDiff } from "@shared/types/conversation/providerBinding.types";
 
@@ -23,24 +24,24 @@ function changedSettingLabels(diff: ProviderTransitionDiff): string[] {
 export function formatProviderTransitionText(from: ProviderBinding, to: ProviderBinding): string {
   const diff = diffProviderTransition(from, to);
   if (diff.providerChanged) {
-    return `Switched from ${from.kind} / ${from.model} to ${to.kind} / ${to.model} with saved context.`;
+    return `Switched from ${from.kind} / ${modelName(from.model)} to ${to.kind} / ${modelName(to.model)} with saved context.`;
   }
   if (diff.modelChanged) {
-    return `Switched model from ${from.model} to ${to.model} with saved context.`;
+    return `Switched model from ${bindingModelName(from)} to ${bindingModelName(to)} with saved context.`;
   }
   const settings = changedSettingLabels(diff);
   const summary = settings.length ? settings.join(", ") : "settings";
-  return `Updated ${summary} on ${to.model} with saved context.`;
+  return `Updated ${summary} on ${bindingModelName(to)} with saved context.`;
 }
 
 /** Short composer notice shown only when a user has staged a mid-thread provider/model change before sending. */
 export function describePendingProviderTransition(from: ProviderBinding, to: ProviderBinding): string {
   const diff = diffProviderTransition(from, to);
   if (diff.providerChanged) {
-    return `Next send switches to ${to.kind} / ${to.model} with saved context.`;
+    return `Next send switches to ${to.kind} / ${modelName(to.model)} with saved context.`;
   }
   if (diff.modelChanged) {
-    return `Next send switches to ${to.model} with saved context.`;
+    return `Next send switches to ${bindingModelName(to)} with saved context.`;
   }
   const settings = changedSettingLabels(diff);
   const summary = settings.length ? settings.join(", ") : "settings";

@@ -1,3 +1,4 @@
+import { effectiveExperience } from "@shared/personalization/experience";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_APP_SETTINGS } from "@shared/appTypes";
@@ -59,6 +60,7 @@ test("onboarding retries provision before settings, preserves explicit preferenc
   assert.equal(settings.personalization.defaultRole, null);
   fail = false;
   const state = await service.request({ kind: "onboard", role: { id: "writing" } });
+  assert.equal(effectiveExperience(state.personalization), "work");
   assert.equal(state.cursor, 7); assert.equal(state.workspaces.length, 1);
   assert.equal(service.state().personalization.defaultRole?.id, "writing");
   assert.equal(settings.confirmSplitViewDelete, false); assert.equal(settings.preferredAgentToolId, "my-tool");
@@ -67,6 +69,9 @@ test("onboarding retries provision before settings, preserves explicit preferenc
     service.request({ kind: "set-role", workspaceId: null, role: { id: "developer" } })
   ]);
   assert.equal(settings.personalization.workspaceRoles.personal.id, "research");
+  assert.equal(effectiveExperience(settings.personalization), "developer");
+  await service.request({ kind: "set-role", workspaceId: "personal", role: { id: "writing" } });
+  assert.equal(effectiveExperience(service.state().personalization), "developer");
   assert.equal(service.state().personalization.defaultRole?.id, "developer");
   await service.request({ kind: "set-role", workspaceId: "personal", role: null });
   assert.deepEqual(settings.personalization.workspaceRoles, {});
@@ -79,14 +84,19 @@ test("refresh-providers replaces the offered providers with a fresh discovery", 
   const catalog: WorkspaceCatalog = { list: () => [], registrations: () => [], async bindProject() { throw new Error("unused"); }, async setProjectCheckouts() { return false; },
     async ensurePersonal() { throw new Error("unused"); }, async addFolder() { throw new Error("unused"); } };
   let discoveries = 0;
+  const installs: string[] = [];
   const service = new PersonalizationService({ read: () => settings, async update(change) { return change(settings); } }, catalog, {
     environmentId: "local", cursor: () => 0, providers: [{ kind: "claude", instanceId: "local", label: "Claude", reportsMcp: true }],
+    async installProvider(kind) { installs.push(kind); },
     async refreshProviders() { discoveries++; return [{ kind: "claude", instanceId: "local", label: "Claude", reportsMcp: true }, { kind: "grok", instanceId: "local", label: "Grok Build", reportsMcp: false }]; },
     async chooseFolder() { return null; }, async openFolder() {} });
   assert.deepEqual(service.state().providers.map((provider) => provider.kind), ["claude"]);
   assert.deepEqual((await service.request({ kind: "refresh-providers" })).providers.map((provider) => provider.kind), ["claude", "grok"]);
   assert.deepEqual((await service.request({ kind: "boot" })).providers.map((provider) => provider.kind), ["claude", "grok"], "boot keeps the refreshed list");
   assert.equal(discoveries, 1);
+  await service.request({ kind: "install-provider", provider: "codex" });
+  assert.deepEqual(installs, ["codex"]);
+  assert.equal(discoveries, 2);
 });
 
 test("set-thread-model saves, replaces and clears the new-thread default without touching other preferences", async () => {
@@ -152,4 +162,30 @@ test("sync-checkouts registers the project's worktrees; background syncs publish
   changed = false;
   await service.syncCheckouts("shell");
   assert.equal(published, 1);
+});
+
+test("welcome-nora greets once, and only when a runtime and the Personal workspace exist", async () => {
+  let settings = structuredClone(DEFAULT_APP_SETTINGS);
+  const personal: NativeWorkspace = { id: "personal", name: "Personal", kind: "personal", workspace: {
+    projectId: "personal", environmentId: "local", checkoutId: "checkout", path: "/personal", branch: "", access: "write" } };
+  let workspaces: NativeWorkspace[] = [];
+  const catalog: WorkspaceCatalog = { list: () => workspaces, registrations: () => [], async bindProject() { throw new Error("unused"); }, async setProjectCheckouts() { return false; },
+    async ensurePersonal() { return personal; }, async addFolder() { return personal; } };
+  const greeted: string[] = [];
+  const claude = { kind: "claude" as const, instanceId: "claude", label: "Claude", reportsMcp: true };
+  const service = (providers: readonly (typeof claude)[]) => new PersonalizationService({ read: () => settings, async update(change) { settings = change(settings); return settings; } }, catalog,
+    { environmentId: "local", providers, cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {}, welcomeNora: (workspace) => { greeted.push(workspace.id); } });
+
+  await service([claude]).request({ kind: "welcome-nora" });
+  assert.deepEqual(greeted, [], "no Personal workspace yet");
+  workspaces = [personal];
+  await service([]).request({ kind: "welcome-nora" });
+  assert.deepEqual(greeted, [], "no runtime to answer yet");
+  assert.equal(settings.personalization.noraWelcomedAt, undefined, "a skipped greeting stays retryable");
+
+  const ready = service([claude]);
+  await ready.request({ kind: "welcome-nora" });
+  await ready.request({ kind: "welcome-nora" });
+  assert.deepEqual(greeted, ["personal"]);
+  assert.ok(settings.personalization.noraWelcomedAt);
 });

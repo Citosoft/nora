@@ -5,15 +5,10 @@ import type { McpAppCallSource } from "@main/types/execution/mcpApp.types";
 import { readMcpAppResource, readMcpAppToolUi } from "../mcpApp";
 import { withClaudeControlSession } from "./controlSession";
 import { claudeToolCallSchema } from "./toolSchemas";
+import { claudeMcpToolName } from "@shared/providers/claudeMcpToolName";
 
 /** The runtime capability that says server status carries tools' MCP Apps `_meta`. */
 export const CLAUDE_MCP_TOOL_UI_CAPABILITY = "mcp_tool_ui_meta_v1";
-
-/** Claude names MCP tools `mcp__<server>__<tool>`, replacing characters outside `[A-Za-z0-9_-]` in either part. */
-function claudeMcpToolName(server: string, tool: string): string {
-  const safe = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, "_");
-  return `mcp__${safe(server)}__${safe(tool)}`;
-}
 
 /** Built from the real server list, so server names that contain `__` still resolve. */
 export function claudeMcpAppLookup(servers: readonly McpServerStatus[]): ClaudeMcpAppLookup {

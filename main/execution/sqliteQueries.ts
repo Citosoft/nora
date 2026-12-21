@@ -83,9 +83,13 @@ export class SqliteQueries {
       .flatMap((id) => { const state = this.state(id); return state ? [state] : []; });
   }
   hasBackgroundActivity(conversationId: string): boolean {
+    // Live background tasks clear when the work or process ends; historical `unconfirmed` items are terminal.
+    if (this.prepare("SELECT 1 FROM conversation_heads WHERE id = ? AND json_array_length(background_tasks) > 0 LIMIT 1").get(conversationId)) {
+      return true;
+    }
     return !!this.prepare(`SELECT 1 FROM conversation_items WHERE conversation_id = ?
       AND json_extract(json, '$.kind') IN ('tool', 'subagent')
-      AND json_extract(json, '$.state') IN ('running', 'unconfirmed') LIMIT 1`).get(conversationId);
+      AND json_extract(json, '$.state') = 'running' LIMIT 1`).get(conversationId);
   }
   execution(conversationId: string, runId: string): ExecutionState | null {
     const state = this.state(conversationId, runId);

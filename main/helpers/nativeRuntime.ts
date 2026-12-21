@@ -1,3 +1,4 @@
+import { installManagedProvider, needsManagedUpdate } from "@main/providers/managed/runtime";
 import { createFileSourceReader } from "@main/apps/fileSource";
 import { generateThreadName } from "@main/ai/threadNameGenerator";
 import { generateBranchName } from "@main/ai/branchNameGenerator";
@@ -16,11 +17,14 @@ import { buildProcessEnv } from "@main/processEnv";
 import { effectiveRole } from "@shared/personalization/profiles";
 import { accountConnectorsForBot, connectorIdsForBot } from "@shared/bots/connectorSelection";
 import { findEffectiveBot } from "@shared/bots/catalog";
-import { noraChatModel } from "@shared/bots/noraChat";
+import { chatBotFor, NORA_CHAT, noraChatModel } from "@shared/bots/noraChat";
+import { directWorker } from "@main/bots/direct/worker";
 import { defaultProviderBinding } from "@main/execution/defaultBinding";
 import type { ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import { createSharedBotLibrary } from "@main/bots/sharedBotLibrary";
-import { sendBotCreatedIntro } from "@main/bots/direct/intro";
+import { sendChatIntro } from "@main/bots/direct/intro";
+import { buildBotIntroInstruction } from "@shared/bots/intro";
+import { buildNoraWelcomeInstruction } from "@shared/bots/noraWelcome";
 import { createBotHomeStore } from "@main/bots/home/store";
 import { createNoraToolServer } from "@main/nora-tools/server";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
@@ -171,8 +175,14 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   // Lapses a minute before the runtimes' tool-call limit, so the model is told the prompt went unanswered.
   const connectorAuthPrompts = createConnectorAuthPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000,
     onChanged: options.onConnectorAuthPromptsChanged });
-  const connectors = createConnectorService({ store: openConnectorStore({ path: join(options.stateDirectory, "connectors.json"), codec: safeStorageSecretCodec }),
+  const connectors = createConnectorService({ store: openConnectorStore({ path: join(options.stateDirectory, "connectors.json"), codec: safeStorageSecretCodec,
+    mailCodec: createKeychainOnlyCodec({
+      unavailable: "Enable system keychain storage before connecting mail.",
+      locked: "Unlock the system keychain to connect mail.",
+      unreadable: "Reconnect your mail account to renew its credentials."
+    }) }),
     openExternal: options.openExternal, onChanged: options.onConnectorsChanged, nextId: randomUUID, authPrompts: connectorAuthPrompts,
+    ...(options.connectorPolicy ? { policyGate: options.connectorPolicy } : {}),
     connectorIdsForBot: (subject) => connectorIdsForBot(options.readSettings().personalization.bots, bots.list(), subject) });
   const appStore = openAppStore(join(options.stateDirectory, "apps.sqlite"));
   const apps = createAppService({ store: appStore, connectors: connectors.tools, files: createFileSourceReader(), nextId: randomUUID, now, onChanged: options.onAppsChanged, onData: options.onAppData, onBuildStep: options.onAppBuildStep, onAlertsChanged: options.onAppAlertsChanged });
@@ -189,7 +199,12 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   });
   taskImportSources.start();
   const routineStore = openRoutineStore(join(options.stateDirectory, "bot-routines.sqlite"));
-  const routines = createRoutineScheduler({ store: routineStore, host: lazyHost, bot: botIn, botHome, connectorTools: connectors.tools, nextId: randomUUID,
+  const routines = createRoutineScheduler({ store: routineStore, host: lazyHost, bot: chatBotFor(botIn),
+    startThread: async (workspaceId, botId, workspace, title, threadOptions) => {
+      const worker = directWorker({ host: lazyHost, nextId: randomUUID, bot: botIn, noraBinding }, workspaceId, botId);
+      if (!worker) throw new Error("The routine's owner is no longer available in its workspace.");
+      return worker.start(null, workspace, title, threadOptions);
+    }, botHome, connectorTools: connectors.tools, nextId: randomUUID,
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })),
     onChanged: options.onRoutinesChanged, onError: (error) => console.error("Bot routine failed", error) });
   const computerUsePrompts = createComputerUseAuthPrompts({
@@ -215,7 +230,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   });
   const noraTools = createNoraToolServer(createNoraToolOperations({
     workerWorkspaces: options.workerWorkspaces,
-    host: lazyHost, nextId: randomUUID, memory, botHome, secrets, apps, taskImportSources, connectorTools: connectors.tools,
+    host: lazyHost, nextId: randomUUID, memory, botHome, secrets, apps, taskImportSources, connectorTools: connectors.tools, connectors, connectorAuthPrompts,
     ...(options.browser ? { browser: options.browser } : {}),
     computerUse,
     obsidian,
@@ -260,10 +275,14 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     return result.binding;
   };
   host.adoptProvider(new GroupCoordinator({ host: lazyHost, nextId: randomUUID, now, bot: botIn, route: createGroupRouter(() => options.readSettings().ai) }));
-  host.adoptProvider(new DirectCoordinator({ host: lazyHost, nextId: randomUUID, now, bot: botIn, noraBinding, route: createDirectRouter(() => options.readSettings().ai),
+  host.adoptProvider(new DirectCoordinator({ host: lazyHost, nextId: randomUUID, now, bot: botIn, noraBinding,
+    noraChatModel: () => options.readSettings().personalization.noraChatModel ?? null, route: createDirectRouter(() => options.readSettings().ai),
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })) }));
+  const introDeps = () => ({ host: lazyHost, nextId: randomUUID,
+    workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })) });
   personalization = new PersonalizationService({ read: options.readSettings,
     update: options.updateSettings }, catalog, { environmentId, providers, cursor: () => host.eventCursor(),
+    installProvider: installManagedProvider,
     refreshProviders: async () => {
       const found = await discoverNativeProviders(
         buildProcessEnv(process.env),
@@ -271,6 +290,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
         resolveProviderSecret,
         instanceStateDir
       );
+      started(host).invalidateCatalogs();
       for (const entry of found) {
         registerClaudeSlashReader(entry.instance);
         started(host).adoptProvider(createExecutionProvider(entry.instance, { now, preferences: readThreadPreferences,
@@ -281,11 +301,12 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     chooseFolder: options.chooseFolder, openFolder: options.openFolder, activateWorkspace, bots, botHome, noraToolsRunning: noraTools.running,
     createRoutines: (inputs) => { routines.createMany(inputs); },
     onBotCreated: (bot, workspace) => {
-      void sendBotCreatedIntro({
-        host: lazyHost,
-        nextId: randomUUID,
-        workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace }))
-      }, bot, workspace).catch((error) => console.error(`Bot intro failed for ${bot.id}`, error));
+      void sendChatIntro(introDeps(), bot, buildBotIntroInstruction(bot.name, bot.role), workspace)
+        .catch((error) => console.error(`Bot intro failed for ${bot.id}`, error));
+    },
+    welcomeNora: (workspace) => {
+      void sendChatIntro(introDeps(), NORA_CHAT, buildNoraWelcomeInstruction(), workspace)
+        .catch((error) => console.error("Nora welcome failed", error));
     },
     projectCheckouts: options.projectCheckouts,
     resolveProject: (id) => {
@@ -305,6 +326,13 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const startBranch = (request: ChatBranchRequest) => startChatBranch({ host: lazyHost, nextId: randomUUID, bot: botIn, noraBinding, workspaces: chatWorkspaces, name: nameBranch }, request);
   const previewContext = (request: DirectContextRequest) => previewDirectContext({ host: lazyHost, bot: botIn, noraModel, workspaces: chatWorkspaces, now,
     runContext: runContextSource.preview, routerModel: () => simpleTaskModelLabel(options.readSettings().ai) }, request);
+  const setup = personalization;
+  for (const provider of ["claude", "codex"] as const) {
+    if (providers.some((entry) => entry.kind === provider)) continue;
+    void needsManagedUpdate(provider).then(async (needed) => {
+      if (needed) await setup.request({ kind: "install-provider", provider });
+    }).catch((error) => console.warn(`Unable to update ${provider}`, error));
+  }
   const openedHost = host;
   const listSlashCommands = async (request: SlashCommandsRequest): Promise<SlashCommandEntry[]> => {
     const header = request.conversationId ? openedHost.header(request.conversationId) : null;

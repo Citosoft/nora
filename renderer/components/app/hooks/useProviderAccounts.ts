@@ -4,6 +4,8 @@ import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { enabledAccountProviders } from "@/components/app/logic/enabledAccountProviders";
 import { completesSignIn, providerAccountViewFromRead, providerLoginMethodsFromRead } from "@/components/app/logic/providerAccountView";
+import { invalidateModelCatalogs } from "@/components/app/logic/modelCatalogStore";
+import { recordKnownProviderConnection } from "@/components/app/logic/providerConnectionStore";
 import type { ProviderAccountView } from "@/components/app/types/providerAccount.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ProviderAccountAction, ProviderAccountResult, ProviderLoginMethod } from "@shared/types/provider/account.types";
@@ -14,7 +16,7 @@ const READ_FAILED: ProviderAccountView = { status: "error", message: "The provid
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
 /** Reads each enabled native provider's account through its runtime, and drives browser sign-in until the account changes. */
-export function useProviderAccounts(enabledToolIds: readonly string[]) {
+export function useProviderAccounts(enabledToolIds: readonly string[], instanceId?: string) {
   const { boot } = useNativeRuntimePorts();
   // Keyed by provider kind, which is also the agent catalog id, so settings can look providers up by tool id.
   const [views, setViews] = useState<ReadonlyMap<string, ProviderAccountView>>(() => new Map());
@@ -35,7 +37,9 @@ export function useProviderAccounts(enabledToolIds: readonly string[]) {
       const result = await call(provider, { kind: "read" });
       const methods = providerLoginMethodsFromRead(result);
       if (methods) setLoginMethods((previous) => new Map(previous).set(provider.kind, methods));
-      return providerAccountViewFromRead(result);
+      const view = providerAccountViewFromRead(result);
+      if (view.status === "ready") recordKnownProviderConnection(provider.kind, provider.instanceId, view.connection);
+      return view;
     } catch { return READ_FAILED; }
   }, [call]);
 
@@ -52,7 +56,7 @@ export function useProviderAccounts(enabledToolIds: readonly string[]) {
   }, [boot.providers]);
 
   // Only enabled providers are asked for sign-in; enabling one reads it, disabling one forgets it.
-  const scoped = useMemo(() => enabledAccountProviders(boot.providers, enabledToolIds), [boot.providers, enabledToolIds]);
+  const scoped = useMemo(() => enabledAccountProviders(boot.providers, enabledToolIds, instanceId), [boot.providers, enabledToolIds, instanceId]);
   useEffect(() => {
     const inScope = new Set<string>(scoped.map((provider) => provider.kind));
     for (const kind of [...latestViews.current.keys()]) if (!inScope.has(kind)) forget(kind);
@@ -66,36 +70,43 @@ export function useProviderAccounts(enabledToolIds: readonly string[]) {
     }
   }, [scoped, read, record, forget]);
 
-  const signIn = useCallback(async (kind: string, methodId?: string): Promise<void> => {
-    const provider = boot.providers.find((entry) => entry.kind === kind);
-    if (!provider) return;
-    const current = generation.current;
-    const isCurrent = () => generation.current === current;
-    const before = latestViews.current.get(provider.kind);
-    record(provider.kind, { status: "signing-in" });
+  // Setup may have just installed a provider that was absent from the boot captured by this render.
+  const login = useCallback(async (provider: NativeProvider, before: ProviderAccountView | undefined,
+    isCurrent: () => boolean, methodId?: string): Promise<ProviderAccountView> => {
     try {
       const started = await call(provider, methodId === undefined ? { kind: "login" } : { kind: "login", methodId });
       if (started.kind === "unavailable" || started.kind === "account") {
-        if (isCurrent()) record(provider.kind, started.kind === "account" ? providerAccountViewFromRead(started) : { status: "error", message: started.message });
-        return;
+        return providerAccountViewFromRead(started);
       }
-      if (started.kind === "login") await noraSystemClient.openExternalUrl(started.authorizationUrl);
+      if (isCurrent() && started.kind === "login") await noraSystemClient.openExternalUrl(started.authorizationUrl);
     } catch {
-      if (isCurrent()) record(provider.kind, { status: "error", message: "Sign-in could not be started. Check the provider runtime and try again." });
-      return;
+      return { status: "error", message: "Sign-in could not be started. Please try again." };
     }
     // Browser sign-in completes outside Nora, so poll the runtime until it reports an account or the attempt times out.
     const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
     let latest: ProviderAccountView = READ_FAILED;
     while (isCurrent() && Date.now() < deadline) {
       await wait(SIGN_IN_POLL_MS);
+      if (!isCurrent()) break;
       latest = await read(provider);
       if (completesSignIn(before, latest)) break;
     }
-    if (isCurrent()) {
-      record(provider.kind, latest);
-    }
-  }, [boot.providers, call, read, record]);
+    return latest;
+  }, [call, read]);
 
-  return { views, loginMethods, signIn };
+  const signIn = useCallback(async (kind: string, methodId?: string): Promise<void> => {
+    const provider = scoped.find((entry) => entry.kind === kind);
+    if (!provider) return;
+    const current = generation.current;
+    const isCurrent = () => generation.current === current;
+    const before = latestViews.current.get(provider.kind);
+    record(provider.kind, { status: "signing-in" });
+    const result = await login(provider, before, isCurrent, methodId);
+    if (isCurrent()) {
+      record(provider.kind, result);
+      invalidateModelCatalogs({ kind: provider.kind, instanceId: provider.instanceId });
+    }
+  }, [scoped, login, record]);
+
+  return { views, loginMethods, signIn, read, login };
 }

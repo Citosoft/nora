@@ -1,5 +1,6 @@
 import { ClaudeStreamNormalizer } from "./streamNormalizer";
 import type { ClaudeFrame, ClaudeMcpAppLookup, ClaudeMessageStream } from "@main/types/execution/claude.types";
+import type { CumulativeSpendMeter } from "@main/types/execution/turnSpend.types";
 import { CLAUDE_MCP_TOOL_UI_CAPABILITY, callsClaudeMcpTool } from "./mcpApps";
 
 /** Widget metadata is a nicety; a slow status read must not hold up the transcript for long. */
@@ -17,8 +18,9 @@ async function within<T>(pending: Promise<T>, ms: number, fallback: T): Promise<
  * closing `source`. Closing ends this turn's reading only; the native process's lifetime belongs to its live session.
  */
 export async function* readClaudeStream(source: ClaudeMessageStream, drainMs = 5000,
-  readThreshold?: () => Promise<number | undefined>, readMcpApps?: () => Promise<ClaudeMcpAppLookup | null>): AsyncGenerator<ClaudeFrame> {
-  const normalize = new ClaudeStreamNormalizer();
+  readThreshold?: () => Promise<number | undefined>, readMcpApps?: () => Promise<ClaudeMcpAppLookup | null>,
+  spend?: CumulativeSpendMeter): AsyncGenerator<ClaudeFrame> {
+  const normalize = new ClaudeStreamNormalizer(Date.now(), spend);
   // Read once, when the first MCP tool is called: servers connect in the background, so status at init can be incomplete.
   let mcpAppsSupported = false;
   let mcpAppsApplied = false;
@@ -33,6 +35,7 @@ export async function* readClaudeStream(source: ClaudeMessageStream, drainMs = 5
         const lookup = await within(readMcpApps().catch(() => null), MCP_APPS_WAIT_MS, null);
         if (lookup) normalize.useMcpApps(lookup);
       }
+      let shouldAwaitSuggestion = false;
       if (message.type === "prompt_suggestion" && !completed) continue;
       if (message.type === "result") {
         if (readThreshold) {
@@ -43,10 +46,17 @@ export async function* readClaudeStream(source: ClaudeMessageStream, drainMs = 5
           } finally { clearTimeout(policyTimer); }
         }
         completed = true;
+      }
+      for (const frame of normalize.accept(message, threshold)) {
+        if (frame.kind === "finished" && frame.status === "completed") shouldAwaitSuggestion = true;
+        yield frame;
+      }
+      if (message.type === "result") {
+        // Failed and interrupted turns never yield usable prompt suggestions; end the turn immediately.
+        if (!shouldAwaitSuggestion) { source.close(); break; }
         timeout = setTimeout(() => source.close(), drainMs);
         timeout.unref();
       }
-      for (const frame of normalize.accept(message, threshold)) yield frame;
       if (message.type === "prompt_suggestion") break;
     }
   } catch (cause) {

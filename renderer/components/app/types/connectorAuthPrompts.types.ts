@@ -1,4 +1,4 @@
-import type { ConnectorAuthPrompt, ConnectorAuthPromptAnswer } from "@shared/types/connectors/authPrompt.types";
+import type { ConnectorAuthPrompt, ConnectorAuthPromptAnswer, MailDraft } from "@shared/types/connectors/authPrompt.types";
 import type { McpServerLogo } from "@shared/types/provider/mcp.types";
 
 export type AnswerConnectorAuthPrompt = (answer: ConnectorAuthPromptAnswer) => Promise<void>;
@@ -16,6 +16,12 @@ export interface ConnectorAuthAnswerState {
 
 export interface ConnectorAuthPromptStackProps {
   conversationId: string;
+}
+
+export interface MailDraftCardProps {
+  promptId: string;
+  draft: MailDraft;
+  onAnswer: AnswerConnectorAuthPrompt;
 }
 
 export interface ConnectorAuthCardProps {

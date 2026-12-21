@@ -37,7 +37,7 @@ export function exportAppFile(app: AppDefinition, connectors: readonly Connector
   const described: AppFile["connectors"] = {};
   for (const id of appSpecConnectorIds(app.spec)) {
     const connector = connectors.find((entry) => entry.id === id);
-    described[id] = connector ? { name: connector.name, url: connector.url, auth: connector.auth.kind === "header" ? { kind: "header", name: connector.auth.name } : { kind: "oauth", customClient: connector.auth.customClient } } : { name: `Connector ${id.slice(0, 8)}`, url: "" };
+    described[id] = connector ? { name: connector.name, url: connector.url, auth: connector.auth.kind === "local" ? undefined : connector.auth.kind === "header" ? { kind: "header", name: connector.auth.name } : { kind: "oauth", customClient: connector.auth.customClient } } : { name: `Connector ${id.slice(0, 8)}`, url: "" };
   }
   return { format: APP_FILE_FORMAT, formatVersion: 1, name: app.name, icon: app.icon, exportedAt, connectors: described, spec: app.spec };
 }

@@ -1,3 +1,5 @@
+import { effectiveExperience } from "@shared/personalization/experience";
+import { readPersonalization } from "@shared/personalization/settings";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { availableWorkspaceTools, defaultWorkspaceToolPins, reorderWorkspaceToolPins, toggleWorkspaceToolPin, workspaceToolLabels, workspaceToolPins, wouldWorkspaceToolPinMoveChangeOrder } from "@/components/app/logic/workspace-navigation/tools";
@@ -91,19 +93,19 @@ test("older saved tool pins round-trip without losing workspace preferences", ()
 
 test("malformed preferences recover to defaults", () => {
   for (const raw of [null, "{", "null", '{"toolPins": {"a": ["invalid"]}, "pinnedWorkspaceIds": []}']) {
-    assert.deepEqual(parseSidebarPreferences(raw), { sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
+    assert.deepEqual(parseSidebarPreferences(raw), { sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
   }
 });
 
 test("thread grouping migrates existing preferences, persists choices and preserves pins on invalid grouping", () => {
   const legacy = { pinnedWorkspaceIds: ["a"], toolPins: { a: ["documents"] } };
-  assert.deepEqual(parseSidebarPreferences(JSON.stringify(legacy)), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
+  assert.deepEqual(parseSidebarPreferences(JSON.stringify(legacy)), { ...legacy, sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
   for (const threadGrouping of ["none", "workspace", "activity", "source", "provider"]) {
-    const saved = { ...legacy, sidebarMode: "bots", activeAppId: null, botsHome: "routines", inboxView: "all", threadGrouping, workThreads: "visible", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
+    const saved = { ...legacy, sidebarMode: "bots", activeAppId: null, homeWidgets: [], botsHome: "routines", inboxView: "all", threadGrouping, workThreads: "visible", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
     assert.deepEqual(parseSidebarPreferences(JSON.stringify(saved)), saved);
   }
   assert.equal(parseSidebarPreferences(JSON.stringify({ ...legacy, memberThreads: "visible" })).workThreads, "visible", "the older member-thread choice carries over");
-  assert.deepEqual(parseSidebarPreferences(JSON.stringify({ ...legacy, threadGrouping: "invalid" })), { ...legacy, sidebarMode: "threads", activeAppId: null, botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
+  assert.deepEqual(parseSidebarPreferences(JSON.stringify({ ...legacy, threadGrouping: "invalid" })), { ...legacy, sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", threadGrouping: "none", workThreads: "hidden", threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true });
 });
 
 test("a saved Mobile page opens Threads on launch without dropping other preferences", () => {
@@ -230,4 +232,31 @@ test("workspace document path kind resolution and filtering match notes and spec
   assert.deepEqual(filterWorkspaceDocuments(docs, "  "), docs);
   assert.deepEqual(filterWorkspaceDocuments(docs, "release"), [docs[0]]);
   assert.deepEqual(filterWorkspaceDocuments(docs, "SPEC"), []);
+});
+
+test("Work navigation excludes developer tools even with Git and saved pins", () => {
+  const all = availableWorkspaceTools(true);
+  const work = availableWorkspaceTools(true, "work");
+  assert.deepEqual(work, availableWorkspaceTools(false, "work"));
+  assert.deepEqual(workspaceToolPins(work, all, []), ["documents", "library", "tasks", "browser", "workflows"]);
+  assert.deepEqual(all.filter((id) => !work.includes(id)), ["worktrees", "merge-requests", "issues", "files", "terminals"]);
+  assert.deepEqual(workspaceToolLabels(work, "work"), ["Knowledge", "Library", "Tasks", "Browser", "Workflows"]);
+  assert.doesNotMatch(workspaceToolLabels(work, "work").join(" "), /files|terminal|git|diff|worktree|merge|MRs|issues|repo|branch|checkout|CLI/i);
+});
+
+test("stale Work settings cannot hide Terminals for a Developer", () => {
+  const settings = readPersonalization({
+    defaultRole: { id: "developer" }, experience: "work", workspaceRoles: { other: { id: "writing" } }
+  });
+  assert.equal(settings.defaultRole?.id, "developer");
+  assert.equal(settings.workspaceRoles.other.id, "writing");
+  assert.equal("experience" in settings, false);
+  for (const git of [true, false]) {
+    const tools = availableWorkspaceTools(git, effectiveExperience(settings));
+    const defaults = defaultWorkspaceToolPins(settings.defaultRole.id);
+    assert.ok(workspaceToolPins(tools, undefined, defaults).includes("terminals"));
+    assert.deepEqual(workspaceToolPins(tools, ["browser"], defaults), ["browser"]);
+  }
+  const work = readPersonalization({ defaultRole: { id: "writing" }, experience: "developer", workspaceRoles: {} });
+  assert.ok(!availableWorkspaceTools(true, effectiveExperience(work)).includes("terminals"));
 });

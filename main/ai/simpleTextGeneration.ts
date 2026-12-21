@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import type { AiSettings, AiSimpleTaskProvider } from "@shared/appTypes";
 import type {
   StructuredGenerationRequest,
@@ -6,7 +7,7 @@ import type {
   TextGenerationResult,
   TextGenerators
 } from "@main/types/ai/textGeneration.types";
-import { RUNTIME_TEXT_DEFAULT_MODEL } from "@shared/ai/settings";
+import { runtimeTextDefaultModel } from "@shared/ai/settings";
 import { generateCloudText } from "./cloudTextGeneration";
 import { generateLocalText } from "./localTextGeneration";
 import { generateRuntimeText } from "./runtimeTextGeneration";
@@ -21,8 +22,7 @@ async function generateFromSource(settings: AiSettings, source: AiSimpleTaskProv
   switch (source) {
     case "cloud": return sources.cloud(settings, request);
     case "local": return { text: await sources.local(settings.localLlmModelId, request), provider: "local", model: settings.localLlmModelId, usage: null };
-    case "codex":
-    case "claude": return { ...await sources.runtime(source, request, runtimeModel), provider: source };
+    default: return { ...await sources.runtime(source, request, runtimeModel), provider: source };
   }
 }
 
@@ -37,6 +37,7 @@ async function generateStructuredFromSource<T>(settings: AiSettings, source: AiS
     system: request.system,
     user: request.user,
     signal: request.signal,
+    ...(request.maxOutputTokens ? { maxOutputTokens: request.maxOutputTokens } : {}),
     outputSchema
   }, sources);
   try {
@@ -51,14 +52,16 @@ async function generateStructuredFromSource<T>(settings: AiSettings, source: AiS
 /** Commit messages, thread names and group routing: the simple-task source and, for a runtime, its chosen model. */
 export function generateSimpleText(settings: AiSettings, request: TextGenerationRequest, sources: TextGenerators = generators): Promise<TextGenerationResult> {
   const source = settings.simpleTaskProvider;
-  return generateFromSource(settings, source, source === "local" || source === "cloud" ? null : settings.runtimeModelByProvider[source], request, sources);
+  const runtimeModel = source === "local" || source === "cloud" ? null : (settings.runtimeModelByProvider[source] ?? null);
+  return generateFromSource(settings, source, runtimeModel, request, sources);
 }
 
 /** Structured simple-task generation (such as direct routing), using native schema output where supported and Zod validation everywhere. */
 export function generateSimpleStructured<T>(settings: AiSettings, request: StructuredGenerationRequest<T>,
   sources: TextGenerators = generators): Promise<StructuredGenerationResult<T>> {
   const source = settings.simpleTaskProvider;
-  return generateStructuredFromSource(settings, source, source === "local" || source === "cloud" ? null : settings.runtimeModelByProvider[source], request, sources);
+  const runtimeModel = source === "local" || source === "cloud" ? null : (settings.runtimeModelByProvider[source] ?? null);
+  return generateStructuredFromSource(settings, source, runtimeModel, request, sources);
 }
 
 /** Background memory reviews use their own source and model, which can never be an on-device model. */
@@ -78,7 +81,6 @@ export function simpleTaskModelLabel(settings: AiSettings): string {
   switch (source) {
     case "cloud": return "Nora cloud";
     case "local": return `On-device · ${settings.localLlmModelId}`;
-    case "codex":
-    case "claude": return `${source} · ${settings.runtimeModelByProvider[source] ?? RUNTIME_TEXT_DEFAULT_MODEL[source].label}`;
+    default: return `${source} · ${modelName(settings.runtimeModelByProvider[source] ?? runtimeTextDefaultModel(source).label)}`;
   }
 }

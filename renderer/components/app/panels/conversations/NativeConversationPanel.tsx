@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { useThreadAccountConnectorAccess } from "@/components/app/hooks/useThreadAccountConnectorAccess";
 import { TranscriptHistory } from "@/components/app/shared/TranscriptHistory";
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
@@ -5,7 +6,17 @@ import { executionFailureMessage } from "@/components/app/logic/executionFailure
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useKeybinding } from "@/components/app/hooks/useKeybindings";
 import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybindingMatching";
-import { ArrowUp, ArrowDown, MessageSquareDashed, Settings, Square } from "lucide-react";
+import { ArrowUp, ArrowDown, MessageSquareDashed, Settings, Square, User } from "lucide-react";
+import { useAccount } from "@/components/app/hooks/useAccount";
+import { useActiveOrgMembers } from "@/components/app/hooks/useActiveOrgMembers";
+import { useLocalSharedThread } from "@/components/app/hooks/useLocalSharedThread";
+import {
+  buildContinueWithNoraPrompt,
+  extractMentionedOrgMembers,
+  memberMentionLabel
+} from "@/components/app/logic/organizations/sharedThreadSync";
+import type { PendingThreadShare } from "@/components/app/types/sharedThreads.types";
+import { SharedThreadBar } from "./SharedThreadBar";
 import { mergeNoraSlashCommands, parseNoraSlashCommand } from "@shared/conversations/noraSlashCommands";
 import { SideChatDrawer } from "./SideChatDrawer";
 import { canForceEndThread, threadStopLabel } from "@/components/app/logic/threadStopControl";
@@ -77,6 +88,7 @@ const NO_ITEMS: readonly TimelineItem[] = [];
 const NO_RUNS: readonly ConversationRun[] = [];
 
 export function NativeConversationPanel() {
+  const work = useExperience() === "work";
   const ports = useNativeConversationPorts();
   const { client, document, workspace, runtime, setText, setBinding, submit, execute } = ports;
   const issueSource = useMemo(() => {
@@ -164,7 +176,7 @@ export function NativeConversationPanel() {
   const threadProvider = header?.conversation.provider ?? (conversationId ? document.provider : document.pending?.create?.provider) ?? null;
   const threadProviderKey = JSON.stringify(threadProvider);
   useEffect(() => { setBotModelRevert(0); }, [threadProviderKey]);
-  const canChangeModel = !!header && !header.activeRuns.length && !header.queuedRuns.length && !header.pendingRequests.length && !runtime.busy && !document.pending && !header.conversation.archivedAt;
+  const canChangeModel = !!header && !header.activeRuns.length && !header.queuedRuns.length && !header.pendingRequests.length && !header.backgroundTasks.length && !runtime.busy && !document.pending && !header.conversation.archivedAt;
   const botModelSeed = currentBot && threadProvider ? botModelRevertSeed(currentBot, threadProvider) : null;
   const { openThread } = ports;
   const resolveBot = useMemo(() => (nameOrId: string) => {
@@ -172,9 +184,50 @@ export function NativeConversationPanel() {
     const found = bots.find(({ bot }) => bot.id === wanted) ?? bots.find(({ bot }) => bot.name.toLocaleLowerCase() === wanted);
     return found ? { name: found.bot.name, avatar: found.bot.avatar } : null;
   }, [bots]);
-  // Nora threads suggest the workspace's bots, which Nora asks with ask_bot. Bot threads suggest none.
-  const mentionOptions = useMemo(() => bots.map(({ bot }) => ({ id: bot.id, name: bot.name, detail: bot.role || undefined,
-    icon: <BotAvatar avatar={bot.avatar} size={20} /> })), [bots]);
+  const account = useAccount();
+  const currentUserId = account.status === "signed-in" ? account.user.id : null;
+  const orgMembers = useActiveOrgMembers(Boolean(conversationId));
+  const otherOrgMembers = useMemo(
+    () => (currentUserId ? orgMembers.members.filter((member) => member.userId !== currentUserId) : orgMembers.members),
+    [orgMembers.members, currentUserId]
+  );
+  const sharedThread = useLocalSharedThread({
+    conversationId,
+    title: header?.conversation.title ?? "Shared thread",
+    bot: currentBot ? { name: currentBot.name, avatar: currentBot.avatar } : null,
+    ownerName: ports.userDisplayName ?? "Owner",
+    items: view?.items ?? NO_ITEMS
+  });
+  const [pendingShare, setPendingShare] = useState<PendingThreadShare | null>(null);
+  useEffect(() => { setPendingShare(null); }, [conversationId]);
+  useEffect(() => {
+    if (ports.visible && sharedThread.thread && sharedThread.thread.unreadCount > 0) {
+      void sharedThread.markRead();
+    }
+  }, [ports.visible, sharedThread.thread?.unreadCount, sharedThread.markRead]);
+
+  // Nora threads suggest bots + active org teammates; bot threads still allow @mentioning teammates.
+  const mentionOptions = useMemo(() => {
+    const botItems = currentBot
+      ? []
+      : bots.map(({ bot }) => ({
+          id: bot.id,
+          name: bot.name,
+          detail: bot.role || undefined,
+          kind: "bot" as const,
+          icon: <BotAvatar avatar={bot.avatar} size={20} />
+        }));
+    const memberItems = conversationId
+      ? otherOrgMembers.map((member) => ({
+          id: `member:${member.userId}`,
+          name: memberMentionLabel(member),
+          detail: member.email ?? "Teammate",
+          kind: "member" as const,
+          icon: <User className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        }))
+      : [];
+    return [...botItems, ...memberItems];
+  }, [bots, currentBot, conversationId, otherOrgMembers]);
   const role = header?.conversation.role?.selection ?? document.role;
   const profile = role && !currentBot ? roleProfile(role) : null;
   const firstName = getGreetingFirstName(ports.userDisplayName);
@@ -230,9 +283,51 @@ export function NativeConversationPanel() {
       }
     }
     if (!canSend) return;
+    if (!pending && conversationId && document.text.trim()) {
+      const mentionedMembers = extractMentionedOrgMembers(document.text, otherOrgMembers);
+      if (mentionedMembers.length > 0) {
+        if (sharedThread.link) {
+          const textToPost = document.text;
+          void sharedThread.postHumanMessage(textToPost, mentionedMembers).then((ok) => {
+            if (ok) setText("");
+          });
+        } else {
+          setPendingShare({ text: document.text, mentionedMembers });
+        }
+        return;
+      }
+      if (sharedThread.unfedMessages.length > 0 && header) {
+        const latestSeq = sharedThread.unfedMessages[sharedThread.unfedMessages.length - 1]?.seq ?? 0;
+        const combined = buildContinueWithNoraPrompt(sharedThread.unfedMessages, document.text);
+        setText("");
+        transcript.jumpToLatest();
+        rememberPrompt(document.text);
+        void sharedThread.markModelFed(latestSeq);
+        void ports.quickReply(combined);
+        return;
+      }
+    }
     transcript.jumpToLatest();
     rememberPrompt(pending?.submit.instruction ?? document.text);
     void submit();
+  };
+  const confirmShare = (): void => {
+    if (!pendingShare) return;
+    const { text, mentionedMembers } = pendingShare;
+    void sharedThread.shareAndPost(text, mentionedMembers).then((ok) => {
+      if (ok) {
+        setPendingShare(null);
+        setText("");
+      }
+    });
+  };
+  const continueWithNora = (): void => {
+    if (!header || sharedThread.unfedMessages.length === 0 || busy || settled || !!pending) return;
+    const latestSeq = sharedThread.unfedMessages[sharedThread.unfedMessages.length - 1]?.seq ?? 0;
+    const combined = buildContinueWithNoraPrompt(sharedThread.unfedMessages);
+    transcript.jumpToLatest();
+    void sharedThread.markModelFed(latestSeq);
+    void ports.quickReply(combined);
   };
   const sideChatRecentMessages = useMemo(
     () => (view?.items ?? NO_ITEMS)
@@ -293,8 +388,8 @@ export function NativeConversationPanel() {
         {!conversationId && <div className="mx-auto flex w-full flex-col items-center gap-7 pb-2 text-center">
           <NoraGlyph className="size-10" />
           <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">What would you like to work on in <span className="text-primary">{workspace.name}</span>{firstName && <>, <span className="whitespace-nowrap text-primary">{firstName}</span></>}?</h1>
-          <div className="flex flex-wrap justify-center gap-2">{profile?.starters.map((starter) => <Button key={starter} variant="outline" className="h-auto max-w-full rounded-full px-4 py-2 text-left font-normal whitespace-normal"
-            disabled={!!pending} onClick={() => chooseStarter(starter)}>{starter}</Button>)}</div>
+          <div className="flex flex-wrap justify-center gap-2">{profile?.starters.map((starter) => <Button key={starter.label} variant="outline" className="h-auto max-w-full rounded-full px-4 py-2 text-left font-normal whitespace-normal"
+            disabled={!!pending} onClick={() => chooseStarter(starter.prompt)}>{starter.label}</Button>)}</div>
         </div>}
       </div>
     </div>
@@ -324,6 +419,17 @@ export function NativeConversationPanel() {
         )}
       </div>}
       {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
+      {conversationId && (
+        <SharedThreadBar
+          sharedThread={sharedThread}
+          availableMembers={otherOrgMembers}
+          pendingShare={pendingShare}
+          canContinueWithNora={Boolean(header && !busy && !settled && !pending && !active)}
+          onConfirmShare={confirmShare}
+          onCancelShare={() => setPendingShare(null)}
+          onContinueWithNora={continueWithNora}
+        />
+      )}
       {!ports.state.providers.length ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={!conversationId} /> : <div>
       {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}
         priorityRunId={header.conversation.priorityRunId ?? null}
@@ -363,7 +469,7 @@ export function NativeConversationPanel() {
             aria-label="Open thread settings" tooltip="Thread settings" onClick={ports.openThreadSettings}><Settings className="size-4" aria-hidden="true" /></Button> : undefined}
           placeholder={settled ? "Reopen this settled thread to continue" : active ? "Queue your next instruction…" : "Ask, plan, or start something…"}
           suggestion={hasContent || attachmentInput.saving || busy || pending || loadError || runtime.error ? null : selectPromptSuggestion(view, capabilities)}
-          onFiles={(files) => void attachmentInput.addFiles(files)} onChange={setText} onSubmit={send} mentions={currentBot ? undefined : mentionOptions} issueSource={issueSource} slashCommandSource={slashCommandSource} />
+          onFiles={(files) => void attachmentInput.addFiles(files)} onChange={setText} onSubmit={send} mentions={mentionOptions.length > 0 ? mentionOptions : undefined} issueSource={issueSource} slashCommandSource={slashCommandSource} />
         <NativeComposerAttachments attachments={attachments} disabled={!!pending || settled || busy} saving={attachmentInput.saving}
           error={attachmentInput.error} onFiles={(files) => void attachmentInput.addFiles(files)} onRemove={ports.removeAttachment}
           trailingAction={<>
@@ -378,12 +484,12 @@ export function NativeConversationPanel() {
             modelOverride={isBotModelOverride(currentBot, header.conversation.provider)}
             onUseBotModel={canChangeModel && botModelSeed && !botModelRevert ? () => setBotModelRevert((value) => value + 1) : undefined} />}
           <ThreadWorkspacePicker workspace={workspace} workspaces={ports.state.workspaces} disabled={!!conversationId || !!pending || busy} onSelect={ports.selectWorkspace} />
-          <ThreadCheckoutPicker workspace={ports.baseWorkspace} selectedCheckoutId={workspace.workspace.checkoutId} disabled={!!conversationId || !!pending || busy}
-            onSelect={ports.selectCheckout} onCreateWorktree={ports.createWorktree} />
+          {!work && <ThreadCheckoutPicker workspace={ports.baseWorkspace} selectedCheckoutId={workspace.workspace.checkoutId} disabled={!!conversationId || !!pending || busy}
+            onSelect={ports.selectCheckout} onCreateWorktree={ports.createWorktree} />}
           <ThreadAccessBadge access={access} disabled={!canToggleAccess} onToggle={toggleAccess} />
-          {showAdditionalDirs && <ThreadAdditionalDirectories primaryPath={header?.conversation.workspace.path ?? workspace.workspace.path}
+          {!work && showAdditionalDirs && <ThreadAdditionalDirectories primaryPath={header?.conversation.workspace.path ?? workspace.workspace.path}
             directories={additionalDirs} disabled={settled || busy || !!pending} onChange={updateAdditionalDirs} />}
-          <span className="ml-auto truncate px-2 text-xs text-muted-foreground" title={workspace.workspace.environmentId}>{workspace.workspace.environmentId}</span>
+          {!work && <span className="ml-auto truncate px-2 text-xs text-muted-foreground" title={workspace.workspace.environmentId}>{workspace.workspace.environmentId}</span>}
         </div>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1"><NativeProviderPicker key={`${workspace.id}:${workspace.workspace.checkoutId}:${threadProviderKey}:${botModelRevert}`} state={ports.state} workspace={workspace} client={client}

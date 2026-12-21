@@ -17,7 +17,7 @@ export function useConnectorAuthPrompts(conversationId: string | null, client: C
     let active = true;
     const unsubscribe = client.onChanged((next) => { if (active) setPrompts(next); });
     client.request({ kind: "pending" }).then((next) => { if (active) setPrompts(next); },
-      (error: unknown) => { console.error("Connector sign-in requests could not be loaded", error); });
+      (error: unknown) => { console.error("Connector requests could not be loaded", error); });
     return () => { active = false; unsubscribe(); };
   }, [client]);
 

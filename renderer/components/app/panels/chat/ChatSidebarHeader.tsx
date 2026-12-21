@@ -1,3 +1,4 @@
+import { BotModelLabel } from "@/components/app/shared/BotModelLabel";
 import { useState } from "react";
 import { RotateCcw, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import type { ChatSidebarBot } from "@/components/app/types/chatPanels.types";
 const ICON_BUTTON = "size-8 shrink-0 text-muted-foreground hover:text-foreground";
 
 /** The direct chat's bot above the sidebar tabs: its face, name and role (opening its info), resetting the chat, and a shortcut to configure the bot. */
-export function ChatSidebarHeader({ bot, state, reset }: ChatSidebarBot) {
+export function ChatSidebarHeader({ bot, state, reset, model, activeModel }: ChatSidebarBot) {
   const [confirmingReset, setConfirmingReset] = useState(false);
   const botInfo = useBotInfo();
   const { openBotSettings } = useNativeConversationPorts();
@@ -24,6 +25,7 @@ export function ChatSidebarHeader({ bot, state, reset }: ChatSidebarBot) {
       <span className="min-w-0 space-y-0.5">
         <span className="block truncate text-sm font-semibold leading-tight">{bot.name}</span>
         {bot.role && <span className="block truncate text-xs leading-tight text-muted-foreground">{bot.role}</span>}
+        <BotModelLabel model={activeModel ?? model} source={activeModel ? "Active model" : "Chat model"} />
       </span>
     </BotInfoTrigger>
     {reset && <Button type="button" variant="ghost" size="icon" className={ICON_BUTTON} disabled={reset.disabled}

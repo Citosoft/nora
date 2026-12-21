@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import { CheckCheck } from "lucide-react";
 import type { InboxSectionListProps } from "@/components/app/types/inbox.types";
 import { InboxRequestRow } from "./InboxRequestRow";
+import { InboxOrgApprovalRow } from "./InboxOrgApprovalRow";
 import { InboxEntryRow } from "./InboxEntryRow";
 
 /** j and k (or the arrow keys) move between rows; each row keeps its own buttons in tab order. */
@@ -29,7 +30,9 @@ export function InboxSectionList({ sections, now, actions, emptyMessage }: Inbox
       <ul data-inbox-list className="divide-y overflow-hidden rounded-lg border bg-card">
         {section.items.map((item) => item.kind === "request"
           ? <InboxRequestRow key={item.id} item={item} now={now} actions={actions} />
-          : <InboxEntryRow key={item.id} item={item} now={now} actions={actions} />)}
+          : item.kind === "org-approval"
+            ? <InboxOrgApprovalRow key={item.id} item={item} now={now} actions={actions} />
+            : <InboxEntryRow key={item.id} item={item} now={now} actions={actions} />)}
       </ul>
     </section>)}
   </div>;

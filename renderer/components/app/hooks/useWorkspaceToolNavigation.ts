@@ -1,3 +1,5 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
+import { availableWorkspaceTools } from "../logic/workspace-navigation/tools";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppRootState } from "@/components/app/context/appRootStateContext";
@@ -10,6 +12,7 @@ import type { WorkspaceNavigationValue, WorkspaceToolRoute } from "@/components/
 import type { WorkspaceToolNavigation, WorkspaceViewStoreInput } from "@/components/app/types/workspaceView.types";
 
 export function useWorkspaceToolNavigation({ preferences, setPreferences }: WorkspaceViewStoreInput): WorkspaceToolNavigation {
+  const experience = useExperience();
   const snapshot = useCanonicalAppSnapshot();
   const project = snapshot?.project ?? null;
   const request = useAppRootState().uiState.workspaceToolRequest;
@@ -20,16 +23,22 @@ export function useWorkspaceToolNavigation({ preferences, setPreferences }: Work
   const handledRequest = useRef(0);
   const previousTerminal = useRef({ projectId, id: snapshot?.focusedTerminalId });
   const threadSelected = focusRevision.current !== state.focusRevision;
+  // The global home covers the center and hides the open tool without closing it, so leaving restores the tool.
+  const [globalHomeOpen, setGlobalHomeOpen] = useState(false);
+  const openGlobalHome = useCallback(() => setGlobalHomeOpen(true), []);
+  const closeGlobalHome = useCallback(() => setGlobalHomeOpen(false), []);
+  useEffect(() => { setGlobalHomeOpen(false); }, [state.layout.focusedWorkspaceId]);
   const [openedTools, setOpenedTools] = useState<WorkspaceToolRoute[]>(() => Object.entries(preferences.workspaceViews)
     .flatMap(([id, view]) => view.activeTool ? [{ projectId: id, tool: view.activeTool }] : []));
 
   const openTool = useCallback<WorkspaceNavigationValue["openTool"]>((id, tool) => {
-    if (id !== projectId) return;
+    if (id !== projectId || !availableWorkspaceTools(true, experience).includes(tool)) return;
     trackAnalyticsEvent({ name: "view.opened", properties: { view: `tool:${tool}` } });
+    setGlobalHomeOpen(false);
     setPreferences((current) => updateWorkspaceView(current, id, { activeTool: tool }));
     setOpenedTools((current) => current.some((entry) => entry.projectId === id && entry.tool === tool)
       ? current : [...current, { projectId: id, tool }]);
-  }, [projectId, setPreferences]);
+  }, [experience, projectId, setPreferences]);
   useEffect(() => {
     if (!request || request.revision === handledRequest.current || request.projectId !== projectId) return;
     handledRequest.current = request.revision;
@@ -46,6 +55,7 @@ export function useWorkspaceToolNavigation({ preferences, setPreferences }: Work
     }
   }, [snapshot?.focusedTerminalId, snapshot?.terminals, projectId, openTool, setPreferences]);
   const closeTool = useCallback(() => {
+    setGlobalHomeOpen(false);
     if (projectId) setPreferences((current) => updateWorkspaceView(current, projectId, { activeTool: null }));
   }, [projectId, setPreferences]);
   const returnToThread = useCallback(() => {
@@ -57,6 +67,7 @@ export function useWorkspaceToolNavigation({ preferences, setPreferences }: Work
   useEffect(() => {
     if (focusRevision.current === state.focusRevision) return;
     focusRevision.current = state.focusRevision;
+    setGlobalHomeOpen(false);
     const focused = state.boot.workspaces.find((entry) => entry.id === state.layout.focusedWorkspaceId);
     const ownerId = (focused && focused.kind !== "personal" ? focused.id : null) ?? projectId;
     if (ownerId) setPreferences((current) => current.workspaceViews[ownerId]?.activeTool
@@ -64,7 +75,7 @@ export function useWorkspaceToolNavigation({ preferences, setPreferences }: Work
   }, [state.focusRevision, state.layout.focusedWorkspaceId, state.boot.workspaces, projectId, setPreferences]);
 
   const tool = projectId ? preferences.workspaceViews[projectId]?.activeTool : null;
-  const route = !threadSelected && tool && projectId
+  const route = !globalHomeOpen && !threadSelected && tool && projectId && availableWorkspaceTools(true, experience).includes(tool)
     ? resolveWorkspaceToolRoute({ projectId, tool }, projectId, project) : null;
-  return { route, openedTools, openTool, closeTool, returnToThread };
+  return { route, openedTools, globalHomeOpen, openGlobalHome, closeGlobalHome, openTool, closeTool, returnToThread };
 }

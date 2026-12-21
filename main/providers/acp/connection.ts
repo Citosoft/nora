@@ -56,7 +56,10 @@ export async function withAcpCancellableTimeout<T>(
  * Starts the agent's ACP server over stdio and completes `initialize`. Nora advertises workspace-contained
  * filesystem, client terminal, compaction, and form elicitation capabilities.
  */
-export async function openAcpConnection(options: AcpOptions, handlers: AcpConnectionHandlers): Promise<AcpLiveConnection> {
+export async function openAcpConnection(
+  options: Pick<AcpOptions, "kind" | "label" | "executable" | "args" | "environment" | "setupTimeoutMs">,
+  handlers: AcpConnectionHandlers
+): Promise<AcpLiveConnection> {
   const launch = commandLaunch(options.executable, options.args);
   const child = spawn(launch.command, launch.args, { env: { ...process.env, ...options.environment }, stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true, windowsVerbatimArguments: launch.windowsVerbatimArguments });

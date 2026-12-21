@@ -1,6 +1,7 @@
+import { buildFocusList } from "@/components/app/logic/workspace-home/focus";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildHomeActivity, HOME_SECTION_LIMITS } from "@/components/app/logic/workspace-home/activity";
+import { dashboardThreads, buildHomeActivity, HOME_SECTION_LIMITS } from "@/components/app/logic/workspace-home/activity";
 import { buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { threadWorkspaceFixture } from "./threadWorkspaceFixtures";
@@ -56,4 +57,29 @@ test("home leaves out threads whose request, or whose worker's request, is answe
   assert.deepEqual(activity.needsYou.map((entry) => entry.id), ["failed"]);
   assert.deepEqual(activity.recent.map((entry) => entry.id), ["idle"]);
   assert.equal(activity.hidden, 0);
+});
+
+test("dashboard filters across workspaces without section caps or pin bias", () => {
+  const waiting = Array.from({ length: 9 }, (_, i) => row(String(i), { active: true, attention: true }));
+  const dashboard = dashboardThreads([
+    row("old", { pinned: true, updatedAt: "2026-10-01" }), ...waiting,
+    row("new", { workspaceId: "other", working: true, unread: true, updatedAt: "2026-12-01" }),
+    row("archived", { settled: true, unread: true })
+  ]);
+  assert.equal(dashboard.all.length, 11);
+  assert.equal(dashboard.all[0].id, "new");
+  assert.equal(dashboard.needsYou.length, 9);
+  assert.deepEqual(dashboard.inProgress.map((item) => item.id), ["new"]);
+  assert.deepEqual(dashboard.unread, dashboard.inProgress);
+});
+
+test("global suggestions prioritize blocked work and skip running, settled, fresh and snoozed items", () => {
+  const rows = [row("old", { hasDraft: true }), row("fresh", { hasDraft: true, updatedAt: "2026-11-12T11:59:00Z" }),
+    row("busy", { working: true, hasDraft: true }), row("archived", { settled: true, attention: true }),
+    row("blocked", { attention: true, status: "Needs input" }), row("read-later", { unread: true })];
+  const items = buildFocusList({ rows, names: new Map(), now: Date.parse("2026-11-12T12:00:00Z") }, [
+    { id: "pause", kind: "workflow", status: "paused", workspaceId: "p", runId: "r", projectId: "p", workflowName: "Sync", stopReason: null,
+      objective: "Sync contacts", occurredAt: "2026-11-10T01:00:00Z", readAt: null, snoozedUntil: "2026-11-15T01:00:00Z" }
+  ]);
+  assert.deepEqual(items.map((item) => item.title), ["blocked", "old", "read-later"]);
 });

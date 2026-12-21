@@ -7,10 +7,12 @@ import { ClaudeSubagentActivity } from "./subagentActivity";
 import { promptSuggestionSchema } from "@shared/conversations/contracts";
 import { claudeTokenUsage } from "./tokenUsage";
 import { claudeCacheExpiry } from "./cacheExpiry";
+import type { CumulativeSpendMeter } from "@main/types/execution/turnSpend.types";
 
 /** Reconcile final SDK blocks into the same message identities as streamed chunks. */
 export class ClaudeStreamNormalizer {
-  constructor(private readonly requestStartedAt = Date.now()) {}
+  /** `spend` belongs to the live session, since Claude reports one running total across its turns. */
+  constructor(private readonly requestStartedAt = Date.now(), private readonly spend?: CumulativeSpendMeter) {}
   private readonly messageIds = new Map<string, string>();
   private readonly blocks = new Map<string, Map<number, { kind: "text" | "reasoning"; text: string }>>();
   private readonly indices = new Map<string, number>();
@@ -143,7 +145,11 @@ export class ClaudeStreamNormalizer {
       const budgetMessage = Number.isFinite(message.total_cost_usd) && message.total_cost_usd > 0
         ? `Claude stopped because this run reached its spending limit ($${message.total_cost_usd.toFixed(2)} spent).`
         : "Claude stopped because this run reached its spending limit.";
+      // Crash and startup-error results can carry a zeroed total, which must not reset the session's baseline.
+      if (this.spend && message.total_cost_usd > 0) this.spend.observe(message.total_cost_usd, "USD");
+      const cost = this.spend?.settle();
       frames.push({ kind: "finished", eventId: message.uuid, status: interrupted ? "interrupted" : success ? "completed" : "failed",
+        ...(cost ? { cost } : {}), ...(this.lastRequest ? { servedModel: this.lastRequest.model } : {}),
         failure: success || interrupted ? null : budgetExceeded
           ? { code: "usage-limit", message: budgetMessage, retryable: false }
           : { code: this.failure, message: this.failure === "authentication" ? "Sign in to the configured Claude account"

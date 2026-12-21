@@ -58,7 +58,7 @@ test("run_workflow starts in a new worktree named after the goal, uses tasks by 
   await f.deps.workflows.run({ id, objective: "Tidy up" }, context);
   assert.deepEqual([f.workflows.started.at(-1)?.target, f.workflows.started.at(-1)?.worktreeBranch], [{ kind: "root" }, null]);
   f.workflows.state.placement = "unavailable";
-  await assert.rejects(f.deps.workflows.run({ id, objective: "x" }, context), /Open Web there/);
+  await assert.rejects(f.deps.workflows.run({ id, objective: "x" }, context), /Workspace Web is unavailable/);
   f.workflows.state.placement = "worktree";
   f.workflows.state.failPreparation = "Choose a project before starting a workflow run.";
   await assert.rejects(f.deps.workflows.run({ id, objective: "x" }, context), /could not start: Choose a project.*run id run3/);
@@ -147,4 +147,35 @@ test("read-only workflow threads expose only the scoped stage-report MCP tool", 
   assert.deepEqual(f.workflows.reported, [{ attemptId: "attempt", outcome: "approve", summary: "Verified", projectId: "w",
     runId: "workflow-run", roleId: "review", conversationId: "workflow-review" }]);
   await assert.rejects(f.deps.workflows.report({ attemptId: "attempt", outcome: "complete", summary: "x" }, contextOf(f)), /Only a workflow stage thread/);
+});
+
+test("workflow tools set, pause and describe triggers", async (t) => {
+  const f = noraFixture();
+  const context = contextOf(f);
+  const schedule = { kind: "schedule", schedule: { kind: "daily", time: "09:00" }, timezone: "Europe/London", missedPolicy: "skip" } as const;
+  const created = await f.deps.workflows.create({ name: "Daily", stages: [role("Implementer")], trigger: schedule }, context);
+  assert.deepEqual([created.trigger, created.triggerEnabled], [schedule, false]);
+  const armed = await f.deps.workflows.update({ id: created.id, triggerEnabled: true }, context);
+  assert.deepEqual([armed.trigger, armed.triggerEnabled], [schedule, true]);
+  const renamed = await f.deps.workflows.update({ id: created.id, name: "Daily 2" }, context);
+  assert.equal(renamed.triggerEnabled, true);
+  const changed = await f.deps.workflows.update({ id: created.id, trigger: { kind: "workflow-finished", workflowId: "other", outcome: "any" } }, context);
+  assert.equal(changed.triggerEnabled, false);
+  await assert.rejects(f.deps.workflows.update({ id: created.id, trigger: { kind: "workflow-finished", workflowId: created.id, outcome: "any" } }, context), /after itself/);
+  const manual = await f.deps.workflows.update({ id: created.id, trigger: { kind: "manual" }, triggerEnabled: true }, context);
+  assert.deepEqual([manual.trigger, manual.triggerEnabled], [{ kind: "manual" }, false]);
+
+  const server = createNoraToolServer(f.deps);
+  t.after(() => server.close());
+  const endpoint = await server.resolve(f.conversations.get("plain") as Conversation);
+  assert.ok(endpoint);
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(endpoint.url), { requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } } }));
+  t.after(() => client.close());
+  const viaTool = await client.callTool({ name: "create_workflow", arguments: { name: "Hourly", stages: [role("Implementer")], trigger: schedule, trigger_enabled: true } });
+  assert.notEqual(viaTool.isError, true);
+  assert.match(JSON.stringify(viaTool.content), /on a schedule.*Europe\/London.*enabled/);
+  const listed = await client.callTool({ name: "list_workflows", arguments: {} });
+  assert.match(JSON.stringify(listed.content), /runs: manually only/);
+  assert.match(JSON.stringify(listed.content), /runs: on a schedule/);
 });

@@ -216,8 +216,8 @@ export function createTaskImportSourceService(options: TaskImportSourceServiceOp
 
       try {
         const result = await connectors.call(existing.connectorId, existing.tool, existing.args, {
-          workspaceId: existing.workspaceId,
-          botId: null
+          subject: { workspaceId: existing.workspaceId, botId: null },
+          caller: { kind: "task-import", sourceId: existing.id }
         });
         if (result.isError) {
           throw new Error(toolErrorText(result));

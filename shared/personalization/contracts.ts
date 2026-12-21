@@ -49,6 +49,8 @@ export const personalizationSchema = z.object({
   favoriteModels: z.array(threadModelDefaultSchema).max(FAVORITE_MODELS_MAX).optional(),
   idleCompaction: idleCompactionModeSchema.optional(),
   threads: threadPreferencesPatchSchema.optional(),
+  /** When Nora first greeted the user in her chat (ISO time); absent until the first-load welcome has been sent. */
+  noraWelcomedAt: z.string().min(1).max(64).optional(),
   /** Global and private workspace bots; shared workspace bots are read from each workspace. */
   bots: botSettingsSchema.optional()
 }).strict();

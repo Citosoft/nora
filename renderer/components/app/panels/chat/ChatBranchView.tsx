@@ -1,7 +1,9 @@
+import { bindingModelName, modelName } from "@shared/providers/modelName";
 import { TranscriptHistory } from "@/components/app/shared/TranscriptHistory";
 import { useMemo, useRef } from "react";
 import { ArrowDown, SquareArrowOutUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useChatModel } from "@/components/app/hooks/useChatModel";
 import { useNativeConversationPorts } from "@/components/app/hooks/useNativeConversationPorts";
 import { useNativeConversation } from "@/components/app/hooks/useNativeConversation";
 import { useThreadLinks } from "@/components/app/hooks/useThreadLinks";
@@ -13,6 +15,7 @@ import { useChatThreadSend } from "@/components/app/hooks/useChatThreadSend";
 import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";
 import { ChatTranscript } from "./ChatTranscript";
 import { ChatTyping } from "./ChatTyping";
+import { ConnectorAuthPromptStack } from "@/components/app/panels/conversations/ConnectorAuthPromptStack";
 import { ChatRequests } from "./ChatRequests";
 import { ChatComposer } from "./ChatComposer";
 import { ChatBranchInfoPanel } from "./ChatBranchInfoPanel";
@@ -32,8 +35,11 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
   const { client, workspace, state, visible, providerSetup, openBotSettings } = useNativeConversationPorts();
   const hasProviders = state.providers.length > 0;
   const thread = target.kind === "thread" ? target.thread : null;
+  const draftModel = useChatModel(workspace.id, thread ? null : bot.botId);
   const conversationId = thread?.id ?? (target.kind === "draft" ? target.draft.threadId : null);
   const { view, error: loadError, older, reload } = useNativeConversation({ client, conversationId });
+  const provider = view?.header.conversation.provider;
+  const branchModel = thread ? modelName(thread.model, thread.providerKind) : draftModel;
   const author = useMemo(() => ({ kind: "bot" as const, botId: bot.botId, name: bot.name, avatar: bot.avatar }), [bot]);
   const entries = useMemo(() => buildBranchTimeline(view?.items ?? [], author), [view?.items, author]);
   const transcript = useTranscriptFollow(view?.items);
@@ -52,7 +58,6 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
   const busy = sending || starting;
   const canSend = !busy && !settled && (!!composer.pending || !!composer.text.trim());
   const working = !!active || !!thread?.working || starting;
-  const waiting = !!thread?.waiting;
   return <div className="flex min-h-0 flex-1">
     <div className="flex min-w-0 flex-1 flex-col">
     <TranscriptHistory scrollRef={transcript.ref} onNavigate={transcript.pauseFollowing}>
@@ -79,7 +84,7 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
               await client.execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: view.header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
             } : undefined} />
         {chatId && conversationId && <ChatRequests conversationId={chatId} threadId={conversationId} />}
-        {working && <ChatTyping botId={bot.botId} name={bot.name} avatar={bot.avatar} workspaceName={thread?.workspaceName ?? null} waiting={waiting} />}
+        {working && <ChatTyping bot={bot} thread={thread} view={view} />}
       </div>
     </div>
     </TranscriptHistory>
@@ -99,6 +104,7 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
           </div>
         )}
       </div>}
+      {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
       {view?.header && <NativeQueue conversationId={view.header.conversation.id} runs={view.header.queuedRuns} paused={view.header.conversation.queuePaused} busy={busy}
         priorityRunId={view.header.conversation.priorityRunId ?? null} canForceSteer={Boolean(active || view.header.conversation.queuePaused)}
         execute={async (command) => { await client.execute(command); }} />}
@@ -111,6 +117,6 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
           onChange={(text) => onComposerChange({ text })} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void send(); } }} />}
     </div>
     </div>
-    <ChatBranchInfoPanel target={target} bot={bot} model={view?.header.conversation.provider.model ?? null} chatWorkspaceName={chatWorkspaceName} onOpenThread={onOpenThread} />
+    <ChatBranchInfoPanel target={target} bot={bot} model={provider ? bindingModelName(provider) : branchModel} chatWorkspaceName={chatWorkspaceName} onOpenThread={onOpenThread} />
   </div>;
 }

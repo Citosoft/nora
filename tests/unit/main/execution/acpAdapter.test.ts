@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
+import { ACP_ALLOW_AND_AUTO } from "@main/providers/acp/sessionControls";
 import { AcpAdapter } from "@main/providers/acp/adapter";
 import { EffectWorker } from "@main/execution/effectWorker";
 import { ProviderRegistry } from "@main/execution/providerRegistry";
@@ -26,7 +27,7 @@ function harness(t: TestContext, mode: string, continuation?: AcpContinuationTim
   const directory = mkdtempSync(join(tmpdir(), "nora-acp-"));
   const log = join(directory, "calls.log");
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const adapter = new AcpAdapter({ attachments: noAttachments, kind, instanceId: "local", label: kind === "cursor" ? "Cursor" : "OpenCode", executable: process.execPath, args: [agent],
+  const adapter = new AcpAdapter({ attachments: noAttachments, kind, instanceId: "local", label: kind === "cursor" ? "Cursor" : kind === "antigravity" ? "Antigravity" : "OpenCode", executable: process.execPath, args: [agent],
     environment: { NORA_ACP_FIXTURE_MODE: mode, NORA_ACP_FIXTURE_LOG: log }, now, setupTimeoutMs: 5000, ...(continuation ? { continuation } : {}), ...(runContext ? { runContext } : {}) });
   const calls = (): string[] => { try { return readFileSync(log, "utf8").trim().split("\n").filter(Boolean); } catch { return []; } };
   return { adapter, calls };
@@ -424,6 +425,7 @@ test("ACP adapter handles usage_update, mode/config sync, session_info_update, c
     const snap = f.snapshot();
     assert.equal(snap.conversation.context?.usedTokens, 4096);
     assert.equal(snap.conversation.context?.windowTokens, 128000);
+    assert.deepEqual(snap.runs[0].cost, { amount: 0.03, currency: "USD" }, "a new session's running cost is this turn's share");
     assert.equal(snap.conversation.provider.permissionPolicy, "ask");
     assert.equal(snap.conversation.provider.model, "m1");
     assert.equal(snap.conversation.provider.reasoning, "low");
@@ -520,5 +522,73 @@ test("ACP adapter lists external sessions when agent advertises sessionCapabilit
   } finally {
     await listed.adapter.close();
     await unsupported.adapter.close();
+  }
+});
+
+test("ACP approval in confirmation mode offers Allow and switch to Auto, switches live mode and drops the option on later prompts", async (t) => {
+  const f = fixture(t);
+  f.create("conversation", "checkout", { kind: "antigravity", instanceId: "local", model: "m1", reasoning: null, permissionPolicy: "default" });
+  f.submit();
+  const { adapter, calls } = harness(t, "approval-auto-switch", undefined, "antigravity");
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    const firstAwaiting = waitFor(f.engine, "awaiting-approval");
+    const turn = worker.runNext(["start"]);
+    await firstAwaiting;
+    const firstRequest = f.snapshot().requests[0];
+    assert.equal(firstRequest.kind, "approval");
+    if (firstRequest.kind !== "approval") return;
+    assert.deepEqual(firstRequest.options.map((option) => [option.id, option.label, option.switchesPolicy]), [
+      ["allow", "Allow", undefined],
+      [ACP_ALLOW_AND_AUTO, "Allow and switch to Auto", "auto"],
+      ["deny", "Deny", undefined]
+    ]);
+    const secondAwaiting = waitFor(f.engine, "awaiting-approval");
+    f.command({ kind: "respond", commandId: "answer-1", conversationId: "conversation", requestId: firstRequest.id,
+      response: { kind: "approval", optionId: ACP_ALLOW_AND_AUTO } });
+    assert.equal(f.snapshot().conversation.provider.permissionPolicy, "auto");
+    await worker.runNext(["respond"]);
+    await secondAwaiting;
+    const secondRequest = f.snapshot().requests[1];
+    assert.equal(secondRequest.kind, "approval");
+    if (secondRequest.kind !== "approval") return;
+    assert.deepEqual(secondRequest.options.map((option) => [option.id, option.switchesPolicy]), [
+      ["allow", undefined],
+      ["deny", undefined]
+    ]);
+    const completed = waitFor(f.engine, "completed");
+    f.command({ kind: "respond", commandId: "answer-2", conversationId: "conversation", requestId: secondRequest.id,
+      response: { kind: "approval", optionId: "allow" } });
+    await worker.runNext(["respond"]);
+    await turn;
+    await completed;
+    assert.equal(f.snapshot().conversation.provider.permissionPolicy, "auto");
+    assert.ok(calls().includes("set-mode:auto"), `expected set-mode:auto in log, got: ${calls().join(", ")}`);
+    assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text === "decisions:allow,allow"));
+  } finally { await registry.close(); }
+});
+
+test("ACP approval already in Auto or Plan mode does not offer Allow and switch to Auto", async (t) => {
+  for (const modeId of ["auto", "plan"] as const) {
+    const f = fixture(t);
+    f.create("conversation", "checkout", { kind: "antigravity", instanceId: "local", model: "m1", reasoning: null, permissionPolicy: modeId });
+    f.submit();
+    const { adapter } = harness(t, "approval-auto-switch", undefined, "antigravity");
+    const registry = new ProviderRegistry(); registry.register(adapter);
+    const worker = new EffectWorker(f.engine, registry);
+    try {
+      const awaiting = waitFor(f.engine, "awaiting-approval");
+      const turn = worker.runNext(["start"]);
+      await awaiting;
+      const request = f.snapshot().requests[0];
+      assert.equal(request.kind, "approval");
+      if (request.kind === "approval") {
+        assert.deepEqual(request.options.map((option) => option.id), ["allow", "deny"], `mode=${modeId}`);
+      }
+      f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId: "run" });
+      await worker.runNext(["interrupt"]);
+      await turn;
+    } finally { await registry.close(); }
   }
 });

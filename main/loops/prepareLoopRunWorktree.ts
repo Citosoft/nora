@@ -1,4 +1,5 @@
-import type { CreateAgentPayload } from "@shared/appTypes";
+import { projectWorkspace } from "@main/orchestrator/projectWorkspace";
+import type { CreateAgentPayload, SessionRecord, WorktreeRecord } from "@shared/appTypes";
 import { resolveLaunchBranchCheckout } from "@main/orchestrator/launchBranchCheckout";
 import type {
   PrepareLoopRunWorktreeDeps,
@@ -27,69 +28,48 @@ export async function prepareLoopRunWorktree(
   input: PrepareLoopRunWorktreeInput
 ): Promise<PreparedLoopRunWorktree> {
   const state = deps.getSnapshot();
-  const project = state.project;
-  if (!project || project.id !== input.payload.projectId) {
-    throw new Error("Choose a project before starting a workflow run.");
+  const { projectId } = input.payload;
+  const project = projectWorkspace(state, projectId)?.project;
+  if (!project || project.location?.kind === "ssh") {
+    throw new Error("Workflows require a registered local or mounted workspace.");
   }
+  let retainFocus = state.project?.id !== projectId;
+  const publish = (session: SessionRecord, worktree: WorktreeRecord, activeOnly = false) => {
+    deps.updateState((current) => {
+      const active = current.project?.id === projectId;
+      if (!active) retainFocus = true;
+      if (activeOnly && !active) return current;
+      const workspace = projectWorkspace(current, projectId);
+      if (!workspace || workspace.project.rootPath !== project.rootPath) {
+        throw new Error("The workflow workspace is no longer available.");
+      }
+      const focus = active && !retainFocus;
+      const existing = workspace.sessions.find((item) => item.id === session.id);
+      const sessions = !focus && existing ? workspace.sessions : deps.upsertSession(workspace.sessions, {
+        ...session, focusedWorktreeId: worktree.id, updatedAt: deps.nowIso(), lastUsedAt: deps.nowIso()
+      });
+      const worktrees = deps.upsertWorktree(workspace.worktrees, worktree);
+      const summary = { ...workspace, sessions, worktrees };
+      return {
+        ...current,
+        ...(active ? { sessions, worktrees } : {}),
+        ...(focus ? { currentSessionId: session.id, errorMessage: null } : {}),
+        workspaces: active ? deps.upsertWorkspaceSummary(current.workspaces, summary)
+          : current.workspaces.map((item) => item.project.id === projectId ? summary : item)
+      };
+    });
+  };
 
   const payload = buildWorktreePayload(input);
   const { session, worktree, createdWorktree } = await deps.resolveWorktreeForSpawn(
-    project,
-    payload,
-    input.name,
-    async (pendingSession, pendingWorktree) => {
+    project, payload, input.name, async (pendingSession, pendingWorktree) => {
       await input.onProgress?.(`Creating worktree ${pendingWorktree.branch}…`);
-      deps.updateState((currentState) => {
-        const nextSessions = deps.upsertSession(currentState.sessions, {
-          ...pendingSession,
-          focusedWorktreeId: pendingWorktree.id,
-          updatedAt: deps.nowIso(),
-          lastUsedAt: deps.nowIso()
-        });
-        const nextWorktrees = deps.upsertWorktree(currentState.worktrees, pendingWorktree);
-        return {
-          ...currentState,
-          currentSessionId: pendingSession.id,
-          sessions: nextSessions,
-          worktrees: nextWorktrees,
-          workspaces: deps.upsertWorkspaceSummary(currentState.workspaces, {
-            project,
-            sessions: nextSessions,
-            worktrees: nextWorktrees,
-            agents: currentState.agents,
-            terminals: currentState.terminals
-          }),
-          errorMessage: null
-        };
-      });
+      publish(pendingSession, pendingWorktree, true);
     }
   );
 
   let activeWorktree = worktree;
-  deps.updateState((currentState) => {
-    const nextSessions = deps.upsertSession(currentState.sessions, {
-      ...session,
-      focusedWorktreeId: activeWorktree.id,
-      updatedAt: deps.nowIso(),
-      lastUsedAt: deps.nowIso()
-    });
-    const nextWorktrees = deps.upsertWorktree(currentState.worktrees, activeWorktree);
-    return {
-      ...currentState,
-      currentSessionId: session.id,
-      sessions: nextSessions,
-      worktrees: nextWorktrees,
-      workspaces: deps.upsertWorkspaceSummary(currentState.workspaces, {
-        project,
-        sessions: nextSessions,
-        worktrees: nextWorktrees,
-        agents: currentState.agents,
-        terminals: currentState.terminals
-      }),
-      errorMessage: null
-    };
-  });
-
+  publish(session, activeWorktree, true);
   const branchCheckout = resolveLaunchBranchCheckout(project, payload.branchCheckout);
 
   if (branchCheckout) {
@@ -103,10 +83,7 @@ export async function prepareLoopRunWorktree(
       updatedAt: deps.nowIso(),
       lastUsedAt: deps.nowIso()
     };
-    deps.updateState((currentState) => ({
-      ...currentState,
-      worktrees: currentState.worktrees.map((entry) => (entry.id === activeWorktree.id ? activeWorktree : entry))
-    }));
+    publish(session, activeWorktree, true);
   }
 
   const prepareCommand = (payload.prepareCommand || "").trim();
@@ -115,7 +92,21 @@ export async function prepareLoopRunWorktree(
     await deps.prepareWorktree(deps.getWorktreeTarget(project, activeWorktree), prepareCommand);
   }
 
-  await deps.persistWorkspaceState(deps.getSnapshot());
+  const latest = deps.getSnapshot();
+  if (projectWorkspace(latest, projectId)?.project.rootPath !== project.rootPath) {
+    throw new Error("The workflow workspace is no longer available.");
+  }
+  if (latest.project?.id === projectId) {
+    // The user may have opened this workspace while the checkout was being prepared.
+    if (!latest.worktrees.some((entry) => entry.id === activeWorktree.id && entry.status === activeWorktree.status)) {
+      publish(session, activeWorktree);
+    }
+    await deps.persistWorkspaceState(deps.getSnapshot());
+  } else {
+    // The inactive summary lacks saved UI selections, so never persist it as a foreground session.
+    await deps.persistBackgroundWorktree(activeWorktree);
+    publish(session, activeWorktree);
+  }
 
   return {
     sessionId: session.id,

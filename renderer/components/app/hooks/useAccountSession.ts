@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useClerk, useUser, useSession } from "@clerk/electron/react";
 import { accountClient } from "@/components/app/clients/accountClient";
+import { resolveClerkAccountRole } from "@shared/account/roles";
 import type { AccountAction, AccountState } from "@shared/types/account/account.types";
 
 /** The avatar opens Clerk's own modal directly, with no intermediate account page. */
@@ -13,6 +14,7 @@ export function useAccountSession(): void {
   const id = user?.id;
   const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress || "Your account";
   const imageUrl = user?.imageUrl?.startsWith("https://") ? user.imageUrl : null;
+  const role = resolveClerkAccountRole(user?.publicMetadata);
   useEffect(() => accountClient.onOpen(setPending), []);
   useEffect(() => {
     if (isLoaded) return;
@@ -21,9 +23,9 @@ export function useAccountSession(): void {
   }, [isLoaded]);
   useEffect(() => {
     if (!isLoaded) return;
-    const state: AccountState = id ? { status: "signed-in", user: { id, name, imageUrl } } : { status: "signed-out" };
+    const state: AccountState = id ? { status: "signed-in", user: { id, name, imageUrl, role } } : { status: "signed-out" };
     void window.noraAccount.publish(state, sessionId).catch(() => undefined);
-  }, [isLoaded, id, name, imageUrl, sessionId]);
+  }, [isLoaded, id, name, imageUrl, role, sessionId]);
   useEffect(() => {
     if (!pending || !isLoaded) return;
     setPending(null);

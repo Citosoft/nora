@@ -11,7 +11,16 @@ export function registerAppTools(server: McpServer, context: NoraToolContext, de
     () => runTool(async () => JSON.stringify(await deps.settings.read(), null, 2)));
   server.registerTool("update_settings", { ...NORA_TOOLS.update_settings, inputSchema: agentSettingsPatchSchema,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
-    (patch) => runTool(async () => JSON.stringify(await deps.settings.update(patch), null, 2)));
+    (patch) => runTool(async () => {
+      const selected = patch.personalization?.noraChatModel;
+      if (selected) {
+        const provider = (await deps.app.models(context)).find(entry => entry.kind === selected.kind && entry.instanceId === selected.instanceId);
+        if (!provider?.models.includes(selected.model)) {
+          throw new Error(provider?.unavailable ?? "Nora’s chat model is unavailable. Use list_models to choose an installed model.");
+        }
+      }
+      return JSON.stringify(await deps.settings.update(patch), null, 2);
+    }));
   server.registerTool("list_workspaces", { ...NORA_TOOLS.list_workspaces, annotations: { readOnlyHint: true, openWorldHint: false } }, () => runTool(() =>
     deps.app.workspaces(context).map((workspace) => `- ${workspace.name}${workspace.current ? " (this thread)" : ""}: ${workspace.kind}, ${workspace.path}`
       + `${workspace.branch ? `, branch ${workspace.branch}` : ""}`).join("\n") || "No workspaces are open."));

@@ -26,6 +26,17 @@ function OutcomeIcon({ item }: InboxEntryMarkProps) {
 
 /** A finished thread, a workflow run or a connector: who or what, the news beneath, opened by clicking anywhere on the row. */
 export function InboxEntryRow({ item, now, actions }: InboxEntryRowProps) {
+  if (item.kind === "workflow" && item.decision) {
+    const request = item.decision;
+    const answer = (approved: boolean) => actions.execute({ kind: "workflow-decision", requestId: request.id, approved });
+    return <li className="space-y-2 px-3 py-3">
+      <p className="text-xs text-muted-foreground">{item.workflowName} · Expires {new Date(request.expiresAt).toLocaleString()}</p>
+      <h3 className="text-sm font-medium">{request.title}</h3>
+      <p className="whitespace-pre-wrap break-words text-sm">{request.message}</p>
+      <div className="flex gap-2"><Button size="sm" onClick={() => void answer(true)}>Approve</Button>
+        <Button size="sm" variant="outline" onClick={() => void answer(false)}>Reject</Button></div>
+    </li>;
+  }
   const entry = presentInboxEntry(item);
   const unread = !item.readAt && item.kind !== "connector" && !(item.kind === "workflow" && item.status === "paused") && !(item.kind === "alert" && item.tier === "needs-you");
   return <li className="group flex items-center gap-2.5 px-3 py-2 hover:bg-muted/40">

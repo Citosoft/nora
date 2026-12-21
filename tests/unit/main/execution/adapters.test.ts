@@ -325,6 +325,29 @@ for (const mode of ["approval", "question"]) {
   });
 }
 
+for (const [optionId, action] of [["accept", "accept"], ["decline", "decline"]] as const) {
+  test(`Codex asks before an MCP tool call and replies ${action} to the user's choice`, async (t) => {
+    const f = fixture(t); f.create(); f.submit();
+    const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],
+      environment: { NORA_CODEX_FIXTURE_MODE: "elicitation", NORA_CODEX_EXPECT_ACTION: action },
+      policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
+    const registry = new ProviderRegistry(); registry.register(adapter);
+    const worker = new EffectWorker(f.engine, registry);
+    try {
+      const requestReady = waitFor(f.engine, "awaiting-approval");
+      await worker.runNext(); await requestReady;
+      const request = f.snapshot().requests[0];
+      assert.equal(request.kind, "approval");
+      assert.match(request.title, /add_connector/);
+      assert.deepEqual(request.kind === "approval" ? request.options.map((option) => option.id) : [], ["accept", "decline"]);
+      const completed = waitFor(f.engine, "completed");
+      f.command({ kind: "respond", commandId: "answer", conversationId: "conversation", requestId: request.id, response: { kind: "approval", optionId } });
+      await worker.runNext(); await completed;
+      assert.equal(f.snapshot().runs[0].state, "completed", "the fixture fails the turn when the reply is not the expected action");
+    } finally { await adapter.close(); }
+  });
+}
+
 test("Codex tool events persist activity, preserve streamed output and settle incomplete tools", async (t) => {
   const f = fixture(t); f.create(); f.submit();
   const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: "account-a", executable: process.execPath, arguments: [server],

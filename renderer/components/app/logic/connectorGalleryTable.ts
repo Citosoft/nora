@@ -1,4 +1,5 @@
-import { CONNECTOR_GALLERY_CATEGORIES } from "@shared/connectors/gallery";
+import { MAIL_URLS } from "@shared/connectors/mail";
+import { CONNECTOR_GALLERY_CATEGORIES, needsOwnClient } from "@shared/connectors/gallery";
 import type { ConnectorGalleryEntry } from "@shared/types/connectors/gallery.types";
 import type { GalleryTableQuery, GalleryTableRow, GallerySortKey } from "@/components/app/types/noraConnectors.types";
 
@@ -7,9 +8,9 @@ const categoryLabel = (id: ConnectorGalleryEntry["category"]): string => CONNECT
 const categoryOrder = (id: ConnectorGalleryEntry["category"]): number => CONNECTOR_GALLERY_CATEGORIES.findIndex((category) => category.id === id);
 
 /** Each gallery server with what the table shows: its category label, whether it needs the user's own sign-in app, and whether it is added. */
-export function galleryTableRows(entries: readonly ConnectorGalleryEntry[], addedUrls: readonly string[]): GalleryTableRow[] {
+export function galleryTableRows(entries: readonly ConnectorGalleryEntry[], addedUrls: readonly string[], bundledFamilies: readonly string[]): GalleryTableRow[] {
   const added = new Set(addedUrls.map(normaliseUrl));
-  return entries.map((entry) => ({ entry, category: categoryLabel(entry.category), ownApp: entry.registration === "client", added: added.has(normaliseUrl(entry.url)) }));
+  return entries.map((entry) => ({ entry, category: categoryLabel(entry.category), ownApp: needsOwnClient(entry, bundledFamilies), added: entry.url !== MAIL_URLS.imap && entry.url !== MAIL_URLS.microsoft && added.has(normaliseUrl(entry.url)) }));
 }
 
 const compare: Record<GallerySortKey, (a: GalleryTableRow, b: GalleryTableRow) => number> = {

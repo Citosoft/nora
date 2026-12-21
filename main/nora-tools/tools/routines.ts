@@ -13,7 +13,7 @@ import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraT
 import { formatRoutineList } from "../operations/routines";
 import { runTool } from "./result";
 
-const botIdField = botIdSchema.describe("Bot id from list_bots");
+const botIdField = botIdSchema.describe("Bot id from list_bots; omit for your own routines (Nora's)");
 const triggerField = routineTriggerSchema.describe("Optional event trigger instead of the schedule: connector-poll calls a connector tool "
   + "directly (no model use) every pollMinutes and wakes the bot only when items are new or changed; after-routine runs when another routine "
   + "(sourceRoutineId from list_routines) finishes. The schedule is kept but unused while an event trigger is set; pass {kind:\"schedule\"} to go back.");
@@ -21,7 +21,7 @@ const triggerField = routineTriggerSchema.describe("Optional event trigger inste
 export function registerRoutineListTool(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
   server.registerTool("list_routines", { ...NORA_TOOLS.list_routines,
     inputSchema: {
-      bot_id: botIdField.optional().describe("Bot id from list_bots; bots may omit this to list their own")
+      bot_id: botIdField.optional().describe("Bot id from list_bots; omit to list your own routines")
     },
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, (input) => runTool(() => formatRoutineList(deps.routines.list(input.bot_id, context))));
@@ -30,7 +30,7 @@ export function registerRoutineListTool(server: McpServer, context: NoraToolCont
 export function registerRoutineTools(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
   server.registerTool("create_routine", { ...NORA_TOOLS.create_routine,
     inputSchema: {
-      bot_id: botIdField.optional().describe("Bot id from list_bots; bots omit this to schedule on themselves"),
+      bot_id: botIdField.optional().describe("Bot id from list_bots; omit to schedule on yourself (Nora, or the bot you are)"),
       name: z.string().trim().min(1).max(ROUTINE_NAME_MAX).describe("Short routine name, e.g. Morning briefing"),
       instruction: z.string().trim().min(1).max(ROUTINE_INSTRUCTION_MAX)
         .describe("What the bot should do on each run, written in the second person"),
@@ -71,7 +71,7 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
   server.registerTool("update_routine", { ...NORA_TOOLS.update_routine,
     inputSchema: {
       id: routineIdSchema.describe("Routine id from list_routines"),
-      bot_id: botIdField.optional().describe("Bot id from list_bots; bots omit this to update their own"),
+      bot_id: botIdField.optional().describe("Bot id from list_bots; omit to update your own routine (Nora's, or the bot you are)"),
       name: z.string().trim().min(1).max(ROUTINE_NAME_MAX).optional(),
       instruction: z.string().trim().min(1).max(ROUTINE_INSTRUCTION_MAX).optional()
         .describe("Replaces the run instruction entirely when passed"),
@@ -111,7 +111,7 @@ export function registerRoutineTools(server: McpServer, context: NoraToolContext
   server.registerTool("remove_routine", { ...NORA_TOOLS.remove_routine,
     inputSchema: {
       id: routineIdSchema.describe("Routine id from list_routines"),
-      bot_id: botIdField.optional().describe("Bot that owns the routine; bots omit this to remove their own")
+      bot_id: botIdField.optional().describe("Bot that owns the routine; omit to remove your own (Nora's, or the bot you are)")
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
   }, (input) => runTool(() => {

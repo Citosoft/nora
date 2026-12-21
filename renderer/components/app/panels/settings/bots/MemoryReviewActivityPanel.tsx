@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { RefreshCw } from "lucide-react";
 import { MEMORY_REVIEW_ACTIVITY_DAYS } from "@shared/bots/memoryReviewActivity";
 import { describeReview, formatTokens, reviewSourceKind } from "@/components/app/logic/memoryReviewActivity";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { MemoryReviewActivityPanelProps, MemoryReviewSourceLabelProps } from "@/components/app/types/modelPicker.types";
 
 function SourceLabel({ record }: MemoryReviewSourceLabelProps) {
-  const label = record.model ?? "Runtime default";
+  const label = record.model ? modelName(record.model, record.provider) : "Runtime default";
   const source = reviewSourceKind(record.provider);
   if (source.kind === "runtime") return <ProviderOptionLabel kind={source.provider} label={label} />;
   if (source.kind === "cloud") return <AiProviderOptionLabel provider={source.provider} label={label} />;

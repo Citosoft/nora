@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Building2,
   Cpu,
   FlaskConical,
   Globe,
@@ -62,6 +63,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       { value: "vault", label: "Vault", icon: Vault },
       { value: "obsidian", label: "Obsidian", icon: BookOpen },
       { value: "computerUse", label: "Computer Use", icon: Monitor },
+      { value: "organizations", label: "Organisations", icon: Building2 },
       { value: "remoteAccess", label: "Nora Relay", icon: Smartphone }
     ]
   },

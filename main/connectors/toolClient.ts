@@ -1,3 +1,5 @@
+import { mailApproval } from "./authPrompts";
+import { callMail, mailTools, isLocalMail } from "./mail/server";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { ConnectorToolCallResult, ConnectorToolClient, ConnectorToolClientOptions, StoredConnector } from "@main/types/connectors/connectors.types";
@@ -12,7 +14,7 @@ const isUnauthorized = (error: unknown): boolean => error instanceof StreamableH
  * Credentials come from the same store and refresh as the gateway threads use; one session per connector is kept open and dropped
  * on failure, disable or removal.
  */
-export function createConnectorToolClient({ store, credentials, onNeedsAuth, fetch: fetchFn }: ConnectorToolClientOptions): ConnectorToolClient {
+export function createConnectorToolClient({ store, credentials, onNeedsAuth, authPrompts, policyGate, fetch: fetchFn }: ConnectorToolClientOptions): ConnectorToolClient {
   const sessions = new Map<string, Promise<Client>>();
 
   async function connect(connector: StoredConnector, forceRefresh: boolean): Promise<Client> {
@@ -63,13 +65,34 @@ export function createConnectorToolClient({ store, credentials, onNeedsAuth, fet
   }
 
   return {
-    async callTool(connectorId, tool, args) {
+    async callTool(connectorId, tool, args, caller) {
       const connector = existing(connectorId);
+      if (policyGate) {
+        const verdict = await policyGate.checkToolCall({
+          connector,
+          toolName: tool,
+          args,
+          caller,
+          signal: AbortSignal.timeout(CALL_TIMEOUT_MS)
+        });
+        if (!verdict.allowed) {
+          throw new ConnectorToolError("tool-failed", verdict.message);
+        }
+      }
+      if (isLocalMail(connector)) {
+        try { return await callMail(store, connector, tool, args, AbortSignal.timeout(CALL_TIMEOUT_MS),
+          caller.kind === "conversation" ? mailApproval(authPrompts, connector, [caller.conversationId]) : undefined); }
+        catch (error) {
+          if (error instanceof ConnectorToolError && error.kind === "needs-auth") onNeedsAuth(connectorId);
+          throw error;
+        }
+      }
       const result = await withSession(connector, (client) => client.callTool({ name: tool, arguments: args }, undefined, { signal: AbortSignal.timeout(CALL_TIMEOUT_MS) }));
       return result as ConnectorToolCallResult;
     },
     async listTools(connectorId) {
       const connector = existing(connectorId);
+      if (isLocalMail(connector)) return mailTools(connector);
       return withSession(connector, async (client) => {
         const tools: Awaited<ReturnType<ConnectorToolClient["listTools"]>> = [];
         let cursor: string | undefined;

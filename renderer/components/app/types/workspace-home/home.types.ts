@@ -56,6 +56,7 @@ export interface WorkspaceHomeThreadSectionProps {
 export interface WorkspaceHomeThreadRowProps {
   row: ThreadNavigationRow;
   providerLabel?: string;
+  workspaceName?: string;
   now: number;
   /** Position in its section, staggering the rows as they rise in. */
   order: number;
@@ -99,6 +100,7 @@ export interface NoWorkspaceHomeItem {
   name: string;
   rootPath: string;
   pinned?: boolean;
+  recentIndex?: number;
 }
 
 export interface NoWorkspaceHomeProps {
@@ -107,4 +109,18 @@ export interface NoWorkspaceHomeProps {
   onOpenWorkspace(projectId: string): void;
   onOpenRecent(rootPath: string): void;
   onAddWorkspace(): void;
+  onConnect?: () => void;
+  calendarWorkspaceId: string | null;
+}
+
+export type GlobalHomeTab = "triage" | "activity";
+
+export interface GlobalActivityProps {
+  children: ReactNode;
+  onConnect?: () => void;
+  calendarWorkspaceId: string | null;
+}
+
+export interface HomeOrganizationCardProps {
+  now: number;
 }

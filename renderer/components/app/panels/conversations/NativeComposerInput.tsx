@@ -21,7 +21,7 @@ import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybi
 import { usePromptStash } from "@/components/app/hooks/usePromptStash";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 
-export function NativeComposerInput({ inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, issueSource, slashCommandSource }: NativeComposerInputProps) {
+export function NativeComposerInput({ layout = "thread", inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, issueSource, slashCommandSource }: NativeComposerInputProps) {
   const draft = useComposerDraft(savedValue, publishChange);
   const stashBinding = useKeybinding("stash-composer-prompt");
   const stashShortcutLabel = useKeybindingLabel("stash-composer-prompt");
@@ -105,7 +105,7 @@ export function NativeComposerInput({ inputRef, value: savedValue, disabled, pla
   return <div className="relative" onBlur={() => draft.flush()}>
     <span id={`${id}-label`} className="sr-only">Message Nora</span>
     {trailingAction}
-    <ComposerEditor mentions={mentions} inputRef={inputRef} id={id} className={`min-h-24 max-h-72 resize-y px-2 ${trailingAction ? "pr-10" : ""}`} value={value} disabled={disabled}
+    <ComposerEditor mentions={mentions} inputRef={inputRef} id={id} className={`px-2 ${layout === "chat" ? "min-h-14 resize-none" : "min-h-24 resize-y"} ${trailingAction ? "pr-10" : ""}`} value={value} disabled={disabled}
       aria-labelledby={`${id}-label`}
       aria-describedby={ghost ? `${id}-suggestion` : undefined} placeholder={ghost ? "" : placeholder}
       aria-autocomplete={mentions?.length || issueSource || slashCommandSource ? "list" : undefined}

@@ -369,3 +369,13 @@ test("streamed items skip workspace writer and unfinished effect queries", (t) =
   assert.equal(effects.mock.callCount(), 0);
   assert.equal(f.snapshot().items.at(-1)?.id, "message");
 });
+
+test("a finished turn records its reported cost and the model that answered", (t) => {
+  const f = fixture(t);
+  f.create();
+  f.submit();
+  f.update({ kind: "finished", eventId: "done", status: "completed", failure: null, usage: null,
+    cost: { amount: 0.42, currency: "USD" }, servedModel: "claude-opus-5-5" });
+  assert.deepEqual(f.snapshot().runs[0].cost, { amount: 0.42, currency: "USD" });
+  assert.equal(f.snapshot().runs[0].servedModel, "claude-opus-5-5");
+});

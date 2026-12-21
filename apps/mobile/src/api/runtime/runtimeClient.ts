@@ -2,7 +2,7 @@ import { remoteAttachmentResponseSchema } from "@shared/remote-access/attachment
 import { remoteSettingsSchema, botSettingsResponseSchema } from "@shared/remote-access/management";
 import type { z } from "zod";
 import { providerOptionsResponseSchema, RUNTIME_ROUTES, botsResponseSchema, commandResponseSchema, conversationDetailResponseSchema, conversationsResponseSchema, eventsResponseSchema,
-  projectsResponseSchema, realtimeTicketResponseSchema, runtimeApiErrorSchema, runtimeInfoSchema, tasksResponseSchema,
+  projectsResponseSchema, readOrgThreadRemoteResponseSchema, realtimeTicketResponseSchema, replyOrgThreadRemoteResponseSchema, respondOrgApprovalRemoteResponseSchema, runtimeApiErrorSchema, runtimeInfoSchema, tasksResponseSchema,
   timelineResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
 import type { RuntimeApiErrorCode } from "@shared/types/remote-access/runtimeApi.types";
@@ -54,6 +54,9 @@ export function createRuntimeClient(config: RuntimeClientConfig): RuntimeClient 
     decideAction: (requestId, request) => command(RUNTIME_ROUTES.decision(requestId), request),
     cancelTask: (runId, request) => command(RUNTIME_ROUTES.cancel(runId), request),
     inbox: () => call("GET", RUNTIME_ROUTES.inbox, inboxResponseSchema),
-    updateInbox: (change) => call("POST", RUNTIME_ROUTES.inbox, inboxResponseSchema, { command: change })
+    updateInbox: (change) => call("POST", RUNTIME_ROUTES.inbox, inboxResponseSchema, { command: change }),
+    respondOrgApproval: async (request) => (await call("POST", RUNTIME_ROUTES.inboxOrgApproval, respondOrgApprovalRemoteResponseSchema, request)).approval,
+    readOrgThread: (query) => call("GET", withQuery(RUNTIME_ROUTES.inboxOrgThread, query), readOrgThreadRemoteResponseSchema),
+    replyOrgThread: (request) => call("POST", RUNTIME_ROUTES.inboxOrgThreadReply, replyOrgThreadRemoteResponseSchema, request)
   };
 }

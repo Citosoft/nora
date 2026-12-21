@@ -24,6 +24,7 @@ export function parseChangedPaths(output: string): string[] {
 export function createGitReviewer(executable: string, authority: WorkspaceAuthority): WorkspaceReviewer {
   return async (workspace) => {
     await authority.verify(workspace);
+    if (workspace.versionControl === "none") return { status: "unavailable", reason: "unsupported" };
     try {
       const { stdout } = await runWorkspaceGit(executable, workspace.path,
         ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"]);

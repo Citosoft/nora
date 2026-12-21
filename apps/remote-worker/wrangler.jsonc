@@ -40,5 +40,28 @@
   // Daily at 03:17 UTC. The handler uses Cloudflare connector activity to expire abandoned installations.
   "triggers": { "crons": ["17 3 * * *"] },
 
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // Hosted development environment backed by Clerk's development instance, completely isolated from production.
+  "env": {
+    "dev": {
+      "name": "nora-remote-api-dev",
+      "routes": [{ "pattern": "remote-api-dev.withnora.run", "custom_domain": true }],
+      "vars": {
+        "CLERK_PUBLISHABLE_KEY": "pk_test_Y2xvc2Utc2hlZXAtOTk3Ni5jbGVyay5hY2NvdW50cy5kZXYk",
+        "CLOUDFLARE_ACCOUNT_ID": "bcf26a0cdce511fff7788d11c64b70c9",
+        "CLOUDFLARE_ZONE_ID": "2b780fc07b259dd9cf87577e3a17950c",
+        "RUNTIME_HOSTNAME_SUFFIX": "withnora.run",
+        "MAX_RUNTIMES_PER_USER": "3",
+        "ALLOWED_ORIGINS": "https://app.withnora.run,http://localhost:8081",
+        "SERVER_TOKEN_ISSUER": "https://remote-api-dev.withnora.run"
+      },
+      "ratelimits": [
+        { "name": "GENERAL_RATE_LIMITER", "namespace_id": "4111", "simple": { "limit": 60, "period": 60 } },
+        { "name": "PROVISION_RATE_LIMITER", "namespace_id": "4112", "simple": { "limit": 6, "period": 60 } },
+        { "name": "PUSH_RATE_LIMITER", "namespace_id": "4113", "simple": { "limit": 30, "period": 60 } }
+      ],
+      "triggers": { "crons": [] }
+    }
+  }
 }

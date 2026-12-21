@@ -1,5 +1,6 @@
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { Connector } from "@shared/types/connectors/connectors.types";
+import type { BotDefinition, ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { Routine, RoutineActivityStats, RoutineInput, RoutineIntervalUnit, RoutineMissedPolicy, RoutineRun, RoutineRunPlace, RoutineScheduleKind, RoutineTemplate,
   RoutineTrigger } from "@shared/types/bots/routines.types";
 
@@ -11,6 +12,9 @@ export type RoutineChainStatus = RoutineChainTrigger["onStatus"];
 export type RoutineToolArgsResult = { ok: true; args: RoutineConnectorPollTrigger["args"] } | { ok: false; error: string };
 /** The draft's trigger checked against the routine contract, with a user-facing reason when it cannot be saved. */
 export type RoutineTriggerDraftResult = { ok: true; trigger: RoutineTrigger } | { ok: false; error: string };
+
+/** The connector-poll fields checked against the shared contract, with a user-facing reason when they cannot be saved. */
+export type ConnectorPollDraftResult = { ok: true; trigger: RoutineConnectorPollTrigger } | { ok: false; error: string };
 
 export interface BotRoutinesState {
   routines: readonly Routine[];
@@ -27,20 +31,10 @@ export interface BotRoutinesState {
   runNow(id: string): Promise<boolean>;
 }
 
-/**
- * The editor's form state: every schedule and trigger field is kept at once so switching the schedule kind or trigger back and
- * forth keeps what the user typed; `routineInputFromDraft` reads only the fields the chosen kind and trigger use.
- */
-export interface RoutineDraft {
-  name: string;
-  instruction: string;
-  active: boolean;
+/** The schedule fields every schedule editor keeps at once, so switching the kind back and forth keeps what was typed. */
+export interface RoutineScheduleDraft {
   timezone: string;
-  workspaceId: string;
-  runIn: RoutineRunPlace;
   missedPolicy: RoutineMissedPolicy;
-  quietWhenOk: boolean;
-  useHeartbeatFile: boolean;
   kind: RoutineScheduleKind;
   time: string;
   minute: number;
@@ -48,12 +42,14 @@ export interface RoutineDraft {
   day: number;
   amount: number;
   unit: RoutineIntervalUnit;
-  /** Kept from the routine being edited so an unchanged interval keeps its rhythm. */
+  /** Kept from the schedule being edited so an unchanged interval keeps its rhythm. */
   anchorAt: string | null;
   expression: string;
   date: string;
-  /** What starts a run; an event trigger keeps the schedule fields (main still stores a schedule) but ignores them. */
-  trigger: RoutineTriggerKind;
+}
+
+/** The connector-poll fields shared by routine and workflow triggers. */
+export interface RoutineConnectorPollDraft {
   connectorId: string;
   tool: string;
   /** The tool's arguments as typed: a JSON object, or blank for none. */
@@ -63,9 +59,28 @@ export interface RoutineDraft {
   /** Optional property naming each item's stable id. */
   idField: string;
   pollMinutes: number;
+}
+
+/**
+ * The editor's form state: every schedule and trigger field is kept at once so switching the schedule kind or trigger back and
+ * forth keeps what the user typed; `routineInputFromDraft` reads only the fields the chosen kind and trigger use.
+ */
+export interface RoutineDraft extends RoutineScheduleDraft, RoutineConnectorPollDraft {
+  name: string;
+  instruction: string;
+  active: boolean;
+  workspaceId: string;
+  runIn: RoutineRunPlace;
+  quietWhenOk: boolean;
+  useHeartbeatFile: boolean;
+  /** What starts a run; an event trigger keeps the schedule fields (main still stores a schedule) but ignores them. */
+  trigger: RoutineTriggerKind;
   sourceRoutineId: string;
   onStatus: RoutineChainStatus;
 }
+
+/** Who a routine belongs to: a bot, or Nora herself, who has no bot definition and reaches every usable connector. */
+export type RoutineOwner = ChatBotProfile & Partial<Pick<BotDefinition, "connectorIds">>;
 
 export interface BotRoutinesSectionProps {
   bot: BotDefinition;
@@ -88,7 +103,7 @@ export interface RoutineRowProps {
   onRemove(): void;
 }
 export interface RoutineEditorDialogProps {
-  bot: BotDefinition;
+  bot: RoutineOwner;
   routine: Routine | null;
   /** Workspaces the routine may run in; a workspace bot offers only its own. */
   workspaces: readonly NativeWorkspace[];
@@ -105,15 +120,28 @@ export type RoutineEditorStep = "template" | "task" | "schedule" | "delivery";
 export interface RoutineEditorStepInfo { id: RoutineEditorStep; title: string; summary: string; complete: boolean; }
 /** Shared by every step's fields: the draft, whether the form is locked, and a patch to apply. */
 export interface RoutineStepFieldsProps { draft: RoutineDraft; disabled: boolean; onChange(patch: Partial<RoutineDraft>): void; }
-export type RoutineScheduleFieldsProps = RoutineStepFieldsProps;
+/** Patchable fields of one editor section; routine and workflow drafts both extend the section drafts they share. */
+export interface DraftSectionProps<Draft> { draft: Draft; disabled: boolean; onChange(patch: Partial<Draft>): void; }
+export type RoutineScheduleFieldsProps = DraftSectionProps<RoutineScheduleDraft>;
 /** The "When" step: the trigger choice and the fields that trigger uses. */
 export interface RoutineTriggerFieldsProps extends RoutineStepFieldsProps {
-  bot: BotDefinition;
+  bot: RoutineOwner;
   /** The routine being edited, or null for a new one; it cannot run after itself. */
   routineId: string | null;
   routines: readonly Routine[];
 }
-export interface RoutineConnectorPollFieldsProps extends RoutineStepFieldsProps { bot: BotDefinition; }
+/** Who a polled connector wakes and which connectors that owner may use; the poll fields themselves are the same for bots and workflows. */
+export interface ConnectorPollScope {
+  /** The connectors the owner may poll. */
+  filter(connectors: readonly Connector[]): Connector[];
+  /** Shown when the owner has no connector to watch. */
+  emptyMessage: string;
+  /** Label for a saved connector the owner can no longer use. */
+  unavailableLabel: string;
+  /** What polling does and what it wakes. */
+  note: string;
+}
+export interface RoutineConnectorPollFieldsProps extends DraftSectionProps<RoutineConnectorPollDraft> { scope: ConnectorPollScope; }
 export interface RoutineChainFieldsProps extends RoutineStepFieldsProps { sources: readonly Routine[]; }
 export interface RoutineTaskFieldsProps extends RoutineStepFieldsProps { botName: string; }
 export interface RoutineDeliveryFieldsProps extends RoutineStepFieldsProps { workspaces: readonly NativeWorkspace[]; }

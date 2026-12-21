@@ -11,6 +11,7 @@ export type WorkspaceSidebarPorts = {
   recentWorkspaces: import("@shared/appTypes").RecentProject[];
   onOpenRecentWorkspace(rootPath: string, name: string): void;
   onOpenConnectionsSettings(): void;
+  onOpenHomeTriageSettings(): void;
   onOpenRemoteAccessSettings(): void;
   onAddRemoteWorkspace(): void;
 };

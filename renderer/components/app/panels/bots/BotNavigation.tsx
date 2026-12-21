@@ -21,14 +21,14 @@ export function BotNavigation({ workspaceId, workspaceName, query, collapsed, on
   const now = useThreadTime();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const botInfo = useBotInfo();
-  const { bots, rows } = useWorkspaceBotRoster(ports.state, workspaceId);
+  const { bots, rows, noraModel } = useWorkspaceBotRoster(ports.state, workspaceId);
   const unreadDirectBots = useMemo(
     () => unreadDirectChatCountsByBot(ports.state.summaries, ports.state.unreadThreadIds),
     [ports.state.summaries, ports.state.unreadThreadIds]
   );
   const groups = useMemo(
-    () => buildBotNavigation(bots, rows, query, workspaceName, unreadDirectBots),
-    [bots, rows, query, workspaceName, unreadDirectBots]
+    () => buildBotNavigation(bots, rows, query, workspaceName, { noraModel, unreadDirectBots }),
+    [bots, rows, query, workspaceName, noraModel, unreadDirectBots]
   );
   const groupThreads = useMemo(() => rows.filter((row) => row.group && (!query.trim() || `${row.title} ${row.group.map((member) => member.name).join(" ")}`
     .toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [rows, query]);

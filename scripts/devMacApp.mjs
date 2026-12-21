@@ -17,7 +17,7 @@ export async function prepareMacDevApp(root, electronExecutable) {
   const marker = path.join(path.dirname(bundle), ".nora-dev-version");
   const version = await readFile(path.join(path.dirname(source), "version"), "utf8");
   const packageFile = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
-  const revision = `${version.trim()}:2:${packageFile.version}:${packageFile.main}:${packageFile.productName ?? packageFile.name}`;
+  const revision = `${version.trim()}:4:${packageFile.version}:${packageFile.main}:${packageFile.productName ?? packageFile.name}`;
   const current = await readFile(marker, "utf8").catch(() => "");
   if (current !== revision) {
     await rm(bundle, { recursive: true, force: true });
@@ -25,11 +25,12 @@ export async function prepareMacDevApp(root, electronExecutable) {
     await cp(source, bundle, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
     const plist = path.join(contents, "Info.plist");
     const bundleId = `run.withnora.dev.${createHash("sha256").update(root).digest("hex").slice(0, 12)}`;
-    for (const [key, value] of [["CFBundleIdentifier", bundleId], ["CFBundleName", "Nora Development"], ["CFBundleDisplayName", "Nora Development"]]) {
+    for (const [key, value] of [["NSAppleEventsUsageDescription", "Nora reads recent inbox previews when you connect Apple Mail."], ["CFBundleIdentifier", bundleId], ["CFBundleName", "Nora Development"], ["CFBundleDisplayName", "Nora Development"]]) {
       await run("/usr/bin/plutil", ["-replace", key, "-string", value, plist]);
     }
     await run("/usr/bin/plutil", ["-replace", "CFBundleURLTypes", "-json", JSON.stringify([
-      { CFBundleURLName: "Nora apps", CFBundleURLSchemes: ["nora"] }
+      { CFBundleURLName: "Nora apps", CFBundleURLSchemes: ["nora"] },
+      { CFBundleURLName: "Nora account (dev)", CFBundleURLSchemes: ["nora-account-dev"] }
     ]), plist]);
     // LaunchServices starts bundles without CLI arguments. This entry also supports a link when dev is closed.
     const appDir = path.join(resources, "app");

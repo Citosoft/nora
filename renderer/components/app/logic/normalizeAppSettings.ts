@@ -1,3 +1,5 @@
+import { parseMailSources } from "@shared/focus/mail";
+import { parseTriageLimits } from "@shared/focus/limits";
 import { normalizeUiFontSize } from "@shared/appearance/fontSize";
 import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "@shared/appTypes";
@@ -36,6 +38,9 @@ export function normalizeAppSettings(candidate: AppSettings): AppSettings {
         ...DEFAULT_APP_SETTINGS.ai.modelByProvider,
         ...(candidate.ai?.modelByProvider ?? {})
       },
+      homeMailSources: parseMailSources(candidate.ai?.homeMailSources),
+      homeTriageEnabled: candidate.ai?.homeTriageEnabled === true,
+      homeTriageLimits: parseTriageLimits(candidate.ai?.homeTriageLimits),
       simpleTaskProvider: parseAiSimpleTaskProvider(candidate.ai?.simpleTaskProvider),
       localLlmModelId:
         candidate.ai?.localLlmModelId === "qwen2.5-0.5b-instruct" || candidate.ai?.localLlmModelId === "smollm2-360m-instruct"

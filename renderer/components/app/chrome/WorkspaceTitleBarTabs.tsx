@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { TitleBarTabAddAction } from "@/components/app/chrome/TitleBarTabAddAction";
 import { TitleBarTabModeToggle } from "@/components/app/chrome/TitleBarTabModeToggle";
 import { TitleBarTabStrip } from "@/components/app/chrome/TitleBarTabStrip";
@@ -257,6 +258,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     threadState.layout.activeId || data.activeView
   );
 
+  const experience = useExperience();
   const routeTool = route && route.projectId === projectId ? route.tool : null;
   const naturalMode = resolveNaturalTabStripMode({
     hasActiveWorkspace: Boolean(workspace),
@@ -895,7 +897,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     return null;
   }
 
-  const availableModes = getAvailableTitleBarTabModes(availableWorkspaceTools(isGitProject(workspace.project)));
+  const availableModes = getAvailableTitleBarTabModes(availableWorkspaceTools(isGitProject(workspace.project), experience));
   const counts: Record<TitleBarTabMode, number> = {
     threads: threadsTabs.length,
     bots: botsTabs.length,

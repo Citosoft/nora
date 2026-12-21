@@ -1,7 +1,7 @@
 import { type DragEvent, useState } from "react";
 import { MoreHorizontal, Pin, PinOff } from "lucide-react";
 import { isGitProject } from "@shared/projectVersionControl";
-import { WORKSPACE_TOOLS } from "@/components/app/constants/workspaceTools";
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { navigationShortcutCommand } from "@/components/app/logic/workspace-navigation/shortcuts";
 import { workspaceToolItems, wouldWorkspaceToolPinMoveChangeOrder } from "@/components/app/logic/workspace-navigation/tools";
 import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
@@ -30,8 +30,9 @@ function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState<WorkspaceToolId | null>(null);
   const [dropTarget, setDropTarget] = useState<WorkspaceToolPinDropTarget | null>(null);
-  const tools = WORKSPACE_TOOLS.filter((tool) => available.includes(tool.id));
-  const pinnedTools = workspaceToolItems(pins);
+  const experience = useExperience();
+  const tools = workspaceToolItems(available, experience);
+  const pinnedTools = workspaceToolItems(pins, experience);
   const canReorder = pinnedTools.length > 1;
   const active = navigation.route?.projectId === projectId ? navigation.route.tool : null;
   const select = (tool: WorkspaceToolId): void => { setOpen(false); hoverPreview?.clearPreview(); navigation.openTool(projectId, tool); };

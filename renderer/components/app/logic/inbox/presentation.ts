@@ -16,6 +16,12 @@ export function presentInboxEntry(item: InboxEntryItem): InboxEntryPresentation 
       : { title: `${item.workflowName} finished`, detail: item.objective || null, tone: "default", actionLabel: "Open" };
     case "connector": return { title: `${item.name} needs you to sign in`, detail: "Sign in again so your agents can use its tools.", tone: "warning", actionLabel: "Sign in" };
     case "alert": return { title: item.title, detail: item.detail ?? item.appName, tone: item.tier === "needs-you" ? "warning" : "default", actionLabel: "Open app" };
+    case "org-thread": return {
+      title: item.hasUnreadMention ? `${item.authorName ?? "A teammate"} mentioned you in ${item.title}` : item.title,
+      detail: item.preview ?? `${item.unreadCount} unread ${item.unreadCount === 1 ? "reply" : "replies"}`,
+      tone: item.hasUnreadMention ? "warning" : "default",
+      actionLabel: "Open thread"
+    };
   }
 }
 

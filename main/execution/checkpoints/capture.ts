@@ -97,6 +97,7 @@ export function createFileCapture(executable: string, authority: WorkspaceAuthor
   return async (workspace) => {
     try {
       await verify(workspace);
+      if (workspace.versionControl === "none") return { status: "unavailable", reason: "unsupported" };
       const deadline = Date.now() + 10_000;
       const snapshot = await scan(workspace, deadline);
       const confirmation = await scan(workspace, deadline);

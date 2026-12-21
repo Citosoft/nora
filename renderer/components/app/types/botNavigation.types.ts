@@ -4,6 +4,9 @@ import type { NativeWorkspace } from "@shared/types/personalization/workspaces.t
 import type { BotAvatarState } from "./botAvatar.types";
 import type { ThreadNavigationRow } from "./thread-workspace/ports.types";
 
+export interface BotModelLabelProps { model: string | null; source?: "Chat model" | "Active model" | "Thread model"; }
+export interface BotNavigationOptions { noraModel?: string | null; unreadDirectBots?: ReadonlyMap<string, number>; }
+
 /** One entry in Bots mode: the built-in Nora assistant (no avatar, app icon) or a configured bot. */
 export interface BotNavigationItem {
   id: string;
@@ -11,7 +14,7 @@ export interface BotNavigationItem {
   role: string;
   /** Null for Nora, which keeps the app's own mark rather than a blob. */
   avatar: BotAvatar | null;
-  /** The bot's model, or null for Nora (which uses each thread's own). */
+  /** Configured chat model. Null leaves model selection to the runtime. */
   model: string | null;
   origin: BotOrigin | "built-in";
   /** Unsettled threads in this workspace, most recent first. */
@@ -94,6 +97,7 @@ export interface BotInfoProviderProps { children: ReactNode; }
 export interface BotInfoTriggerProps { botId: string; name: string; className?: string; children: ReactNode; }
 /** A workspace's effective bots and its thread rows (with the work-thread visibility choice applied), shared by every Bots surface. */
 export interface WorkspaceBotRoster {
+  noraModel: string | null;
   bots: readonly EffectiveBot[];
   rows: readonly ThreadNavigationRow[];
 }

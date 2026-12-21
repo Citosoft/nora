@@ -150,6 +150,11 @@ function resultForRole(iteration: LoopIteration | undefined, role: LoopRunRole):
 }
 
 function roleStageStatus(run: LoopRun, role: LoopRunRole, iteration: LoopIteration | undefined): LoopRunStageStatus {
+  const position = run.roles.findIndex(entry => entry.roleId === role.roleId);
+  const skipped = iteration?.results.some(result => result.nextStageId !== undefined &&
+    run.roles.findIndex(entry => entry.roleId === result.roleId) < position &&
+    (result.nextStageId === null || run.roles.findIndex(entry => entry.roleId === result.nextStageId) > position));
+  if (skipped && !resultForRole(iteration, role)) return "skipped";
   if (run.status === "completed") return "complete";
   if (run.status === "cancelled") return resultForRole(iteration, role) ? "complete" : "cancelled";
   const latestEvent = run.events.at(-1);
@@ -172,7 +177,16 @@ export function buildLoopRunStages(run: LoopRun): LoopRunStage[] {
   const roleStages = run.roles.map((role): LoopRunStage => ({
     id: role.roleId,
     title: role.name,
-    description: role.kind === "writer" ? "Working on the assigned stage" : "Reviewing the current implementation",
+    description: role.kind === "condition" ? role.expression
+      : role.kind === "connector-action" ? role.toolName
+      : role.approval?.approver.kind === "me" ? "Requires your approval in the Inbox"
+      : role.kind === "approval"
+      ? (run.pendingApproval?.roleId === role.roleId
+        ? `Waiting for approval in ${run.pendingApproval.orgName}`
+        : "Requires organisation approval")
+      : role.kind === "writer"
+        ? "Working on the assigned stage"
+        : "Reviewing the current implementation",
     status: roleStageStatus(run, role, iteration),
     role
   }));
@@ -231,6 +245,16 @@ export function loopRunStatusCopy(run: LoopRun): { title: string; description: s
       return { title: "Preparing workflow", description: "Nora is creating the managed project for this run." };
     case "running": {
       const activeRole = run.roles.find((role) => role.roleId === run.activeRoleId);
+      if (run.personalApproval) return { title: run.personalApproval.title, description: "Approve or reject this request in the Inbox." };
+      if (activeRole?.kind === "connector-action") return { title: activeRole.name, description: "Calling " + activeRole.toolName };
+      if (activeRole?.kind === "approval") {
+        return {
+          title: `Waiting for ${activeRole.name}`,
+          description: run.pendingApproval
+            ? `Approval request sent to ${run.pendingApproval.orgName}.`
+            : "Waiting for an organisation member to respond."
+        };
+      }
       return activeRole
         ? { title: `${activeRole.name} is working`, description: activeRole.kind === "writer" ? "Implementing the current workflow iteration." : "Reviewing earlier stage results." }
         : { title: "Workflow is running", description: "The next agent is being prepared." };

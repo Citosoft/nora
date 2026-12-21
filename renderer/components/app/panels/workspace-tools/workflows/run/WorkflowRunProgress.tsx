@@ -1,3 +1,4 @@
+import { workflowStageKindLabel } from "@/components/app/logic/workflowAgents";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
 import { WorkflowRunStatusIcon } from "@/components/app/panels/workspace-tools/workflows/run/WorkflowRunStatusIcon";
@@ -20,7 +21,7 @@ export function WorkflowRunProgress({ stages, onOpenThread }: WorkflowRunProgres
       <div className="flex items-baseline justify-between gap-3">
         <h3 id="workflow-run-progress" className="text-sm font-medium">Progress</h3>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {stages.filter((stage) => stage.status === "complete").length} of {stages.length} complete
+          {stages.filter((stage) => stage.status === "complete").length} of {stages.filter(stage => stage.status !== "skipped").length} complete
         </span>
       </div>
       <ol className="-mx-2 space-y-0.5">
@@ -52,7 +53,10 @@ export function WorkflowRunProgress({ stages, onOpenThread }: WorkflowRunProgres
                 ) : null}
               </div>
               <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{stage.description}</p>
-              {stage.role ? <p className="mt-1 text-[10px] text-muted-foreground/80">{stage.role.botSnapshot?.name ?? stage.role.toolId} · {stage.role.kind === "writer" ? "Work" : "Review"}</p> : null}
+              {stage.role ? <p className="mt-1 text-[10px] text-muted-foreground/80">
+                {stage.status === "skipped" ? "Skipped · " : ""}
+                {stage.role.toolId ? (stage.role.botSnapshot?.name ?? stage.role.toolId) + " · " : ""}{workflowStageKindLabel(stage.role.kind)}
+              </p> : null}
               {stage.role?.conversationId ? <Button variant="ghost" size="sm" className="h-auto px-0 py-1 text-xs"
                 onClick={() => { if (stage.role?.conversationId) onOpenThread(stage.role.conversationId); }}
                 aria-label={`Open ${stage.title} thread`}>Open thread</Button> : null}

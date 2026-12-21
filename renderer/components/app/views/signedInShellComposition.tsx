@@ -3,6 +3,7 @@ import { WorkspaceNavigationProvider } from "@/components/app/context/workspaceN
 import { WorkflowLaunchProvider } from "@/components/app/context/workflowLaunchContext";
 import { InboxOpenProvider } from "@/components/app/context/inboxOpenContext";
 import { BotInfoProvider } from "@/components/app/context/botInfoContext";
+import { OrganizationsProvider } from "@/components/app/context/organizationsContext";
 import { AppRootShellFrameProvider } from "@/components/app/context/appRootShellFrameContext";
 import {
   AppChromeShellComposeProvider,
@@ -49,6 +50,7 @@ export const SignedInShellComposition = ({
 
   const [createIssueOpen, setCreateIssueOpen] = useState(false);
   const openCreateIssue = useCallback(() => setCreateIssueOpen(true), []);
+  const openOrganizationsSettings = useCallback(() => a.core.openSettingsPage("organizations"), [a.core]);
 
   const sessionCenterPorts = useMemo(
     () => buildSessionCenterPortsFromAssembly(a, openCreateIssue),
@@ -102,7 +104,9 @@ export const SignedInShellComposition = ({
                 <ChromeShellPortsProvider value={chromeShellPorts}>
                   <AppChromeShellComposeProvider value={chromeShellCompose}>
                     <AppShellLayoutProvider value={shellLayout}>
+                      <OrganizationsProvider openSettings={openOrganizationsSettings}>
                       <AppRootShellFrameProvider value={shellFrameValue}><WorkspaceNavigationProvider><WorkflowLaunchProvider><InboxOpenProvider><BotInfoProvider>{children}</BotInfoProvider></InboxOpenProvider></WorkflowLaunchProvider></WorkspaceNavigationProvider></AppRootShellFrameProvider>
+                      </OrganizationsProvider>
                       <CreateIssueDialog
                         open={createIssueOpen}
                         provider={a.forge.forgeOverview?.repo?.provider ?? "github"}

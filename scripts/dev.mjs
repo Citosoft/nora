@@ -1,5 +1,6 @@
+import { bundledOAuthFamilies } from "./bundledOAuthClients.mjs";
 import { writeAnalyticsBuildConfig } from "./analytics-build-config.mjs";
-import { spawn } from "node:child_process";
+import { fork, spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { access, cp, mkdir, rm } from "node:fs/promises";
 import fs from "node:fs";
@@ -16,8 +17,6 @@ const isWindows = process.platform === "win32";
 const isMac = process.platform === "darwin";
 const require = createRequire(import.meta.url);
 const nodeExe = process.execPath;
-const tscCli = path.join(root, "node_modules", "typescript", "bin", "tsc");
-const tscAliasCli = path.join(root, "node_modules", "tsc-alias", "dist", "bin", "index.js");
 const tailwindCli = path.join(root, "node_modules", "tailwindcss", "lib", "cli.js");
 const generateOAuthBuildConfigScript = path.join(root, "scripts", "generate-oauth-build-config.mjs");
 const rendererDir = path.join(root, "renderer");
@@ -247,6 +246,7 @@ async function watchRendererBundle() {
     sourcemap: true,
     define: {
       __NORA_IS_PRODUCTION__: "false",
+      __NORA_BUNDLED_OAUTH_FAMILIES__: JSON.stringify(bundledOAuthFamilies()),
       __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? ""),
       __BUNDLED_RELEASE_NOTES__: JSON.stringify(bundledReleaseNotes)
     },
@@ -321,29 +321,23 @@ function scheduleElectronRestart(reason = "build-change") {
   }, 300);
 }
 
-/** Any emitted main-process or shared module restarts Electron, not only the entrypoints: a tool schema or service edit lands in a file main.js merely requires. */
-function watchMainBuild() {
-  const cleanupFns = [
-    watchPolledFile(distMainPath, () => scheduleElectronRestart("dist/main/main.js")),
-    watchPolledFile(distPreloadPath, () => scheduleElectronRestart("dist/main/preload.js"))
-  ];
-  for (const dir of [path.dirname(distMainPath), path.join(root, "dist", "shared")]) {
-    try {
-      const watcher = fs.watch(dir, { recursive: true }, (eventType, filename) => {
-        if (typeof filename === "string" && /\.(?:c|m)?js$/.test(filename)) scheduleElectronRestart(`${eventType}:${filename}`);
-      });
-      watcher.on("error", (error) => console.error(`Stopped watching ${dir}`, error));
-      cleanupFns.push(() => watcher.close());
-    } catch (error) {
-      console.error(`Could not watch ${dir}; only the entrypoints trigger restarts`, error);
-    }
-  }
-
-  return () => {
-    for (const cleanup of cleanupFns) {
-      cleanup();
-    }
-  };
+function watchMainBuild(processes) {
+  const compiler = fork(path.join(root, "scripts", "watchMain.mjs"));
+  processes.push(compiler);
+  return new Promise((resolve, reject) => {
+    let ready = false;
+    compiler.on("message", ({ changed }) => {
+      if (!ready) {
+        ready = true;
+        resolve();
+      } else if (changed) scheduleElectronRestart("main build");
+    });
+    compiler.once("error", reject);
+    compiler.once("exit", (code) => {
+      if (!ready) reject(new Error("Main build stopped before it was ready"));
+      else if (code) console.error(`Main compiler exited with code ${code}`);
+    });
+  });
 }
 
 async function waitForBuildOutputs() {
@@ -407,26 +401,11 @@ async function main() {
   const processes = [];
   const cleanupFns = [];
 
+  const mainReady = watchMainBuild(processes);
   processes.push(
     spawnLongRunning(
       nodeExe,
-      [tscCli, "--watch", "--preserveWatchOutput"],
-      "tsc"
-    )
-  );
-
-  processes.push(
-    spawnLongRunning(
-      nodeExe,
-      [tscAliasCli, "-p", "tsconfig.json", "-w"],
-      "tsc-alias"
-    )
-  );
-
-  processes.push(
-    spawnLongRunning(
-      nodeExe,
-      [tailwindCli, "-i", "renderer/styles.css", "-o", "dist/renderer/styles.css", "--watch"],
+      [tailwindCli, "-i", "renderer/styles.css", "-o", "dist/renderer/styles.css", "--watch=always"],
       "tailwind"
     )
   );
@@ -435,10 +414,6 @@ async function main() {
   cleanupFns.push(await watchRendererBundle());
   cleanupFns.push(watchStatic());
   cleanupFns.push(watchEnvFile());
-
-  await waitForBuildOutputs();
-  scheduleElectronStart();
-  cleanupFns.push(watchMainBuild());
 
   const shutdown = async () => {
     if (restartTimer) {
@@ -460,6 +435,9 @@ async function main() {
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  await Promise.all([mainReady, waitForBuildOutputs()]);
+  cleanupFns.push(watchPolledFile(distPreloadPath, () => scheduleElectronRestart("preload")));
+  scheduleElectronStart();
 }
 
 void main().catch((error) => {

@@ -11,7 +11,7 @@ import { createRuntimeRateLimit } from "./rateLimit";
 import { matchRuntimeRoute } from "./routes";
 import { readRuntimeRoute } from "./readRoutes";
 import { executeRemoteCommand } from "./commands";
-import { applyRemoteInboxCommand } from "./inbox";
+import { applyRemoteInboxCommand, replyRemoteOrgThread, respondRemoteOrgApproval } from "./inbox";
 import { describeRemoteClient } from "./clientLabel";
 
 async function readJson(request: Request, maxBytes: number): Promise<unknown> {
@@ -67,6 +67,8 @@ export function createRuntimeApi(options: RuntimeApiOptions): RuntimeApi {
         response = route.kind === "ticket" ? Response.json(realtimeTicketResponseSchema.parse(tickets.issue(identity)))
           : route.kind === "attachment-upload" ? await uploadRemoteAttachment(options, body)
           : route.kind === "inbox-command" ? applyRemoteInboxCommand(options, body)
+          : route.kind === "inbox-org-approval" ? await respondRemoteOrgApproval(options, body)
+          : route.kind === "inbox-org-thread-reply" ? await replyRemoteOrgThread(options, body)
           : route.kind === "settings-update" || route.kind === "bot-save" ? await updateRemoteManagement(options, route.kind, body)
           : await executeRemoteCommand(options, route, body, identity);
       }

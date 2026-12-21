@@ -1,6 +1,4 @@
-import type { AgentCatalogEntry, AgentToolConfig, TerminalShellOption } from "@shared/appTypes";
-import type { CliStatusCapture } from "../types/agent-usage/toolUsageInfo.types";
-import { getInteractiveCodexStatus } from "./shell";
+import type { AgentToolConfig, TerminalShellOption } from "@shared/appTypes";
 
 type ResolveTerminalShellDeps = {
   availableShells: TerminalShellOption[];
@@ -28,17 +26,5 @@ export function getToolEnvFromConfigs(
   toolId: string
 ): Record<string, string> {
   return toolConfigs[toolId]?.values || {};
-}
-
-type InteractiveCodexStatusDeps = {
-  tool: AgentCatalogEntry;
-  getToolEnv: (toolId: string) => Record<string, string>;
-};
-
-export async function getInteractiveCodexStatusFromDeps({
-  tool,
-  getToolEnv
-}: InteractiveCodexStatusDeps): Promise<CliStatusCapture> {
-  return getInteractiveCodexStatus(tool, { getToolEnv });
 }
 

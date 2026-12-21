@@ -44,6 +44,8 @@ export function refreshPreviews(host: InboxHost, previews: Map<string, string | 
 }
 
 export function toWorkflowSource(run: LoopRun, workspaceId: string | null): InboxWorkflowSource {
-  return { projectId: run.projectId, workspaceId, runId: run.id, workflowName: run.definition.name || "Workflow", objective: run.objective,
+  const request = run.status === "running" ? run.personalApproval : null;
+  return { ...(request ? { decision: { id: request.id, title: request.title, message: request.message,
+    expiresAt: request.expiresAt, channels: request.channels } } : {}), projectId: run.projectId, workspaceId, runId: run.id, workflowName: run.definition.name || "Workflow", objective: run.objective,
     status: run.status, stopReason: run.stopReason, updatedAt: run.updatedAt };
 }

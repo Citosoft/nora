@@ -1,4 +1,5 @@
-import { findEffectiveBot } from "@shared/bots/catalog";
+import { NORA_BOT_ID } from "@shared/bots/catalog";
+import { findChatBot } from "@shared/bots/noraChat";
 import { describeRoutineWhen } from "@shared/bots/routines/describe";
 import { localTimezone } from "@shared/bots/routines/schedule";
 import type { Routine, RoutineInput } from "@shared/types/bots/routines.types";
@@ -36,7 +37,7 @@ export function toRoutineInfo(routine: Routine, routineName: (id: string) => str
 }
 
 export function formatRoutineList(routines: readonly NoraRoutineInfo[]): string {
-  if (!routines.length) return "This bot has no routines yet.";
+  if (!routines.length) return "No routines yet.";
   return routines.map((routine) => {
     const details = [
       `id ${routine.id}`,
@@ -67,13 +68,13 @@ function resolveBotId(botId: string | undefined, context: NoraToolContext, mutat
     }
     return context.conversation.bot.botId;
   }
-  if (botId) return botId;
-  throw new Error("Pass bot_id from list_bots.");
+  // Nora's own threads schedule on Nora unless they name a bot.
+  return botId ?? NORA_BOT_ID;
 }
 
 function requireBot(options: NoraToolOperationOptions, botId: string, context: NoraToolContext) {
   const boot = options.boot();
-  const bot = findEffectiveBot(boot.personalization.bots, context.conversation.workspace.projectId, boot.sharedBots, botId);
+  const bot = findChatBot(boot.personalization.bots, context.conversation.workspace.projectId, boot.sharedBots, botId);
   if (!bot) throw new Error(`No bot with id "${botId}" is available in this workspace. Call list_bots for the ids.`);
   return bot;
 }

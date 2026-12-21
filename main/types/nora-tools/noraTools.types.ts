@@ -6,6 +6,7 @@ import type { ConnectorSubject } from "@shared/types/connectors/connectors.types
 import type { NoraToolAudience } from "@shared/types/nora-tools/noraTools.types";
 import type { AskBotWait } from "@shared/nora-tools/askBot";
 import type { LoopDefinition, LoopRun, LoopRoleOutcome } from "@shared/appTypes";
+import type { LoopTrigger } from "@shared/types/loopTrigger.types";
 import type { SecretScope, SecretSummary } from "@shared/types/secrets/secrets.types";
 import type { SecretCommandResult, SecretJobWaitOutcome, SecretPromptOutcome, SecretRunOutcome, SecretRunProgress } from "@main/types/secrets/secrets.types";
 import type { BotMemoryEntry, BotAvatarEyes, BotAvatarPalette, BotAvatarShape, BotDefinition, EffectiveBot } from "@shared/types/bots/bots.types";
@@ -224,27 +225,45 @@ export interface NoraTaskOperations {
 }
 
 /** A workflow role as the tools describe it; `agent` is a provider kind or instance id, defaulting to the thread's provider. */
-export interface WorkflowRoleToolInput { id?: string; name: string; kind: "writer" | "reviewer"; agent?: string; model?: string | null; botId?: string; reworkStageId?: string; instructions: string; }
+export type WorkflowRoleToolInput = WorkflowAgentInput | ({ id?: string; name: string } & (
+  | { kind: "condition"; expression: string; whenTrue: string | null; whenFalse: string | null }
+  | { kind: "connector-action"; connectorId: string; toolName: string; arguments: import("@shared/types/loop.types").WorkflowInput }
+  | { kind: "approval"; instructions: string; approval: import("@shared/types/loop.types").LoopApprovalConfig; reworkStageId?: string }
+));
+interface WorkflowAgentInput { id?: string; name: string; kind: "writer" | "reviewer"; agent?: string; model?: string | null; botId?: string; reworkStageId?: string; instructions: string; }
 export interface WorkflowLimitsToolInput { maxIterations?: number; maxDurationMinutes?: number; roleTimeoutMinutes?: number; }
 export interface CreateWorkflowToolInput {
   name: string;
   description?: string;
+  /** Prompt shown on the run screen's goal box. */
+  goalHint?: string;
+  /** Goal every run starts with; empty or omitted asks for one each run. */
+  defaultGoal?: string;
   stages: readonly WorkflowRoleToolInput[];
   limits?: WorkflowLimitsToolInput;
+  /** When the workflow starts by itself; omitted means manual. */
+  trigger?: LoopTrigger;
+  /** Arms an automatic trigger; omitted leaves a new automatic trigger paused. */
+  triggerEnabled?: boolean;
 }
 export interface UpdateWorkflowToolInput {
   id: string;
   name?: string;
   description?: string;
+  goalHint?: string;
+  defaultGoal?: string;
   /** Replaces the ordered stages when present. */
   stages?: readonly WorkflowRoleToolInput[];
   limits?: WorkflowLimitsToolInput;
+  /** Replaces the trigger; the new trigger starts paused unless `triggerEnabled` says otherwise or its kind is unchanged. */
+  trigger?: LoopTrigger;
+  triggerEnabled?: boolean;
 }
 export interface RunWorkflowToolInput { id: string; objective?: string; taskId?: string; }
 export type WorkflowRunControl = "pause" | "resume" | "cancel";
 export interface NoraWorkflowInfo { definition: LoopDefinition; latestRun: LoopRun | null; }
 export interface NoraWorkflowOperations {
-  report(input: { attemptId: string; outcome: LoopRoleOutcome; summary: string }, context: NoraToolContext): Promise<void>;
+  report(input: { output?: import("@shared/types/loop.types").WorkflowJson; attemptId: string; outcome: LoopRoleOutcome; summary: string; reviewFiles?: string[]; links?: Array<{ label: string; url: string }> }, context: NoraToolContext): Promise<void>;
   list(context: NoraToolContext): Promise<NoraWorkflowInfo[]>;
   create(input: CreateWorkflowToolInput, context: NoraToolContext): Promise<LoopDefinition>;
   update(input: UpdateWorkflowToolInput, context: NoraToolContext): Promise<LoopDefinition>;
@@ -437,7 +456,44 @@ export interface NoraObsidianOperations {
   appendNote(input: ObsidianAppendNoteInput, context: NoraToolContext): Promise<ObsidianWriteResult>;
 }
 
+/** The model-facing view of a connector; the server name runtimes see is left out because tools are reached through the connector's own run. */
+export interface NoraConnectorInfo {
+  id: string;
+  name: string;
+  status: "checking" | "connected" | "needs-auth" | "failed" | "disabled";
+  enabled: boolean;
+  toolCount: number;
+  /** Why it is not connected, when the server said. */
+  message?: string;
+}
+/** A gallery service not yet added, with what adding it takes. */
+export interface NoraConnectorGalleryInfo {
+  id: string;
+  name: string;
+  summary: string;
+  category: string;
+  /** True when the service needs an OAuth app of the user's own, which only Settings can collect. */
+  needsOwnClient: boolean;
+  setupNote?: string;
+}
+export interface NoraConnectorList {
+  connectors: readonly NoraConnectorInfo[];
+  available: readonly NoraConnectorGalleryInfo[];
+}
+/** Which service to add: one from the gallery, or any server's own https URL that signs in with OAuth. */
+export type AddNoraConnectorInput = { galleryId: string } | { name: string; url: string };
+export interface NoraConnectorOperations {
+  list(): NoraConnectorList;
+  add(input: AddNoraConnectorInput): Promise<NoraConnectorInfo>;
+  /** In chat the user starts OAuth from the authorization card. */
+  signIn(id: string, context: NoraToolContext, signal: AbortSignal): Promise<NoraConnectorInfo>;
+  /** Turns a connector on or off, or re-checks its connection and tools when `enabled` is omitted. */
+  update(id: string, enabled: boolean | undefined): Promise<NoraConnectorInfo>;
+  remove(id: string): Promise<string>;
+}
+
 export interface NoraToolDeps {
+  connectors: NoraConnectorOperations;
   asks: NoraAskOperations;
   apps: NoraAppsOperations;
   browser: NoraBrowserOperations;

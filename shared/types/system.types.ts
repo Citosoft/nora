@@ -1,3 +1,4 @@
+import { DEFAULT_TRIAGE_LIMITS } from "../focus/limits";
 import type { AiSettings } from "./ai.types";
 import type { AnalyticsConsentStatus } from "./analytics.types";
 import type { FileEditorThemeId } from "./fileEditorTheme.types";
@@ -384,6 +385,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
       google: "gemini-2.5-flash",
       anthropic: "claude-3-5-haiku-latest"
     },
+    homeMailSources: {},
+    homeTriageEnabled: false,
+    homeTriageLimits: DEFAULT_TRIAGE_LIMITS,
     simpleTaskProvider: "cloud",
     localLlmModelId: "qwen2.5-0.5b-instruct",
     runtimeModelByProvider: { codex: null, claude: null },

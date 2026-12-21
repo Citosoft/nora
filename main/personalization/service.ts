@@ -38,6 +38,11 @@ export class PersonalizationService {
   }
 
   request(input: PersonalizationRequest): Promise<NativeBoot> {
+    // Downloads must not hold up unrelated settings and workspace requests.
+    if (input.kind === "install-provider") {
+      if (!this.options.installProvider) return Promise.reject(new Error("Installation unavailable"));
+      return this.options.installProvider(input.provider).then(() => this.request({ kind: "refresh-providers" }));
+    }
     const result = this.pending.then(() => this.apply(input)).then((state) => {
       for (const listener of this.listeners) listener(state);
       return state;
@@ -82,6 +87,15 @@ export class PersonalizationService {
         await this.settings.update((current) => ({ ...current, personalization: { ...current.personalization, defaultRole: role } }));
         break;
       }
+      case "welcome-nora": {
+        const { personalization } = this.settings.read();
+        const personal = this.catalog.list().find((entry) => entry.kind === "personal" && entry.workspace.environmentId === this.options.environmentId);
+        // Both guards keep the greeting for a moment she can answer: no runtime or Personal workspace yet means try again on a later load.
+        if (personalization.noraWelcomedAt || !personal || !this.providers.length || !this.options.welcomeNora) break;
+        await this.settings.update((current) => ({ ...current, personalization: { ...current.personalization, noraWelcomedAt: new Date().toISOString() } }));
+        this.options.welcomeNora(personal);
+        break;
+      }
       case "set-role": {
         if (!input.workspaceId && !input.role) throw new Error("Choose an app default role");
         if (input.workspaceId && !this.catalog.list().some((entry) => entry.id === input.workspaceId)) throw new Error("Select an existing workspace");
@@ -90,7 +104,7 @@ export class PersonalizationService {
           if (input.workspaceId) {
             if (input.role) personalization.workspaceRoles[input.workspaceId] = roleSelectionSchema.parse(input.role);
             else delete personalization.workspaceRoles[input.workspaceId];
-          } else personalization.defaultRole = input.role;
+          } else personalization.defaultRole = roleSelectionSchema.parse(input.role);
           return { ...current, personalization };
         });
         break;

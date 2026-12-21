@@ -19,6 +19,7 @@ export const routineTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "
 /** A calendar date "YYYY-MM-DD" that exists. */
 export const routineDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const [year, month, day] = value.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) return false;
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }, "Choose a date that exists");
@@ -47,20 +48,23 @@ export const ROUTINE_RUN_PLACES = ["chat", "thread"] as const;
 /** What happens to occurrences that came due while Nora was closed: `skip` records and drops them, `run-once` runs the newest on start. */
 export const ROUTINE_MISSED_POLICIES = ["skip", "run-once"] as const;
 
+/** Zero-LLM direct-MCP connector polling; shared by routines and workflows (`shared/loops/triggers.ts`). */
+export const connectorPollTriggerSchema = z.object({
+  kind: z.literal("connector-poll"),
+  connectorId: z.string().uuid(),
+  tool: z.string().trim().min(1).max(200),
+  args: z.record(z.string(), z.unknown()).default({}),
+  /** Optional JSONata expression returning items to watch for additions/changes. */
+  select: z.string().trim().max(2000).optional(),
+  /** Optional property name holding each item's stable id (defaults to `id` / `url` / JSON hash). */
+  idField: z.string().trim().min(1).max(120).optional(),
+  pollMinutes: z.number().int().min(ROUTINE_MINIMUM_INTERVAL_MINUTES).max(1440)
+}).strict();
+
 /** How a routine is triggered: wall-clock schedule, zero-LLM direct-MCP connector polling, or chaining after another routine. */
 export const routineTriggerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("schedule") }).strict(),
-  z.object({
-    kind: z.literal("connector-poll"),
-    connectorId: z.string().uuid(),
-    tool: z.string().trim().min(1).max(200),
-    args: z.record(z.string(), z.unknown()).default({}),
-    /** Optional JSONata expression returning items to watch for additions/changes. */
-    select: z.string().trim().max(2000).optional(),
-    /** Optional property name holding each item's stable id (defaults to `id` / `url` / JSON hash). */
-    idField: z.string().trim().min(1).max(120).optional(),
-    pollMinutes: z.number().int().min(ROUTINE_MINIMUM_INTERVAL_MINUTES).max(1440)
-  }).strict(),
+  connectorPollTriggerSchema,
   z.object({
     kind: z.literal("after-routine"),
     sourceRoutineId: routineIdSchema,

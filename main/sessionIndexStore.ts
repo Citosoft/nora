@@ -36,11 +36,36 @@ export class SessionIndexStore {
     return states.filter((state): state is PersistedSessionState => state !== null);
   }
 
-  async saveState(state: PersistedSessionState): Promise<void> {
+  private async writeSession(state: PersistedSessionState): Promise<void> {
     const sessionFile = this.getSessionFilePath(state.projectId, state.session.id);
     await fs.mkdir(path.dirname(sessionFile), { recursive: true });
     await fs.writeFile(sessionFile, JSON.stringify(state, null, 2), "utf8");
+  }
 
+  private backgroundWrites = Promise.resolve();
+
+  /** Background checkouts must not reorder the session index or change the user's focus. */
+  saveWorktree(worktree: WorktreeRecord): Promise<void> {
+    // A tool launch and a timer can finish preparing checkouts for the same session together.
+    const write = this.backgroundWrites.then(() => this.mergeWorktree(worktree));
+    this.backgroundWrites = write.catch(() => {});
+    return write;
+  }
+
+  private async mergeWorktree(worktree: WorktreeRecord): Promise<void> {
+    const { projectId, sessionId } = worktree;
+    const state = await this.loadState(projectId, sessionId);
+    if (!state || state.projectId !== projectId || state.session.id !== sessionId) {
+      throw new Error("The workflow session is no longer available.");
+    }
+    await this.writeSession({
+      ...state,
+      worktrees: [worktree, ...state.worktrees.filter((item) => item.id !== worktree.id)]
+    });
+  }
+
+  async saveState(state: PersistedSessionState): Promise<void> {
+    await this.writeSession(state);
     const existing = await this.list();
     const nextEntry: SessionIndexEntry = {
       sessionId: state.session.id,

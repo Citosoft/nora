@@ -3,7 +3,7 @@
   "productName": "Nora",
   "displayName": "Nora",
   "desktopName": "nora.desktop",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "A desktop workspace for your AI team: Claude, Codex and ACP agents and bots, working side by side.",
   "main": "dist/main/main.js",
   "scripts": {
@@ -63,7 +63,7 @@
     "npm": ">=11.13.0"
   },
   "overrides": {
-    "tar": "^7.5.16",
+    "tar": "$tar",
     "tmp": "^0.2.7"
   },
   "config": {
@@ -80,14 +80,19 @@
     "@json-render/react": "0.23.1",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@softeria/ms-365-mcp-server": "0.205.1",
     "ai": "^6.0.168",
     "electron-store": "8.2.0",
     "geist": "1.0.0",
+    "imapflow": "2.12.4",
     "jose": "6.2.13",
     "jsonata": "2.2.2",
+    "mailparser": "3.15.5",
     "node-pty": "^1.0.0",
+    "nodemailer": "10.6.7",
     "react": "^19.2.3",
     "sharp": "^0.34.5",
+    "tar": "^7.5.24",
     "undici": "7.27.0",
     "unpdf": "^2.2.3",
     "update-electron-app": "^3.1.2",

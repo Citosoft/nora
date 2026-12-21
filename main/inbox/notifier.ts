@@ -12,6 +12,13 @@ export function describeInboxNotice(item: InboxItem): InboxNotice {
     case "connector": return { target, who: item.name, title: `${item.name} needs you to sign in`, body: "Sign in again so your agents can use its tools." };
     case "outcome": return { target, who: item.conversation.bot?.name ?? item.conversation.title, title: item.conversation.title, body: item.preview ?? "" };
     case "alert": return { target, who: item.appName, title: item.title, body: item.detail ?? item.appName };
+    case "org-approval": return { target, who: item.orgName, title: item.title, body: item.message || `${item.workflowName} is waiting for your approval.` };
+    case "org-thread": return {
+      target,
+      who: item.authorName ?? item.orgName,
+      title: item.hasUnreadMention ? `${item.authorName ?? "A teammate"} mentioned you in ${item.title}` : item.title,
+      body: item.preview ?? `${item.unreadCount} unread ${item.unreadCount === 1 ? "reply" : "replies"}`
+    };
   }
 }
 
@@ -28,6 +35,9 @@ export function startInboxNotifier(deps: InboxNotifierDeps): () => void {
   return watchInboxArrivals({ inbox: deps.inbox, select: (snapshot) => awakeNeedsYou(snapshot, deps.now()) }, (snapshot, arrived) => {
     deps.setBadge(inboxCounts(snapshot.items, deps.now()).needsYou);
     if (!arrived.length || !deps.shouldNotify()) return;
-    for (const item of arrived) deps.notify(describeInboxNotice(item));
+    for (const item of arrived) {
+      if (item.kind === "workflow" && item.decision && !item.decision.channels.includes("desktop")) continue;
+      deps.notify(describeInboxNotice(item));
+    }
   });
 }

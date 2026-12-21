@@ -16,7 +16,9 @@ export interface FakeMcpServer {
   lastHeaders: IncomingMessage["headers"] | null;
   close(): Promise<void>;
 }
-export interface FakeMcpServerOptions { auth: "oauth" | "header" | "none"; headerValue?: string; resourceMetadataPath?: string; }
+export interface FakeMcpServerOptions { auth: "oauth" | "header" | "none"; headerValue?: string; resourceMetadataPath?: string;
+  /** Accept the MCP handshake without credentials and refuse only later requests, as Google's Workspace servers do. */
+  openHandshake?: boolean; }
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((resolve) => { const chunks: Buffer[] = []; request.on("data", (chunk: Buffer) => chunks.push(chunk)); request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8"))); });
@@ -89,7 +91,9 @@ export async function startFakeMcpServer(options: FakeMcpServerOptions): Promise
       }
       if (url.pathname === "/mcp") {
         state.lastHeaders = request.headers;
-        if (!authorized(request)) {
+        const body = request.method === "POST" ? await readBody(request) : "";
+        const handshake = options.openHandshake && /"method":"(initialize|notifications\/initialized)"/.test(body);
+        if (!handshake && !authorized(request)) {
           json(response, 401, { error: "unauthorized" }, options.auth === "oauth"
             ? { "www-authenticate": `Bearer resource_metadata="${base}${options.resourceMetadataPath ?? "/.well-known/oauth-protected-resource"}"` } : {}); return;
         }
@@ -99,7 +103,7 @@ export async function startFakeMcpServer(options: FakeMcpServerOptions): Promise
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
         response.on("close", () => { void transport.close(); void mcp.close(); });
         await mcp.connect(transport);
-        await transport.handleRequest(request, response, JSON.parse(await readBody(request)));
+        await transport.handleRequest(request, response, JSON.parse(body));
         return;
       }
       json(response, 404, { error: "not found" });

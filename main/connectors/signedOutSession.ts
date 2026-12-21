@@ -45,21 +45,21 @@ function listedTools(connector: StoredConnector, tools: readonly McpTool[]): Jso
   return tools.map((tool) => ({ name: tool.name, ...(tool.description ? { description: tool.description } : {}), inputSchema: tool.inputSchema ?? { type: "object" } }));
 }
 
-function answer(message: GatewayRpcMessage, id: string | number, connector: StoredConnector, tools: readonly McpTool[]): GatewayRpcReply {
+export function sessionAnswer(message: GatewayRpcMessage, id: string | number, connector: StoredConnector, tools: readonly McpTool[], instructions?: string): GatewayRpcReply {
   switch (message.method) {
     case "initialize":
       return { jsonrpc: "2.0", id, result: {
         protocolVersion: getString(message.params?.protocolVersion) ?? DEFAULT_MCP_PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: connector.serverName, version: "1.0.0" },
-        instructions: `${connector.name} is not signed in. Calling one of its tools asks the user to sign in first.`
+        instructions: instructions ?? `${connector.name} is not signed in. Calling one of its tools asks the user to sign in first.`
       } };
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/list":
       return { jsonrpc: "2.0", id, result: { tools: listedTools(connector, tools) } };
     default:
-      return { jsonrpc: "2.0", id, error: { code: -32601, message: `${connector.name} is not signed in.` } };
+      return { jsonrpc: "2.0", id, error: { code: -32601, message: instructions ? "Method not supported." : `${connector.name} is not signed in.` } };
   }
 }
 
@@ -78,7 +78,7 @@ export function signedOutReply(method: string, request: GatewayRpcRequest, conne
   // No server-to-client stream while signed out; a session-less DELETE has nothing to end.
   if (method === "GET") return { status: 405 };
   if (method === "DELETE") return { status: 200 };
-  return replyTo(request, (message, id) => answer(message, id, connector, tools));
+  return replyTo(request, (message, id) => sessionAnswer(message, id, connector, tools));
 }
 
 /** Result of the stand-in sign-in tool once the user has signed in; the runtime only sees the real tools on its next connect. */
