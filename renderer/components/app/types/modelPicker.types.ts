@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
+import type { AgentCatalogEntry } from "@shared/appTypes";
 import type { AiProvider, AiRuntimeTaskProvider, AiSimpleTaskProvider } from "@shared/types/ai.types";
 import type { LocalVoiceModelDescriptor } from "@shared/types/voice.types";
 import type { MemoryReviewActivity, MemoryReviewRecord } from "@shared/types/bots/memoryReview.types";
@@ -17,6 +18,10 @@ export interface ModelCatalogStore {
   get(key: string): ModelCatalogState;
   load(provider: Pick<NativeProvider, "kind" | "instanceId">, refresh?: boolean): Promise<void>;
   subscribe(listener: () => void): () => void;
+}
+export interface ManagedModelCatalogStore extends ModelCatalogStore {
+  setWorkspace(workspace: WorkspaceRef): void;
+  invalidate(provider?: Pick<NativeProvider, "kind" | "instanceId">): void;
 }
 export interface ModelCatalogDeps {
   client: Pick<ConversationClient, "catalog">;
@@ -137,7 +142,13 @@ export interface SubagentModelOptionProps {
 }
 /** Which saved default a model setting edits: new threads, their subagents, or Nora's chat. */
 export type ThreadModelSettingTarget = "thread" | "subagent" | "nora-chat";
+export interface AssistantSetupProps {
+  onSavingChange(saving: boolean): void;
+  refreshProviders?: boolean;
+}
 export interface ThreadModelDefaultFieldsProps {
+  onSavingChange?(saving: boolean): void;
+  suggestProvider?: boolean;
   target?: ThreadModelSettingTarget;
   providerKinds?: readonly ProviderKind[];
   /** Catalogs are checkout-scoped; the default is chosen from the focused workspace's catalog. */
@@ -192,6 +203,8 @@ export interface ProviderSelectProps {
   className?: string;
 }
 export interface ProviderModelFieldsProps {
+  /** Open the preferred or sole provider without selecting a model. */
+  suggestProvider?: boolean;
   workspace: WorkspaceRef;
   value: ThreadModelDefault | null;
   onChange(value: ThreadModelDefault | null): void;
@@ -208,19 +221,31 @@ export interface ProviderModelFieldsProps {
 /** The model a signed-in runtime uses for a background task; null keeps the runtime's own default. */
 export interface RuntimeTaskModelSelectProps {
   provider: AiRuntimeTaskProvider;
+  label: string;
   value: string | null;
   onChange(model: string | null): void;
   models?: readonly ProviderModel[];
+  connection?: ProviderConnectionKind;
 }
-export interface RuntimeTaskModelSettingProps extends Omit<RuntimeTaskModelSelectProps, "models"> {
+export interface RuntimeTaskModelSettingProps extends Omit<RuntimeTaskModelSelectProps, "label" | "models" | "connection"> {
   title: string;
   /** What the model is for; the row adds how runtimes authenticate. */
   description: string;
 }
-export interface RuntimeTaskModelFieldsProps extends Omit<RuntimeTaskModelSelectProps, "models"> {
+export interface RuntimeTaskModelFieldsProps extends Omit<RuntimeTaskModelSelectProps, "models" | "connection"> {
   /** Catalogs are checkout-scoped; models are listed from the focused workspace's catalog. */
   workspace: WorkspaceRef;
   native: NativeProvider;
+}
+export interface TaskSourceOption<T extends AiSimpleTaskProvider = AiSimpleTaskProvider> {
+  value: T;
+  label: string;
+}
+export interface BuildTaskSourceOptionsInput<T extends AiSimpleTaskProvider = AiSimpleTaskProvider> {
+  providers: readonly NativeProvider[];
+  agentCatalog: readonly Pick<AgentCatalogEntry, "id" | "label" | "enabled">[] | null | undefined;
+  selected: T;
+  includeLocal: boolean;
 }
 /** A background-task source as listed in a picker: runtimes show their logo, cloud and local a generic icon. */
 export interface TaskSourceOptionLabelProps { source: AiSimpleTaskProvider; label: string; }

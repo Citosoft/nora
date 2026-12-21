@@ -39,6 +39,8 @@ export const deletePushDeviceResponseSchema = z.object({ deleted: z.literal(true
 
 /** Why the phone is being told. */
 export const pushNoticeKindSchema = z.enum(["finished", "needs-you"]);
+export const WORKFLOW_APPROVAL_CATEGORY = "noraWorkflowApproval";
+
 /** Where tapping the notification leads on the phone. Targets the phone cannot open (workflows, apps) use `inbox`. */
 export const pushTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("thread"), conversationId: z.string().min(1).max(200) }).strict(),

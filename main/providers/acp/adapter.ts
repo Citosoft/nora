@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { methods, RequestError } from "@agentclientprotocol/sdk";
 import { buildProviderTurnInput, encodedImages, noNativeImages } from "@main/execution/turnInput";
 import type { CompleteElicitationNotification, ContentBlock, CreateElicitationRequest, CreateElicitationResponse, McpServer, NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SendRequestOptions, SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
-import type { AcpAvailableCommand, AcpContinuationOutcome, AcpControlDelta, AcpLiveConnection, AcpOptions, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
+import type { AcpAvailableCommand, AcpContinuationOutcome, AcpControlChange, AcpControlDelta, AcpLiveConnection, AcpOptions, AcpPermissionOutcome, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { ExternalSessionReader } from "@main/types/execution/externalSessions.types";
 import type { Conversation, ExecutionFailure, RequestResponse, RuntimeRequest, TimelineItem, ToolActivity, WorkspaceRef } from "@shared/types/conversation/contracts.types";
@@ -21,7 +21,7 @@ import { awaitAcpBackgroundContinuation } from "./backgroundContinuation";
 import { openAcpConnection, withAcpCancellableTimeout } from "./connection";
 import { acpFailure, isAcpAgentResponse, isAcpAuthRequired } from "./errors";
 import { acpApprovalDetails, acpApprovalOptions, acpPlanSteps, acpStreamText, acpTurnOutcome, applyAcpToolUpdate, isAcpDaemonTool } from "./normalize";
-import { acpControlChanges, acpControlPlan } from "./sessionControls";
+import { ACP_ALLOW_AND_AUTO, acpAutoSwitchTarget, acpControlChanges, acpControlPlan } from "./sessionControls";
 import { AcpRequests } from "./requests";
 import { cursorQuestionAnswer, cursorQuestions } from "./cursorQuestions";
 import { mapAcpElicitation } from "./elicitation";
@@ -31,10 +31,11 @@ import { AcpTerminalManager } from "./terminals";
 import { z } from "zod";
 import { acpCompactionMilestoneText, acpConfigOptionControlDelta, acpContextReading, acpModeControlDelta, applyAcpCompactionSummaryChunk, applyAcpCompactionUpdate, normalizeAcpAvailableCommands, normalizeAcpTitle, supportsAcpFork, supportsAcpSetTitle } from "./sessionUpdates";
 import type { CursorQuestionOutcome, CursorQuestionRequest } from "@main/types/execution/cursorQuestions.types";
+import type { CumulativeSpendMeter } from "@main/types/execution/turnSpend.types";
+import { createCumulativeSpendMeter } from "@main/providers/turnSpend";
 
 const DEFAULT_REQUEST_LIFETIME_MS = 30 * 60_000;
 const DEFAULT_SETUP_TIMEOUT_MS = 30_000;
-const DEFAULT_CATALOG_TTL_MS = 5 * 60_000;
 const DEFAULT_IDLE_CLOSE_MS = 5 * 60_000;
 const LOGIN_REJECTION_WINDOW_MS = 3_000;
 const MAX_CACHED_SESSION_METADATA = 64;
@@ -55,10 +56,11 @@ export class AcpAdapter implements ExecutionProvider {
   private readonly loadCaptures = new Map<string, SessionUpdate[]>();
   private readonly availableCommandsBySession = new Map<string, readonly AcpAvailableCommand[]>();
   private readonly lastAgentTitle = new Map<string, string>();
+  /** ACP reports one running cost per session, so turn shares are split against it across turns. */
+  private readonly spendBySession = new Map<string, CumulativeSpendMeter>();
   private readonly itemJsonCache = new WeakMap<TimelineItem, string>();
   private readonly requests: AcpRequests;
   private readonly terminals: AcpTerminalManager;
-  private readonly catalogs = new Map<string, { at: number; result: Promise<ProviderCatalogResult> }>();
 
   constructor(private readonly options: AcpOptions) {
     this.kind = options.kind;
@@ -187,7 +189,6 @@ export class AcpAdapter implements ExecutionProvider {
       this.live = null;
       this.clearIdleClose();
     }
-    this.catalogs.clear();
     this.loadCaptures.clear();
     this.availableCommandsBySession.clear();
     this.lastAgentTitle.clear();
@@ -211,12 +212,7 @@ export class AcpAdapter implements ExecutionProvider {
   }
 
   async catalog(workspace: WorkspaceRef): Promise<ProviderCatalogResult> {
-    const cached = this.catalogs.get(workspace.path);
-    if (cached && Date.now() - cached.at < (this.options.catalogTtlMs ?? DEFAULT_CATALOG_TTL_MS)) return cached.result;
-    const result = this.readCatalog(workspace.path);
-    this.catalogs.set(workspace.path, { at: Date.now(), result });
-    void result.then((value) => { if (value.status === "unavailable") this.catalogs.delete(workspace.path); });
-    return result;
+    return this.readCatalog(workspace.path);
   }
 
   /** Models and modes are per-session in ACP, so discovery opens a probe session that never receives a prompt. */
@@ -253,7 +249,7 @@ export class AcpAdapter implements ExecutionProvider {
       // Agent-handled sign-in completes outside Nora (usually in a browser), so it is not awaited; the client re-reads the
       // account until it changes. A quick rejection (e.g. an unsupported account type) is reported instead of waiting.
       const authentication = live.agent.request(methods.agent.authenticate, { methodId: method.id }).then(() => null, (error: unknown) => error);
-      void authentication.finally(() => this.catalogs.clear());
+      void authentication.catch(() => {});
       const early = await Promise.race([authentication, new Promise<"pending">((resolve) => { setTimeout(() => resolve("pending"), LOGIN_REJECTION_WINDOW_MS).unref(); })]);
       if (early === "pending" || early === null) return { kind: "login-started" };
       return { kind: "unavailable", message: early instanceof Error && early.message ? `${this.options.label} sign-in failed: ${early.message.slice(0, 300)}` : `${this.options.label} sign-in failed. Sign in using its own command-line sign-in, then refresh.` };
@@ -271,7 +267,7 @@ export class AcpAdapter implements ExecutionProvider {
   async start(execution: ProviderExecution, emit: EmitProviderUpdate, canStart?: () => boolean): Promise<void> {
     const { run, snapshot } = execution;
     const { model, reasoning, permissionPolicy } = snapshot.conversation.provider;
-    const turn: AcpTurn = { execution, emit, sessionId: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false, prompting: false,
+    const turn: AcpTurn = { execution, emit, sessionId: null, live: null, setup: null, items: new Map(), message: null, reasoning: null, streams: 0, cancelled: false, prompting: false,
       controls: { model, reasoning, permissionPolicy }, compactions: new Map(), lastContextJson: null, terminalTools: new Map(),
       setupAbort: new AbortController(), promptAbort: new AbortController(),
       daemonToolIds: new Set(), liveToolIds: new Set(), liveHistory: [], cancelContinuation: null };
@@ -292,6 +288,11 @@ export class AcpAdapter implements ExecutionProvider {
         const oldest = this.lastAgentTitle.keys().next().value;
         if (oldest === undefined) break;
         this.lastAgentTitle.delete(oldest);
+      }
+      while (this.spendBySession.size > MAX_CACHED_SESSION_METADATA) {
+        const oldest = this.spendBySession.keys().next().value;
+        if (oldest === undefined) break;
+        this.spendBySession.delete(oldest);
       }
       this.scheduleIdleClose();
     }
@@ -352,6 +353,7 @@ export class AcpAdapter implements ExecutionProvider {
         const created = await this.requestTimeout((opts) => connection.agent.request(methods.agent.session.new, request, opts),
           `${label} did not open a session`, turn.setupAbort.signal);
         sessionId = created.sessionId;
+        this.spendBySession.set(sessionId, createCumulativeSpendMeter(0));
         setup = created;
         promptGuidance = Boolean(guidance) && !capabilities?.sessionCapabilities?.systemPrompt;
       }
@@ -368,13 +370,7 @@ export class AcpAdapter implements ExecutionProvider {
     if (!controls.ok) { fail("unsupported-controls", { code: "unsupported", message: controls.message, retryable: false }); return; }
     try {
       for (const change of controls.changes) {
-        if (change.kind === "mode") {
-          await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setMode, { sessionId, modeId: change.modeId }, opts),
-            `${label} did not change mode`, turn.setupAbort.signal);
-        } else {
-          await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setConfigOption, { sessionId, configId: change.configId, value: change.value }, opts),
-            `${label} did not apply the selection`, turn.setupAbort.signal);
-        }
+        await this.applyControlChange(live, sessionId, change, turn.setupAbort.signal);
       }
     } catch (error) {
       if (turn.cancelled) {
@@ -391,6 +387,10 @@ export class AcpAdapter implements ExecutionProvider {
       return;
     }
     turn.sessionId = sessionId;
+    // A loaded or resumed session already spent an unknown amount before Nora reattached.
+    if (!this.spendBySession.has(sessionId)) this.spendBySession.set(sessionId, createCumulativeSpendMeter(null));
+    turn.live = live;
+    turn.setup = setup;
     this.bySession.set(sessionId, turn);
     // ACP prompts have no turn id, so the attempt id identifies this native turn.
     emit({ ...base, eventId: "native-start", kind: "started", nativeConversationId: sessionId, nativeTurnId: run.attemptId });
@@ -418,7 +418,8 @@ export class AcpAdapter implements ExecutionProvider {
         if (continued === "interrupted") outcome = { status: "interrupted", failure: null };
       }
       this.settleTools(turn, outcome.status === "interrupted" ? "interrupted" : outcome.status === "failed" ? "failed" : "unconfirmed");
-      emit({ ...base, eventId: "finished", kind: "finished", status: outcome.status, failure: outcome.failure, usage: null });
+      const cost = this.spendBySession.get(sessionId)?.settle();
+      emit({ ...base, eventId: "finished", kind: "finished", status: outcome.status, failure: outcome.failure, usage: null, ...(cost ? { cost } : {}) });
     } catch (error) {
       this.closeStreams(turn);
       if (isAcpAgentResponse(error)) {
@@ -507,6 +508,7 @@ export class AcpAdapter implements ExecutionProvider {
         break;
       }
       case "usage_update": {
+        if (update.cost && turn.sessionId) this.spendBySession.get(turn.sessionId)?.observe(update.cost.amount, update.cost.currency);
         const reading = acpContextReading(update);
         if (!reading) break;
         const serialized = JSON.stringify(reading);
@@ -523,6 +525,7 @@ export class AcpAdapter implements ExecutionProvider {
         break;
       }
       case "config_option_update": {
+        if (turn.setup) turn.setup = { ...turn.setup, configOptions: update.configOptions };
         const delta = acpConfigOptionControlDelta(update, turn.controls);
         if (delta) this.emitControls(turn, delta);
         break;
@@ -655,18 +658,46 @@ export class AcpAdapter implements ExecutionProvider {
     }
   }
 
-  private onPermission(params: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
+  private async applyControlChange(live: AcpLiveConnection, sessionId: string, change: AcpControlChange, signal?: AbortSignal): Promise<void> {
+    if (change.kind === "mode") {
+      await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setMode, { sessionId, modeId: change.modeId }, opts),
+        `${this.options.label} did not change mode`, signal);
+    } else {
+      await this.requestTimeout((opts) => live.agent.request(methods.agent.session.setConfigOption, { sessionId, configId: change.configId, value: change.value }, opts),
+        `${this.options.label} did not apply the selection`, signal);
+    }
+  }
+
+  private async onPermission(params: RequestPermissionRequest, signal: AbortSignal): Promise<RequestPermissionResponse> {
     const turn = this.bySession.get(params.sessionId);
-    if (!turn || turn.cancelled || !params.options.length) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    if (!turn || turn.cancelled || !params.options.length) return { outcome: { outcome: "cancelled" } };
     this.closeStreams(turn);
     this.tool(turn, params.toolCall);
     const details = acpApprovalDetails(params.toolCall);
-    return this.requests.wait<RequestPermissionResponse>(turn, { nativeId: params.toolCall.toolCallId, kind: "approval",
-      title: params.toolCall.title || `Allow ${this.options.label} to continue?`, options: acpApprovalOptions(params.options),
-      ...(details ? { details } : {}) }, signal, { outcome: { outcome: "cancelled" } }, (response) => {
+    const autoSwitch = acpAutoSwitchTarget(turn.setup, turn.controls.permissionPolicy);
+    const allowOnce = autoSwitch ? params.options.find((option) => option.kind === "allow_once") ?? null : null;
+    const activeSwitch = autoSwitch && allowOnce && !params.options.some((option) => option.optionId === ACP_ALLOW_AND_AUTO)
+      ? { target: autoSwitch, allowOptionId: allowOnce.optionId }
+      : null;
+    const outcome = await this.requests.wait<AcpPermissionOutcome>(turn, {
+      nativeId: params.toolCall.toolCallId,
+      kind: "approval",
+      title: params.toolCall.title || `Allow ${this.options.label} to continue?`,
+      options: acpApprovalOptions(params.options, activeSwitch ? { target: activeSwitch.target, label: this.options.label } : null),
+      ...(details ? { details } : {})
+    }, signal, { response: { outcome: { outcome: "cancelled" } }, switchTarget: null }, (response) => {
       if (response.kind !== "approval") throw new Error("Unsupported approval response");
-      return { outcome: { outcome: "selected", optionId: response.optionId } };
+      if (activeSwitch && response.optionId === ACP_ALLOW_AND_AUTO) {
+        turn.controls = { ...turn.controls, permissionPolicy: activeSwitch.target.policyId };
+        return { response: { outcome: { outcome: "selected", optionId: activeSwitch.allowOptionId } }, switchTarget: activeSwitch.target };
+      }
+      return { response: { outcome: { outcome: "selected", optionId: response.optionId } }, switchTarget: null };
     });
+    if (outcome.switchTarget && !turn.cancelled && turn.live) {
+      await this.applyControlChange(turn.live, params.sessionId, outcome.switchTarget.change, turn.promptAbort.signal).catch(() => {});
+      if (turn.cancelled) return { outcome: { outcome: "cancelled" } };
+    }
+    return outcome.response;
   }
 
   private onElicitation(params: CreateElicitationRequest, signal: AbortSignal): Promise<CreateElicitationResponse> {

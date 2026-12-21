@@ -1,5 +1,5 @@
 import type { AppView } from "@/components/app/types";
-import type { SettingsGroup } from "@/components/app/types/settings.types";
+import type { SettingsDestination } from "@/components/app/types/settings.types";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useState } from "react";
 
@@ -10,7 +10,7 @@ type AppRootUiState = {
   isCenterFullDiffExpanded: boolean;
   activeWorkspaceContentTab: "file" | "diff" | null;
   activeView: AppView;
-  settingsGroup: SettingsGroup;
+  settingsGroup: SettingsDestination;
   isAddingWorkspace: boolean;
   removingWorkspaceRoots: string[];
   appClosingState: AppClosingState;
@@ -28,7 +28,7 @@ export function useAppRootUiState(
   setIsCenterFullDiffExpanded: Dispatch<SetStateAction<boolean>>;
   setActiveWorkspaceContentTab: Dispatch<SetStateAction<"file" | "diff" | null>>;
   setActiveView: Dispatch<SetStateAction<AppView>>;
-  setSettingsGroup: Dispatch<SetStateAction<SettingsGroup>>;
+  setSettingsGroup: Dispatch<SetStateAction<SettingsDestination>>;
   setIsAddingWorkspace: Dispatch<SetStateAction<boolean>>;
   setRemovingWorkspaceRoots: Dispatch<SetStateAction<string[]>>;
   setAppClosingState: Dispatch<SetStateAction<AppClosingState>>;
@@ -74,7 +74,7 @@ export function useAppRootUiState(
     }));
   }, []);
 
-  const setSettingsGroup = useCallback<Dispatch<SetStateAction<SettingsGroup>>>((next) => {
+  const setSettingsGroup = useCallback<Dispatch<SetStateAction<SettingsDestination>>>((next) => {
     setState((current) => ({
       ...current,
       settingsGroup: resolveNext(current.settingsGroup, next)

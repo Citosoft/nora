@@ -44,8 +44,9 @@ type AuthHintReadResult = {
   readable: boolean;
 };
 
-async function readCodexAuthHints(): Promise<AuthHintReadResult> {
-  const authPath = path.join(os.homedir(), ".codex", "auth.json");
+async function readCodexAuthHints(env: NodeJS.ProcessEnv): Promise<AuthHintReadResult> {
+  const codexHome = env.CODEX_HOME?.trim() || path.join(os.homedir(), ".codex");
+  const authPath = path.join(codexHome, "auth.json");
   try {
     console.log("[nora main] codex auth hint read start", { authPath });
     const raw = await fs.readFile(authPath, "utf8");
@@ -110,6 +111,7 @@ function dedupeLines(lines: string[]): string[] {
 
 export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusHelpers {
   const getClaudeEnv = (): NodeJS.ProcessEnv => ({ ...process.env, ...deps.getToolEnv("claude") });
+  const getCodexEnv = (): NodeJS.ProcessEnv => buildProcessEnv(process.env, deps.getToolEnv("codex"));
 
   function getToolStatusArgs(toolId: string): { title: string; args: string[] } | null {
     if (toolId === "codex") {
@@ -129,7 +131,7 @@ export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusH
 
   async function getAuthHints(toolId: string): Promise<string[]> {
     if (toolId === "codex") {
-      return (await readCodexAuthHints()).hints;
+      return (await readCodexAuthHints(getCodexEnv())).hints;
     }
     if (toolId === "claude") {
       return readClaudeAuthHints(getClaudeEnv());
@@ -155,7 +157,7 @@ export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusH
       return null;
     }
 
-    const codexAuthHints = tool.id === "codex" ? await readCodexAuthHints() : null;
+    const codexAuthHints = tool.id === "codex" ? await readCodexAuthHints(getCodexEnv()) : null;
     const authHints = codexAuthHints?.hints ?? await getAuthHints(tool.id);
     const shellCommand = [tool.detectedCommand || tool.id, ...statusCommand.args].join(" ");
     console.log("[nora main] tool status probe start", {
@@ -166,32 +168,22 @@ export function createToolStatusHelpers(deps: ToolStatusHelperDeps): ToolStatusH
     });
 
     if (tool.id === "codex") {
-      if (!codexAuthHints?.readable || authHints.length === 0) {
-        console.log("[nora main] codex status probe skipped", {
-          toolId: tool.id,
-          reason: codexAuthHints?.readable ? "no-auth-hints" : "auth-file-unreadable"
-        });
-        return createToolUsageInfo({
-          status: "unavailable",
-          title: statusCommand.title,
-          notice: "Codex is not signed in.",
-          fetchedAt: deps.nowIso()
-        });
-      }
-
-      const interactiveStatus = await deps.getInteractiveCodexStatus(tool);
-      const dedupedLines = dedupeLines([...authHints, ...interactiveStatus.lines]).slice(-24);
+      const codexUsage = await deps.getCodexUsageStatus({
+        title: statusCommand.title,
+        executable: tool.detectedPath || tool.detectedCommand || "codex",
+        env: getCodexEnv(),
+        account: parseCliUsageLines(authHints).account,
+        hintLines: authHints,
+        nowIso: deps.nowIso
+      });
       console.log("[nora main] tool status probe success", {
         toolId: tool.id,
         title: statusCommand.title,
-        lineCount: dedupedLines.length,
-        lines: dedupedLines,
-        source: "interactive-status"
+        status: codexUsage.status,
+        windowCount: codexUsage.windows.length,
+        source: "app-server-rate-limits"
       });
-      return buildCliUsageInfo(tool, statusCommand.title, {
-        ...interactiveStatus,
-        lines: dedupedLines
-      });
+      return codexUsage;
     }
 
     if (tool.id === "claude") {

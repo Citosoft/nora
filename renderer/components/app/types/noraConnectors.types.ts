@@ -36,6 +36,15 @@ export interface ConnectorFormState {
   name: string;
   url: string;
   authMode: ConnectorAuthMode;
+  microsoftAccount: "work" | "personal";
+  imapUser: string;
+  imapPort: string;
+  imapPassword: string;
+  imapHost: string;
+  smtpEnabled: boolean;
+  smtpHost: string;
+  smtpPort: string;
+  smtpFrom: string;
   clientId: string;
   clientSecret: string;
   headerName: string;

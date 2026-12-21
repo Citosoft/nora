@@ -1,12 +1,14 @@
 import { DIRECT_BINDING } from "@shared/bots/chats";
 import { findDirectChat } from "@shared/bots/directChats";
-import { buildBotIntroInstruction } from "@shared/bots/intro";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { BotIntroDeps } from "@main/types/bots/chats.types";
 
-/** Opens (or reuses) a newly created bot's direct chat and triggers its opening introduction DM. */
-export async function sendBotCreatedIntro(deps: BotIntroDeps, bot: BotDefinition, workspace: NativeWorkspace | null): Promise<string | null> {
+/**
+ * Opens (or reuses) a chat partner's direct chat and sends it a hidden opening instruction, so the partner speaks first.
+ * Used for a newly created bot's introduction and for Nora's first-load welcome.
+ */
+export async function sendChatIntro(deps: BotIntroDeps, bot: ChatBotProfile, instruction: string, workspace: NativeWorkspace | null): Promise<string | null> {
   const target = workspace ?? deps.workspaces()[0] ?? null;
   if (!target) return null;
   const existing = findDirectChat(deps.host.summaries(), bot);
@@ -27,7 +29,7 @@ export async function sendBotCreatedIntro(deps: BotIntroDeps, bot: BotDefinition
     commandId: deps.nextId(),
     conversationId,
     runId: deps.nextId(),
-    instruction: buildBotIntroInstruction(bot.name, bot.role),
+    instruction,
     workspaceId: target.id
   });
   return conversationId;

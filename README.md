@@ -13,14 +13,14 @@
 
 Nora is a calm desktop workspace for working alongside your AI team. It runs Claude, Codex and ACP agents natively, and lets you shape them into bots with names, faces, roles and memory. Start a thread with an agent or a bot, bring more in to work it together, and keep all of it in one app.
 
-Free during the beta. Nora 2.0 runs on macOS, Windows and Linux.
+Free and open source. Nora 2.0 runs on macOS, Windows and Linux.
 
 **[Download Nora](https://www.withnora.run/download)**
 
 [![CI](https://github.com/Citosoft/nora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Citosoft/nora/actions/workflows/ci.yml)
 [![Release](https://github.com/Citosoft/nora/actions/workflows/release.yml/badge.svg)](https://github.com/Citosoft/nora/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/Citosoft/nora?sort=semver&logo=github)](https://github.com/Citosoft/nora/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/Citosoft/nora/blob/main/package.json)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/Citosoft/nora/blob/main/LICENSE)
 
 ## Native Claude, Codex and ACP agents
 
@@ -62,7 +62,7 @@ Agents, files and history stay on that computer. It needs to be on, awake and on
 
 ## Download
 
-Nora 2.0.0 is free during the beta for macOS, Windows and Linux.
+Nora 2.0.0 is free and open source for macOS, Windows and Linux.
 
 **[Download Nora](https://www.withnora.run/download)** · [release notes](https://www.withnora.run/changelog/v2-0-0)
 
@@ -128,4 +128,4 @@ Version tags matching `v*` trigger release workflows in `.github/workflows/` to 
 
 ## License
 
-MIT (see `package.json`).
+MIT. See [LICENSE](./LICENSE).

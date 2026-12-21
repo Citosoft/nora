@@ -170,3 +170,16 @@ test("routine storage rolls back earlier batch rows if a later row is invalid", 
   assert.deepEqual(env.store.list("ada").map((routine) => routine.id), [original.id]);
   env.store.close();
 });
+
+test("Nora can own a routine: it runs in a Nora thread, not a bot thread", async () => {
+  const env = setup("2026-11-15T08:00:00.000Z");
+  const routine = env.scheduler.create(daily({ botId: "nora", name: "Morning briefing" }));
+  env.scheduler.runNow(routine.id);
+  await env.scheduler.idle();
+  const [run] = env.scheduler.list("nora").runs;
+  assert.equal(run.status, "succeeded");
+  const created = env.fake.commands.find((command) => command.kind === "create");
+  assert.ok(created?.kind === "create" && !created.botId, "Nora's routine thread has no bot");
+  assert.equal(env.store.get(routine.id)?.threadId, run.conversationId);
+  assert.deepEqual(env.changed.includes("nora"), true);
+});

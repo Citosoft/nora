@@ -42,7 +42,8 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
     const { summaries } = threadSources;
     refreshPreviews(deps.host, previews, summaries, ledger.baselineAt, now);
     const projection = projectInbox({ ...threadSources, workflows: [...workflows.values()],
-      connectors: deps.connectors(), alerts: deps.alerts(), previews }, ledger, now);
+      connectors: deps.connectors(), alerts: deps.alerts(), orgApprovals: deps.orgApprovals?.() ?? [],
+      orgThreads: deps.orgThreads?.() ?? [], previews }, ledger, now);
     if (workflowsLoaded && Object.keys(projection.marks).length !== Object.keys(ledger.marks).length) save({ ...ledger, marks: projection.marks });
     snapshot = projection.snapshot;
     scheduleWake(now);
@@ -86,6 +87,13 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
     execute(command: InboxCommand) {
       const now = deps.now();
       switch (command.kind) {
+        case "workflow-decision": {
+          if (!deps.respondWorkflow || !snapshot.items.some(item => item.kind === "workflow" && item.decision?.id === command.requestId)) {
+            throw new Error("This workflow is no longer waiting for a decision.");
+          }
+          deps.respondWorkflow(command.requestId, command.approved);
+          return snapshot;
+        }
         case "mark-read": return mark(command.itemIds, (item, current) => updatesOnly(item) && !item.readAt ? { ...current, readAt: now } : null);
         case "mark-unread": return mark(command.itemIds, (item, current) => updatesOnly(item) && item.readAt ? unread(current) : null);
         case "mark-thread-read": return mark(snapshot.items.flatMap((item) => item.kind === "outcome" && item.conversation.id === command.conversationId ? [item.id] : []),
@@ -108,6 +116,8 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
     forgetWorkflowRun(runId) { if (workflows.delete(runId)) schedule(); },
     refreshConnectors: schedule,
     refreshAlerts: schedule,
+    refreshOrgApprovals: schedule,
+    refreshOrgThreads: schedule,
     start() {
       threadSources = null;
       followingThreads = true;

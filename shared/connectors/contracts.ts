@@ -1,3 +1,4 @@
+import { localMailUrl, mailInput, MAIL_URLS } from "./mail";
 import { z } from "zod";
 import { mcpServerLogoSchema, mcpToolSchema } from "@shared/providers/mcp";
 import { NORA_MCP_SERVER } from "@shared/nora-tools/catalog";
@@ -35,6 +36,7 @@ const headerNameSchema = z.string().trim().min(1).max(128).regex(/^[!#$%&'*+.^_`
  * `header` sends one fixed header, such as an API key.
  */
 export const connectorAuthInputSchema = z.discriminatedUnion("kind", [
+  ...mailInput,
   z.object({ kind: z.literal("oauth"), clientId: z.string().trim().min(1).max(512).optional(),
     clientSecret: z.string().min(1).max(4096).optional() }).strict(),
   z.object({ kind: z.literal("header"), name: headerNameSchema, value: z.string().min(1).max(8192) }).strict()
@@ -53,11 +55,14 @@ export const connectorAccessSchema = z.object({
   workspaces: connectorAudienceSchema(z.string().min(1).max(512)),
   bots: connectorAudienceSchema(botIdSchema)
 }).strict();
-export const connectorInputSchema = z.object({ name: z.string().trim().min(1).max(80), url: connectorUrlSchema,
-  auth: connectorAuthInputSchema, access: connectorAccessSchema.optional() }).strict();
+export const connectorInputSchema = z.object({ name: z.string().trim().min(1).max(80), url: z.union([localMailUrl, connectorUrlSchema]),
+  auth: connectorAuthInputSchema, access: connectorAccessSchema.optional() }).strict().refine(({ url, auth }) =>
+    auth.kind === "header" || auth.kind === "oauth" ? isAllowedConnectorUrl(url) : url === MAIL_URLS[auth.kind],
+    { message: "Choose the matching mail connection", path: ["auth"] });
 
 /** What the window sees of a connector's authentication; secrets never leave the main process. */
 export const connectorAuthSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("local") }).strict(),
   z.object({ kind: z.literal("oauth"), customClient: z.boolean(), signedIn: z.boolean() }).strict(),
   z.object({ kind: z.literal("header"), name: z.string() }).strict()
 ]);

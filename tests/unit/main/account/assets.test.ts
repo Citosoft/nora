@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACCOUNT_ORIGIN, accountAssetPath, shouldRegisterAccountProtocolClient } from "@main/account/assets";
+import { ACCOUNT_ORIGIN, ACCOUNT_SCHEME, DEV_ACCOUNT_SCHEME, accountAssetPath, accountOrigin, resolveAccountScheme } from "@main/account/assets";
 
 test("app origin serves built renderer assets", () => {
   assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/`), "index.html");
@@ -14,6 +14,11 @@ test("app origin serves built renderer assets", () => {
   assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/brand-icons/../main.js`), null);
   assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/fonts/Inter-Variable.woff2`), "fonts/Inter-Variable.woff2");
   assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/THIRD_PARTY_NOTICES.md`), "THIRD_PARTY_NOTICES.md");
+  const devOrigin = accountOrigin(DEV_ACCOUNT_SCHEME);
+  assert.equal(accountAssetPath(`${devOrigin}/`, DEV_ACCOUNT_SCHEME), "index.html");
+  assert.equal(accountAssetPath(`${devOrigin}/bundle.js`, DEV_ACCOUNT_SCHEME), "bundle.js");
+  assert.equal(accountAssetPath(`${ACCOUNT_ORIGIN}/bundle.js`, DEV_ACCOUNT_SCHEME), null);
+  assert.equal(accountAssetPath(`${devOrigin}/bundle.js`, ACCOUNT_SCHEME), null);
 });
 test("app origin refuses filesystem paths, runtime configuration and foreign origins", () => {
   for (const path of ["/account.js", "/index.html", "/../main/main.js", "/%2e%2e/main/main.js", "/fonts/%2fetc%2fpasswd", "/fonts/%2e%2e/%2e%2e/main/main.js", "/account-config.json"]) {
@@ -24,10 +29,10 @@ test("app origin refuses filesystem paths, runtime configuration and foreign ori
   }
 });
 
-test("only packaged non-dev builds register the OS account OAuth callback protocol", () => {
-  assert.equal(shouldRegisterAccountProtocolClient(true, {}), true);
-  assert.equal(shouldRegisterAccountProtocolClient(true, { NORA_DEV_WATCH: "0" }), true);
-  assert.equal(shouldRegisterAccountProtocolClient(true, { NORA_DEV_WATCH: "1" }), false);
-  assert.equal(shouldRegisterAccountProtocolClient(false, {}), false);
-  assert.equal(shouldRegisterAccountProtocolClient(false, { NORA_DEV_WATCH: "1" }), false);
+test("packaged non-dev builds use nora-account and dev builds use nora-account-dev", () => {
+  assert.equal(resolveAccountScheme(true, {}), ACCOUNT_SCHEME);
+  assert.equal(resolveAccountScheme(true, { NORA_DEV_WATCH: "0" }), ACCOUNT_SCHEME);
+  assert.equal(resolveAccountScheme(true, { NORA_DEV_WATCH: "1" }), DEV_ACCOUNT_SCHEME);
+  assert.equal(resolveAccountScheme(false, {}), DEV_ACCOUNT_SCHEME);
+  assert.equal(resolveAccountScheme(false, { NORA_DEV_WATCH: "1" }), DEV_ACCOUNT_SCHEME);
 });

@@ -1,7 +1,7 @@
 import type { LoopOutputEvent, LoopRoleKind, LoopRoleOutcome, LoopRunEvent, LoopRunRole, LoopRunStatus } from "@shared/appTypes";
 import type { RefObject } from "react";
 
-export type LoopRunStageStatus = "pending" | "active" | "complete" | "paused" | "cancelled" | "error";
+export type LoopRunStageStatus = "skipped" | "pending" | "active" | "complete" | "paused" | "cancelled" | "error";
 
 export interface LoopRunStage {
   id: string;

@@ -71,3 +71,29 @@ test("a gallery preset fills the server and opens on the sign-in step, where the
   // Moving on from a preset's sign-in step never bounces back to the server step: the preset's fields are already valid.
   assert.deepEqual(resolveAddConnectorStep(presetConnectorForm(notion), "access"), { step: "access", error: null });
 });
+
+test("mail presets keep credentials and account types bound to the chosen provider", () => {
+  const preset = (id: string) => {
+    const entry = CONNECTOR_GALLERY.find((row) => row.id === id);
+    assert.ok(entry);
+    return presetConnectorForm(entry);
+  };
+  const imap = preset("imap");
+  assert.equal(buildConnectorServer(imap).ok, false);
+  const ready = { ...imap, imapHost: "imap.example.org", imapUser: "jo", imapPassword: "test-only" };
+  const result = buildConnectorInput(ready, CHOICES);
+  assert.deepEqual(result.ok && result.input.auth, { kind: "imap", host: "imap.example.org", user: "jo", port: 993, password: "test-only" });
+  assert.equal(buildConnectorServer({ ...ready, imapHost: "https://example.org" }).ok, false);
+  const outgoing = { ...ready, smtpEnabled: true, smtpHost: "smtp.example.org", smtpFrom: "jo@example.org", smtpPort: "587" };
+  const enabled = buildConnectorServer(outgoing);
+  assert.deepEqual(enabled.ok && enabled.server.auth.kind === "imap" && enabled.server.auth.smtp,
+    { host: "smtp.example.org", port: 587, from: "jo@example.org" });
+  assert.equal(buildConnectorServer({ ...outgoing, smtpPort: "25" }).ok, false);
+  assert.equal(buildConnectorServer({ ...outgoing, smtpFrom: "invalid" }).ok, false);
+  const microsoft = buildConnectorServer({ ...preset("microsoft"), microsoftAccount: "personal" });
+  assert.deepEqual(microsoft.ok && microsoft.server.auth, { kind: "microsoft", account: "personal" });
+  const apple = buildConnectorServer(preset("apple-mail"));
+  assert.deepEqual(apple.ok && apple.server.auth, { kind: "apple" });
+  const fastmail = buildConnectorServer(preset("fastmail"));
+  assert.deepEqual(fastmail.ok && fastmail.server.auth, { kind: "oauth" });
+});

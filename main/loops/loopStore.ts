@@ -1,6 +1,7 @@
 import type { LoopDefinition, LoopRun } from "@shared/appTypes";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { MANUAL_WORKFLOW_TRIGGER } from "@shared/loops/triggers";
 import type { LoopStore, LoopStoreDeps } from "@main/types/loopStore.types";
 
 async function readJsonFile(filePath: string): Promise<unknown> {
@@ -22,11 +23,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function migrateStep(stage: unknown): unknown {
+  if (!isRecord(stage)) return stage;
+  return { ...stage, type: stage.kind === "writer" || stage.kind === "reviewer" ? "agent" : stage.kind,
+    model: typeof stage.model === "string" && stage.model ? stage.model : null };
+}
+
 // Migrate the former writer/reviewers format at the persistence boundary only.
 function migrateStoredWorkflow(value: unknown): unknown {
   if (!isRecord(value)) return value;
   if (isRecord(value.definition)) {
-    return { ...value, definition: migrateStoredWorkflow(value.definition),
+    return { ...value, roles: Array.isArray(value.roles) ? value.roles.map(migrateStep) : value.roles, definition: migrateStoredWorkflow(value.definition),
       iterations: Array.isArray(value.iterations) ? value.iterations.map((iteration: unknown) => {
         if (!isRecord(iteration)) return iteration;
         const { writerResult, reviewerResults, ...rest } = iteration;
@@ -36,12 +43,16 @@ function migrateStoredWorkflow(value: unknown): unknown {
       }) : value.iterations };
   }
   const { writer, reviewers, ...rest } = value;
+  // Definitions saved before triggers existed are manual and disabled; nothing is rewritten on disk.
+  const trigger = isRecord(value.trigger) ? value.trigger : MANUAL_WORKFLOW_TRIGGER;
   const stages = Array.isArray(value.stages) ? value.stages : [
     ...(writer ? [writer] : []), ...(Array.isArray(reviewers) ? reviewers : [])
   ];
-  return { ...rest, stages: stages.map((stage: unknown) => isRecord(stage)
-    ? { ...stage, model: typeof stage.model === "string" && stage.model ? stage.model : null } : stage),
-    description: typeof value.description === "string" ? value.description : "" };
+  return { ...rest, trigger, triggerEnabled: value.triggerEnabled === true && trigger.kind !== "manual",
+    stages: stages.map(migrateStep),
+    description: typeof value.description === "string" ? value.description : "",
+    goalHint: typeof value.goalHint === "string" ? value.goalHint : "",
+    defaultGoal: typeof value.defaultGoal === "string" ? value.defaultGoal : "" };
 }
 
 function normalizeLoadedRun(value: LoopRun): LoopRun {
@@ -57,7 +68,6 @@ function normalizeLoadedRun(value: LoopRun): LoopRun {
     roles: value.roles.map((role) => ({
       ...role,
       roleId: role.roleId,
-      kind: role.kind,
       name: role.name,
       toolId: role.toolId,
       model: role.model ?? null,

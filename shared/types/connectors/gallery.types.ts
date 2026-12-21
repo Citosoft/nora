@@ -4,8 +4,8 @@ import type { McpServerLogo } from "@shared/types/provider/mcp.types";
 export type ConnectorGalleryCategory = "email" | "documents" | "calendar" | "chat" | "projects" | "crm" | "support" | "finance" | "analytics" | "design" | "engineering";
 
 /**
- * A service's official hosted MCP server, ready to add as a connector. `registration` says whether the server registers Nora as an
- * OAuth client itself (`dynamic`) or the user must create an app with the service first and paste its client details (`client`).
+ * A hosted or built-in MCP server, ready to add as a connector. `registration` says whether the server registers Nora as an
+ * OAuth client itself (`dynamic`), the user supplies their own client details (`client`), or Nora serves the tools (`local`).
  */
 export interface ConnectorGalleryEntry {
   id: string;
@@ -15,7 +15,11 @@ export interface ConnectorGalleryEntry {
   url: string;
   category: ConnectorGalleryCategory;
   logo: McpServerLogo;
-  registration: "dynamic" | "client";
+  registration: "dynamic" | "client" | "local";
+  /** The server does not challenge until a tool is called, so sign-in is started from its OAuth metadata rather than from connecting. */
+  unchallengedSignIn?: boolean;
+  /** The permissions to ask for when the server would otherwise request everything it supports. */
+  scope?: string;
   /** Where to create the OAuth client when `registration` is `client`, or other setup the service requires. */
   setup?: { url: string; note: string };
 }

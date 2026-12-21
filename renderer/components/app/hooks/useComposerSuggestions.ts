@@ -32,6 +32,7 @@ export function useComposerSuggestions({ value, caret, disabled, mentions, issue
     } else if (state.status === "failed") message = state.message;
     else { loading = true; message = "Loading workspace issues…"; }
   } else if (token && mentions) options = matchMentions(mentions, token.query);
+  const hasMemberMentions = Boolean(mentions?.some((entry) => entry.kind === "member"));
   return { token, options, message, loading, retry: state.status === "failed" ? retry : undefined,
-    label: token?.trigger === "#" ? "Open workspace issues" : "Mention a bot" };
+    label: token?.trigger === "#" ? "Open workspace issues" : hasMemberMentions ? "Mention a bot or teammate" : "Mention a bot" };
 }

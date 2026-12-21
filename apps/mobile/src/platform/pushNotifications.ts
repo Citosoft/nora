@@ -1,3 +1,4 @@
+import { WORKFLOW_APPROVAL_CATEGORY } from "@shared/remote-access/push";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
@@ -75,12 +76,19 @@ export const pushNotifications: PushNotificationsPlatform = {
     return () => subscription.remove();
   },
   onTap(listener) {
+    void Notifications.setNotificationCategoryAsync(WORKFLOW_APPROVAL_CATEGORY,
+      (["approved", "rejected"] as const).map(identifier => ({
+        identifier, buttonTitle: identifier === "approved" ? "Approve" : "Reject",
+        options: { opensAppToForeground: true, isAuthenticationRequired: true, isDestructive: identifier === "rejected" }
+      }))).catch(() => console.warn("Approval notification actions are unavailable."));
     const deliver = (response: Notifications.NotificationResponse | null): void => {
-      if (!response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      if (!response) return;
+      const action = response.actionIdentifier;
+      if (action !== Notifications.DEFAULT_ACTION_IDENTIFIER && action !== "approved" && action !== "rejected") return;
       const key = tapKey(response);
       if (deliveredTaps.has(key)) return;
       deliveredTaps.add(key);
-      listener(response.notification.request.content.data);
+      listener(response.notification.request.content.data, action === "approved" || action === "rejected" ? action : undefined);
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(deliver);
     // Cold start: the tap that launched the app arrived before anything was listening.

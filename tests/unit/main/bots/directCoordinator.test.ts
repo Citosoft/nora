@@ -23,14 +23,14 @@ const message = (id: string, text: string, extra: Partial<Extract<TimelineItem, 
 const noraProvider: ProviderBinding = { kind: "claude", instanceId: "claude", model: "opus", reasoning: null, permissionPolicy: "default" };
 
 async function runChat(instruction: string, route: DirectRouter, setup?: (fake: ReturnType<typeof fakeHost>) => void, interruptAfterMs?: number, workspaceId?: string,
-  descriptor: DirectDescriptor = direct) {
+  descriptor: DirectDescriptor = direct, selected: ProviderBinding | null = noraProvider) {
   const fake = fakeHost([ada], () => instruction.includes("think forever") ? null : `done: ${instruction}`);
   const chat = conversation("dm", { title: descriptor.name, provider: { kind: "nora", instanceId: "direct", model: "direct", reasoning: null, permissionPolicy: "direct" }, direct: descriptor });
   fake.add(chat);
   setup?.(fake);
   let sequence = 0;
   const coordinator = new DirectCoordinator({ host: fake.host, nextId: () => `id${++sequence}`, now: () => "2026-11-13T00:00:00.000Z",
-    bot: (workspaceId, botId) => botId === "ada" && workspaceId !== "hidden" ? ada : null, noraBinding: async () => noraProvider, workspaces: () => workspaces, route });
+    bot: (workspaceId, botId) => botId === "ada" && workspaceId !== "hidden" ? ada : null, noraBinding: async () => selected ?? noraProvider, noraChatModel: () => selected, workspaces: () => workspaces, route });
   const updates: ProviderUpdate[] = [];
   const run = { id: "run", conversationId: "dm", instruction, state: "starting", attemptId: "a", ...(workspaceId ? { workspaceId } : {}) } as ConversationRun;
   const execution = { snapshot: { conversation: chat, runs: [run], items: [], requests: [] } as never, run };
@@ -53,8 +53,46 @@ test("a new task starts a write-enabled work thread in the routed workspace and 
   assert.equal(result.status, "completed");
 });
 
+const noraDirect: DirectDescriptor = { botId: NORA_CHAT.id, name: NORA_CHAT.name, role: NORA_CHAT.role, avatar: NORA_CHAT.avatar, scope: { kind: "global" }, workspaceId: "app", retiredAt: null };
+
+test("consecutive Nora switches use the latest selection on each follow-up in the same task", async () => {
+  let previous: ProviderBinding = { ...noraProvider, kind: "codex", instanceId: "local", model: "gpt-6.3-astra" };
+  const sonnet: ProviderBinding = { ...noraProvider, instanceId: "local", model: "sonnet" };
+  const cursor: ProviderBinding = { ...sonnet, kind: "cursor", model: "default[]" };
+  for (const selected of [sonnet, cursor]) {
+    const result = await runChat("Continue", async () => ({ kind: "continue", threadId: "task" }), (fake) => {
+      fake.add(conversation("task", { parentId: "dm", workspace: ref("app"), provider: previous }));
+    }, undefined, undefined, noraDirect, selected);
+    const submit = result.fake.commands.find(command => command.kind === "submit");
+    assert.equal(submit?.conversationId, "task");
+    assert.deepEqual(submit?.providerChange, { expected: previous, next: selected });
+    assert.equal(result.threads.length, 1);
+    previous = submit.providerChange.next;
+  }
+});
+
+test("Nora keeps the same account's permissions and avoids unnecessary handoffs", async () => {
+  for (const model of ["sonnet", "opus"]) {
+    const previous = { ...noraProvider, model, permissionPolicy: "restricted" };
+    const result = await runChat("Continue", async () => ({ kind: "continue", threadId: "task" }), (fake) => {
+      fake.add(conversation("task", { parentId: "dm", workspace: ref("app"), provider: previous }));
+    }, undefined, undefined, noraDirect);
+    const submit = result.fake.commands.find(command => command.kind === "submit");
+    assert.ok(submit);
+    assert.deepEqual(submit.providerChange, model === "opus" ? undefined : { expected: previous, next: { ...previous, model: "opus" } });
+  }
+});
+
+test("Nora leaves existing tasks alone without an explicit chat model", async () => {
+  const result = await runChat("Continue", async () => ({ kind: "continue", threadId: "task" }), (fake) => {
+    fake.add(conversation("task", { parentId: "dm", workspace: ref("app") }));
+  }, undefined, undefined, noraDirect, null);
+  const submit = result.fake.commands.find(command => command.kind === "submit");
+  assert.ok(submit);
+  assert.equal(submit.providerChange, undefined);
+});
+
 test("Nora's chat starts ordinary Nora work threads on its chat model, in any workspace, and replies as Nora", async () => {
-  const noraDirect: DirectDescriptor = { botId: NORA_CHAT.id, name: NORA_CHAT.name, role: NORA_CHAT.role, avatar: NORA_CHAT.avatar, scope: { kind: "global" }, workspaceId: "app", retiredAt: null };
   const result = await runChat("Tidy the site styles", async () => ({ kind: "new", workspaceId: "site", title: "Style tidy", done: null }), undefined, undefined, undefined, noraDirect);
   assert.equal(result.threads.length, 1);
   const [thread] = result.threads;

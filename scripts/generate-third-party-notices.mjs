@@ -3,6 +3,7 @@ import { readRendererBundledPackages } from "./bundledPackages.mjs";
 
 /** Logos copied into the app rather than installed as packages (BrandMarks.tsx and renderer/brand-icons). */
 const BUNDLED_ARTWORK = [
+  { name: "Google Workspace product logos", usedIn: "MCP connections", copyright: "Google LLC", license: "Proprietary, used to identify Google services" },
   { name: "T3 Code logo", usedIn: "Migrate from another app", copyright: "Copyright (c) 2026 T3 Tools Inc.", license: "MIT" },
   { name: "Orca logo", usedIn: "Migrate from another app", copyright: "Copyright (c) 2026 Lovecast Inc.", license: "MIT" },
   { name: "OpenBot app icon", usedIn: "Migrate bots (identifies the source app)", copyright: "nightly-labs/openbot", license: "PolyForm Noncommercial 1.0.0" },

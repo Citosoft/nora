@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
+import { invalidateModelCatalogs } from "@/components/app/logic/modelCatalogStore";
 import { missingRuntimeProviders } from "@/components/app/logic/missingRuntimeProviders";
 
 /**
@@ -13,7 +14,10 @@ export function useRuntimeProviderSync(installedToolIds: readonly string[]) {
   const missing = useMemo(() => missingRuntimeProviders(installedToolIds, boot.providers), [installedToolIds, boot.providers]);
   const refresh = useCallback(async (): Promise<void> => {
     setRefreshing(true);
-    try { await request({ kind: "refresh-providers" }); }
+    try {
+      await request({ kind: "refresh-providers" });
+      invalidateModelCatalogs();
+    }
     catch { /* The boot keeps its previous providers; rows explain what is missing. */ }
     finally { setRefreshing(false); }
   }, [request]);

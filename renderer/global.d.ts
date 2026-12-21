@@ -5,6 +5,8 @@ import type * as React from "react";
 
 declare global {
   const __NORA_IS_PRODUCTION__: boolean;
+  /** Ids of the service families this build supplies an OAuth client for; never the credentials. */
+  const __NORA_BUNDLED_OAUTH_FAMILIES__: readonly string[];
   const __NPM_PACKAGE_VERSION__: string;
   const __BUNDLED_RELEASE_NOTES__: { version: string; markdown: string };
 

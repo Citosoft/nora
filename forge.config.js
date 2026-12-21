@@ -21,6 +21,8 @@ function buildMacSignConfig() {
 
   return {
     hardenedRuntime: true,
+    optionsForFile: (file) => file.endsWith(".app") && !file.includes("/Contents/")
+      ? { entitlements: path.resolve(__dirname, "scripts/mac.entitlements.plist") } : {},
     identity: process.env.NORA_MAC_CODESIGN_IDENTITY || undefined
   };
 }
@@ -118,6 +120,7 @@ module.exports = {
     appCategoryType: "public.app-category.developer-tools",
     // macOS refuses microphone, accessibility, or screen capture access to bundles without usage descriptions.
     extendInfo: {
+      NSAppleEventsUsageDescription: "Nora reads recent inbox previews when you connect Apple Mail.",
       NSMicrophoneUsageDescription: "Nora uses the microphone when you dictate a message with voice input.",
       NSAccessibilityUsageDescription: "Nora controls the desktop windows you authorize for Computer Use.",
       NSScreenCaptureUsageDescription: "Nora captures the desktop windows you authorize for Computer Use."

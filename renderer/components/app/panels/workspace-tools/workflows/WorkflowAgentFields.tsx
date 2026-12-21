@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useEnabledNativeProviders } from "@/components/app/hooks/useEnabledNativeProviders";
 import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
 import { Field } from "@/components/app/shared/Field";
@@ -38,7 +39,7 @@ export function WorkflowAgentFields({ tools, providers, catalogs, value, onChang
           <Select aria-label="Model" className="w-full" value={value.model ?? ""} disabled={!value.model}
             onChange={(event) => onChange({ toolId: value.toolId, instanceId: value.instanceId, model: event.target.value || null })}>
             <option value=""><ProviderOptionLabel kind={value.toolId} label="Agent default" /></option>
-            {value.model ? <option value={value.model}><ProviderOptionLabel kind={value.toolId} label={value.model} /></option> : null}
+            {value.model ? <option value={value.model}><ProviderOptionLabel kind={value.toolId} label={modelName(value.model, value.toolId)} /></option> : null}
           </Select>
           {fixedModelNote ? <p className="text-xs font-normal text-muted-foreground">{fixedModelNote}</p> : null}
         </>}

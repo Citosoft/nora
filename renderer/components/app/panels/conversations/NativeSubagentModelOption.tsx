@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { Select } from "@/components/ui/select";
 import type { SubagentModelOptionProps } from "@/components/app/types/modelPicker.types";
 
@@ -7,7 +8,7 @@ export function NativeSubagentModelOption({ models, value, disabled, onChange }:
   return <div className="min-w-0 space-y-1.5"><p className="text-[10px] font-medium text-muted-foreground">Subagents</p>
     <Select aria-label="Subagent model" className="h-8 px-2.5 text-xs" value={value ?? ""} disabled={disabled} onChange={(event) => onChange(event.target.value || null)}>
       <option value="">Use provider default</option>
-      {value && !selected && <option value={value} disabled>{value} (unavailable)</option>}
+      {value && !selected && <option value={value} disabled>{modelName(value)} (unavailable)</option>}
       {models.map((model) => <option key={model.id} value={model.id}>{model.name || model.id}</option>)}
     </Select>
     <p className="text-[10px] leading-relaxed text-muted-foreground">{selected

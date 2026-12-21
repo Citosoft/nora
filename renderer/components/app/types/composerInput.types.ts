@@ -15,6 +15,7 @@ export interface ComposerKeyInput {
 }
 export type ComposerKeyAction = "accept-suggestion" | "dismiss-suggestion" | "submit" | null;
 export interface NativeComposerInputProps {
+  layout?: "thread" | "chat";
   trailingAction?: ReactNode;
   inputRef: RefObject<ComposerEditorHandle | null>;
   value: string;
@@ -29,7 +30,7 @@ export interface NativeComposerInputProps {
   issueSource?: ComposerIssueSource;
   slashCommandSource?: ComposerSlashCommandSource;
 }
-export interface ComposerSuggestionOption { id: string; name: string; detail?: string; icon: ReactNode; insertText?: string; }
+export interface ComposerSuggestionOption { id: string; name: string; detail?: string; icon: ReactNode; insertText?: string; kind?: "bot" | "member"; }
 export interface ComposerIssueSource { projectId: string; read(): Promise<ForgeWorkItemSummary[]>; }
 export interface ComposerSuggestionsInput { value: string; caret: number; disabled: boolean; mentions?: readonly ComposerSuggestionOption[]; issueSource?: ComposerIssueSource; }
 export interface ComposerToken extends ComposerTokenRange { trigger: "@" | "#"; }

@@ -14,13 +14,20 @@ export const ACP_PROVIDER_KINDS = [
 
 /** Nora's own coordinator: group chats run on it, delegating each reply to a member bot's thread. Never discovered or offered as a model. */
 export const NORA_PROVIDER_KIND = "nora";
+/** Every installed runtime provider Nora can execute (native + ACP), excluding Nora's internal coordinator. */
+export const RUNTIME_PROVIDER_KINDS = [...NATIVE_PROVIDER_KINDS, ...ACP_PROVIDER_KINDS] as const;
 /** Every runtime provider Nora can drive. Widening is backward compatible with stored conversations; narrowing is not. */
-export const PROVIDER_KINDS = [...NATIVE_PROVIDER_KINDS, ...ACP_PROVIDER_KINDS, NORA_PROVIDER_KIND] as const;
+export const PROVIDER_KINDS = [...RUNTIME_PROVIDER_KINDS, NORA_PROVIDER_KIND] as const;
 export const providerKindSchema = z.enum(PROVIDER_KINDS);
 
 const acpKinds: ReadonlySet<string> = new Set(ACP_PROVIDER_KINDS);
 export function isAcpProviderKind(kind: string): kind is (typeof ACP_PROVIDER_KINDS)[number] {
   return acpKinds.has(kind);
+}
+
+const runtimeKinds: ReadonlySet<string> = new Set(RUNTIME_PROVIDER_KINDS);
+export function isRuntimeProviderKind(kind: string): kind is (typeof RUNTIME_PROVIDER_KINDS)[number] {
+  return runtimeKinds.has(kind);
 }
 
 const providerKinds: ReadonlySet<string> = new Set(PROVIDER_KINDS);

@@ -1,11 +1,12 @@
 import { formatAskBotReply, formatAskBotWorking } from "@shared/nora-tools/askBot";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { chatActivitySchema } from "@shared/nora-tools/chatActivity";
 import { NORA_TOOLS } from "@shared/nora-tools/catalog";
 import { BOT_MEMORY_TEXT_MAX } from "@shared/bots/contracts";
 import type { BotMemoryEntry } from "@shared/types/bots/bots.types";
 import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
-import { runTool } from "./result";
+import { runTool, toolText } from "./result";
 import { noteLine } from "@main/bots/memory/format";
 
 export function registerAskBotTool(server: McpServer, context: NoraToolContext, deps: NoraToolDeps, requestSignal: AbortSignal): void {
@@ -56,6 +57,14 @@ export function registerMemoryTools(server: McpServer, context: NoraToolContext,
     inputSchema: { memory_id: z.string().trim().min(1).max(512).describe("The id of a note, from recall or your saved notes") },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
   }, (input) => runTool(() => `Forgot: ${deps.memory.forget(input.memory_id, context).text}`));
+}
+
+export function registerChatActivity(server: McpServer): void {
+  // The completed call itself carries the status on the work thread's live timeline.
+  server.registerTool("report_activity", { ...NORA_TOOLS.report_activity,
+    inputSchema: { activity: chatActivitySchema },
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, ({ activity }) => toolText(activity));
 }
 
 export function registerChatTools(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {

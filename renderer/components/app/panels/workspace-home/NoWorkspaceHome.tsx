@@ -5,140 +5,95 @@ import { KeybindingKeys } from "@/components/app/shared/KeybindingKeys";
 import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { WorkspaceAvatar } from "@/components/app/shared/WorkspaceAvatar";
-import { WorkspaceHomeHeading } from "./WorkspaceHomeHeading";
+import { SidebarUserAvatar } from "@/components/app/sidebar/SidebarUserAvatar";
+import { GlobalActivity } from "./GlobalActivity";
+import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { NoWorkspaceHomeProps } from "@/components/app/types/workspace-home/home.types";
 
-/** Center workspace picker shown when no workspace is open. */
+const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
+
 export function NoWorkspaceHome({
   workspaces,
   recentWorkspaces,
   onOpenWorkspace,
   onOpenRecent,
-  onAddWorkspace
+  onAddWorkspace,
+  onConnect,
+  calendarWorkspaceId
 }: NoWorkspaceHomeProps) {
   const [query, setQuery] = useState("");
-  const needle = query.trim().toLocaleLowerCase();
-  const filteredWorkspaces = useMemo(
-    () => (needle ? workspaces.filter((entry) => `${entry.name} ${entry.rootPath}`.toLocaleLowerCase().includes(needle)) : workspaces),
-    [needle, workspaces]
-  );
-  const filteredRecent = useMemo(
-    () => (needle ? recentWorkspaces.filter((entry) => `${entry.name} ${entry.rootPath}`.toLocaleLowerCase().includes(needle)) : recentWorkspaces),
-    [needle, recentWorkspaces]
-  );
-  const hasAny = workspaces.length > 0 || recentWorkspaces.length > 0;
-  const hasMatches = filteredWorkspaces.length > 0 || filteredRecent.length > 0;
+  const now = useThreadTime();
+  const entries = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return [...workspaces, ...recentWorkspaces].filter((entry) =>
+      !needle || `${entry.name} ${entry.rootPath}`.toLocaleLowerCase().includes(needle));
+  }, [workspaces, recentWorkspaces, query]);
+  const hasAny = workspaces.length + recentWorkspaces.length > 0;
 
   return (
-    <section aria-label="Choose a workspace" className="workspace-home flex min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto my-auto flex w-full max-w-xl flex-col gap-5 px-6 py-10">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <NoraGlyph className="size-6 shrink-0" />
-            <h1 className="truncate text-lg font-semibold tracking-tight text-foreground">Choose a workspace</h1>
+    <section aria-label="Home" className="workspace-home min-h-0 flex-1 overflow-y-auto [container-type:inline-size]">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-[clamp(1rem,3cqi,2.5rem)]">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <NoraGlyph className="size-8 shrink-0" />
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">Home</h1>
+              <p className="text-xs text-muted-foreground">{dateFormat.format(now)}</p>
+            </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0 gap-2"
-            tooltip={<KeybindingTooltip label="Add workspace" commandId="open-add-workspace" />}
-            onClick={onAddWorkspace}
-          >
-            <FolderPlus className="size-4" aria-hidden="true" />
-            <span>Add workspace</span>
-            <KeybindingKeys commandId="open-add-workspace" />
-          </Button>
-        </div>
-
-        {hasAny && (
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find a workspace…"
-              aria-label="Find a workspace"
-              className="h-9 pl-9"
-            />
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-2"
+              tooltip={<KeybindingTooltip label="Add workspace" commandId="open-add-workspace" />}
+              onClick={onAddWorkspace}
+            >
+              <FolderPlus className="size-4" aria-hidden="true" />
+              <span>Add workspace</span>
+              <KeybindingKeys commandId="open-add-workspace" />
+            </Button>
+            <SidebarUserAvatar side="bottom" align="end" />
           </div>
-        )}
-
-        {filteredWorkspaces.length > 0 && (
-          <section aria-labelledby="workspace-picker-list" className="space-y-2">
-            <WorkspaceHomeHeading id="workspace-picker-list" count={filteredWorkspaces.length}>
-              Workspaces
-            </WorkspaceHomeHeading>
-            <div className="space-y-1">
-              {filteredWorkspaces.map((workspace) => (
-                <button
-                  key={workspace.id}
-                  type="button"
-                  onClick={() => onOpenWorkspace(workspace.id)}
-                  className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-border/60 bg-card/50 px-3 py-2.5 text-left transition hover:border-border hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <WorkspaceAvatar workspace={{ id: workspace.id, name: workspace.name }} logoStyle="plain" />
+        </header>
+        <GlobalActivity onConnect={onConnect} calendarWorkspaceId={calendarWorkspaceId}>
+          <section aria-labelledby="workspace-picker-list" className="rounded-xl border bg-card p-4">
+            <h2 id="workspace-picker-list" className="mb-3 flex items-center justify-between text-sm font-semibold">
+              Workspaces <span className="text-xs font-medium tabular-nums text-muted-foreground">{entries.length}</span>
+            </h2>
+            {hasAny && <div className="relative mb-2">
+              <Search className="pointer-events-none absolute left-3 top-2 size-4 text-muted-foreground" aria-hidden="true" />
+              <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find a workspace…" aria-label="Find a workspace" className="h-8 pl-9" />
+            </div>}
+            <div className="-mx-2 max-h-72 overflow-y-auto">
+              {entries.map((entry) => {
+                const recent = entry.recentIndex !== undefined;
+                const shortcut = entry.recentIndex === undefined ? undefined : RECENT_WORKSPACE_KEYBINDING_COMMAND_IDS[entry.recentIndex];
+                return <button key={entry.id} type="button" title={entry.rootPath}
+                  onClick={() => recent ? onOpenRecent(entry.rootPath) : onOpenWorkspace(entry.id)}
+                  className="group flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                  <WorkspaceAvatar workspace={entry} logoStyle="plain" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-medium text-foreground">{workspace.name}</span>
-                      {workspace.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
+                      <span className="truncate text-sm font-medium">{entry.name}</span>
+                      {entry.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
                     </span>
-                    <span className="block truncate font-mono text-[11px] text-muted-foreground" title={workspace.rootPath}>
-                      {workspace.rootPath}
-                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{recent && "Recent · "}{entry.rootPath}</span>
                   </span>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
-                </button>
-              ))}
+                  {shortcut ? <KeybindingKeys commandId={shortcut} /> :
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />}
+                </button>;
+              })}
             </div>
+            {!entries.length && <p role="status" className="py-4 text-center text-sm text-muted-foreground">
+              {hasAny ? "No matching workspaces." : "Add a workspace to get started."}
+            </p>}
           </section>
-        )}
-
-        {filteredRecent.length > 0 && (
-          <section aria-labelledby="workspace-picker-recent" className="space-y-2">
-            <WorkspaceHomeHeading id="workspace-picker-recent" count={filteredRecent.length}>
-              Recent workspaces
-            </WorkspaceHomeHeading>
-            <div className="space-y-1">
-              {filteredRecent.map((project, index) => (
-                <button
-                  key={project.rootPath}
-                  type="button"
-                  onClick={() => onOpenRecent(project.rootPath)}
-                  className="group flex w-full min-w-0 items-center gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2.5 text-left transition hover:border-border hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <WorkspaceAvatar workspace={{ id: project.rootPath, name: project.name }} logoStyle="plain" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-foreground">{project.name}</span>
-                    <span className="block truncate font-mono text-[11px] text-muted-foreground" title={project.rootPath}>
-                      {project.rootPath}
-                    </span>
-                  </span>
-                  {RECENT_WORKSPACE_KEYBINDING_COMMAND_IDS[index] ? (
-                    <KeybindingKeys commandId={RECENT_WORKSPACE_KEYBINDING_COMMAND_IDS[index]} />
-                  ) : (
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {!hasAny && (
-          <div role="status" className="rounded-lg border border-dashed px-6 py-8 text-center text-sm text-muted-foreground">
-            No workspaces yet. Add a folder to get started.
-          </div>
-        )}
-
-        {hasAny && !hasMatches && (
-          <div role="status" className="rounded-lg border border-dashed px-6 py-6 text-center text-sm text-muted-foreground">
-            No matching workspaces.
-          </div>
-        )}
+        </GlobalActivity>
       </div>
     </section>
   );

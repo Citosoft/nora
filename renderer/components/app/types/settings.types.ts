@@ -26,8 +26,10 @@ export type DevToastPayload = {
   description?: string;
 };
 
+export type SettingsDestination = SettingsGroup | { group: SettingsGroup; title: string };
+
 export type SettingsPageProps = {
-  initialGroup?: SettingsGroup;
+  initialGroup?: SettingsDestination;
 };
 
 export type SettingsRuntimeValue = {
@@ -161,6 +163,7 @@ export type SettingsGroup =
   | "agentUsage"
   | "skills"
   | "integrations"
+  | "organizations"
   | "remoteAccess"
   | "connections"
   | "ai"

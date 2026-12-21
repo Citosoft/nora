@@ -7,7 +7,7 @@ import type { InboxRuntime, InboxRuntimeDeps } from "@main/types/inbox/inboxRunt
 /** Builds the inbox service and connects it to the desktop: window updates, notifications and the badge. */
 export function startInboxRuntime(deps: InboxRuntimeDeps): InboxRuntime {
   const service = createInboxService({
-    host: deps.host,
+    host: deps.host, respondWorkflow: deps.respondWorkflow,
     ledger: createInboxLedgerStore(deps.stateDirectory),
     listWorkflowRuns: async () => (await Promise.all(deps.projectIds().map((projectId) => deps.listWorkflowRuns(projectId)
       // A project whose workflow state cannot be read (for example over SSH) simply has no workflow items.
@@ -15,6 +15,8 @@ export function startInboxRuntime(deps: InboxRuntimeDeps): InboxRuntime {
     workspaceForProject: deps.workspaceForProject,
     connectors: deps.connectors,
     alerts: deps.alerts,
+    orgApprovals: deps.orgApprovals,
+    orgThreads: deps.orgThreads,
     now: () => new Date().toISOString(),
     setTimeout(callback, delayMs) { const timer = setTimeout(callback, delayMs); return { cancel: () => clearTimeout(timer) }; }
   });

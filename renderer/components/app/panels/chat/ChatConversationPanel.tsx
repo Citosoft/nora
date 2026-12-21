@@ -1,6 +1,16 @@
 import { TranscriptHistory } from "@/components/app/shared/TranscriptHistory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, User } from "lucide-react";
+import { useAccount } from "@/components/app/hooks/useAccount";
+import { useActiveOrgMembers } from "@/components/app/hooks/useActiveOrgMembers";
+import { useLocalSharedThread } from "@/components/app/hooks/useLocalSharedThread";
+import {
+  buildContinueWithNoraPrompt,
+  extractMentionedOrgMembers,
+  memberMentionLabel
+} from "@/components/app/logic/organizations/sharedThreadSync";
+import { SharedThreadBar } from "@/components/app/panels/conversations/SharedThreadBar";
+import type { PendingThreadShare } from "@/components/app/types/sharedThreads.types";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { CHAT_TAB } from "@/components/app/logic/chatTabs";
@@ -15,7 +25,7 @@ import { useNativeConversationPorts } from "@/components/app/hooks/useNativeConv
 import { useNativeConversation } from "@/components/app/hooks/useNativeConversation";
 import { useThreadLinks } from "@/components/app/hooks/useThreadLinks";
 import { useTranscriptFollow } from "@/components/app/hooks/useTranscriptFollow";
-import { buildChatActivity } from "@/components/app/logic/chatActivity";
+import { useChatActivity } from "@/components/app/hooks/useChatActivity";
 import { buildChatTimeline } from "@/components/app/logic/chatTimeline";
 import { chatParticipants } from "@/components/app/logic/chatParticipants";
 import { executionFailureMessage } from "@/components/app/logic/executionFailureMessage";
@@ -23,6 +33,8 @@ import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
 import { ProviderSetupPanel } from "@/components/app/panels/conversations/ProviderSetupPanel";
 import { ChatSidebar } from "./ChatSidebar";
+import { useChatModel } from "@/components/app/hooks/useChatModel";
+import { activeChatModel, pendingChatModel } from "@/components/app/logic/chatModel";
 import { ChatHeader } from "./ChatHeader";
 import { ChatGreeting } from "./ChatGreeting";
 import { ChatTranscript } from "./ChatTranscript";
@@ -66,10 +78,7 @@ export function ChatConversationPanel() {
   // Chats run on Nora's coordinators; the bots answer with their own models, so the send-ready binding is fixed.
   useEffect(() => { setBinding(binding, "inherited"); }, [binding, setBinding]);
   const entries = useMemo(() => buildChatTimeline(view?.items ?? [], ports.workThreads), [view?.items, ports.workThreads]);
-  const activity = useMemo(() => {
-    const workIds = new Set(ports.botWorkThreads.map((thread) => thread.id));
-    return buildChatActivity(view?.items ?? [], ports.workThreads.filter((thread) => workIds.has(thread.id)));
-  }, [view?.items, ports.workThreads, ports.botWorkThreads]);
+  const activity = useChatActivity(ports, conversationId, view?.items);
   const workThreads = useMemo(() => new Map(ports.workThreads.map((thread) => [thread.id, thread])), [ports.workThreads]);
   const chatTabs = useChatTabs(ports.workThreads, document.workspaceId);
   const { tab, startDraft } = chatTabs;
@@ -103,8 +112,51 @@ export function ChatConversationPanel() {
   const endTurn = active && canForceEndThread(active.state)
     ? () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id })
     : null;
-  const mentions = useMemo(() => participants?.kind === "group" ? participants.members.map((member) => ({ id: member.botId, name: member.name,
-    detail: member.role || undefined, icon: <BotAvatar avatar={member.avatar} size={20} /> })) : undefined, [participants]);
+  const account = useAccount();
+  const currentUserId = account.status === "signed-in" ? account.user.id : null;
+  const orgMembers = useActiveOrgMembers(Boolean(conversationId));
+  const otherOrgMembers = useMemo(
+    () => (currentUserId ? orgMembers.members.filter((member) => member.userId !== currentUserId) : orgMembers.members),
+    [orgMembers.members, currentUserId]
+  );
+  const directBot = participants?.kind === "direct" ? participants.bot : null;
+  const sharedThread = useLocalSharedThread({
+    conversationId,
+    title: header?.conversation.title ?? (directBot ? `Chat with ${directBot.name}` : "Group chat"),
+    bot: directBot ? { name: directBot.name, avatar: directBot.avatar } : null,
+    ownerName: ports.userDisplayName ?? "Owner",
+    items: view?.items ?? []
+  });
+  const [pendingShare, setPendingShare] = useState<PendingThreadShare | null>(null);
+  useEffect(() => { setPendingShare(null); }, [conversationId]);
+  useEffect(() => {
+    if (ports.visible && sharedThread.thread && sharedThread.thread.unreadCount > 0) {
+      void sharedThread.markRead();
+    }
+  }, [ports.visible, sharedThread.thread?.unreadCount, sharedThread.markRead]);
+
+  const mentions = useMemo(() => {
+    const botItems = participants?.kind === "group"
+      ? participants.members.map((member) => ({
+          id: member.botId,
+          name: member.name,
+          detail: member.role || undefined,
+          kind: "bot" as const,
+          icon: <BotAvatar avatar={member.avatar} size={20} />
+        }))
+      : [];
+    const memberItems = conversationId
+      ? otherOrgMembers.map((member) => ({
+          id: `member:${member.userId}`,
+          name: memberMentionLabel(member),
+          detail: member.email ?? "Teammate",
+          kind: "member" as const,
+          icon: <User className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        }))
+      : [];
+    const combined = [...botItems, ...memberItems];
+    return combined.length > 0 ? combined : undefined;
+  }, [participants, conversationId, otherOrgMembers]);
   const transcriptMentions = useMemo(() => mentions ?? bots.map(({ bot }) => ({ id: bot.id, name: bot.name,
     detail: bot.role || undefined, icon: <BotAvatar avatar={bot.avatar} size={20} /> })), [mentions, bots]);
   const direct = participants?.kind === "direct" ? participants.bot : null;
@@ -115,6 +167,9 @@ export function ChatConversationPanel() {
   useDirectChatFollowsWorkspace(header?.conversation ?? null, document.workspaceId, chatWorkspaces, execute);
   // Where new work starts: a direct chat's chosen workspace (it follows the one you open it in), or a group's own.
   const workingWorkspaceId = savedDirect?.workspaceId ?? header?.conversation.workspace.projectId ?? workspace.id;
+  const chatModel = useChatModel(workingWorkspaceId, direct?.botId ?? null);
+  const nextModel = direct && isNoraChat(direct.botId) && !active && !settled
+    ? pendingChatModel(ports.state, entries, workThreads) : null;
   const workingWorkspaceName = ports.state.workspaces.find((entry) => entry.id === workingWorkspaceId)?.name ?? null;
   const contextRevision = `${header?.cursor ?? 0}:${ports.workThreads.map((thread) => `${thread.id}@${thread.updatedAt}`).join(",")}`;
   const context = useMemo(() => ({ chatId: savedDirect ? conversationId : null, draft: document.text, revision: contextRevision }),
@@ -167,7 +222,7 @@ export function ChatConversationPanel() {
               await ports.quickReply(reply);
             } : undefined} />
         {header && <ChatRequests conversationId={header.conversation.id} />}
-        {active && speaker && <ChatTyping botId={speaker.botId} name={speaker.name} avatar={speaker.avatar} workspaceName={current?.workspaceName ?? null} waiting={!!current?.waiting} />}
+        {active && speaker && <ChatTyping bot={speaker} thread={current} />}
       </div>
     </div>
     </TranscriptHistory>
@@ -175,6 +230,7 @@ export function ChatConversationPanel() {
       <ArrowDown className="size-3.5" aria-hidden="true" />Jump to latest</Button>}
     {/* Each tab has its own composer: here messages go to the chat, in a branch tab straight to that branch. */}
     <div className="mx-auto w-full max-w-[808px] space-y-2 px-4 pb-5 sm:px-6">
+      {nextModel && <p role="status" className="break-words text-xs text-muted-foreground">Next message will use {nextModel}</p>}
       {failureMessage && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
         <p className="min-w-0 flex-1">{failureMessage}</p>
         {showFailureConfigActions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -201,6 +257,33 @@ export function ChatConversationPanel() {
       {header && <NativeQueue conversationId={header.conversation.id} runs={header.queuedRuns} paused={header.conversation.queuePaused} busy={busy} execute={execute}
         priorityRunId={header.conversation.priorityRunId ?? null}
         canForceSteer={Boolean(active || header.conversation.queuePaused)} />}
+      {conversationId && (
+        <SharedThreadBar
+          sharedThread={sharedThread}
+          availableMembers={otherOrgMembers}
+          pendingShare={pendingShare}
+          canContinueWithNora={Boolean(header && !busy && !settled && !pending && !active)}
+          onConfirmShare={() => {
+            if (!pendingShare) return;
+            const { text: shareText, mentionedMembers } = pendingShare;
+            void sharedThread.shareAndPost(shareText, mentionedMembers).then((ok) => {
+              if (ok) {
+                setPendingShare(null);
+                setText("");
+              }
+            });
+          }}
+          onCancelShare={() => setPendingShare(null)}
+          onContinueWithNora={() => {
+            if (!header || sharedThread.unfedMessages.length === 0 || busy || settled || !!pending) return;
+            const latestSeq = sharedThread.unfedMessages[sharedThread.unfedMessages.length - 1]?.seq ?? 0;
+            const combined = buildContinueWithNoraPrompt(sharedThread.unfedMessages);
+            transcript.jumpToLatest();
+            void sharedThread.markModelFed(latestSeq);
+            void ports.quickReply(combined);
+          }}
+        />
+      )}
       {!hasProviders
         ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={false} />
         : <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} footer={footer}
@@ -211,10 +294,39 @@ export function ChatConversationPanel() {
           pending={pending ? { busy, onDiscard: ports.discardPending } : null}
           stop={stoppable && active ? { label: "Stop", disabled: busy,
             onStop: () => void execute({ kind: "interrupt", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id }) } : null}
-          onChange={setText} onSubmit={() => { if (canSend) { transcript.jumpToLatest(); void submit(); } }} />}
+          onChange={setText} onSubmit={() => {
+            if (!canSend) return;
+            if (!pending && conversationId && document.text.trim()) {
+              const mentionedMembers = extractMentionedOrgMembers(document.text, otherOrgMembers);
+              if (mentionedMembers.length > 0) {
+                if (sharedThread.link) {
+                  const textToPost = document.text;
+                  void sharedThread.postHumanMessage(textToPost, mentionedMembers).then((ok) => {
+                    if (ok) setText("");
+                  });
+                } else {
+                  setPendingShare({ text: document.text, mentionedMembers });
+                }
+                return;
+              }
+              if (sharedThread.unfedMessages.length > 0 && header) {
+                const latestSeq = sharedThread.unfedMessages[sharedThread.unfedMessages.length - 1]?.seq ?? 0;
+                const combined = buildContinueWithNoraPrompt(sharedThread.unfedMessages, document.text);
+                setText("");
+                transcript.jumpToLatest();
+                void sharedThread.markModelFed(latestSeq);
+                void ports.quickReply(combined);
+                return;
+              }
+            }
+            transcript.jumpToLatest();
+            void submit();
+          }} />}
     </div>
     </div>
-    <ChatSidebar bot={direct ? { bot: direct, state: avatarState, reset } : null} context={context} connectors={connectorSubject} threads={sidebarThreads}
+    <ChatSidebar bot={direct ? { bot: direct, state: avatarState, reset,
+      model: chatModel,
+      activeModel: active && conversationId ? activeChatModel(ports.workThreads, conversationId) : null } : null} context={context} connectors={connectorSubject} threads={sidebarThreads}
       work={{ activity, threads: ports.botWorkThreads, onSettleThread: ports.settleThread }} />
     </TabsContent>
     {branchTarget && branchBot && <TabsContent value={tab} className="flex min-h-0 flex-1 flex-col">

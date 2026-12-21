@@ -19,6 +19,8 @@ import { NavButton } from "@/components/common/NavButton";
 import { StateView } from "@/components/common/StateView";
 import { RuntimeScreen } from "@/components/runtimes/RuntimeScreen";
 import { InboxEntryRow } from "@/components/inbox/InboxEntryRow";
+import { OrgApprovalCard } from "@/components/inbox/OrgApprovalCard";
+import { OrgThreadCard } from "@/components/inbox/OrgThreadCard";
 
 /** What needs you on this computer (approvals, questions, paused workflows), then what finished while you were away. */
 export function InboxScreen({ runtimeId }: { runtimeId: string }) {
@@ -50,6 +52,8 @@ export function InboxScreen({ runtimeId }: { runtimeId: string }) {
         const state = inbox.state;
         const value = state.status === "ready" ? state.value : state.status === "error" ? state.stale : null;
         const gate = capabilityGate(runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "actions.decide");
+        const orgApprovalGate = capabilityGate(runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "org.approvals");
+        const orgThreadGate = capabilityGate(runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "org.threads");
         const sections = value ? mobileInboxSections(value.items, now.toISOString()) : [];
         return (
           <>
@@ -66,7 +70,28 @@ export function InboxScreen({ runtimeId }: { runtimeId: string }) {
                 {section.items.map((item) => item.kind === "request"
                   ? <RequestCard key={item.id} runtimeId={runtimeId} conversationId={item.conversation.id} request={item.request} runner={runner} gate={gate}
                       context={item.notice.who} onOpenConversation={() => open(item)} />
-                  : <InboxEntryRow key={item.id} item={item} now={now} onOpen={open} onCommand={marks ? apply : undefined} />)}
+                  : item.kind === "org-approval"
+                    ? <OrgApprovalCard key={item.id} item={item} gate={orgApprovalGate} onRespond={async (req) => {
+                        if (!session) return;
+                        await session.client.respondOrgApproval(req);
+                        inbox.refresh();
+                      }} />
+                    : item.kind === "org-thread"
+                      ? <OrgThreadCard
+                          key={item.id}
+                          item={item}
+                          gate={orgThreadGate}
+                          onLoadHistory={async (query) => {
+                            if (!session) throw new Error("Not connected to this computer.");
+                            return session.client.readOrgThread(query);
+                          }}
+                          onReply={async (req) => {
+                            if (!session) return;
+                            await session.client.replyOrgThread(req);
+                            inbox.refresh();
+                          }}
+                        />
+                      : <InboxEntryRow key={item.id} item={item} now={now} onOpen={open} onCommand={marks ? apply : undefined} />)}
               </ListSection>
             ))}
           </>

@@ -1,11 +1,5 @@
 import type { LoopIteration, LoopRunRole, LoopRoleDefinition } from "./types/loop.types";
 
-/** Only these runtimes expose an enforced inspection-only workflow mode. */
-export function canReviewLoop(toolId: string): boolean { return toolId === "codex" || toolId === "claude"; }
-export function assertLoopReviewer(toolId: string, name: string): void {
-  if (!canReviewLoop(toolId)) throw new Error(`${name} cannot review with ${toolId}: an enforced read-only mode is required. Choose Claude or Codex.`);
-}
-
 /** Rework invalidates the destination and everything after it; earlier accepted results remain valid. */
 export function loopReworkResults(roles: readonly LoopRunRole[], previous: LoopIteration | undefined): LoopIteration["results"] {
   const rejected = previous?.results.find((result) => result.outcome === "continue" || result.outcome === "changes_requested");

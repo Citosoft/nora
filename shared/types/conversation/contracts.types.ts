@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type {
   backgroundTaskSchema, initialInstructionSchema, chatBranchOriginSchema, chatBranchSchema, conversationSourceSchema, commandReceiptSchema, conversationCommandSchema, conversationEventSchema, conversationSchema,
   eventPayloadSchema, failureSchema, pendingForkSchema, providerBindingSchema, requestResponseSchema, requestSchema,
-  runSchema, runActionSchema, contextUsageSchema, snapshotSchema, pinnedMessageSchema, subagentTranscriptEntrySchema, timelineItemSchema, usageSchema, workspaceRefSchema, toolDetailsSchema, toolStateSchema, approvalDetailsSchema
+  runSchema, runActionSchema, contextUsageSchema, snapshotSchema, pinnedMessageSchema, subagentTranscriptEntrySchema, timelineItemSchema, usageSchema, costSchema, workspaceRefSchema, toolDetailsSchema, toolStateSchema, approvalDetailsSchema
 } from "@shared/conversations/contracts";
 
 export type ProviderBinding = z.infer<typeof providerBindingSchema>;
@@ -12,6 +12,7 @@ export type ChatBranch = z.infer<typeof chatBranchSchema>;
 export type ChatBranchOrigin = z.infer<typeof chatBranchOriginSchema>;
 export type ExecutionFailure = z.infer<typeof failureSchema>;
 export type ExecutionUsage = z.infer<typeof usageSchema>;
+export type ExecutionCost = z.infer<typeof costSchema>;
 export type ContextUsage = z.infer<typeof contextUsageSchema>;
 /** A runtime's context measurement before the host stamps when it was received. */
 export type ContextReading = Omit<ContextUsage, "updatedAt">;

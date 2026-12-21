@@ -1,14 +1,14 @@
-import { NORA_BOT_ID } from "@shared/bots/catalog";
+import { bindingModelName } from "@shared/providers/modelName";
+import { NORA_CHAT } from "@shared/bots/noraChat";
 import { botAvatarStateForStatus } from "./botThreads";
 import type { EffectiveBot } from "@shared/types/bots/bots.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
-import type { BotNavigationGroup, BotNavigationItem, BotThreadNode } from "@/components/app/types/botNavigation.types";
+import type { BotNavigationGroup, BotNavigationItem, BotNavigationOptions, BotThreadNode } from "@/components/app/types/botNavigation.types";
 import type { ThreadNavigationRow } from "@/components/app/types/thread-workspace/ports.types";
 
 const URGENCY: readonly BotAvatarState[] = ["waiting", "speaking", "working", "searching", "thinking", "failed", "idle"];
 const NO_UNREAD_BOTS: ReadonlyMap<string, number> = new Map();
-export const NORA_ASSISTANT = { id: NORA_BOT_ID, name: "Nora", role: "Your app assistant" } as const;
 
 /** Unread direct-message count per bot for active (non-retired) direct chats. */
 export function unreadDirectChatCountsByBot(
@@ -39,15 +39,15 @@ export function buildBotNavigation(
   rows: readonly ThreadNavigationRow[],
   query: string,
   workspaceName: string | null,
-  unreadDirectBots: ReadonlyMap<string, number> = NO_UNREAD_BOTS
+  { noraModel = null, unreadDirectBots = NO_UNREAD_BOTS }: BotNavigationOptions = {}
 ): BotNavigationGroup[] {
   const search = query.trim().toLocaleLowerCase();
   const matches = (name: string, role: string): boolean => !search || `${name} ${role}`.toLocaleLowerCase().includes(search);
   const noraThreads = newestFirst(rows.filter((row) => !row.bot && !row.group));
-  const nora: BotNavigationItem = { ...NORA_ASSISTANT, avatar: null, model: null, origin: "built-in", threads: noraThreads, state: aggregateState(noraThreads), unreadCount: unreadDirectBots.get(NORA_ASSISTANT.id) ?? 0 };
+  const nora: BotNavigationItem = { ...NORA_CHAT, avatar: null, model: noraModel, origin: "built-in", threads: noraThreads, state: aggregateState(noraThreads), unreadCount: unreadDirectBots.get(NORA_CHAT.id) ?? 0 };
   const items = bots.filter(({ bot }) => matches(bot.name, bot.role)).map(({ bot, origin }): BotNavigationItem => {
     const threads = newestFirst(rows.filter((row) => row.bot?.botId === bot.id));
-    return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model: bot.binding.model, origin, threads, state: aggregateState(threads), unreadCount: unreadDirectBots.get(bot.id) ?? 0 };
+    return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model: bindingModelName(bot.binding), origin, threads, state: aggregateState(threads), unreadCount: unreadDirectBots.get(bot.id) ?? 0 };
   });
   const local = items.filter((item) => item.origin !== "global");
   const global = items.filter((item) => item.origin === "global");

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { mailSettings } from "@shared/connectors/mail";
 import { z } from "zod";
 import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthTokensSchema,
   OAuthMetadataSchema, OAuthProtectedResourceMetadataSchema, OpenIdProviderMetadataSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
@@ -10,6 +11,7 @@ import type { ConnectorSecrets, ConnectorStore, ConnectorStoreOptions, StoredCon
 
 const storedConnectorSchema = z.object({ id: connectorIdSchema, name: z.string(), serverName: connectorServerNameSchema, url: z.string(),
   enabled: z.boolean(), auth: z.discriminatedUnion("kind", [
+    ...mailSettings,
     z.object({ kind: z.literal("oauth"), clientId: z.string().optional() }),
     z.object({ kind: z.literal("header"), name: z.string() })
   ]),
@@ -18,6 +20,8 @@ const storedConnectorSchema = z.object({ id: connectorIdSchema, name: z.string()
 const fileSchema = z.object({ version: z.literal(1), connectors: z.array(storedConnectorSchema) });
 /** Each part is checked on its own, so one unreadable value (say, tokens from an older format) costs only a sign-in, not the connector. */
 const secretsSchema = z.object({
+  imapPassword: z.string().optional(),
+  microsoftCache: z.record(z.string(), z.string()).optional(),
   requiresSignIn: z.boolean().optional().catch(undefined),
   headerValue: z.string().optional().catch(undefined),
   clientSecret: z.string().optional().catch(undefined),
@@ -32,7 +36,9 @@ type StoredRecord = z.infer<typeof storedConnectorSchema>;
 /** Drops keys explicitly set to undefined, which is how a patch removes a secret. */
 function compact(secrets: ConnectorSecrets): ConnectorSecrets {
   const { headerValue, clientSecret, client, tokens, discovery, requiresSignIn } = secrets;
-  return { ...(headerValue !== undefined ? { headerValue } : {}), ...(clientSecret !== undefined ? { clientSecret } : {}),
+  return { ...(secrets.imapPassword ? { imapPassword: secrets.imapPassword } : {}),
+    ...(secrets.microsoftCache ? { microsoftCache: secrets.microsoftCache } : {}),
+    ...(headerValue !== undefined ? { headerValue } : {}), ...(clientSecret !== undefined ? { clientSecret } : {}),
     ...(client ? { client } : {}), ...(tokens ? { tokens } : {}), ...(discovery ? { discovery } : {}), ...(requiresSignIn ? { requiresSignIn } : {}) };
 }
 
@@ -40,7 +46,7 @@ function compact(secrets: ConnectorSecrets): ConnectorSecrets {
  * Connectors live in one JSON file in Nora's state directory. Configuration is stored in the clear; everything secret
  * (header values, OAuth clients and tokens) is one encrypted value per connector. Writes replace the file atomically.
  */
-export function openConnectorStore({ path, codec }: ConnectorStoreOptions): ConnectorStore {
+export function openConnectorStore({ path, codec, mailCodec = codec }: ConnectorStoreOptions): ConnectorStore {
   let records = read();
 
   function read(): StoredRecord[] {
@@ -57,7 +63,10 @@ export function openConnectorStore({ path, codec }: ConnectorStoreOptions): Conn
     renameSync(temporary, path);
     records = next;
   }
-  const encode = (secrets: ConnectorSecrets): string => codec.encrypt(JSON.stringify(secrets));
+  const encode = (secrets: ConnectorSecrets): string => {
+    const encryption = secrets.imapPassword || secrets.microsoftCache ? mailCodec : codec;
+    return encryption.encrypt(JSON.stringify(secrets));
+  };
   function decode(stored: string): ConnectorSecrets {
     const plain = codec.decrypt(stored);
     if (!plain) return {};

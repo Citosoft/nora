@@ -30,7 +30,6 @@ export interface AcpOptions {
   requestLifetimeMs?: number;
   /** Bounds initialize and session setup; prompts are bounded only by interrupts. */
   setupTimeoutMs?: number;
-  catalogTtlMs?: number;
   /** Closes the idle ACP child process after this many ms with no active turns. */
   idleCloseMs?: number;
   /** Overrides polling/settle windows when recovering backgrounded tools after an early `end_turn`. */
@@ -77,6 +76,19 @@ export type AcpControlChange =
   | { kind: "config"; configId: string; value: string };
 
 export type AcpControlResolution = { ok: true; changes: AcpControlChange[] } | { ok: false; message: string };
+
+/** Target mode and ACP call used when an approval option switches the session to Auto mode. */
+export interface AcpAutoSwitchTarget {
+  policyId: string;
+  label: string;
+  change: AcpControlChange;
+}
+
+/** Internal resolution of an ACP permission prompt, optionally carrying a mid-turn mode switch. */
+export interface AcpPermissionOutcome {
+  response: RequestPermissionResponse;
+  switchTarget: AcpAutoSwitchTarget | null;
+}
 
 export interface AcpStreamState {
   index: number;
@@ -183,6 +195,10 @@ export interface AcpTurn {
   emit: EmitProviderUpdate;
   /** Null until session setup finishes; an interrupt before then cancels the turn without prompting. */
   sessionId: string | null;
+  /** Connection owning this turn's session, used for mid-turn mode updates. */
+  live: AcpLiveConnection | null;
+  /** Session modes and config options advertised by the agent for this turn. */
+  setup: AcpSessionSetup | null;
   items: Map<string, TimelineItem>;
   message: AcpStreamState | null;
   reasoning: AcpStreamState | null;

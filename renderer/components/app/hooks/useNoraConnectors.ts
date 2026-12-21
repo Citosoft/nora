@@ -15,7 +15,7 @@ const withEntry = <T,>(map: ReadonlyMap<string, T>, id: string, value: T | undef
  * Connectors added in Nora: the stored list, kept current by main's change notifications, plus per-connector pending actions and
  * failures. Replies and notifications both carry the whole list, so whichever arrives last is the truth.
  */
-export function useNoraConnectors(): NoraConnectors {
+export function useNoraConnectors(enabled = true): NoraConnectors {
   const client = useContext(NoraConnectorsContext);
   const [connectors, setConnectors] = useState<readonly Connector[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -23,12 +23,13 @@ export function useNoraConnectors(): NoraConnectors {
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
-    const unsubscribe = client.onChanged((next) => { if (active) setConnectors(next); });
+    const unsubscribe = client.onChanged((next) => { if (active) { setConnectors(next); setLoadError(null); } });
     client.request({ kind: "list" }).then((next) => { if (active) { setConnectors(next); setLoadError(null); } },
       (error: unknown) => { if (active) setLoadError(errorText(error, "Connectors could not be loaded.")); });
     return () => { active = false; unsubscribe(); };
-  }, [client]);
+  }, [client, enabled]);
 
   const run = useCallback((id: string, action: NoraConnectorAction, request: ConnectorRequest) => {
     setPending((map) => withEntry(map, id, action));
@@ -53,6 +54,6 @@ export function useNoraConnectors(): NoraConnectors {
     remove: (id) => run(id, "remove", { kind: "remove", id }),
     refresh: (id) => {
       if (id) { run(id, "refresh", { kind: "refresh", id }); return; }
-      client.request({ kind: "refresh" }).then(setConnectors, (error: unknown) => setLoadError(errorText(error, "Connectors could not be refreshed.")));
+      client.request({ kind: "refresh" }).then((next) => { setConnectors(next); setLoadError(null); }, (error: unknown) => setLoadError(errorText(error, "Connectors could not be refreshed.")));
     } }), [client, connectors, create, failures, loadError, pending, run, setAccess]);
 }

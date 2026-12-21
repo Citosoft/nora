@@ -1,12 +1,11 @@
+import { agentAppearanceSchema } from "@shared/nora-tools/windowSettings";
 import { syncAppearance } from "../../helpers/settingsSync";
 import type { WindowSettings, WindowSettingsPort } from "@shared/types/nora-tools/settings.types";
 import type { SettingsSyncService } from "@main/types/settings-sync/service.types";
 
 export function settingsPortsFixture() {
-  let window: WindowSettings = { appearance: { ...syncAppearance }, local: {
-    defaultIdeId: null, forceMacTitleBarPreview: false, githubToken: "", gitlabToken: "", gitlabHost: "https://gitlab.com",
-    vercelToken: "", githubAccountLabel: null, gitlabAccountLabel: null, vercelAccountLabel: null, vercelWorkspaceLinks: {}
-  } };
+  let window: WindowSettings = { appearance: agentAppearanceSchema.strip().parse(syncAppearance),
+    local: { defaultIdeId: null, forceMacTitleBarPreview: false } };
   let enabled = false;
   const windowSettings: WindowSettingsPort = { async request(patch) {
     window = { appearance: { ...window.appearance, ...patch.appearance }, local: { ...window.local, ...patch.local } };

@@ -50,7 +50,10 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
     realtimeUrl: () => "wss://nora-demo.invalid",
     ...createDemoCommands(store, () => bots),
     inbox: async () => inboxResponseSchema.parse(inbox.read()),
-    updateInbox: async command => inboxResponseSchema.parse(inbox.update(command))
+    updateInbox: async command => inboxResponseSchema.parse(inbox.update(command)),
+    respondOrgApproval: async () => { throw new Error("Organisation approvals are unavailable in demo mode."); },
+    readOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); },
+    replyOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); }
   };
   return { client, subscribe, dispose };
 }

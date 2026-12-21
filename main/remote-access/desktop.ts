@@ -1,7 +1,9 @@
+import { app } from "electron";
 import { saveComposerAttachment } from "@main/helpers/composerAttachments";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { DEFAULT_CONTROL_PLANE_URL, REMOTE_WEB_APP_ORIGIN } from "@shared/remote-access/constants";
+import { REMOTE_WEB_APP_ORIGIN } from "@shared/remote-access/constants";
+import { isDevServiceOverrideAllowed, resolveControlPlaneOrigin } from "@main/helpers/serviceEndpoints";
 import { clerkFrontendHost } from "@main/account/config";
 import type { DesktopRemoteAccessOptions } from "@main/types/remote-access/desktop.types";
 import type { RemoteAccessService } from "@main/types/remote-access/service.types";
@@ -27,10 +29,13 @@ export function createDesktopRemoteAccess(options: DesktopRemoteAccessOptions): 
   service = createRemoteAccessService({
     environment: "desktop",
     store: createRemoteStateStore({ path: path.join(options.directory, "remote-access.json"), name: options.name, nextId: randomUUID, codec: remoteCredentialCodec }),
-    control: createRemoteControlPlane({ origin: DEFAULT_CONTROL_PLANE_URL, fetch, sessionToken: options.account.sessionToken }),
+    control: createRemoteControlPlane({ origin: resolveControlPlaneOrigin(process.env, isDevServiceOverrideAllowed(app.isPackaged)), fetch, sessionToken: options.account.sessionToken }),
     session: options.account.session,
     connector: createRemoteConnector({ directory: path.join(options.directory, "remote-connector"), platform: process.platform, arch: process.arch, fetch, env: process.env }),
     startServer: (port, permits, presence) => startRuntimeServer({ port, permits, presence, verifier, origins, host: options.host, inbox: options.inbox, boot: options.boot, management: options.management,
+      ...(options.respondOrgApproval ? { respondOrgApproval: options.respondOrgApproval } : {}),
+      ...(options.readOrgThread ? { readOrgThread: options.readOrgThread } : {}),
+      ...(options.replyOrgThread ? { replyOrgThread: options.replyOrgThread } : {}),
       attachments: { save: (payload) => saveComposerAttachment(payload, options.attachmentDirectory) },
       runtimeVersion: options.runtimeVersion, environment: "desktop", name: () => service?.view().runtime?.name ?? (options.name.trim().slice(0, 64) || "Nora"),
       hostname: () => service?.view().runtime?.hostname ?? null, record: (entry) => activityLog().record(entry), now: Date.now }),

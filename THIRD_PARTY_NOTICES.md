@@ -2,7 +2,7 @@
 
 This product includes third-party open-source software.
 
-Generated: 2026-12-05T00:04:11.592Z
+Generated: 2026-12-12T22:35:25.138Z
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -77,6 +77,8 @@ Generated: 2026-12-05T00:04:11.592Z
 | @tanstack/query-core | 5.107.1 | MIT |
 | @ungap/structured-clone | 1.3.1 | ISC |
 | @xterm/addon-fit | 0.11.0 | MIT |
+| @xterm/addon-unicode11 | 0.9.0 | MIT |
+| @xterm/addon-web-links | 0.12.0 | MIT |
 | @xterm/xterm | 6.0.0 | MIT |
 | ai | 6.0.194 | Apache-2.0 |
 | aria-hidden | 1.2.6 | MIT |
@@ -198,6 +200,7 @@ Generated: 2026-12-05T00:04:11.592Z
 | style-to-js | 1.1.21 | MIT |
 | style-to-object | 1.0.14 | MIT |
 | tailwind-merge | 3.6.0 | MIT |
+| tar | 7.5.24 | BlueOak-1.0.0 |
 | thinking-orbs | 0.3.2 | MIT |
 | tiny-invariant | 1.3.3 | MIT |
 | trim-lines | 3.0.1 | MIT |

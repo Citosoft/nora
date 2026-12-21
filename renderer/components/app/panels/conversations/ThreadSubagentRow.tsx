@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { Bot, Check, ChevronRight, CircleHelp, LoaderCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toolStateLabel } from "@/components/app/logic/toolStateLabel";
@@ -12,7 +13,8 @@ export function ThreadSubagentRow({ agent }: ThreadSubagentRowProps) {
   const Icon = running ? LoaderCircle : agent.state === "completed" ? Check : agent.state === "unconfirmed" ? CircleHelp : X;
   const status = toolStateLabel(agent.state);
   const latest = running ? agent.progress : agent.result ?? agent.progress;
-  const identity = [agent.agentType !== agent.label ? agent.agentType : undefined, agent.model, agent.effort && `${agent.effort} effort`].filter(Boolean).join(" · ");
+  const model = agent.model && modelName(agent.model);
+  const identity = [agent.agentType !== agent.label ? agent.agentType : undefined, model, agent.effort && `${agent.effort} effort`].filter(Boolean).join(" · ");
   return <li>
     <details className="group/subagent rounded-md" aria-label={`${agent.label}: ${status}`}>
       <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md py-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -23,7 +25,7 @@ export function ThreadSubagentRow({ agent }: ThreadSubagentRowProps) {
         </span>
         <span className="flex shrink-0 flex-col items-end">
           <span role="status" className={cn("text-[9px] text-muted-foreground", failed && "text-destructive")}>{status}</span>
-          {agent.model && <span className="max-w-20 truncate text-[9px] text-muted-foreground/80" title={`Model: ${agent.model}`}>{agent.model}</span>}
+          {model && <span className="max-w-20 truncate text-[9px] text-muted-foreground/80" title={`Model: ${model}`}>{model}</span>}
         </span>
         <ChevronRight className="mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform group-open/subagent:rotate-90" aria-hidden="true" />
       </summary>

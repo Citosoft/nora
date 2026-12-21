@@ -5,12 +5,12 @@ import { createClerkBridge } from "@clerk/electron";
 // Importing Clerk storage requires its optional electron-store peer at runtime.
 import { storage } from "@clerk/electron/storage";
 import { app, protocol, shell } from "electron";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { ACCOUNT_CHANNELS } from "@shared/account/contracts";
 import type { AccountState } from "@shared/types/account/account.types";
 import type { AccountRuntime, AccountRuntimeOptions } from "@main/types/account/runtime.types";
 import { clerkFrontendHost, readAccountConfig } from "./config";
-import { ACCOUNT_ORIGIN, ACCOUNT_SCHEME, shouldRegisterAccountProtocolClient } from "./assets";
+import { accountOrigin, resolveAccountScheme } from "./assets";
 import { registerAccountProtocol } from "./protocol";
 import { restoreStorage } from "./restoreStorage";
 import { createClerkSyncClient } from "@main/settings-sync/clerkClient";
@@ -19,6 +19,8 @@ import { createClerkSyncClient } from "@main/settings-sync/clerkClient";
 export function createAccountRuntime(options: AccountRuntimeOptions): AccountRuntime {
   const config = readAccountConfig(options.configPath);
   const host = clerkFrontendHost(config.publishableKey);
+  const scheme = options.scheme ?? resolveAccountScheme(app.isPackaged);
+  const origin = accountOrigin(scheme);
   let state: AccountState = !config.publishableKey ? { status: "unconfigured" }
     : host ? { status: "loading" } : { status: "error", message: "Account sign-in is unavailable." };
   let migration: Promise<void> | null = null;
@@ -27,16 +29,18 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
   const clientOptions = { host: host ?? "", tokens, fetch, session: () => activeSession };
   const native = createClerkNativeClient(clientOptions);
   const cloud = createClerkSyncClient(clientOptions, native);
-  const registerOAuthCallback = shouldRegisterAccountProtocolClient(app.isPackaged);
+  const registerProtocolClient = (): void => {
+    if (process.defaultApp && process.argv[1]) app.setAsDefaultProtocolClient(scheme, process.execPath, [resolve(process.argv[1])]);
+    else app.setAsDefaultProtocolClient(scheme);
+  };
   const clerk = host && app.hasSingleInstanceLock() ? createClerkBridge({ storage: tokens,
-    ...(registerOAuthCallback ? { renderer: { scheme: ACCOUNT_SCHEME, host: "renderer" } } : {}),
-    manageSingleInstanceLock: false, userAgent: `Nora/${app.getVersion()}` }) : null;
-  if (!clerk || !registerOAuthCallback) protocol.registerSchemesAsPrivileged([{ scheme: ACCOUNT_SCHEME,
+    renderer: { scheme, host: "renderer" }, manageSingleInstanceLock: false, userAgent: `Nora/${app.getVersion()}` }) : null;
+  if (!clerk) protocol.registerSchemesAsPrivileged([{ scheme,
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
   return {
     initialize() {
-      if (registerOAuthCallback && host) app.setAsDefaultProtocolClient(ACCOUNT_SCHEME);
-      registerAccountProtocol(options.rendererDirectory, host, options.hostedFrames);
+      if (host) registerProtocolClient();
+      registerAccountProtocol(options.rendererDirectory, host, options.hostedFrames, scheme);
     },
     async load(window) {
       window.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -45,13 +49,13 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
         if (url.startsWith("https://")) void shell.openExternal(url);
         return { action: "deny" };
       });
-      migration ??= restoreStorage(options.rendererDirectory, join(app.getPath("userData"), "renderer-storage-migrated")).catch((error: unknown) => { migration = null; throw error; });
+      migration ??= restoreStorage(options.rendererDirectory, join(app.getPath("userData"), "renderer-storage-migrated"), origin).catch((error: unknown) => { migration = null; throw error; });
       await migration;
-      if (!window.isDestroyed()) await window.loadURL(`${ACCOUNT_ORIGIN}/`);
+      if (!window.isDestroyed()) await window.loadURL(`${origin}/`);
     },
     open(action) {
       if (!host) throw new Error("Account sign-in is unavailable.");
-      if (registerOAuthCallback) app.setAsDefaultProtocolClient(ACCOUNT_SCHEME);
+      registerProtocolClient();
       const window = options.mainWindow();
       if (window && !window.isDestroyed()) window.webContents.send(ACCOUNT_CHANNELS.open, action);
     },
@@ -70,7 +74,7 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
     isAccountSender(event) {
       const window = options.mainWindow();
       return !!window && !window.isDestroyed() && event.sender.id === window.webContents.id
-        && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url.startsWith(`${ACCOUNT_ORIGIN}/`);
+        && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url.startsWith(`${origin}/`);
     },
     dispose() { clerk?.cleanup(); }
   };

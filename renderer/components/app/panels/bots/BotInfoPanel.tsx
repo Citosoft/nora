@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import * as Dialog from "@radix-ui/react-dialog";
 import { MessageSquarePlus, Pencil, Trash2, X } from "lucide-react";
 import { AppMark } from "@/components/app/shared/AppMark";
@@ -20,10 +21,10 @@ const RECENT_THREADS = 5;
  */
 function detailsOf(info: BotInfo): readonly (readonly [string, string])[] {
   const threads = ["Threads", `${info.item.threads.length} in this workspace`] as const;
-  if (info.kind === "nora") return [["Model", "Each thread's own"], ["Available", "Everywhere"], threads];
+  if (info.kind === "nora") return [["Chat model", info.item.model ?? "Automatic"], ["Available", "Everywhere"], threads];
   const { bot: { bot, origin, overrides }, provider } = info;
   return [
-    ["Model", `${provider} · ${bot.binding.model}${bot.binding.reasoning ? ` · ${bot.binding.reasoning} reasoning` : ""}`],
+    ["Model", `${provider} · ${modelName(bot.binding.model)}${bot.binding.reasoning ? ` · ${bot.binding.reasoning} reasoning` : ""}`],
     ["Available", `${BOT_ORIGIN_LABELS[origin]}${overrides.length ? ` (overrides ${overrides.map((entry) => BOT_ORIGIN_LABELS[entry].toLocaleLowerCase()).join(" and ")})` : ""}`],
     threads
   ];

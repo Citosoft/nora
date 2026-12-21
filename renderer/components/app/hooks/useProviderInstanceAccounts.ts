@@ -3,6 +3,8 @@ import { nativeConversationBridge } from "@/components/app/clients/nativeRuntime
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { completesSignIn, providerAccountViewFromRead, providerLoginMethodsFromRead } from "@/components/app/logic/providerAccountView";
+import { invalidateModelCatalogs } from "@/components/app/logic/modelCatalogStore";
+import { recordKnownProviderConnection } from "@/components/app/logic/providerConnectionStore";
 import type { ProviderAccountView } from "@/components/app/types/providerAccount.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ProviderAccountAction, ProviderAccountResult, ProviderLoginMethod } from "@shared/types/provider/account.types";
@@ -50,7 +52,9 @@ export function useProviderInstanceAccounts() {
       const result = await call(provider, { kind: "read" });
       const methods = providerLoginMethodsFromRead(result);
       if (methods) setLoginMethods((previous) => new Map(previous).set(key, methods));
-      return providerAccountViewFromRead(result);
+      const view = providerAccountViewFromRead(result);
+      if (view.status === "ready") recordKnownProviderConnection(provider.kind, provider.instanceId, view.connection);
+      return view;
     } catch {
       return READ_FAILED;
     }
@@ -96,11 +100,17 @@ export function useProviderInstanceAccounts() {
       if (!isCurrent()) return;
       latest = await read(provider);
       if (completesSignIn(before, latest)) {
-        if (isCurrent()) record(key, latest);
+        if (isCurrent()) {
+          record(key, latest);
+          invalidateModelCatalogs({ kind: provider.kind, instanceId: provider.instanceId });
+        }
         return;
       }
     }
-    if (isCurrent()) record(key, latest);
+    if (isCurrent()) {
+      record(key, latest);
+      invalidateModelCatalogs({ kind: provider.kind, instanceId: provider.instanceId });
+    }
   }, [call, customProviders, read, record]);
 
   return { views, loginMethods, signIn };

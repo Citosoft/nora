@@ -1,6 +1,6 @@
 import type { UseAppRootWorkspaceChromeResult } from "@/components/app/types/useAppRootWorkspaceChrome.types";
 import type { AppView } from "@/components/app/types";
-import type { SettingsGroup } from "@/components/app/types/settings.types";
+import type { SettingsDestination } from "@/components/app/types/settings.types";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 export type AppClosingState = { detail: string; command: string | null } | null;
@@ -10,7 +10,7 @@ export type AppRootShellStateValue = {
   isCenterFullDiffExpanded: boolean;
   activeWorkspaceContentTab: "file" | "diff" | null;
   activeView: AppView;
-  settingsGroup: SettingsGroup;
+  settingsGroup: SettingsDestination;
   isAddingWorkspace: boolean;
   removingWorkspaceRoots: string[];
   appClosingState: AppClosingState;
@@ -19,7 +19,7 @@ export type AppRootShellStateValue = {
   setIsCenterFullDiffExpanded: Dispatch<SetStateAction<boolean>>;
   setActiveWorkspaceContentTab: Dispatch<SetStateAction<"file" | "diff" | null>>;
   setActiveView: Dispatch<SetStateAction<AppView>>;
-  setSettingsGroup: Dispatch<SetStateAction<SettingsGroup>>;
+  setSettingsGroup: Dispatch<SetStateAction<SettingsDestination>>;
   setIsAddingWorkspace: Dispatch<SetStateAction<boolean>>;
   setRemovingWorkspaceRoots: Dispatch<SetStateAction<string[]>>;
   setAppClosingState: Dispatch<SetStateAction<AppClosingState>>;

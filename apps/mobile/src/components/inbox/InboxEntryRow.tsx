@@ -5,6 +5,7 @@ import { inboxTier } from "@shared/inbox/projection";
 import { relativeTime } from "@/state/relativeTime";
 import { describeInboxEntry, inboxEntryOptions } from "@/state/inbox";
 import { useTheme } from "@/hooks/useTheme";
+import { Button } from "@/components/common/Button";
 import { ActionSheet } from "@/components/common/ActionSheet";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { IconTile } from "@/components/common/IconTile";
@@ -34,6 +35,11 @@ export function InboxEntryRow({ item, now, onOpen, onCommand }: InboxEntryRowPro
         }
         accessory={opens ? "chevron" : "none"} onPress={opens ? () => onOpen(item) : undefined}
         onLongPress={options.length ? () => setMenu(true) : undefined} accessibilityHint={options.length ? "Long press for more actions" : undefined} />
+      {item.kind === "workflow" && item.decision && onCommand ? <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {(["Approve", "Reject"] as const).map(label => <Button key={label} label={label} compact onPress={() => {
+          if (item.decision) onCommand({ kind: "workflow-decision", requestId: item.decision.id, approved: label === "Approve" });
+        }} />)}
+      </View> : null}
       <ActionSheet visible={menu} title={entry.title} options={options} onClose={() => setMenu(false)} />
     </>
   );

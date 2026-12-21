@@ -2,7 +2,10 @@ import type { providerOptionsResponseSchema } from "@shared/remote-access/runtim
 import type { z } from "zod";
 import type { actionDecisionRequestSchema, anonymousRuntimeInfoSchema, botsResponseSchema, cancelTaskRequestSchema, createBotChatRequestSchema, commandResponseSchema, conversationDetailResponseSchema,
   conversationsResponseSchema, createConversationRequestSchema, eventsResponseSchema, projectsResponseSchema, realtimeClientMessageSchema,
-  realtimeServerMessageSchema, realtimeTicketResponseSchema, remoteBotSchema, remoteProjectSchema, remoteTaskSchema, runtimeApiErrorCodeSchema, runtimeApiErrorSchema,
+  realtimeServerMessageSchema, realtimeTicketResponseSchema, remoteBotSchema, remoteProjectSchema, remoteTaskSchema,
+  readOrgThreadRemoteQuerySchema, readOrgThreadRemoteResponseSchema,
+  replyOrgThreadRemoteRequestSchema, replyOrgThreadRemoteResponseSchema,
+  respondOrgApprovalRemoteRequestSchema, respondOrgApprovalRemoteResponseSchema, runtimeApiErrorCodeSchema, runtimeApiErrorSchema,
   runtimeInfoSchema, sendMessageRequestSchema, tasksResponseSchema, timelineResponseSchema, RUNTIME_CAPABILITIES } from "@shared/remote-access/runtimeApi";
 
 export type RuntimeCapability = (typeof RUNTIME_CAPABILITIES)[number];
@@ -31,3 +34,9 @@ export type RealtimeClientMessage = z.infer<typeof realtimeClientMessageSchema>;
 export type RealtimeServerMessage = z.infer<typeof realtimeServerMessageSchema>;
 
 export type ProviderOptionsResponse = z.infer<typeof providerOptionsResponseSchema>;
+export type RespondOrgApprovalRemoteRequest = z.infer<typeof respondOrgApprovalRemoteRequestSchema>;
+export type RespondOrgApprovalRemoteResponse = z.infer<typeof respondOrgApprovalRemoteResponseSchema>;
+export type ReplyOrgThreadRemoteRequest = z.infer<typeof replyOrgThreadRemoteRequestSchema>;
+export type ReplyOrgThreadRemoteResponse = z.infer<typeof replyOrgThreadRemoteResponseSchema>;
+export type ReadOrgThreadRemoteQuery = z.infer<typeof readOrgThreadRemoteQuerySchema>;
+export type ReadOrgThreadRemoteResponse = z.infer<typeof readOrgThreadRemoteResponseSchema>;

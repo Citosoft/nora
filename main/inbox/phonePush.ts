@@ -12,7 +12,7 @@ const MAX_NOTICE_ID_LENGTH = 300;
 
 /** What reaches the phone: everything that needs the user, plus threads that finished. Snoozed items wait. */
 export const phonePushItems = (snapshot: InboxSnapshot, now: string): InboxItem[] =>
-  snapshot.items.filter((item) => !isSnoozed(item, now) && (item.kind === "outcome" || inboxTier(item) === "needs-you"));
+  snapshot.items.filter((item) => !(item.kind === "workflow" && item.decision && !item.decision.channels.includes("phone")) && !isSnoozed(item, now) && (item.kind === "outcome" || inboxTier(item) === "needs-you"));
 
 /** The phone can open threads; every other target lands on the runtime's inbox. */
 function pushTarget(item: InboxItem): PushTarget {

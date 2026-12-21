@@ -1,3 +1,4 @@
+import { bindingModelName } from "@shared/providers/modelName";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, ExternalLink, Lock, MessageSquareDashed, RotateCcw, Square, X } from "lucide-react";
 import { buildSideChatContextPrompt } from "@shared/conversations/sideChat";
@@ -268,7 +269,7 @@ export function SideChatDrawer({
               {provider && (
                 <>
                   <AgentToolIcon connection={provider.connection} toolId={provider.kind} label="" className="size-3.5 shrink-0" />
-                  <span className="truncate">{provider.model}</span>
+                  <span className="truncate">{bindingModelName(provider)}</span>
                 </>
               )}
             </div>

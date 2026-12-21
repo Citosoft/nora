@@ -5,6 +5,8 @@ import { createPersonalizationBridge } from "./preload/createPersonalizationBrid
 import { createBotHomeBridge } from "./preload/createBotHomeBridge";
 import { createBotMemoryBridge } from "./preload/createBotMemoryBridge";
 import { createBotRoutineBridge } from "./preload/createBotRoutineBridge";
+import { homeFocusBridge } from "./preload/homeFocusBridge";
+import { createCalendarBridge } from "./preload/createCalendarBridge";
 import { createConnectorBridge } from "./preload/createConnectorBridge";
 import { createSecretBridge } from "./preload/createSecretBridge";
 import { createChatBranchBridge } from "./preload/createChatBranchBridge";
@@ -15,6 +17,7 @@ import { createAccountBridge } from "./preload/createAccountBridge";
 import { exposeAccountSession } from "./preload/exposeAccountSession";
 import { createSettingsSyncBridge } from "./preload/createSettingsSyncBridge";
 import { createRemoteAccessBridge } from "./preload/createRemoteAccessBridge";
+import { createOrganizationBridge } from "./preload/createOrganizationBridge";
 import { createKeybindingsBridge } from "./preload/createKeybindingsBridge";
 import { createIslandBridge } from "./preload/createIslandBridge";
 import { createAppImportBridge } from "./preload/createAppImportBridge";
@@ -39,6 +42,8 @@ const noraApi: NoraBridge = {
   botHome: createBotHomeBridge(),
   botMemory: createBotMemoryBridge(),
   botRoutines: createBotRoutineBridge(),
+  homeFocus: homeFocusBridge,
+  calendar: createCalendarBridge(),
   connectors: createConnectorBridge(),
   secrets: createSecretBridge(),
   chatBranches: createChatBranchBridge(),
@@ -46,6 +51,7 @@ const noraApi: NoraBridge = {
   inbox: createInboxBridge(),
   apps: createAppsBridge(),
   remoteAccess: createRemoteAccessBridge(),
+  organizations: createOrganizationBridge(),
   keybindings: createKeybindingsBridge(),
   island: createIslandBridge(),
   appImport: createAppImportBridge(),

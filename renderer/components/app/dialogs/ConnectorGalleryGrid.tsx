@@ -1,3 +1,4 @@
+import { BUNDLED_OAUTH_FAMILIES } from "@/components/app/logic/bundledOAuthFamilies";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Plus, Search } from "lucide-react";
 import { CONNECTOR_GALLERY, CONNECTOR_GALLERY_CATEGORIES } from "@shared/connectors/gallery";
@@ -17,7 +18,7 @@ const COLUMNS: readonly { key: GallerySortKey; label: string; className?: string
 /** Official hosted MCP servers for work tools as a table to search, filter by category and sort; any other server can be typed in. */
 export function ConnectorGalleryGrid({ addedUrls, onPick, onCustom }: ConnectorGalleryGridProps) {
   const [query, setQuery] = useState<GalleryTableQuery>({ search: "", category: "all", sort: "name", direction: "asc" });
-  const rows = useMemo(() => galleryTableRows(CONNECTOR_GALLERY, addedUrls), [addedUrls]);
+  const rows = useMemo(() => galleryTableRows(CONNECTOR_GALLERY.filter((entry) => entry.id !== "apple-mail" || navigator.platform.startsWith("Mac")), addedUrls, BUNDLED_OAUTH_FAMILIES), [addedUrls]);
   const shown = useMemo(() => queryGalleryTable(rows, query), [rows, query]);
   const sortBy = (sort: GallerySortKey): void => setQuery((current) => ({ ...current, sort, direction: current.sort === sort && current.direction === "asc" ? "desc" : "asc" }));
   return <div className="space-y-3">
@@ -48,7 +49,7 @@ export function ConnectorGalleryGrid({ addedUrls, onPick, onCustom }: ConnectorG
           <td className="px-3 py-2"><div className="flex min-w-0 items-center gap-2.5"><McpServerLogo logo={row.entry.logo} size="small" />
             <div className="min-w-0"><p className="truncate font-medium">{row.entry.name}</p><p className="truncate text-xs text-muted-foreground" title={row.entry.summary}>{row.entry.summary}</p></div></div></td>
           <td className="px-3 py-2 text-xs text-muted-foreground">{row.category}</td>
-          <td className="px-3 py-2 text-xs text-muted-foreground" title={row.ownApp ? row.entry.setup?.note : undefined}>{row.ownApp ? "Your own OAuth app" : "Sign in directly"}</td>
+          <td className="px-3 py-2 text-xs text-muted-foreground" title={row.ownApp ? row.entry.setup?.note : undefined}>{row.entry.registration === "local" ? "Built in" : row.ownApp ? "Your own OAuth app" : "Sign in directly"}</td>
           <td className="px-3 py-2 text-right">{row.added
             ? <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"><Check className="size-3.5" aria-hidden="true" />Added</span>
             : <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" aria-label={`Add ${row.entry.name}`} onClick={() => onPick(row.entry)}>Add</Button>}</td>

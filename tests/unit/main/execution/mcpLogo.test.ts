@@ -31,3 +31,13 @@ test("both runtimes attach logos from what they report", () => {
   assert.deepEqual(normalizeCodexMcp({ name: "expo", authStatus: "oAuth", runtimeStatus: "connected", tools: {}, httpOrigin: "https://mcp.expo.dev",
     serverInfo: { name: "Expo MCP Server", version: "1" } }, null).logo, { kind: "domain", domain: "expo.dev" });
 });
+
+test("Google Workspace endpoints retain their product identity through runtime discovery", () => {
+  assert.deepEqual(resolveMcpServerLogo({ endpointUrl: "https://drivemcp.googleapis.com",
+    serverInfo: { websiteUrl: "https://google.com", icons: [{ src: "https://googleapis.com/favicon.ico" }] } }),
+    { kind: "domain", domain: "drive.google.com" });
+  assert.deepEqual(resolveMcpServerLogo({ serverInfo: { websiteUrl: "https://mail.google.com/mail/" } }),
+    { kind: "domain", domain: "gmail.com" });
+  assert.deepEqual(resolveMcpServerLogo({ endpointUrl: "https://other.googleapis.com/mcp" }),
+    { kind: "domain", domain: "googleapis.com" });
+});

@@ -41,7 +41,7 @@ test("describeRoutineWhen prefers an event trigger over the schedule", () => {
 
 test("formatRoutineList summarises routines for the model", () => {
   assert.match(formatRoutineList([toRoutineInfo(routine({ id: "r1", name: "Morning" }))]), /Morning \(id r1; active; Every day at 09:00/);
-  assert.equal(formatRoutineList([]), "This bot has no routines yet.");
+  assert.equal(formatRoutineList([]), "No routines yet.");
 });
 
 test("routine operations create, update, list and remove through the store", () => {

@@ -1,3 +1,4 @@
+import { bindingModelName } from "@shared/providers/modelName";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import { taskIdFromPath } from "@shared/taskIdentity";
 import type { ActiveTaskThread, ActiveTaskThreads } from "@/components/app/types/taskThreads.types";
@@ -31,7 +32,7 @@ export function buildActiveTaskThreads(summaries: readonly ConversationSummary[]
       title: conversation.title,
       providerKind: conversation.provider.kind,
       connection: conversation.provider.connection ?? "unknown",
-      model: conversation.provider.model,
+      model: bindingModelName(conversation.provider),
       waiting: summary.pendingRequestCount > 0,
       updatedAt: conversation.updatedAt
     });

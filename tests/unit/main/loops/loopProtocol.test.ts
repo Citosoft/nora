@@ -1,13 +1,15 @@
+import { MANUAL_TRIGGER_FIELDS } from "@shared/loops/triggers";
 import { buildReviewerPrompt, buildWriterPrompt } from "@main/loops/loopProtocol";
 import type { LoopDefinition, LoopRunRole } from "@shared/appTypes";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 const definition: LoopDefinition = {
-  id: "loop-1", projectId: "project-1", name: "Delivery", description: "",
+  id: "loop-1", projectId: "project-1", name: "Delivery", description: "", goalHint: "", defaultGoal: "",
   stages: [{ id: "writer", kind: "writer", name: "Writer", toolId: "codex", model: null, instructions: "Implement carefully." }, { id: "reviewer", kind: "reviewer", name: "Reviewer", toolId: "claude", model: null, instructions: "Find regressions." }],
 
   limits: { maxIterations: 10, maxDurationMs: 3_600_000, roleTimeoutMs: 60_000 },
+  ...MANUAL_TRIGGER_FIELDS,
   createdAt: "2026-06-09T00:00:00.000Z", updatedAt: "2026-06-09T00:00:00.000Z"
 };
 

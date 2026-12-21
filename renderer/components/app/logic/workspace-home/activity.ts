@@ -8,6 +8,17 @@ const newestFirst = (a: ThreadNavigationRow, b: ThreadNavigationRow) => b.update
 const needsYou = (row: ThreadNavigationRow) => row.attention || Boolean(row.waitingOn);
 const inProgress = (row: ThreadNavigationRow) => row.active || row.working;
 
+/** Dashboard counts and drill-downs use the same uncapped rows, including drafts. */
+export function dashboardThreads(rows: readonly ThreadNavigationRow[]) {
+  const all = rows.filter((row) => !row.settled).sort(newestFirst);
+  return {
+    all,
+    needsYou: all.filter(needsYou),
+    inProgress: all.filter((row) => !needsYou(row) && inProgress(row)),
+    unread: all.filter((row) => row.unread)
+  };
+}
+
 /**
  * Splits a workspace's threads by what the user would do next: answer, check on, or resume.
  * Each thread lands in exactly one section; settled threads are left to the sidebar. Never alters sidebar ordering.

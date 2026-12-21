@@ -1,3 +1,4 @@
+import type { LoopRunPlacement } from "@main/types/loopLaunch.types";
 import { settingsPortsFixture } from "./settingsFixture";
 import { secretsFixture } from "../secrets/fixture";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
@@ -18,7 +19,7 @@ import type { LoopDefinition, LoopRun, LoopRunStatus, StartLoopRunPayload, Repor
 import { parseTaskDocument } from "@shared/tasks/taskSource";
 import { deriveTaskTitle } from "@shared/taskDraft";
 import type { BotHomeStore } from "@main/types/bots/home.types";
-import type { NoraRoutineStore, NoraTerminalStore, NoraWorkflowRunPlacement, NoraWorkflowStore } from "@main/types/nora-tools/operations.types";
+import type { NoraRoutineStore, NoraTerminalStore, NoraWorkflowStore } from "@main/types/nora-tools/operations.types";
 
 /** An in-memory stand-in for the app's workflow runner that keeps its real definition validation. */
 export function workflowFake() {
@@ -27,7 +28,7 @@ export function workflowFake() {
   const started: StartLoopRunPayload[] = [];
   const saved: LoopDefinition[] = [];
   const reported: ReportLoopStagePayload[] = [];
-  const state = { placement: "worktree" as NoraWorkflowRunPlacement, failPreparation: null as string | null };
+  const state = { placement: "worktree" as LoopRunPlacement, failPreparation: null as string | null };
   const project = (projectId: string): void => { if (projectId !== "w") throw new Error("wrong project"); };
   const setStatus = async (projectId: string, runId: string, status: LoopRunStatus): Promise<LoopRun> => {
     project(projectId);
@@ -59,7 +60,7 @@ export function workflowFake() {
         const run: LoopRun = { id: `run${runs.length + 1}`, projectId: payload.projectId, definitionId: definition.id, definition, objective: payload.objective,
           specPath: null, taskPath: payload.taskPath ?? null, handoffPath: null, limits: definition.limits, status: failed ? "paused" : "running", stopReason: failed,
           sessionId: null, worktreeId: null, worktreePath: failed ? null : "/w/.worktrees/run", outputLog: "", outputEvents: [],
-          roles: definition.stages.map((role) => ({ roleId: role.id, kind: role.kind, name: role.name, toolId: role.toolId, model: role.model, instructions: role.instructions })),
+          roles: definition.stages.map((role) => ({ ...role, roleId: role.id })),
           iterations: [], events: [{ id: "e1", kind: "created", createdAt: "2026-11-15T00:00:00.000Z", message: "Workflow run created.", roleId: null, iteration: null }],
           activeRoleId: null, activeToken: null, createdAt: "2026-11-15T00:00:00.000Z", startedAt: failed ? null : "2026-11-15T00:00:01.000Z",
           updatedAt: "2026-11-15T00:00:01.000Z", completedAt: null };
@@ -115,7 +116,8 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
   const secrets = secretsFixture();
   const deps = createNoraToolOperations({
     secrets: secrets.service,
-    apps: {} as never, connectorTools: {} as never,
+    connectorAuthPrompts: { async ask() { throw new Error("Unexpected connector prompt"); } },
+    apps: {} as never, connectorTools: {} as never, connectors: {} as never,
     ...settingsPortsFixture(),
     readSettings: () => settings,
     async updateSettings(change) { settings = change(settings); return settings; },

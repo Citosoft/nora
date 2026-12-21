@@ -14,10 +14,10 @@ export function InboxItemMenu({ item, now, actions }: InboxItemMenuProps) {
   const choices = useMemo(() => snoozeChoices(new Date(now)), [now]);
   return <DropdownMenu widthClassName="w-52" trigger={<Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground"
     aria-label="More actions"><Ellipsis className="size-3.5" aria-hidden="true" /></Button>}>
-    <DropdownMenuItem onSelect={() => actions.open(item)}>Open</DropdownMenuItem>
+    {item.kind !== "org-approval" && <DropdownMenuItem onSelect={() => actions.open(item)}>Open</DropdownMenuItem>}
     {update && <DropdownMenuItem onSelect={() => run({ kind: item.readAt ? "mark-unread" : "mark-read", itemIds: [item.id] })}>{item.readAt ? "Mark as unread" : "Mark as read"}</DropdownMenuItem>}
     {update && <DropdownMenuItem onSelect={() => run({ kind: "mark-done", itemIds: [item.id] })}>Done</DropdownMenuItem>}
-    <DropdownMenuSeparator />
+    {item.kind !== "org-approval" && <DropdownMenuSeparator />}
     <InboxSnoozeItems item={item} choices={choices} onSnooze={(until) => run({ kind: "snooze", itemIds: [item.id], until })}
       onUnsnooze={() => run({ kind: "unsnooze", itemIds: [item.id] })} />
   </DropdownMenu>;

@@ -1,8 +1,10 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { readStoredUiLayout, writeStoredUiLayout } from "@/components/app/logic/appPersistence";
 import type { UseAppUiLayoutStateResult } from "@/components/app/types/appUiLayout.types";
 import { useEffect, useMemo, useState } from "react";
 
 export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
+  const work = useExperience() === "work";
   const storedLayout = useMemo(() => readStoredUiLayout(), []);
 
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
@@ -66,11 +68,11 @@ export const useAppUiLayoutState = (): UseAppUiLayoutStateResult => {
     setChangesSidebarWidth,
     collapsedWorkspaceIds,
     setCollapsedWorkspaceIds,
-    isChangesSidebarCollapsed,
+    isChangesSidebarCollapsed: work || isChangesSidebarCollapsed,
     setIsChangesSidebarCollapsed,
     isCliSectionCollapsed,
     setIsCliSectionCollapsed,
-    isLocalTerminalDockCollapsed,
+    isLocalTerminalDockCollapsed: work || isLocalTerminalDockCollapsed,
     setIsLocalTerminalDockCollapsed,
     isSkillsSectionCollapsed,
     setIsSkillsSectionCollapsed,

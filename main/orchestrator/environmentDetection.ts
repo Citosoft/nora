@@ -1,3 +1,4 @@
+import { managedExecutable } from "@main/providers/managed/runtime";
 import { isAgentToolEnabled } from "@shared/agentToolState";
 import type { AgentCatalogEntry, AgentDetectionInfo, AgentToolConfig, TerminalShellOption } from "@shared/appTypes";
 import { execFile } from "node:child_process";
@@ -207,6 +208,10 @@ export async function detectLocalAgentCatalog(
         findExistingPath,
         tool.id === "codex" ? (resolvedPath) => !isCodexDesktopAppBinaryPath(resolvedPath) : undefined
       );
+      if (!detected.detected && (tool.id === "claude" || tool.id === "codex")) {
+        const path = await managedExecutable(tool.id);
+        if (path) return { ...detected, id: tool.id, detected: true, detectedPath: path, detectedCommand: path };
+      }
       return {
         id: tool.id,
         detected: detected.detected,

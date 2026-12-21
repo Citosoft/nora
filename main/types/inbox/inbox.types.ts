@@ -4,7 +4,7 @@ import type { EventSubscription } from "@main/types/execution/engine.types";
 import type { ConversationInvocation } from "@main/types/execution/gateway.types";
 import type { LoopRun } from "@shared/types/loop.types";
 import type { AttentionNotice } from "@shared/types/conversation/attention.types";
-import type { InboxAlertSource, InboxCommand, InboxConnectorSource, InboxItem, InboxLedger, InboxSnapshot, InboxTarget } from "@shared/types/inbox/inbox.types";
+import type { InboxAlertSource, InboxCommand, InboxConnectorSource, InboxItem, InboxLedger, InboxOrgApprovalSource, InboxOrgThreadSource, InboxSnapshot, InboxTarget } from "@shared/types/inbox/inbox.types";
 import type { InboxReply } from "@shared/ipc/types/inboxGateway.types";
 
 /** The slice of the execution host the inbox reads; it never executes commands. */
@@ -21,6 +21,7 @@ export interface InboxLedgerStore {
   write(ledger: InboxLedger): void;
 }
 export interface InboxServiceDeps {
+  respondWorkflow?(id: string, approved: boolean): void;
   host: InboxHost;
   ledger: InboxLedgerStore;
   /** Every stored workflow run across the open projects, read once when the inbox starts. */
@@ -30,6 +31,10 @@ export interface InboxServiceDeps {
   connectors(): InboxConnectorSource[];
   /** App alerts firing right now. */
   alerts(): InboxAlertSource[];
+  /** Pending organisation approvals waiting on the user. */
+  orgApprovals?: () => InboxOrgApprovalSource[];
+  /** Unread shared organisation threads for the user. */
+  orgThreads?: () => InboxOrgThreadSource[];
   now(): string;
   setTimeout(callback: () => void, delayMs: number): { cancel(): void };
 }
@@ -43,6 +48,8 @@ export interface InboxService {
   /** Re-reads connectors after they change. */
   refreshConnectors(): void;
   refreshAlerts(): void;
+  refreshOrgApprovals(): void;
+  refreshOrgThreads(): void;
   start(): () => void;
 }
 /** Which inbox items a watcher announces as they arrive. */

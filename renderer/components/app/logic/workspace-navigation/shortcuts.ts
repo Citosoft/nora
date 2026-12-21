@@ -1,3 +1,4 @@
+import type { Experience } from "@shared/types/personalization/roles.types";
 import { availableWorkspaceTools } from "@/components/app/logic/workspace-navigation/tools";
 import { NAVIGATION_KEYBINDING_COMMAND_IDS } from "@shared/keybindings/commandIds";
 import type { NavigationKeybindingCommandId } from "@shared/types/keybindings/keybindings.types";
@@ -28,8 +29,8 @@ export function navigationShortcutCommand(target: NavigationShortcutTarget): Nav
 }
 
 /** Whether a shortcut can act now: all work sections and tools require an active workspace (git tools also need Git). */
-export function canRunNavigationShortcut(target: NavigationShortcutTarget, workspace: { git: boolean } | null): boolean {
+export function canRunNavigationShortcut(target: NavigationShortcutTarget, workspace: { git: boolean; experience?: Experience } | null): boolean {
   if (workspace === null) return false;
   if (target.kind === "sidebar-mode") return true;
-  return availableWorkspaceTools(workspace.git).includes(target.tool);
+  return availableWorkspaceTools(workspace.git, workspace.experience).includes(target.tool);
 }

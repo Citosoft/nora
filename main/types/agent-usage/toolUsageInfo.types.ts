@@ -19,7 +19,3 @@ export type CliStatusCapture = {
   lines: string[];
   rawOutput?: string;
 };
-
-export type InteractiveStatusDeps = {
-  getToolEnv: (toolId: string) => Record<string, string>;
-};

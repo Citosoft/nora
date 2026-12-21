@@ -8,3 +8,8 @@ export interface AccountAvatarImageProps {
 export interface PersonalWorkspaceArtProps {
   className?: string;
 }
+
+export interface SidebarUserAvatarProps {
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
+}

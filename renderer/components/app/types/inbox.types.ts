@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { InboxBridge } from "@shared/ipc/types/inboxGateway.types";
 import type { InboxCommand, InboxItem, InboxSnapshot, InboxTarget } from "@shared/types/inbox/inbox.types";
+import type { ApprovalDecision, ApprovalDocumentEdit } from "@shared/types/org-server/approvals.types";
 import type { RequestResponse } from "@shared/types/conversation/contracts.types";
 
 export interface InboxState { snapshot: InboxSnapshot; loading: boolean; error: string | null; }
@@ -34,11 +35,30 @@ export interface InboxActions {
 export interface InboxOpenValue { open(target: InboxTarget): void; }
 export interface InboxOpenProviderProps { children: ReactNode; }
 export interface InboxRowProps { item: InboxItem; now: string; actions: InboxActions; }
-/** Every item but a request, which keeps the shared waiting-request row. */
-export type InboxEntryItem = Exclude<InboxItem, { kind: "request" }>;
+/** Every item except waiting requests and organisation approvals, which each have their own interactive row. */
+export type InboxEntryItem = Exclude<InboxItem, { kind: "request" | "org-approval" }>;
 export interface InboxEntryRowProps { item: InboxEntryItem; now: string; actions: InboxActions; }
 export interface InboxEntryMarkProps { item: InboxEntryItem; }
 export interface InboxRequestRowProps { item: Extract<InboxItem, { kind: "request" }>; now: string; actions: InboxActions; }
+export interface InboxOrgApprovalRowProps { item: Extract<InboxItem, { kind: "org-approval" }>; now: string; actions: InboxActions; }
+export interface ApprovalRespondEdits {
+  editedMessage?: string;
+  editedDocuments?: ApprovalDocumentEdit[];
+}
+export interface InboxOrgApprovalReviewDialogProps {
+  open: boolean;
+  item: Extract<InboxItem, { kind: "org-approval" }>;
+  initialDocumentIndex: number | null;
+  comment: string;
+  onCommentChange: (value: string) => void;
+  submitting: ApprovalDecision | null;
+  responded: ApprovalDecision | null;
+  error: string | null;
+  canRespond: boolean;
+  onRespond: (decision: ApprovalDecision, edits?: ApprovalRespondEdits) => Promise<void>;
+  onOpenLink: (url: string) => void;
+  onClose: () => void;
+}
 export interface InboxSectionListProps { sections: readonly InboxSection[]; now: string; actions: InboxActions; emptyMessage: string; }
 export interface InboxItemMenuProps { item: InboxItem; now: string; actions: InboxActions; }
 export interface InboxSnoozeItemsProps { item: InboxItem; choices: readonly InboxSnoozeChoice[]; onSnooze(until: string): void; onUnsnooze(): void; }

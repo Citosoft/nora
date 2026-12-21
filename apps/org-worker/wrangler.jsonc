@@ -1,0 +1,69 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // One build for Nora Cloud and self-hosted servers. The top level is a neutral configuration that runs with
+  // `wrangler dev` (and on a self-hoster's own Cloudflare account); `env.cloud` adds Nora Cloud's domain and rate
+  // limiting. No account IDs or keys live here: sign-in is always Nora's, so a server only needs its own origin.
+  "name": "nora-org-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // The shared contract lives outside this package (../../shared); `zod` is pinned to this package's own copy.
+  "alias": {
+    "zod": "./node_modules/zod/index.js"
+  },
+
+  "vars": {
+    // The origin members' desktops use to reach this server. Server tokens must name exactly this audience.
+    "PUBLIC_ORIGIN": "http://localhost:8787",
+    "SERVER_NAME": "Nora (local)"
+  },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "ORG_HUB", "class_name": "OrgHub" },
+      { "name": "USER_HUB", "class_name": "UserHub" }
+    ]
+  },
+  // Append-only. SQLite-backed classes are available on the Workers free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrgHub", "UserHub"] }],
+
+  "observability": { "enabled": true },
+
+  "env": {
+    "cloud": {
+      "name": "nora-org-api",
+      "routes": [{ "pattern": "teams.withnora.run", "custom_domain": true }],
+      "vars": {
+        "PUBLIC_ORIGIN": "https://teams.withnora.run",
+        "SERVER_NAME": "Nora Cloud"
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "ORG_HUB", "class_name": "OrgHub" },
+          { "name": "USER_HUB", "class_name": "UserHub" }
+        ]
+      },
+      // Keyed by verified Nora user ID; abuse protection, not exact accounting.
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }]
+    },
+    "dev": {
+      "name": "nora-org-api-dev",
+      "routes": [{ "pattern": "teams-dev.withnora.run", "custom_domain": true }],
+      "vars": {
+        "PUBLIC_ORIGIN": "https://teams-dev.withnora.run",
+        "SERVER_NAME": "Nora Cloud (Dev)",
+        "TOKEN_ISSUER": "https://remote-api-dev.withnora.run",
+        "JWKS_URL": "https://remote-api-dev.withnora.run/.well-known/jwks.json"
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "ORG_HUB", "class_name": "OrgHub" },
+          { "name": "USER_HUB", "class_name": "UserHub" }
+        ]
+      },
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } }]
+    }
+  }
+}

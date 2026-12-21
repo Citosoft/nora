@@ -18,3 +18,11 @@ export interface ProviderInstallRowProps {
   tool: Pick<AgentCatalogEntry, "id" | "label" | "description" | "installStatus">;
   onInstall(): void;
 }
+
+export interface ModelSetupProps {
+  onOpenAdvanced?: () => void;
+}
+
+export interface DeveloperProvidersProps {
+  onOpenSimple?: () => void;
+}

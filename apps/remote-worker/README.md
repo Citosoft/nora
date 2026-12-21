@@ -4,7 +4,8 @@ Cloudflare Worker served at `https://remote-api.withnora.run`. It is the small a
 `docs/v3/Nora_v3_mobile_remote_spec_v1_1.md` §7: it provisions one remotely-managed Cloudflare Tunnel per Nora
 installation, maps an unguessable hostname to it, and keeps a minimal runtime directory in the user's Clerk **private**
 metadata. It never relays application traffic and stores no credentials, conversations or user content. It also
-sends phone push notifications on the desktop's behalf (see [Push notifications](#push-notifications)).
+sends phone push notifications on the desktop's behalf (see [Push notifications](#push-notifications)) and issues
+server tokens that sign Nora accounts in to org servers (see [Server tokens](#server-tokens)).
 
 > [!WARNING]
 > **TLS for `*.remote.withnora.run` is NOT covered by Cloudflare Universal SSL.**
@@ -113,6 +114,7 @@ Secrets (`wrangler secret put <NAME>`):
 |---|---|
 | `CLERK_SECRET_KEY` | Clerk Backend API key (`sk_live_…`). Used for JWKS lookup and private-metadata reads/writes. |
 | `CLOUDFLARE_API_TOKEN` | Scoped API token, permissions below. |
+| `SERVER_TOKEN_SIGNING_KEY` | Optional. Private ES256 JWK as JSON (see [Server tokens](#server-tokens)). Unset disables `/v1/server-tokens` and the JWKS only. |
 | `HOSTNAME_SECRET` | ≥ 32 random characters (`openssl rand -base64 48`). HMAC key for hostname labels. **Changing it changes every runtime hostname**; treat it as permanent. |
 
 Vars (`wrangler.jsonc` → `vars`; the `REPLACE_WITH_*` placeholders intentionally fail validation so an unconfigured
@@ -147,8 +149,9 @@ production token no expiry, or calendar its rotation: when it lapses, provisioni
   `authorizedParties` option in `@clerk/backend` 3.x rejects tokens *without* `azp`, so the Worker does not pass it and
   checks `azp` itself. If the desktop app's tokens do carry an `azp` (for example an Electron renderer origin), add
   that origin to `ALLOWED_ORIGINS`.
-- The production instance's allowed origins are `nora-account://renderer` (desktop) and `https://app.withnora.run`
-  (web). Check them with `clerk api /instance --instance prod` (Clerk CLI) after any instance change.
+- The production instance's allowed origins include `nora-account://renderer` (desktop), `nora-account-dev://renderer`
+  (dev desktop), and `https://app.withnora.run` (web). Check them with `clerk api /instance --instance prod` (Clerk CLI)
+  after any instance change.
 - Production keys only work on `withnora.run` and its subdomains: the Expo web app on `localhost` keeps the
   development instance through `apps/mobile/.env.local`, while `apps/mobile/.env.production.local` supplies `pk_live_…`
   to `npm run export:web`. Users and their runtime directories do not carry over between instances.
@@ -175,6 +178,22 @@ registeredAt, token } }`), next to `noraRuntimes`, at most `PUSH_LIMITS.maxDevic
 (`quota` beyond that). Registering a token that another device ID holds moves it to the new device, so an app
 reinstall does not leave a duplicate. Push tokens are never returned or logged, and Expo's error payloads (which can
 echo tokens) are dropped. Only Expo push tickets are checked; delivery receipts are not polled.
+
+### Server tokens
+
+`POST /v1/server-tokens { audience }` exchanges the caller's Clerk session for a short-lived (6 hour) ES256 token
+that proves their Nora account to one org server (`apps/org-worker`, Nora Cloud or self-hosted). The token's `aud` is
+the server's exact origin (https, or loopback http for development), so a server cannot replay it elsewhere. Claims:
+`sub` (Clerk user ID), `email` (only when verified), `emailVerified`, `name`. Requests with an `Origin` header are
+refused, as for push sends. Audiences are not logged, so Nora does not build a list of self-hosted servers.
+
+Org servers verify tokens with the public keys at `GET /.well-known/jwks.json` (unauthenticated, cached 5 minutes).
+Create the key once and keep it: rotating it signs everyone out of org servers until their desktops fetch new tokens.
+
+```sh
+node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(k=>crypto.subtle.exportKey("jwk",k.privateKey)).then(j=>console.log(JSON.stringify({kty:j.kty,crv:j.crv,x:j.x,y:j.y,d:j.d,kid:"nora-1"})))' \
+  | npx wrangler secret put SERVER_TOKEN_SIGNING_KEY
+```
 
 ### Rate limiting
 

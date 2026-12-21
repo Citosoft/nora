@@ -3,6 +3,7 @@ import { cleanupTunnels } from "./maintenance/cleanup";
 import { createClerkVerifier } from "./auth";
 import { createClerkMetadataApi, createDirectoryStore } from "./clerk/directoryStore";
 import { createPushDeviceStore } from "./clerk/pushDeviceStore";
+import { createClerkUserProfileSource } from "./clerk/userProfile";
 import { createCloudflareClient } from "./cloudflare/client";
 import { parseWorkerConfig } from "./env";
 import { createDirectoryHandler } from "./handler";
@@ -11,6 +12,7 @@ import { createExpoPushClient } from "./expo/pushClient";
 import { createProvisioningService } from "./provisioning/service";
 import { createPushService } from "./push/service";
 import { createBindingRateLimiter } from "./rateLimit";
+import { createServerTokenService } from "./server-tokens/service";
 import { PUSH_LIMITS } from "@shared/remote-access/push";
 import type { WorkerBindings } from "./types/env.types";
 
@@ -83,7 +85,13 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
       push: config.pushRateLimiter
     }),
     service,
-    push
+    push,
+    serverTokens: createServerTokenService({
+      issuer: config.serverTokenIssuer,
+      signingKey: config.serverTokenSigningKey,
+      profiles: createClerkUserProfileSource(config.clerkSecretKey),
+      clock: { now: () => new Date() }
+    })
   });
   return handler(request);
 }

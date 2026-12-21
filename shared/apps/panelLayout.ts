@@ -25,20 +25,26 @@ export function appPanelLocations(ui: AppUiSpec): Map<string, AppPanelLocation> 
   return locations;
 }
 
+/** An element and everything under it, through children and slots. */
+export function appElementSubtree(ui: AppUiSpec, rootId: string): Set<string> {
+  const found = new Set<string>();
+  const visit = (id: string): void => {
+    if (found.has(id)) return;
+    found.add(id);
+    const element = ui.elements[id];
+    for (const childId of [...(element?.children ?? []), ...Object.values(element?.slots ?? {}).flat()]) visit(childId);
+  };
+  visit(rootId);
+  return found;
+}
+
 /** Reparents whole panels without changing their contents, sources, actions, or the meaning of positional Tabs children. */
 export function moveAppPanel<T extends AppUiSpec>(ui: T, move: AppPanelMove): T {
   const locations = appPanelLocations(ui);
   const source = locations.get(move.panelId), target = locations.get(move.targetId);
   if (!source || !target) throw new Error("These panels cannot be moved. Reopen the app and try again.");
   if (move.panelId === move.targetId) return ui;
-  const descendants = new Set<string>();
-  const visit = (id: string): void => {
-    if (descendants.has(id)) return;
-    descendants.add(id);
-    const element = ui.elements[id];
-    for (const childId of [...(element?.children ?? []), ...Object.values(element?.slots ?? {}).flat()]) visit(childId);
-  };
-  visit(move.panelId);
+  const descendants = appElementSubtree(ui, move.panelId);
   if (descendants.has(target.parentId)) throw new Error("A panel cannot be moved inside itself.");
 
   const sourceParent = ui.elements[source.parentId];

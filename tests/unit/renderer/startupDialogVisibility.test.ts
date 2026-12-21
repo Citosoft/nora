@@ -7,16 +7,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 test("personal workspace introduction waits for Personal and other startup prompts", () => {
-  assert.equal(shouldOpenPersonalWorkspaceIntro(undefined, false, false), false);
-  assert.equal(shouldOpenPersonalWorkspaceIntro("folder", false, false), false);
-  assert.equal(shouldOpenPersonalWorkspaceIntro("repository", false, false), false);
-  assert.equal(shouldOpenPersonalWorkspaceIntro("personal", false, true), false);
-  assert.equal(shouldOpenPersonalWorkspaceIntro("personal", false, false), true);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", undefined, false, false), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "folder", false, false), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "repository", false, false), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "personal", false, true), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "personal", false, false), true);
+});
+
+test("Work users can start on Home without the project introduction", () => {
+  assert.equal(shouldOpenPersonalWorkspaceIntro("work", "personal", false, false), false);
 });
 
 test("dismissed personal workspace introduction never opens again", () => {
-  assert.equal(shouldOpenPersonalWorkspaceIntro("personal", true, false), false);
-  assert.equal(shouldOpenPersonalWorkspaceIntro("personal", true, true), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "personal", true, false), false);
+  assert.equal(shouldOpenPersonalWorkspaceIntro("developer", "personal", true, true), false);
 });
 
 test("analytics consent stays closed until app settings finish loading", () => {

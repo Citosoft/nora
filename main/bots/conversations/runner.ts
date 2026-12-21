@@ -84,8 +84,8 @@ export async function createBotThread(deps: BotRunnerDeps, parent: Conversation 
     await resolveBotRunnableBinding(deps, bot, workspace, options.modelTier ?? "default"), options, bot.id);
 }
 
-/** Creates an ordinary Nora thread under `parent` on the given binding, for work Nora's direct chat takes on. */
-export async function createNoraThread(deps: BotRunnerDeps, parent: Conversation, workspace: WorkspaceRef, title: string, provider: ProviderBinding,
+/** Creates an ordinary Nora thread (top-level when `parent` is null) on the given binding, for work Nora's chat takes on and her routines. */
+export async function createNoraThread(deps: BotRunnerDeps, parent: Conversation | null, workspace: WorkspaceRef, title: string, provider: ProviderBinding,
   options: BotThreadOptions = {}): Promise<string> {
   return createChildThread(deps, parent, workspace, title.slice(0, 100) || "Nora", provider, options);
 }
@@ -135,11 +135,12 @@ export function watchConversation<T>(deps: BotRunnerDeps, input: ConversationWat
 }
 
 /** Starts one instruction on a bot thread and returns the run id and event cursor to watch from. */
-export async function startBotAsk(deps: BotRunnerDeps, input: Pick<BotAskInput, "conversationId" | "instruction" | "workspaceId" | "chatText" | "budget" | "attachments" | "threadReferences" | "signal">): Promise<{ runId: string; after: number }> {
+export async function startBotAsk(deps: BotRunnerDeps, input: Pick<BotAskInput, "conversationId" | "providerChange" | "instruction" | "workspaceId" | "chatText" | "budget" | "attachments" | "threadReferences" | "signal">): Promise<{ runId: string; after: number }> {
   input.signal.throwIfAborted();
   const runId = deps.nextId();
   const after = deps.host.eventCursor();
   await deps.host.execute({ kind: "submit", commandId: deps.nextId(), conversationId: input.conversationId, runId, instruction: input.instruction,
+    ...(input.providerChange ? { providerChange: input.providerChange } : {}),
     ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}), ...(input.chatText ? { chatText: input.chatText } : {}),
     ...(input.budget ? { budget: input.budget } : {}), ...pickMessageAttachments(input) });
   return { runId, after };

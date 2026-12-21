@@ -5,7 +5,7 @@ import type { AppChromeShellComposeSlice } from "@/components/app/types/appChrom
 import type { UseWorkspaceContentControllerResult } from "@/components/app/types/appHooks.types";
 import type { AppModalDialogsBuildDeps } from "@/components/app/types/appModalDialogsBuild.types";
 import type { ChangesPanelSectionBuildDeps } from "@/components/app/types/changesPanelSectionBuild.types";
-import type { SettingsGroup } from "@/components/app/types/settings.types";
+import type { SettingsDestination, SettingsGroup } from "@/components/app/types/settings.types";
 import type { WorkspaceQuickSearchPick, WorkspaceQuickSearchSource } from "@/components/app/types/titlebarWorkspaceSearch.types";
 import type { ShortcutActionMap } from "@/components/app/types/workflow.types";
 import type { WorkspaceSidebarBuildDeps } from "@/components/app/types/workspaceSidebarBuild.types";
@@ -26,7 +26,7 @@ export type AppShellSignedInCoreSources = {
   resolvedTheme: ResolvedTheme;
   windowUiState: WindowUiState;
   activeView: AppView;
-  openSettingsPage: (group?: SettingsGroup) => void;
+  openSettingsPage: (group?: SettingsGroup, title?: string) => void;
   resolveInstallCommand: (toolId: string, template: string) => string;
   clearCapturedError: () => void;
   createTerminalWithStatus: (payload: CreateTerminalPayload) => Promise<AppState | null>;
@@ -236,7 +236,7 @@ export type AppShellSignedInChromeShellSources = {
   setIsWorkspaceSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   isLocalTerminalDockCollapsed: boolean;
   setIsLocalTerminalDockCollapsed: Dispatch<SetStateAction<boolean>>;
-  settingsGroup: SettingsGroup;
+  settingsGroup: SettingsDestination;
 };
 
 /**

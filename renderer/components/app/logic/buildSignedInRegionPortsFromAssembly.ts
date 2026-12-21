@@ -1,3 +1,4 @@
+import { HOME_TRIAGE_SETTING } from "@/components/app/constants/homeTriage";
 import { assembleSignedInCenterContentBuild } from "@/components/app/logic/assembleSignedInCenterContentBuild";
 import { assembleSignedInChangesPanelSectionBuild } from "@/components/app/logic/assembleSignedInChangesPanelSectionBuild";
 import { assembleSignedInWorkspaceSidebarBuild } from "@/components/app/logic/assembleSignedInWorkspaceSidebarBuild";
@@ -139,6 +140,7 @@ export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemb
     recentWorkspaces: chrome.titleBar.recentWorkspaces,
     onOpenRecentWorkspace: chrome.titleBar.handleOpenRecentWorkspace,
     onOpenConnectionsSettings,
+    onOpenHomeTriageSettings: () => a.core.openSettingsPage(HOME_TRIAGE_SETTING.group, HOME_TRIAGE_SETTING.title),
     onOpenRemoteAccessSettings: () => a.core.openSettingsPage("remoteAccess"),
     onAddRemoteWorkspace: a.core.openAddRemoteWorkspaceModal
   };

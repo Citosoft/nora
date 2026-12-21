@@ -12,6 +12,7 @@ export const nativeProviderSchema = z.object({ kind: providerKindSchema, instanc
 export const personalizationRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("boot") }).strict(),
   /** Re-detects installed runtimes so agents installed while Nora runs become usable without a restart. */
+  z.object({ kind: z.literal("install-provider"), provider: z.enum(["claude", "codex"]) }).strict(),
   z.object({ kind: z.literal("refresh-providers") }).strict(),
   z.object({ kind: z.literal("onboard"), role: roleSelectionSchema }).strict(),
   z.object({ kind: z.literal("set-role"), workspaceId: z.string().min(1).nullable(), role: roleSelectionSchema.nullable() }).strict(),
@@ -24,6 +25,8 @@ export const personalizationRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set-favorite-model"), model: threadModelDefaultSchema, favorite: z.boolean() }).strict(),
   z.object({ kind: z.literal("set-idle-compaction"), mode: idleCompactionModeSchema }).strict(),
   z.object({ kind: z.literal("set-thread-preferences"), patch: threadPreferencesPatchSchema }).strict(),
+  /** Has Nora greet the user in her chat the first time the app is ready; a no-op once she has, or while no runtime or Personal workspace exists. */
+  z.object({ kind: z.literal("welcome-nora") }).strict(),
   z.object({ kind: z.literal("add-workspace") }).strict(),
   z.object({ kind: z.literal("register-workspace"), projectId: z.string().min(1) }).strict(),
   /** Re-reads a project's ready worktrees into its workspace's checkouts, e.g. right after creating one for a thread. */

@@ -54,3 +54,16 @@ test("native client token stays at Clerk while minting a selected session JWT", 
   assert.equal(await mintSessionToken(client, session, new AbortController().signal), "short-lived-session-jwt");
   assert.equal(saved, "refreshed-native-token");
 });
+
+test("control plane issues org-server tokens for one audience", async () => {
+  const client = createRemoteControlPlane({ origin: "https://remote-api.withnora.run", sessionToken: async () => "session-jwt",
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      assert.equal(request.method, "POST"); assert.equal(new URL(request.url).pathname, "/v1/server-tokens");
+      assert.equal(request.headers.get("Authorization"), "Bearer session-jwt");
+      assert.deepEqual(await request.json(), { audience: "https://teams.withnora.run" });
+      return Response.json({ token: "server-jwt", expiresAt: "2026-12-11T16:00:00.000Z" });
+    } });
+  assert.deepEqual(await client.issueServerToken(session, "https://teams.withnora.run", new AbortController().signal),
+    { token: "server-jwt", expiresAt: "2026-12-11T16:00:00.000Z" });
+});

@@ -46,6 +46,7 @@ export interface BotReply {
 }
 /** `attachments` and `threadReferences` are the user's own, passed on so the bot's thread receives them natively. */
 export interface BotAskInput extends MessageAttachments {
+  providerChange?: Extract<ConversationCommand, { kind: "submit" }>["providerChange"];
   conversationId: string;
   instruction: string;
   signal: AbortSignal;

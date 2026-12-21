@@ -23,6 +23,25 @@ const workflow: InboxItem = { kind: "workflow", id: "workflow:run", workspaceId:
   workflowName: "Ship it", objective: "Ship", status: "paused", stopReason: "A stage failed." };
 const alert: InboxItem = { kind: "alert", id: "alert:1", workspaceId: null, occurredAt: NOW, readAt: null, snoozedUntil: null,
   appId: "app", appName: "Uptime", alertId: "a", title: "Site down", detail: null, tier: "needs-you" };
+const orgApproval: InboxItem = {
+  kind: "org-approval",
+  id: "org-approval:org_1234567890abcdef:apr_1234567890abcdef",
+  workspaceId: null,
+  occurredAt: NOW,
+  readAt: null,
+  snoozedUntil: null,
+  server: "https://teams.withnora.run",
+  orgId: "org_1234567890abcdef",
+  orgName: "Acme Corp",
+  approvalId: "apr_1234567890abcdef",
+  title: "Release workflow: Sign-off",
+  message: "Confirm release notes.",
+  workflowName: "Release workflow",
+  requestedBy: "Alice Chen",
+  approver: { kind: "role", role: "admin" },
+  attachments: [],
+  expiresAt: "2026-11-21T12:00:00.000Z"
+};
 
 function harness(options: { enabled?: () => boolean; send?: PhonePushNotifierDeps["send"]; initial?: InboxItem[] } = {}) {
   let snapshot: InboxSnapshot = { items: options.initial ?? [] };
@@ -58,7 +77,14 @@ test("phone notices reuse the desktop notice, clamp it, name who when the title 
   assert.equal(phonePushNotification(workflow).body, "A stage failed.");
   const long = phonePushNotification(outcome("o", "word ".repeat(200)));
   assert.equal(long.body.length, PUSH_LIMITS.bodyMaxLength); assert.ok(long.body.endsWith("…"));
-  for (const notice of [needs, finished, long, phonePushNotification(workflow), phonePushNotification(alert)]) pushNotificationSchema.parse(notice);
+  for (const notice of [needs, finished, long, phonePushNotification(workflow), phonePushNotification(alert), phonePushNotification(orgApproval)]) pushNotificationSchema.parse(notice);
+  assert.deepEqual(phonePushNotification(orgApproval), {
+    kind: "needs-you",
+    id: orgApproval.id,
+    title: "Release workflow: Sign-off",
+    body: "Acme Corp: Confirm release notes.",
+    target: { kind: "inbox" }
+  });
 });
 
 test("newly arrived needs-you items and finished threads are batched; items present at start, repeats and updates are not sent", async () => {

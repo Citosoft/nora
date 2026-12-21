@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useWorkspaceSidebarActions, useWorkspaceSidebarRuntime } from "@/components/app/context/workspaceSidebarContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
+import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
+import { useWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { buildWorkspaceGroups } from "@/components/app/logic/workspaceGroups";
 import { NoWorkspaceHome } from "@/components/app/panels/workspace-home/NoWorkspaceHome";
@@ -13,7 +15,10 @@ export function ProjectSelectorScreen() {
   const { onChooseProject, onSelectRecent } = projectSelectorScreenProps;
   const actions = useWorkspaceSidebarActions();
   const { removingWorkspaceRoots } = useWorkspaceSidebarRuntime();
-  const { preferences } = useWorkspaceNavigation();
+  const { preferences, closeGlobalHome } = useWorkspaceNavigation();
+  const { onOpenConnectionsSettings } = useWorkspaceSidebarPorts();
+  // Connector setup lives with the workspace session; without one, fall back to the general connections settings.
+  const onConnect = useOptionalSessionCenterPorts()?.onOpenConnectorSettings ?? onOpenConnectionsSettings;
 
   const workspaces = useMemo<NoWorkspaceHomeItem[]>(() => {
     const groups = buildWorkspaceGroups(snapshot, new Set(removingWorkspaceRoots));
@@ -32,10 +37,12 @@ export function ProjectSelectorScreen() {
   const recentWorkspaces = useMemo<NoWorkspaceHomeItem[]>(() => {
     const knownRoots = new Set(workspaces.map((entry) => entry.rootPath));
     return (snapshot?.recentProjects ?? [])
+      .map((project, recentIndex) => ({ ...project, recentIndex }))
       .filter((project) => !knownRoots.has(project.rootPath))
       .slice(0, 5)
       .map((project) => ({
         id: project.rootPath,
+        recentIndex: project.recentIndex,
         name: project.name,
         rootPath: project.rootPath
       }));
@@ -50,9 +57,11 @@ export function ProjectSelectorScreen() {
       <NoWorkspaceHome
         workspaces={workspaces}
         recentWorkspaces={recentWorkspaces}
-        onOpenWorkspace={actions.onFocusWorkspace}
-        onOpenRecent={onSelectRecent}
+        onOpenWorkspace={(projectId) => { closeGlobalHome(); actions.onFocusWorkspace(projectId); }}
+        onOpenRecent={(rootPath) => { closeGlobalHome(); onSelectRecent(rootPath); }}
+        onConnect={onConnect ?? undefined}
         onAddWorkspace={onChooseProject}
+        calendarWorkspaceId={snapshot.project?.id ?? workspaces[0]?.id ?? null}
       />
     </div>
   );

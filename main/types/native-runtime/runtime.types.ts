@@ -57,6 +57,8 @@ export interface NativeRuntimeOptions extends NoraSettingsOptions {
   onBotHomeChanged?: (botId: string) => void;
   /** Opens a connector's OAuth sign-in page in the user's browser. */
   openExternal(url: string): Promise<void>;
+  /** Optional organisation connector governance policy gate. */
+  connectorPolicy?: import("@main/types/org-server/policy.types").ConnectorPolicyGate;
   /** Called with every connector whenever one's configuration or status changes. */
   onConnectorsChanged(connectors: Connector[]): void;
   /** Called with every connector authorize prompt waiting on the user whenever one opens or closes. */

@@ -12,6 +12,9 @@ export const itemEventSchema = z.object({ threadId: z.string(), turnId: z.string
   z.object({ id: z.string(), type: z.literal("fileChange"), status: z.string().optional(), changes: z.array(z.object({ path: z.string(), diff: z.string().optional() })) })
 ]) });
 export const questionSchema = z.object({ threadId: z.string(), turnId: z.string(), questions: z.array(z.object({ id: z.string(), question: z.string(), isOther: z.boolean().optional(), options: z.array(z.object({ label: z.string() })).nullable().optional() })) });
+/** `mcpServer/elicitation/request`: an MCP server's form or sign-in link, and Codex's own approval of an MCP tool call (an empty form). */
+export const elicitationSchema = z.object({ serverName: z.string(), threadId: z.string(), turnId: z.string().nullable().optional(), message: z.string(), mode: z.string(),
+  requestedSchema: z.record(z.string(), z.unknown()).optional(), url: z.string().optional(), elicitationId: z.string().optional() });
 export const readThreadSchema = z.object({ thread: z.object({ id: z.string(), turns: z.array(z.object({ id: z.string(), status: z.string(), items: z.array(z.json()), error: turnErrorSchema.nullable().optional() })) }) });
 const tokenCount = z.number().int().nonnegative();
 const tokenBreakdownSchema = z.object({ inputTokens: tokenCount, outputTokens: tokenCount, cachedInputTokens: tokenCount.optional(), cacheWriteInputTokens: tokenCount.optional() });

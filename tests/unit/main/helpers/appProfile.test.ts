@@ -38,3 +38,14 @@ test("applying a profile redirects state paths and only moves userData for devel
   assert.equal(getStateDir(), path.join(home, ".nora", "state"));
   assert.deepEqual(installed.set, []);
 });
+
+test("a named development profile has its own root and userData, and installed builds ignore it", () => {
+  const named = { homeDirectory: home, appDataDirectory: appData, productName: "Nora", developmentProfileName: "Live-B" };
+  assert.deepEqual(resolveAppProfile({ ...named, isPackaged: false }), {
+    kind: "development",
+    noraRoot: path.join(home, ".nora-dev-live-b"),
+    userDataDirectory: path.join(appData, "Nora Development live-b")
+  });
+  assert.deepEqual(resolveAppProfile({ ...named, isPackaged: true }), { kind: "installed", noraRoot: path.join(home, ".nora") });
+  assert.equal(resolveAppProfile({ ...named, isPackaged: false, developmentProfileName: "../evil" }).noraRoot, path.join(home, ".nora-dev"));
+});

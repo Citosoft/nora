@@ -1,3 +1,4 @@
+import { SERVER_TOKEN_ISSUER } from "@shared/org-server/constants";
 import { PUSH_LIMITS } from "@shared/remote-access/push";
 import { createDirectoryStore } from "../../src/clerk/directoryStore";
 import { createPushDeviceStore } from "../../src/clerk/pushDeviceStore";
@@ -9,6 +10,9 @@ import type { RateLimiter, RateLimitScope } from "../../src/types/rateLimit.type
 import { FakeClerkMetadata } from "./fakeClerkMetadata";
 import { FakeExpoPushClient } from "./fakeExpoPushClient";
 import { FakeTunnelProvider } from "./fakeTunnelProvider";
+import { createServerTokenService } from "../../src/server-tokens/service";
+import { TEST_SERVER_TOKEN_KEY } from "./serverTokenKey";
+import type { NoraUserProfile } from "../../src/types/serverTokens.types";
 import type { Harness } from "../types/harness.types";
 
 export const HOSTNAME_SECRET = "test-hostname-secret-0123456789abcdef";
@@ -16,7 +20,12 @@ export const SUFFIX = "remote.withnora.run";
 export const WEB_ORIGIN = "https://app.withnora.run";
 export const USER_A = "user_aaaaaaaaaaaaaaaaaaaaaaaaaaa";
 export const USER_B = "user_bbbbbbbbbbbbbbbbbbbbbbbbbbb";
-export const INSTALL_1 = "install-1111111111111111";
+/** Profiles the fake Clerk returns: A has a verified email, B an unverified one. */
+export const TEST_PROFILES: Readonly<Record<string, NoraUserProfile>> = {
+  [USER_A]: { email: "ada@acme.com", emailVerified: true, name: "Ada Lovelace" },
+  [USER_B]: { email: "bob@acme.com", emailVerified: false, name: null }
+};
+export const INSTALL_1 ="install-1111111111111111";
 export const INSTALL_2 = "install-2222222222222222";
 export const INSTALL_3 = "install-3333333333333333";
 export const INSTALL_4 = "install-4444444444444444";
@@ -52,7 +61,8 @@ export function createFakeVerifier(): SessionTokenVerifier {
   };
 }
 
-export function createHarness(options: { readonly maxRuntimesPerUser?: number; readonly expoConfigured?: boolean } = {}): Harness {
+export function createHarness(options: { readonly maxRuntimesPerUser?: number; readonly expoConfigured?: boolean;
+  readonly signingKeyConfigured?: boolean; readonly serverTokenIssuer?: string } = {}): Harness {
   const clerk = new FakeClerkMetadata();
   const tunnels = new FakeTunnelProvider();
   const limiter = new FakeRateLimiter();
@@ -81,7 +91,13 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
     verifier: createFakeVerifier(),
     rateLimiter: limiter,
     service,
-    push
+    push,
+    serverTokens: createServerTokenService({
+      issuer: options.serverTokenIssuer ?? SERVER_TOKEN_ISSUER,
+      signingKey: options.signingKeyConfigured === false ? null : TEST_SERVER_TOKEN_KEY,
+      profiles: { get: async (userId) => TEST_PROFILES[userId] ?? { email: null, emailVerified: false, name: null } },
+      clock: { now: () => new Date(now) }
+    })
   });
   return { clerk, tunnels, limiter, expo, service, handle, tick: () => { now += 1000; } };
 }

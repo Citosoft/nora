@@ -76,3 +76,23 @@ test("a connection failure before the result remains a real execution failure", 
   const source: ClaudeMessageStream = { close() {}, async *[Symbol.asyncIterator](): AsyncGenerator<SDKMessage> { throw new Error("Disconnected"); } };
   await assert.rejects(collect(readClaudeStream(source)), /Disconnected/);
 });
+
+test("failed and interrupted results close immediately without waiting for the prompt-suggestion drain", async () => {
+  for (const [label, result] of [
+    ["usage-limit", { ...claudeResult(), is_error: true }],
+    ["interrupted", { ...claudeResult(), terminal_reason: "aborted_streaming" as const }]
+  ] as const) {
+    let closed = false;
+    let release = (): void => {};
+    const neverEnding = new Promise<void>((resolve) => { release = resolve; });
+    const source: ClaudeMessageStream = { close() { closed = true; release(); }, async *[Symbol.asyncIterator](): AsyncGenerator<SDKMessage> {
+      yield result;
+      await neverEnding;
+    } };
+    const startedAt = Date.now();
+    const frames = await collect(readClaudeStream(source, 5000));
+    assert.equal(closed, true, `${label} should close source immediately`);
+    assert.ok(Date.now() - startedAt < 500, `${label} must not wait for the 5s suggestion drain`);
+    assert.equal(frames.at(-1)?.kind, "finished");
+  }
+});

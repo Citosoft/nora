@@ -3,7 +3,7 @@ import path from "node:path";
 import test from "node:test";
 import { createComputerUseAuthPrompts } from "@main/computer-use/authPrompts";
 import { createComputerUseAuthStore } from "@main/computer-use/authorizationStore";
-import { parseSha256ForAsset, selectCuaDriverAsset } from "@main/computer-use/installCuaDriver";
+import { parseSha256ForAsset, selectChecksumsAsset, selectCuaDriverAsset } from "@main/computer-use/installCuaDriver";
 import { resolveCuaDriverBinary } from "@main/computer-use/resolveCuaBinary";
 import { createComputerUseService } from "@main/computer-use/service";
 import type { ComputerUseDriver } from "@main/types/computer-use/driver.types";
@@ -163,6 +163,49 @@ test("selectCuaDriverAsset picks the right prebuilt binary for macOS, Windows, a
   assert.equal(selectCuaDriverAsset(assets, "win32", "arm64")?.name, "cua-driver-aarch64-pc-windows-msvc.zip");
   assert.equal(selectCuaDriverAsset(assets, "linux", "x64")?.name, "cua-driver-x86_64-unknown-linux-gnu.tar.gz");
   assert.equal(selectCuaDriverAsset(assets, "linux", "arm64")?.name, "cua-driver-aarch64-unknown-linux-gnu.tar.gz");
+});
+
+test("selectCuaDriverAsset prefers cua-driver-rs CLI archives and ignores npm tarballs and skills bundles", () => {
+  const assets = [
+    { name: "checksums.txt", browser_download_url: "https://example.test/checksums.txt" },
+    { name: "SHA256SUMS.sigstore.json", browser_download_url: "https://example.test/SHA256SUMS.sigstore.json" },
+    { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+    { name: "trycua-cua-driver-darwin-arm64-0.82.1.tgz", browser_download_url: "https://example.test/npm-mac-arm64.tgz" },
+    { name: "trycua-cua-driver-darwin-x64-0.82.1.tgz", browser_download_url: "https://example.test/npm-mac-x64.tgz" },
+    { name: "trycua-cua-driver-linux-x64-gnu-0.82.1.tgz", browser_download_url: "https://example.test/npm-linux-x64.tgz" },
+    { name: "trycua-cua-driver-linux-arm64-gnu-0.82.1.tgz", browser_download_url: "https://example.test/npm-linux-arm64.tgz" },
+    { name: "trycua-cua-driver-win32-x64-msvc-0.82.1.tgz", browser_download_url: "https://example.test/npm-win-x64.tgz" },
+    { name: "trycua-cua-driver-win32-arm64-msvc-0.82.1.tgz", browser_download_url: "https://example.test/npm-win-arm64.tgz" },
+    { name: "cua-driver-rs-v0.82.1-skills.tar.gz", browser_download_url: "https://example.test/skills.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-darwin-arm64.tar.gz", browser_download_url: "https://example.test/mac-arm64-full.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-darwin-arm64-binary.tar.gz", browser_download_url: "https://example.test/mac-arm64-binary.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-darwin-arm64-cli.tar.gz", browser_download_url: "https://example.test/mac-arm64-cli.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-darwin-x86_64-binary.tar.gz", browser_download_url: "https://example.test/mac-x64-binary.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-darwin-x86_64-cli.tar.gz", browser_download_url: "https://example.test/mac-x64-cli.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-linux-x86_64-binary.tar.gz", browser_download_url: "https://example.test/linux-x64-binary.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-linux-x86_64-cli.tar.gz", browser_download_url: "https://example.test/linux-x64-cli.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-linux-arm64-binary.tar.gz", browser_download_url: "https://example.test/linux-arm64-binary.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-linux-arm64-cli.tar.gz", browser_download_url: "https://example.test/linux-arm64-cli.tar.gz" },
+    { name: "cua-driver-rs-0.82.1-windows-x86_64.zip", browser_download_url: "https://example.test/win-x64-full.zip" },
+    { name: "cua-driver-rs-0.82.1-windows-x86_64-binary.zip", browser_download_url: "https://example.test/win-x64-binary.zip" },
+    { name: "cua-driver-rs-0.82.1-windows-x86_64-cli.zip", browser_download_url: "https://example.test/win-x64-cli.zip" },
+    { name: "cua-driver-rs-0.82.1-windows-arm64-binary.zip", browser_download_url: "https://example.test/win-arm64-binary.zip" },
+    { name: "cua-driver-rs-0.82.1-windows-arm64-cli.zip", browser_download_url: "https://example.test/win-arm64-cli.zip" }
+  ];
+
+  assert.equal(selectCuaDriverAsset(assets, "darwin", "arm64")?.name, "cua-driver-rs-0.82.1-darwin-arm64-cli.tar.gz");
+  assert.equal(selectCuaDriverAsset(assets, "darwin", "x64")?.name, "cua-driver-rs-0.82.1-darwin-x86_64-cli.tar.gz");
+  assert.equal(selectCuaDriverAsset(assets, "linux", "x64")?.name, "cua-driver-rs-0.82.1-linux-x86_64-cli.tar.gz");
+  assert.equal(selectCuaDriverAsset(assets, "linux", "arm64")?.name, "cua-driver-rs-0.82.1-linux-arm64-cli.tar.gz");
+  assert.equal(selectCuaDriverAsset(assets, "win32", "x64")?.name, "cua-driver-rs-0.82.1-windows-x86_64-cli.zip");
+  assert.equal(selectCuaDriverAsset(assets, "win32", "arm64")?.name, "cua-driver-rs-0.82.1-windows-arm64-cli.zip");
+
+  // When -cli is absent (older releases), falls back to -binary over full archive and still ignores npm tarballs.
+  const withoutCli = assets.filter((asset) => !asset.name.includes("-cli."));
+  assert.equal(selectCuaDriverAsset(withoutCli, "win32", "x64")?.name, "cua-driver-rs-0.82.1-windows-x86_64-binary.zip");
+  assert.equal(selectCuaDriverAsset(withoutCli, "linux", "x64")?.name, "cua-driver-rs-0.82.1-linux-x86_64-binary.tar.gz");
+
+  assert.equal(selectChecksumsAsset(assets, "cua-driver-rs-0.82.1-linux-x86_64-cli.tar.gz")?.name, "SHA256SUMS");
 });
 
 test("parseSha256ForAsset matches filenames in SHA256SUMS", () => {

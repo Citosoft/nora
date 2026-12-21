@@ -1,3 +1,4 @@
+import { BotModelLabel } from "@/components/app/shared/BotModelLabel";
 import { Info, MessageSquarePlus, Pencil } from "lucide-react";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
@@ -17,7 +18,10 @@ export function BotHomeCard({ item, onStart, onShowInfo, onEdit }: BotHomeCardPr
         <p className="flex items-center gap-2"><span className="truncate font-medium">{item.name}</span>
           <span className="shrink-0 rounded bg-muted px-1.5 text-[10px] text-muted-foreground">{BOT_ORIGIN_LABELS[item.origin]}</span></p>
         {item.role && <p className="truncate text-sm text-muted-foreground">{item.role}</p>}
-        <p className="mt-1 truncate text-xs text-muted-foreground">{[item.model ?? (item.avatar ? null : "Uses each thread's model"), `${threads} ${threads === 1 ? "thread" : "threads"}`].filter(Boolean).join(" · ")}</p>
+        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <BotModelLabel model={item.model} />
+          <span className="shrink-0">{threads} {threads === 1 ? "thread" : "threads"}</span>
+        </div>
       </div>
       {onShowInfo && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label={`${item.name} info`} tooltip="Info" onClick={onShowInfo}>
         <Info className="size-3.5" aria-hidden="true" /></Button>}

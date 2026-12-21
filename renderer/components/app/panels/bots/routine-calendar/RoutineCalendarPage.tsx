@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { findEffectiveBot } from "@shared/bots/catalog";
+import { isNoraChat, NORA_CHAT } from "@shared/bots/noraChat";
 import { useRoutineCalendar } from "@/components/app/hooks/useRoutineCalendar";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
 import { calendarDayOf, calendarSpan, calendarTitle, entriesByDay, moveCalendarAnchor } from "@/components/app/logic/routineCalendar";
@@ -28,7 +29,7 @@ export function RoutineCalendarPage() {
   const byDay = useMemo(() => entriesByDay(calendar.calendar), [calendar.calendar]);
   const today = calendarDayOf(new Date());
   const { personalization, sharedBots } = state.boot;
-  const editingBot = editing ? findEffectiveBot(personalization.bots, editing.workspaceId, sharedBots, editing.botId) : null;
+  const editingBot = editing ? (isNoraChat(editing.botId) ? NORA_CHAT : findEffectiveBot(personalization.bots, editing.workspaceId, sharedBots, editing.botId)) : null;
   const actions: RoutineCalendarEntryActions = {
     busy: calendar.busy,
     openerFor: (conversationId) => state.summaries.some((entry) => entry.conversation.id === conversationId) ? () => { store.openThread(conversationId); } : null,
@@ -47,7 +48,7 @@ export function RoutineCalendarPage() {
         <div className="flex items-center gap-2"><CalendarDays className="size-5 text-muted-foreground" aria-hidden="true" /><h1 className="text-xl font-semibold tracking-tight">Routines</h1></div>
       </header>
       {calendar.error && <p role="alert" className="mb-3 rounded-md bg-destructive/5 px-3 py-2 text-xs text-destructive">{calendar.error}</p>}
-      {empty && <p className="mb-3 text-xs text-muted-foreground">No routines yet. Open a bot's info from the Bots sidebar and use Add routine to give it scheduled work.</p>}
+      {empty && <p className="mb-3 text-xs text-muted-foreground">No routines yet. Ask Nora to set one up, or open a bot's info from the Bots sidebar and use Add routine to give it scheduled work.</p>}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <RoutineCalendarToolbar title={calendarTitle(view, anchor, span.days)} view={view} onViewChange={setView}
           onMove={(delta) => setAnchor((current) => moveCalendarAnchor(view, current, delta))} onToday={() => setAnchor(today)} />

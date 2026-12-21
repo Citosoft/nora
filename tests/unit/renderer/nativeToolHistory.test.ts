@@ -17,3 +17,8 @@ test("the activity line follows the latest running action and retains failures i
     assert.equal(summarizeToolHistory([tool("problem", state), tool("done")]).state, state);
   }
 });
+
+test("the activity line can name the running call through a surface's own label", () => {
+  const summary = summarizeToolHistory([tool("mcp__nora__remember", "running")], (item) => item.label.toUpperCase());
+  assert.equal(summary.label, "MCP__NORA__REMEMBER");
+});

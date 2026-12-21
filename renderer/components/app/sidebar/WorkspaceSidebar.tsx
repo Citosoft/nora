@@ -23,6 +23,7 @@ import { buildWorkspaceGroups } from "@/components/app/logic/workspaceGroups";
 import { resolveWorkspaceSidebarView } from "@/components/app/logic/workspace-navigation/routes";
 import { getSidebarSearchConfig } from "@/components/app/logic/workspace-navigation/toolSidebars";
 import { ThreadNavigation } from "@/components/app/panels/threads/ThreadNavigation";
+import { SidebarSharedThreads } from "./SidebarSharedThreads";
 import { WorkspaceUtilities } from "@/components/app/sidebar/WorkspaceUtilities";
 import { WorkspaceActions } from "@/components/app/sidebar/workspace-navigation/WorkspaceActions";
 import { WorkspaceSwitcher } from "@/components/app/sidebar/workspace-navigation/WorkspaceSwitcher";
@@ -212,10 +213,13 @@ export function WorkspaceSidebar({ previewView }: WorkspaceSidebarProps = {}) {
         onStart={messageBot} onNavigate={() => { navigation.closeTool(); navigation.setPreferences((current) => (current.sidebarMode === "bots" ? current : { ...current, sidebarMode: "bots" })); }}
         onShowThreads={() => navigation.setPreferences((current) => ({ ...current, sidebarMode: "threads" }))}
         onNewGroup={nativeWorkspace ? () => setGroupDialog(true) : undefined} />
-      : <ThreadNavigation workspaceId={nativeWorkspace?.id ?? `unregistered:${workspace.project.id}`} query={query} unified collapsed={collapsed} onExpandSidebar={collapsed ? onToggleCollapsed : undefined} onNavigate={() => { navigation.closeTool(); if (previewView === "threads") navigation.setPreferences((current) => (current.sidebarMode === "threads" ? current : { ...current, sidebarMode: "threads" })); }}
-        sort={navigation.preferences.threadSort} onSortChange={(threadSort) => navigation.setPreferences((current) => ({ ...current, threadSort }))}
-        sourceFilter={navigation.preferences.threadSourceFilter} onSourceFilterChange={(threadSourceFilter) => navigation.setPreferences((current) => ({ ...current, threadSourceFilter }))}
-        grouping={navigation.preferences.threadGrouping} onGroupingChange={(threadGrouping) => navigation.setPreferences((current) => ({ ...current, threadGrouping }))} />}
+      : <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ThreadNavigation workspaceId={nativeWorkspace?.id ?? `unregistered:${workspace.project.id}`} query={query} unified collapsed={collapsed} onExpandSidebar={collapsed ? onToggleCollapsed : undefined} onNavigate={() => { navigation.closeTool(); if (previewView === "threads") navigation.setPreferences((current) => (current.sidebarMode === "threads" ? current : { ...current, sidebarMode: "threads" })); }}
+            sort={navigation.preferences.threadSort} onSortChange={(threadSort) => navigation.setPreferences((current) => ({ ...current, threadSort }))}
+            sourceFilter={navigation.preferences.threadSourceFilter} onSourceFilterChange={(threadSourceFilter) => navigation.setPreferences((current) => ({ ...current, threadSourceFilter }))}
+            grouping={navigation.preferences.threadGrouping} onGroupingChange={(threadGrouping) => navigation.setPreferences((current) => ({ ...current, threadGrouping }))} />
+          <SidebarSharedThreads collapsed={collapsed} />
+        </div>}
       </div>
     </> : (
       <div data-sidebar-preview-body="" className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">

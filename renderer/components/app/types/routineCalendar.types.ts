@@ -1,4 +1,4 @@
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { RoutineOwner } from "@/components/app/types/botRoutines.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { Routine, RoutineCalendar, RoutineCalendarEntry, RoutineCalendarRoutine } from "@shared/types/bots/routines.types";
 
@@ -49,4 +49,4 @@ export interface RoutineCalendarToolbarProps {
 /** The Bots home's two pages; the sidebar's Routines button opens the second. */
 export type BotsHomePage = "bots" | "routines";
 export interface BotsHomeTabsProps { page: BotsHomePage; }
-export interface CalendarRoutineEditorProps { bot: BotDefinition; routine: Routine; workspaces: readonly NativeWorkspace[]; onClose(): void; }
+export interface CalendarRoutineEditorProps { bot: RoutineOwner; routine: Routine; workspaces: readonly NativeWorkspace[]; onClose(): void; }

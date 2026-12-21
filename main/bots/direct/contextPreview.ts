@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { snapshotBot } from "@shared/bots/snapshot";
 import { chatBotFor, isNoraChat } from "@shared/bots/noraChat";
 import { isAcpProviderKind } from "@shared/providers/providerKinds";
@@ -79,7 +80,7 @@ function workThreadRequest(deps: DirectContextPreviewDeps, direct: DirectDescrip
   ];
   return { id: "work-thread", title: continuing ? "Work thread (continuing)" : "Work thread (new)",
     purpose: `${thread.bot?.name ?? direct.name} does the work and writes the reply in ${thread.workspaceName}.${hasNativeSystemPrompt ? "" : " Runtimes without a system prompt option receive the system guidance at the start of the first message."}`,
-    model: thread.provider ? `${thread.provider.kind} · ${thread.provider.model}` : "The first available provider and model", sections, lastRequest: thread.lastRequest };
+    model: thread.provider ? `${thread.provider.kind} · ${modelName(thread.provider.model)}` : "The first available provider and model", sections, lastRequest: thread.lastRequest };
 }
 
 /**

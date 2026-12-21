@@ -6,7 +6,10 @@ export type DirectoryRoute =
   | { readonly kind: "rotate"; readonly rawInstallationId: string }
   | { readonly kind: "push-register" }
   | { readonly kind: "push-unregister"; readonly rawDeviceId: string }
-  | { readonly kind: "push-send" };
+  | { readonly kind: "push-send" }
+  | { readonly kind: "server-token" }
+  /** Public: the keys org servers use to verify server tokens. Served before authentication. */
+  | { readonly kind: "jwks" };
 
 export type RouteMatch =
   | { readonly kind: "matched"; readonly route: DirectoryRoute }

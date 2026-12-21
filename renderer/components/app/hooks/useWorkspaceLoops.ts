@@ -1,4 +1,5 @@
 import type { LoopDefinition, LoopRun } from "@shared/appTypes";
+import type { LoopTriggerStatus } from "@shared/types/loopTrigger.types";
 import type { UseWorkspaceLoopsResult } from "@/components/app/types/useWorkspaceLoops.types";
 import { noraLoopClient } from "@/components/app/clients/noraLoopClient";
 import { useCallback, useEffect, useState } from "react";
@@ -11,18 +12,21 @@ function upsertById<T extends { id: string }>(values: T[], next: T): T[] {
 export function useWorkspaceLoops(projectId: string): UseWorkspaceLoopsResult {
   const [definitions, setDefinitions] = useState<LoopDefinition[]>([]);
   const [runs, setRuns] = useState<LoopRun[]>([]);
+  const [triggerStatuses, setTriggerStatuses] = useState<Record<string, LoopTriggerStatus>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [nextDefinitions, nextRuns] = await Promise.all([
+      const [nextDefinitions, nextRuns, nextStatuses] = await Promise.all([
         noraLoopClient.listLoopDefinitions(projectId),
-        noraLoopClient.listLoopRuns(projectId)
+        noraLoopClient.listLoopRuns(projectId),
+        noraLoopClient.listLoopTriggerStatuses(projectId)
       ]);
       setDefinitions(nextDefinitions);
       setRuns(nextRuns);
+      setTriggerStatuses(Object.fromEntries(nextStatuses.map((status) => [status.definitionId, status])));
       setErrorMessage(null);
     } catch (error) {
       setErrorMessage(readIpcErrorMessage(error, "Unable to load workflows."));
@@ -44,12 +48,16 @@ export function useWorkspaceLoops(projectId: string): UseWorkspaceLoopsResult {
         setDefinitions((current) => upsertById(current, definition));
       }
     });
-    return () => { stopRuns(); stopDefinitions(); };
+    const stopStatuses = noraLoopClient.onLoopTriggerStatusChanged((status) => {
+      if (status.projectId === projectId) setTriggerStatuses((current) => ({ ...current, [status.definitionId]: status }));
+    });
+    return () => { stopRuns(); stopDefinitions(); stopStatuses(); };
   }, [projectId, refresh]);
 
   return {
     definitions,
     runs,
+    triggerStatuses,
     isLoading,
     errorMessage,
     refresh,

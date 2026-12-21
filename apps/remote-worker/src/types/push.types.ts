@@ -25,6 +25,7 @@ export interface ExpoPushMessage {
   readonly data: PushPayloadData;
   readonly sound: "default";
   readonly priority: "high";
+  readonly categoryId?: string;
   readonly channelId: "default";
 }
 

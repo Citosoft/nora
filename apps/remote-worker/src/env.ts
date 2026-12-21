@@ -1,4 +1,6 @@
 import { REMOTE_LIMITS, REMOTE_WEB_APP_ORIGIN, RUNTIME_HOSTNAME_SUFFIX } from "@shared/remote-access/constants";
+import { SERVER_TOKEN_ISSUER } from "@shared/org-server/constants";
+import { serverOriginSchema, serverTokenPrivateJwkSchema } from "@shared/org-server/serverTokens";
 import { z } from "zod";
 import type { WorkerConfig } from "./types/env.types";
 
@@ -9,6 +11,16 @@ const rateLimitBindingSchema = z.custom<RateLimit>(
   (value) => typeof value === "object" && value !== null && "limit" in value && typeof value.limit === "function",
   "Expected a Workers Rate Limiting binding"
 );
+
+/** A private ES256 JWK as JSON. Optional so a missing key disables only server sign-in. */
+const signingKeySchema = z.string().transform((raw, context) => {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    context.addIssue({ code: "custom", message: "SERVER_TOKEN_SIGNING_KEY must be JSON" });
+    return z.NEVER;
+  }
+}).pipe(serverTokenPrivateJwkSchema);
 
 /** A comma-separated list of exact origins (scheme://host[:port]); wildcards are rejected. */
 const allowedOriginsSchema = z
@@ -31,6 +43,8 @@ const envSchema = z.object({
   HOSTNAME_SECRET: z.string().min(32, "HOSTNAME_SECRET must be at least 32 characters"),
   // Optional so a missing push secret disables only `/v1/push/send`, not the runtime directory.
   EXPO_ACCESS_TOKEN: z.string().trim().min(1).optional(),
+  SERVER_TOKEN_SIGNING_KEY: signingKeySchema.optional(),
+  SERVER_TOKEN_ISSUER: serverOriginSchema.default(SERVER_TOKEN_ISSUER),
   RUNTIME_HOSTNAME_SUFFIX: hostnameSuffixSchema.default(RUNTIME_HOSTNAME_SUFFIX),
   MAX_RUNTIMES_PER_USER: z.coerce.number().int().min(1).max(MAX_RUNTIMES_CEILING).default(REMOTE_LIMITS.maxRuntimesPerUser),
   ALLOWED_ORIGINS: allowedOriginsSchema.default([REMOTE_WEB_APP_ORIGIN]),
@@ -61,6 +75,8 @@ export function parseWorkerConfig(env: unknown): WorkerConfig | null {
     cloudflareZoneId: value.CLOUDFLARE_ZONE_ID,
     hostnameSecret: value.HOSTNAME_SECRET,
     expoAccessToken: value.EXPO_ACCESS_TOKEN ?? null,
+    serverTokenSigningKey: value.SERVER_TOKEN_SIGNING_KEY ?? null,
+    serverTokenIssuer: value.SERVER_TOKEN_ISSUER,
     runtimeHostnameSuffix: value.RUNTIME_HOSTNAME_SUFFIX,
     maxRuntimesPerUser: value.MAX_RUNTIMES_PER_USER,
     allowedOrigins: value.ALLOWED_ORIGINS,

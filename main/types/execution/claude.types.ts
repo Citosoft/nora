@@ -8,7 +8,7 @@ import type { McpAction, McpResult } from "@shared/types/provider/mcp.types";
 import type { SkillsResult } from "@shared/types/provider/skills.types";
 import type { EffortLevel, McpClaudeAIProxyServerConfig, McpServerStatus, Options, PermissionMode, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { randomUUID } from "node:crypto";
-import type { ApprovalDetails, ApprovalRequest, BackgroundTask, ContextReading, Conversation, ExecutionFailure, ExecutionUsage, QuestionRequest, RequestResponse, SubagentTranscriptEntry, ToolDetails, ToolState } from "@shared/types/conversation/contracts.types";
+import type { ApprovalDetails, ApprovalRequest, BackgroundTask, ContextReading, Conversation, ExecutionCost, ExecutionFailure, ExecutionUsage, QuestionRequest, RequestResponse, SubagentTranscriptEntry, ToolDetails, ToolState } from "@shared/types/conversation/contracts.types";
 import type { EmitProviderUpdate, ProviderExecution } from "./provider.types";
 import type { McpAppResource, McpAppToolUi } from "./mcpApp.types";
 import type { ProviderModel, ProviderCatalog } from "@shared/types/provider/catalog.types";
@@ -21,7 +21,8 @@ export type ClaudeFrame =
   | { kind: "tool"; eventId: string; nativeId: string; label: string; output: string; state: ToolState; details?: ToolDetails }
   | { kind: "subagent"; eventId: string; nativeId: string; label: string; state: ToolState; agentType?: string; prompt?: string; progress?: string; result?: string; model?: string; effort?: string; transcript?: SubagentTranscriptEntry[] }
   | { kind: "context"; eventId: string; context: ContextReading | null }
-  | { kind: "finished"; eventId: string; status: "completed" | "failed" | "interrupted"; failure: ExecutionFailure | null; usage: ExecutionUsage };
+  | { kind: "finished"; eventId: string; status: "completed" | "failed" | "interrupted"; failure: ExecutionFailure | null; usage: ExecutionUsage;
+      cost?: ExecutionCost; servedModel?: string };
 export type ClaudePrompt =
   /** `permissionMode` is the session's live mode when Claude asked, which an earlier answer may have changed; explicit `options` override tool-permission choices (e.g. MCP elicitation). */
   | { kind: "approval"; nativeId: string; title: string; details?: ApprovalDetails; permissionMode?: PermissionMode; options?: ApprovalRequest["options"]; signal: AbortSignal }

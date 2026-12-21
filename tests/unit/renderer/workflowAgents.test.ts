@@ -4,7 +4,7 @@ import type { AgentCatalogEntry, LoopRoleDefinition } from "@shared/appTypes";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const role = (overrides: Partial<LoopRoleDefinition>): LoopRoleDefinition => ({
+const role = (overrides: Partial<Extract<LoopRoleDefinition, { kind: "writer" | "reviewer" }>>): LoopRoleDefinition => ({
   id: "role", kind: "writer", name: "Implementer", toolId: "claude", model: null, instructions: "Do it", ...overrides
 });
 

@@ -1,3 +1,4 @@
+import { BotModelLabel } from "@/components/app/shared/BotModelLabel";
 import { ChevronRight, Info } from "lucide-react";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
@@ -19,12 +20,13 @@ export function BotNavigationRow({ item, expanded, now, onToggle, onStart, onOpe
   return <li>
     <BotRowContextMenu name={name} hasThreads={hasThreads} expanded={expanded} onToggle={onToggle} onStart={onStart} onShowInfo={onShowInfo} onEdit={onEdit} onDelete={onDelete}>
     <div className={`group flex items-center rounded-md ${expanded ? "bg-muted/50" : "hover:bg-muted"}`}>
-      <button type="button" onClick={onStart} aria-label={unreadCount > 0 ? `${botStartLabel(item)}, ${unreadCount} unread` : botStartLabel(item)}
+      <button type="button" onClick={onStart} aria-label={`${botStartLabel(item)}, ${item.model ?? "Automatic"}${unreadCount ? `, ${unreadCount} unread` : ""}`}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1.5 pl-1.5 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {avatar ? <BotAvatar avatar={avatar} state={state} size={40} className="shrink-0" />
           : <span className="flex size-10 shrink-0 items-center justify-center"><AppMark className="size-8 shrink-0" /></span>}
         <span className="min-w-0 flex-1"><span className={`block truncate text-sm ${unreadCount > 0 ? "font-medium" : ""}`}>{name}</span>
-          {role && <span className="block truncate text-xs text-muted-foreground">{role}</span>}</span>
+          {role && <span className="block truncate text-xs text-muted-foreground">{role}</span>}
+          <BotModelLabel model={item.model} /></span>
         {unreadCount > 0 && <span role="img" aria-label={`${unreadCount} unread direct ${unreadCount === 1 ? "message" : "messages"}`}
           className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold tabular-nums leading-none text-white">
           {unreadCount > 99 ? "99+" : unreadCount}</span>}

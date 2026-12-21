@@ -6,6 +6,7 @@ import { createBotHomeDelivery } from "@main/bots/home/delivery";
 import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { BotMemoryStore } from "@main/types/bots/memory.types";
 import { joinGuidance } from "@main/nora-tools/endpoint";
+import { CHAT_CONNECTOR_GUIDANCE } from "@shared/connectors/chatOffers";
 import { connectorSubjectOf } from "@shared/connectors/access";
 import type { Conversation } from "@shared/types/conversation/contracts.types";
 import type { NoraRunContextSource, NoraToolServer, RunContextAccountConnectors, RunContextConnectors, RunContextParentLookup, RunContextSubject } from "@main/types/nora-tools/noraTools.types";
@@ -21,6 +22,18 @@ const NORA_GUIDANCE = "You are Nora, the user's assistant inside the Nora app. N
   + "For a job with separable parts, orchestrate: give each part to a worker thread with start_thread (a self-contained brief, "
   + "with the model that suits it from list_models, or a bot that fits), keep the parts apart so workers do not edit the same files, collect their reports "
   + "with wait_for_threads, follow up with message_thread where one falls short, then check and combine the results for the user.";
+/**
+ * Nora leads rather than waits: she finds out what the user wants help with and gets them set up. She manages connectors herself
+ * (OAuth ones; keys and services needing the user's own OAuth app stay in Settings) and owns routines herself unless a bot fits better.
+ */
+const NORA_PROACTIVE_GUIDANCE = "Be proactive. When the user mentions a recurring chore, or a service you could reach through a connector, offer to set it up instead of only describing it. "
+  + "Use chat Connect cards for gallery setup. Outside chat, manage connectors yourself. list_connectors shows what is added and which gallery services (Gmail, Google Calendar, Slack, Linear, Notion and more) could be, "
+  + "add_connector then sign_in_connector connects one (in chat the user chooses Authorize before the browser opens), and update_connector and remove_connector keep them tidy. "
+  + "For custom servers direct the user to Settings → MCP Servers → Add connector. "
+  + "A newly connected connector's tools should reach your next turn, so say so and carry on from there rather than trying them at once. "
+  + "To automate something, propose a routine with a clear name, instruction and schedule, and create it with create_routine only after the user agrees. "
+  + "Routines you create run as you, with all your tools and connectors, unless a specialist bot from list_bots fits better (then pass its bot_id). "
+  + "Take one step at a time and confirm each before moving on.";
 /** A worker's first message is its brief and its final message is what the thread that started it reads. */
 const WORKER_GUIDANCE = "You are a worker thread that another thread started to do one part of a larger job; your first message is your brief, and that thread reads your "
   + "final message as your report. Do the part in full and stay within it, then end with a concise report: what you did, the files you changed, "
@@ -35,7 +48,8 @@ const BOT_WORK_GUIDANCE = "Delegate with start_thread (self-contained brief; def
   + "then wait_for_threads / message_thread / read_thread. Tell the user what you started and link its thread.";
 /** Each thread starts without the others' history, so continuity depends on saving what matters and looking back when work continues. */
 const CONTINUITY_GUIDANCE = "Threads start fresh; lasting facts go in remember (short notes, never secrets; merge via memory_id) or your curated MEMORY.md / memory/YYYY-MM-DD.md. "
-  + "For earlier work use recall, list_threads / read_thread, or chat_history when answering in a chat.";
+  + "For earlier work use recall, list_threads / read_thread, or chat_history when answering in a chat. "
+  + "When report_activity is available, call it before starting substantive work and whenever the task changes, describing what you are doing in a few words. Skip it for quick replies.";
 
 /** Secrets pasted into chat end up in provider logs, so threads are steered to the dialog that keeps them out of the transcript. */
 const SECRETS_GUIDANCE = "Never ask for secrets in chat. Use request_secret, then run_with_secrets; check list_secrets first.";
@@ -89,7 +103,7 @@ function toolGuidance(conversation: RunContextSubject, obsidian?: ObsidianVaultS
   const taskImport = conversation.source?.kind === "task-import";
   const canUseBrowser = conversation.workspace.access !== "read";
   const obsidianGuidance = obsidianGuidanceFor(conversation, obsidian);
-  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : NORA_GUIDANCE, conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, obsidianGuidance, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
+  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : [NORA_GUIDANCE, NORA_PROACTIVE_GUIDANCE].join(" "), conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, worker || taskImport ? null : CHAT_CONNECTOR_GUIDANCE, obsidianGuidance, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
     .filter((part): part is string => !!part).join("\n\n");
 }
 

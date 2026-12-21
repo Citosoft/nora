@@ -1,5 +1,6 @@
 import { useEnabledNativeProviders } from "@/components/app/hooks/useEnabledNativeProviders";
 import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import { getKnownProviderConnection } from "@/components/app/logic/providerConnectionStore";
 import { ProviderOptionLabel } from "@/components/app/panels/settings/ProviderOptionLabel";
 import type { ProviderSelectProps } from "@/components/app/types/modelPicker.types";
 import { Select } from "@/components/ui/select";
@@ -33,8 +34,11 @@ export function ProviderSelect({
     {providers.map((entry) => {
       const key = nativeProviderKey(entry);
       const cached = catalogs?.get(key);
+      const connection = cached?.status === "available"
+        ? cached.catalog.connection
+        : getKnownProviderConnection(entry.kind, entry.instanceId);
       return <option key={key} value={key}>
-        <ProviderOptionLabel kind={entry.kind} label={entry.label} connection={cached?.status === "available" ? cached.catalog.connection : undefined} />
+        <ProviderOptionLabel kind={entry.kind} label={entry.label} connection={connection} />
       </option>;
     })}
     {showUnavailable && unavailable ? (

@@ -1,11 +1,12 @@
 import type { NoraRunContextResolver } from "@main/types/nora-tools/noraTools.types";
 import type { EmitProviderUpdate, ProviderExecution } from "./provider.types";
 import type { JsonValue } from "./rpc.types";
-import type { ApprovalRequest, ContextReading, ExecutionUsage, SubagentActivity, TimelineItem } from "@shared/types/conversation/contracts.types";
+import type { ApprovalRequest, ContextReading, ExecutionUsage, RequestResponse, SubagentActivity, TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { z } from "zod";
-import type { modelListSchema, rateLimitsEventSchema, usageEventSchema } from "@main/providers/codex/nativeSchemas";
+import type { elicitationSchema, modelListSchema, rateLimitsEventSchema, usageEventSchema } from "@main/providers/codex/nativeSchemas";
 import type { TurnAttachmentReader } from "./turnInput.types";
 
+export type CodexElicitation = z.infer<typeof elicitationSchema>;
 export type CodexRateLimits = z.infer<typeof rateLimitsEventSchema>["rateLimits"];
 export type CodexModelPage = z.infer<typeof modelListSchema>;
 export type CodexTokenBreakdown = z.infer<typeof usageEventSchema>["tokenUsage"]["total"];
@@ -49,7 +50,8 @@ export interface CodexActive extends ProviderExecution {
 }
 export interface CodexPendingRequest {
   attemptId: string;
-  decisions?: Readonly<Record<string, JsonValue>>;
+  /** Turns the user's answer into the native reply, or throws when it does not fit what was asked. */
+  reply(response: RequestResponse): JsonValue;
   resolve: (response: JsonValue) => void;
   reject: (error: Error) => void;
 }

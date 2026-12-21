@@ -1,14 +1,16 @@
+import type { TriageLimits } from "./focus/home.types";
 import type { LocalLlmModelId } from "./localAi.types";
+import type { RuntimeProviderKind } from "./provider/providerKind.types";
 
 export type { LocalAiModelStatus, LocalAiRuntimeStatus, LocalLlmModelId } from "./localAi.types";
 
-export type AiSimpleTaskProvider = "cloud" | "local" | "codex" | "claude";
-/** The simple-task sources that run through an installed, signed-in runtime. */
-export type AiRuntimeTaskProvider = Extract<AiSimpleTaskProvider, "codex" | "claude">;
+/** The simple-task sources that run through an installed, signed-in runtime (native or ACP). */
+export type AiRuntimeTaskProvider = RuntimeProviderKind;
+export type AiSimpleTaskProvider = "cloud" | "local" | AiRuntimeTaskProvider;
 
 export type AiProvider = "openai" | "google" | "anthropic";
 
-export type AiGenerationSource = AiProvider | "local" | "codex" | "claude";
+export type AiGenerationSource = AiProvider | "local" | AiRuntimeTaskProvider;
 
 export interface AiApiKeys {
   openai: string;
@@ -20,10 +22,13 @@ export interface AiSettings {
   preferredProvider: AiProvider;
   apiKeys: AiApiKeys;
   modelByProvider: Record<AiProvider, string>;
+  homeMailSources: Record<string, boolean>;
+  homeTriageEnabled: boolean;
+  homeTriageLimits: TriageLimits;
   simpleTaskProvider: AiSimpleTaskProvider;
   localLlmModelId: LocalLlmModelId;
   /** The model each runtime uses for simple tasks; null keeps the runtime's own default. */
-  runtimeModelByProvider: Record<AiRuntimeTaskProvider, string | null>;
+  runtimeModelByProvider: Partial<Record<AiRuntimeTaskProvider, string | null>>;
   /** Background memory reviews have their own source and model, separate from simple tasks. */
   memoryReview: AiMemoryReviewSettings;
 }
@@ -36,8 +41,8 @@ export interface AiMemoryReviewSettings {
   runtimeModel: string | null;
 }
 
-/** The settings that choose how Nora's background AI tasks are generated: simple tasks and memory reviews. */
-export type AiSimpleTaskSettings = Pick<AiSettings, "simpleTaskProvider" | "localLlmModelId" | "runtimeModelByProvider" | "memoryReview">;
+/** Only changed background AI preferences are merged into the latest settings. */
+export type AiSimpleTaskSettings = Partial<Pick<AiSettings, "homeMailSources" | "homeTriageEnabled" | "homeTriageLimits" | "simpleTaskProvider" | "localLlmModelId" | "runtimeModelByProvider" | "memoryReview">>;
 
 export interface GenerateCommitMessagePayload {
   paths?: string[];

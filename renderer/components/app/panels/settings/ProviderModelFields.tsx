@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useMemo, useState } from "react";
 import { useEnabledNativeProviders } from "@/components/app/hooks/useEnabledNativeProviders";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
@@ -10,12 +11,18 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ProviderOptionLabel } from "./ProviderOptionLabel";
 
-export function ProviderModelFields({ workspace, value, onChange, labels, disabled = false, error = null, unsupportedReason, providerKinds, layout = "stacked" }: ProviderModelFieldsProps) {
+export function ProviderModelFields({ workspace, value, onChange, labels, suggestProvider = false, disabled = false, error = null, unsupportedReason, providerKinds, layout = "stacked" }: ProviderModelFieldsProps) {
   const { boot, store } = useNativeRuntimePorts();
   const openProviderSettings = useOpenProviderSettings();
   const providers = useEnabledNativeProviders(providerKinds);
   const savedKey = value ? nativeProviderKey(value) : "";
-  const [providerKey, setProviderKey] = useState(savedKey);
+  const [providerKey, setProviderKey] = useState(() => {
+    if (savedKey || !suggestProvider) return savedKey;
+    const preferred = boot.personalization.threadModel;
+    const suggested = providers.find((entry) => preferred && nativeProviderKey(entry) === nativeProviderKey(preferred))
+      ?? (providers.length === 1 ? providers[0] : null);
+    return suggested ? nativeProviderKey(suggested) : "";
+  });
   const catalogs = useMemo(() => checkoutModelCatalog({ client: store.client, workspace }), [store.client, workspace]);
   const provider = providers.find((entry) => nativeProviderKey(entry) === providerKey) ?? null;
   const catalog = useNativeModelCatalog(catalogs, provider);
@@ -50,7 +57,7 @@ export function ProviderModelFields({ workspace, value, onChange, labels, disabl
         onChange={(event) => { if (event.target.value) onChange({ kind: provider.kind, instanceId: provider.instanceId, model: event.target.value }); }}>
         <option value="" disabled>Choose a model</option>
         {models.map((model) => <option key={model.id} value={model.id}><ProviderOptionLabel kind={provider.kind} label={model.name || model.id} connection={connection} /></option>)}
-        {modelId && !models.some((model) => model.id === modelId) && <option value={modelId}><ProviderOptionLabel kind={provider.kind} label={`${modelId} (unavailable)`} connection={connection} /></option>}
+        {modelId && !models.some((model) => model.id === modelId) && <option value={modelId}><ProviderOptionLabel kind={provider.kind} label={`${modelName(modelId, provider.kind)} (unavailable)`} connection={connection} /></option>}
       </Select>}
     </div>
     {(error ?? status) && <div className="flex flex-wrap items-center justify-between gap-2">

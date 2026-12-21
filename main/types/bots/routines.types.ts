@@ -1,24 +1,15 @@
 import type { ConversationInvocation } from "@main/types/execution/gateway.types";
-import type { BotConversationHost } from "@main/types/bots/conversations.types";
+import type { BotConversationHost, BotThreadOptions } from "@main/types/bots/conversations.types";
 import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { Routine, RoutineCalendar, RoutineCalendarRange, RoutineInput, RoutineList, RoutineRun } from "@shared/types/bots/routines.types";
+import type { PollStateStore } from "@main/types/scheduling/poll.types";
 import type { BotRoutineReply, RoutineCalendarReply } from "@shared/ipc/types/botRoutineGateway.types";
 
-export interface RoutinePollState {
-  seen: Record<string, string>;
-  lastPolledAt: string;
-}
-
-export type ConnectorPollResult =
-  | { kind: "baseline"; nextState: RoutinePollState; itemCount: number }
-  | { kind: "unchanged"; nextState: RoutinePollState }
-  | { kind: "changed"; nextState: RoutinePollState; count: number; summary: string; context: string };
-
 /** Durable routines and their run history, in `bot-routines.sqlite`. The store holds rows; the scheduler owns every rule. */
-export interface RoutineStore {
+export interface RoutineStore extends PollStateStore {
   list(botId: string): Routine[];
   /** Every routine of every bot, for the scheduler. */
   all(): Routine[];
@@ -40,8 +31,6 @@ export interface RoutineStore {
   /** Runs left queued or running by a previous app session. */
   allUnfinishedRuns(): RoutineRun[];
   /** Persisted fingerprints for zero-LLM connector polling. */
-  getPollState(routineId: string): RoutinePollState | null;
-  putPollState(routineId: string, state: RoutinePollState): void;
   close(): void;
 }
 
@@ -53,8 +42,10 @@ export interface RoutineWorkspace { id: string; name: string; workspace: Workspa
 export interface RoutineSchedulerDeps {
   store: RoutineStore;
   host: BotConversationHost;
-  /** The bot as it resolves in a workspace, or null when it is not available there. */
-  bot(workspaceId: string, botId: string): BotDefinition | null;
+  /** The routine owner (a bot, or Nora herself) as it resolves in a workspace, or null when it is not available there. */
+  bot(workspaceId: string, botId: string): ChatBotProfile | null;
+  /** Starts the owner's top-level thread for a routine, on the owner's own model: a bot thread for a bot, an ordinary Nora thread for Nora. */
+  startThread(workspaceId: string, botId: string, workspace: WorkspaceRef, title: string, options: BotThreadOptions): Promise<string>;
   workspaces(): readonly RoutineWorkspace[];
   nextId(): string;
   clock?: () => number;

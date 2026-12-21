@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { TerminalLaunchMenuItems } from "@/components/app/panels/workspace-tools/TerminalLaunchMenuItems";
 import type { WorkspaceWorkspaceActionsMenuItemsProps } from "@/components/app/types/workspaceSidebarActionsMenu.types";
 import { getWorkspaceRunnableScripts, hasWorkspaceRunnableScripts } from "@/components/app/logic/workspaceScripts";
@@ -28,6 +29,7 @@ export const WorkspaceWorkspaceActionsMenuItems = ({
 }: WorkspaceWorkspaceActionsMenuItemsProps) => {
   const projectId = workspace.project.id;
   const scripts = getWorkspaceRunnableScripts(workspace);
+  const work = useExperience() === "work";
   const onSelectWithClose = (action: () => void) => {
     action();
     onItemSelected?.();
@@ -60,21 +62,21 @@ export const WorkspaceWorkspaceActionsMenuItems = ({
           <Globe className="size-4" />
           New browser
         </DropdownMenuItem>
-        {onCreateWorktree && (
+        {!work && onCreateWorktree && (
           <DropdownMenuItem onSelect={() => onSelectWithClose(onCreateWorktree)}>
             <GitBranch className="size-4" />
             New worktree…
           </DropdownMenuItem>
         )}
       </DropdownMenuGroup>
-      <TerminalLaunchMenuItems workspace={workspace} focusedProjectId={focusedProjectId} terminalShells={terminalShells} preferredShellId={preferredShellId} terminalQuickLaunchDefaults={terminalQuickLaunchDefaults} runnableGlobalTerminalPresets={runnableGlobalTerminalPresets} onItemSelected={onItemSelected} onFocusWorkspace={onFocusWorkspace} onLaunchWorkspaceTerminal={onLaunchWorkspaceTerminal} onOpenCreateTerminal={onOpenCreateTerminal} onOpenWorkspaceTerminalPresets={onOpenWorkspaceTerminalPresets}>
+      {!work && <TerminalLaunchMenuItems workspace={workspace} focusedProjectId={focusedProjectId} terminalShells={terminalShells} preferredShellId={preferredShellId} terminalQuickLaunchDefaults={terminalQuickLaunchDefaults} runnableGlobalTerminalPresets={runnableGlobalTerminalPresets} onItemSelected={onItemSelected} onFocusWorkspace={onFocusWorkspace} onLaunchWorkspaceTerminal={onLaunchWorkspaceTerminal} onOpenCreateTerminal={onOpenCreateTerminal} onOpenWorkspaceTerminalPresets={onOpenWorkspaceTerminalPresets}>
         {hasWorkspaceRunnableScripts(scripts) && (
           <DropdownMenuSub label="Run script" icon={<Play className="size-4" />}>
             <WorkspaceScriptMenuItems workspace={workspace} scripts={scripts.packageScripts} onItemSelected={onItemSelected} />
             <WorkspaceSetupScriptMenuItems workspace={workspace} onItemSelected={onItemSelected} />
           </DropdownMenuSub>
         )}
-      </TerminalLaunchMenuItems>
+      </TerminalLaunchMenuItems>}
     </>
   );
 };

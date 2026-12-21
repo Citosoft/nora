@@ -1,9 +1,11 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { THREAD_INSIGHTS_SECTIONS } from "@/components/app/constants/threadInsightsSections";
 import type { ThreadInsightsSectionsContextMenuProps } from "@/components/app/types/threadInsights.types";
 import { ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 
 /** Right-clicking anywhere on the thread details panel lists its sections to show or hide. */
 export function ThreadInsightsSectionsContextMenu({ visibility, children }: ThreadInsightsSectionsContextMenuProps) {
+  if (useExperience() === "work") return <>{children}</>;
   return <ContextMenu>
     <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
     <ContextMenuContent>

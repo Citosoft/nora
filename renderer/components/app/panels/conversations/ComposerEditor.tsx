@@ -54,7 +54,7 @@ export function ComposerEditor({ inputRef, value, disabled, placeholder, onValue
     if (cut && !disabled) { replaceComposerSelection(event.currentTarget, ""); change(); }
   };
   return <div {...props} ref={element} role="textbox" aria-multiline="true" aria-disabled={disabled} tabIndex={disabled ? -1 : 0} contentEditable={!disabled} suppressContentEditableWarning
-    data-placeholder={placeholder} className={`min-h-24 max-h-72 w-full overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-transparent py-2 text-sm focus-visible:outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className ?? ""}`}
+    data-placeholder={placeholder} className={`max-h-72 w-full overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-transparent py-2 text-sm focus-visible:outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] ${disabled ? "cursor-not-allowed opacity-50" : ""} ${className ?? ""}`}
     onInput={change} onSelect={() => { if (element.current) onCaretChange(readComposerCaret(element.current)); }}
     onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; change(); }}
     onKeyDown={(event) => {

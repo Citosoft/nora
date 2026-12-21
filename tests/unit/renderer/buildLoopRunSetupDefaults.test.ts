@@ -1,3 +1,4 @@
+import { MANUAL_TRIGGER_FIELDS } from "@shared/loops/triggers";
 import { buildLoopRunSetupDefaults } from "@/components/app/logic/buildLoopRunSetupDefaults";
 import { LOOP_RUN_GOAL_TEMPLATES } from "@/components/app/constants/loopRunGoalTemplates";
 import { LOOP_RUN_TASK_TEMPLATE_ID } from "@/components/app/logic/loopRunGoalTemplateUi";
@@ -9,9 +10,10 @@ const definition: LoopDefinition = {
   id: "loop-1",
   projectId: "project-1",
   name: "Implement then review",
-  description: "",
+  description: "", goalHint: "", defaultGoal: "",
   stages: [],
   limits: { maxIterations: 6, maxDurationMs: 60 * 60_000, roleTimeoutMs: 20 * 60_000 },
+  ...MANUAL_TRIGGER_FIELDS,
   createdAt: "2026-11-01T00:00:00.000Z",
   updatedAt: "2026-11-01T00:00:00.000Z"
 };
@@ -39,4 +41,10 @@ test("buildLoopRunSetupDefaults launches a task run on the Complete task templat
 
 test("buildLoopRunSetupDefaults falls back to the workflow name when the task has no title", () => {
   assert.equal(buildLoopRunSetupDefaults(definition, { path: "/repo/.nora/tasks/x.md", title: "  " }).branchName, "Implement then review");
+});
+
+test("buildLoopRunSetupDefaults prefills the workflow's default goal, but a launched task still wins", () => {
+  const withGoal: LoopDefinition = { ...definition, defaultGoal: "Write the weekly report" };
+  assert.equal(buildLoopRunSetupDefaults(withGoal, null).objective, "Write the weekly report");
+  assert.notEqual(buildLoopRunSetupDefaults(withGoal, { path: "tasks/a.md", title: "A" }).objective, "Write the weekly report");
 });

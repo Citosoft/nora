@@ -1,3 +1,5 @@
+import { parseMailSources } from "@shared/focus/mail";
+import { parseTriageLimits } from "@shared/focus/limits";
 import { normalizeUiFontSize } from "@shared/appearance/fontSize";
 import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
 import { parseAiSimpleTaskProvider, parseMemoryReviewSettings, parseRuntimeModelByProvider } from "@shared/ai/settings";
@@ -168,6 +170,9 @@ function parseAiSettings(candidate: AppSettings["ai"] | undefined): AiSettings {
     preferredProvider,
     apiKeys,
     modelByProvider,
+    homeMailSources: parseMailSources(parsedSettings.homeMailSources),
+    homeTriageEnabled: parsedSettings.homeTriageEnabled === true,
+    homeTriageLimits: parseTriageLimits(parsedSettings.homeTriageLimits),
     simpleTaskProvider,
     localLlmModelId,
     runtimeModelByProvider: parseRuntimeModelByProvider(parsedSettings.runtimeModelByProvider),

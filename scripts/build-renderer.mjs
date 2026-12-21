@@ -1,3 +1,4 @@
+import { bundledOAuthFamilies } from "./bundledOAuthClients.mjs";
 import { writeAnalyticsBuildConfig } from "./analytics-build-config.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -60,6 +61,7 @@ const result = await build({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
     __NORA_IS_PRODUCTION__: "true",
+    __NORA_BUNDLED_OAUTH_FAMILIES__: JSON.stringify(bundledOAuthFamilies()),
     __NPM_PACKAGE_VERSION__: JSON.stringify(process.env.npm_package_version ?? ""),
     __BUNDLED_RELEASE_NOTES__: JSON.stringify(bundledReleaseNotes)
   },

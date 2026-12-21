@@ -1,10 +1,14 @@
+import { mailReply } from "./mail/gateway";
+import { isLocalMail } from "./mail/server";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
+import { getJsonObject, getString } from "@main/jsonValue";
 import type { ConnectorGateway, ConnectorGatewayOptions, StoredConnector } from "@main/types/connectors/connectors.types";
 import type { GatewayCall, GatewayLocalReply } from "@main/types/connectors/gatewaySession.types";
+import { mailApproval, requestConnectorSignIn } from "./authPrompts";
 import { createSessionBridge } from "./sessionBridge";
 import { DEFAULT_MCP_PROTOCOL_VERSION, isSignInToolCall, parseRpcRequest, signedOutReply, signInToolReply, usesConnector } from "./signedOutSession";
 
@@ -76,7 +80,7 @@ function parsePath(path: string): { conversationId: string; connectorId: string 
  * rejects it, so tokens never reach provider runtimes, their config or their logs. When OAuth needs the user, a runtime's start-up
  * traffic is answered locally and only a call that uses the connector is held while a thread authorize prompt is open.
  */
-export function createConnectorGateway({ store, credentials, onNeedsAuth, authPrompts, logoFor, toolsFor, fetch: fetchFn = fetch }: ConnectorGatewayOptions): ConnectorGateway {
+export function createConnectorGateway({ store, credentials, onNeedsAuth, authPrompts, logoFor, toolsFor, policyGate, fetch: fetchFn = fetch }: ConnectorGatewayOptions): ConnectorGateway {
   const sessions = createSessionBridge(fetchFn);
   const token = randomBytes(32).toString("base64url");
   let listening: Promise<{ server: Server; base: string }> | null = null;
@@ -111,14 +115,7 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
     if (!authPrompts || !conversationId || connector.auth.kind !== "oauth") return false;
     const conversationIds = conversationIdsByKey.get(`${conversationId}/${connector.id}`) ?? [conversationId];
     const logo = logoFor?.(connector.id);
-    const outcome = await authPrompts.ask({
-      conversationIds,
-      connectorId: connector.id,
-      connectorName: connector.name,
-      serverName: connector.serverName,
-      message: `${connector.name} needs you to authorize before this thread can use it.`,
-      ...(logo ? { logo } : {})
-    }, signal);
+    const outcome = await requestConnectorSignIn(authPrompts, { ...connector, ...(logo ? { logo } : {}) }, conversationIds, signal);
     return outcome.kind === "signed-in";
   }
 
@@ -145,6 +142,36 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
       const signedIn = (!!secrets.tokens && !secrets.requiresSignIn) || await waitForSignIn(connector, parsed.conversationId, abort.signal);
       if (signedIn) localReply(response, signInToolReply(rpc, connector));
       else reply(response, 401, `${connector.name} needs you to sign in again in Nora.`);
+      return;
+    }
+    if (policyGate) {
+      for (const message of rpc.messages) {
+        if (message.method !== "tools/call") continue;
+        const toolName = getString(message.params?.name);
+        if (!toolName) continue;
+        const args = getJsonObject(message.params?.arguments) ?? {};
+        const verdict = await policyGate.checkToolCall({
+          connector,
+          toolName,
+          args,
+          caller: parsed.conversationId ? { kind: "conversation", conversationId: parsed.conversationId } : { kind: "unattributed" },
+          signal: abort.signal
+        });
+        if (!verdict.allowed) {
+          const errorReplies = rpc.messages.flatMap((entry) => entry.id === undefined ? [] : [{
+            jsonrpc: "2.0" as const,
+            id: entry.id,
+            result: { isError: true, content: [{ type: "text", text: verdict.message }] }
+          }]);
+          const [single] = errorReplies;
+          localReply(response, single ? { status: 200, body: rpc.batch ? errorReplies : single } : { status: 202 });
+          return;
+        }
+      }
+    }
+    if (isLocalMail(connector)) {
+      localReply(response, await mailReply(request.method ?? "GET", rpc, store, connector, AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]),
+        mailApproval(authPrompts, connector, conversationIdsByKey.get(call.key) ?? [])));
       return;
     }
     let upstream = await send(connector, call, abort.signal);

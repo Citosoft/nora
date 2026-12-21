@@ -7,6 +7,11 @@ import { submitConversationCommandSchema, commandReceiptSchema, conversationEven
 import { conversationSummarySchema, eventPageSchema, headerSchema, timelinePageSchema } from "@shared/conversations/gateway";
 import { REMOTE_LIMITS } from "./constants";
 import { inboxCommandSchema, inboxSnapshotSchema } from "@shared/inbox/contracts";
+import { approvalEnvelopeSchema, approvalIdSchema, respondApprovalRequestSchema } from "@shared/org-server/approvals";
+import { ORG_LIMITS } from "@shared/org-server/constants";
+import { orgIdSchema } from "@shared/org-server/organizations";
+import { serverOriginSchema } from "@shared/org-server/serverTokens";
+import { postSharedThreadMessagesResponseSchema, sharedThreadDetailResponseSchema, sharedThreadIdSchema } from "@shared/org-server/threads";
 import { runtimeEnvironmentSchema, runtimeNameSchema } from "./directory";
 
 /**
@@ -17,7 +22,7 @@ const id = z.string().min(1).max(512);
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const RUNTIME_CAPABILITIES = ["conversations.read", "conversations.create", "messages.send", "actions.decide",
-  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments"] as const;
+  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments"] as const;
 /** Unknown capabilities from newer runtimes are tolerated by clients; they only act on the ones they know. */
 export const runtimeCapabilitySchema = z.string().min(1).max(64);
 
@@ -90,6 +95,26 @@ export const eventsResponseSchema = eventPageSchema;
 /** The same inbox the desktop shows, built on the runtime; clients answer requests through `/v1/actions/:id/decision`. */
 export const inboxResponseSchema = inboxSnapshotSchema;
 export const inboxCommandRequestSchema = z.object({ command: inboxCommandSchema }).strict();
+export const respondOrgApprovalRemoteRequestSchema = z.object({
+  server: serverOriginSchema,
+  orgId: orgIdSchema,
+  approvalId: approvalIdSchema,
+  input: respondApprovalRequestSchema
+}).strict();
+export const respondOrgApprovalRemoteResponseSchema = approvalEnvelopeSchema;
+export const replyOrgThreadRemoteRequestSchema = z.object({
+  server: serverOriginSchema,
+  orgId: orgIdSchema,
+  threadId: sharedThreadIdSchema,
+  body: z.string().trim().min(1).max(ORG_LIMITS.sharedThreadMessageBodyMaxLength)
+}).strict();
+export const replyOrgThreadRemoteResponseSchema = postSharedThreadMessagesResponseSchema;
+export const readOrgThreadRemoteQuerySchema = z.object({
+  server: serverOriginSchema,
+  orgId: orgIdSchema,
+  threadId: sharedThreadIdSchema
+}).strict();
+export const readOrgThreadRemoteResponseSchema = sharedThreadDetailResponseSchema;
 export const realtimeTicketResponseSchema = z.object({ ticket: z.string().min(32).max(128), expiresAt: z.string().datetime() }).strict();
 
 export const runtimeApiErrorCodeSchema = z.enum(["unauthenticated", "forbidden", "not-found", "invalid", "conflict", "expired",
@@ -142,6 +167,9 @@ export const RUNTIME_ROUTES = Object.freeze({
   cancel: (runId: string) => `/v1/tasks/${encodeURIComponent(runId)}/cancel`,
   tasks: "/v1/tasks",
   inbox: "/v1/inbox",
+  inboxOrgApproval: "/v1/inbox/org-approval",
+  inboxOrgThread: "/v1/inbox/org-thread",
+  inboxOrgThreadReply: "/v1/inbox/org-thread-reply",
   events: "/v1/events",
   ticket: "/v1/realtime/ticket",
   realtime: "/v1/realtime"

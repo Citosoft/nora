@@ -1,12 +1,12 @@
+import { isAiRuntimeTaskProvider } from "@shared/ai/settings";
 import type { AiProvider, AiRuntimeTaskProvider } from "@shared/types/ai.types";
 import type { MemoryReviewRecord } from "@shared/types/bots/memoryReview.types";
 
-const isRuntime = (provider: string): provider is AiRuntimeTaskProvider => provider === "codex" || provider === "claude";
 const isAiProvider = (provider: string): provider is AiProvider => provider === "openai" || provider === "google" || provider === "anthropic";
 
 /** Which logo a recorded source gets; recorded providers are plain strings so old records survive new sources. */
 export function reviewSourceKind(provider: string): { kind: "runtime"; provider: AiRuntimeTaskProvider } | { kind: "cloud"; provider: AiProvider } | { kind: "other" } {
-  if (isRuntime(provider)) return { kind: "runtime", provider };
+  if (isAiRuntimeTaskProvider(provider)) return { kind: "runtime", provider };
   if (isAiProvider(provider)) return { kind: "cloud", provider };
   return { kind: "other" };
 }

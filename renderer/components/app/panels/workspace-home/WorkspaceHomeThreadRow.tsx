@@ -4,8 +4,9 @@ import { ThreadRowIdentity } from "../threads/ThreadRowIdentity";
 import { ThreadStatusIcon } from "../threads/ThreadStatusIcon";
 import type { WorkspaceHomeThreadRowProps } from "@/components/app/types/workspace-home/home.types";
 
-export function WorkspaceHomeThreadRow({ row, providerLabel, now, order, onOpen }: WorkspaceHomeThreadRowProps) {
-  const detail = row.waitingOn ? `${row.waitingOn.name} is waiting for you` : `${row.status}${row.queuedCount > 0 ? ` · ${row.queuedCount} queued` : ""}`;
+export function WorkspaceHomeThreadRow({ row, providerLabel, workspaceName, now, order, onOpen }: WorkspaceHomeThreadRowProps) {
+  const status = row.waitingOn ? `${row.waitingOn.name} is waiting for you` : `${row.status}${row.queuedCount > 0 ? ` · ${row.queuedCount} queued` : ""}`;
+  const detail = workspaceName ? `${workspaceName} · ${status}` : status;
   return <button type="button" onClick={() => onOpen(row)} aria-label={`Open ${row.title}, ${detail}${row.unread ? ", unread" : ""}`}
     style={{ animationDelay: `${Math.min(order, 8) * 30}ms` }}
     className="pixel-rise-in group flex w-full items-center gap-3 border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">

@@ -166,3 +166,35 @@ test("an explicit provider change captures the new connection while retaining th
   f.restart();
   assert.equal(f.snapshot().conversation.provider.connection, "api");
 });
+
+test("historical unconfirmed tools do not block switching providers, while live background tasks do until cleared", async (t) => {
+  const { f, deps, worker } = await transitionFixture(t);
+  f.submit("usage-limited");
+  const run = f.snapshot().runs[1];
+  const startEffect = f.engine.claimEffect(["start"]);
+  assert.ok(startEffect);
+  f.engine.accept({ kind: "started", eventId: "started-2", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
+    nativeConversationId: "old-native-session", nativeTurnId: "turn-2" });
+  f.engine.accept({ kind: "item", eventId: "unconfirmed-agent", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
+    item: { id: "unconfirmed-agent", runId: run.id, nativeId: "child", createdAt: run.createdAt, kind: "subagent", label: "Child", state: "unconfirmed" } });
+  f.engine.accept({ kind: "finished", eventId: "usage-limit", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
+    status: "failed", failure: { code: "usage-limit", message: "Claude usage limit reached", resetsAt: "2026-12-11T16:30:00.000Z", retryable: true }, usage: null });
+  await worker.runNext(["review"]);
+
+  // A claimed `start` effect still draining post-turn metadata on an already-finished run must not block switching.
+  assert.equal(f.store.hasBackgroundActivity("conversation"), false);
+  const prepared = await prepareProviderTransition(command, deps);
+  assert.ok(prepared);
+
+  // Live background tasks block switching until they clear.
+  f.engine.acceptBackgroundTasks({ conversationId: "conversation", tasks: [{ id: "bg-1", description: "Running tests", kind: "local_bash" }] });
+  assert.equal(f.store.hasBackgroundActivity("conversation"), true);
+  await assert.rejects(prepareProviderTransition(command, deps), /Finish active work/);
+
+  f.engine.acceptBackgroundTasks({ conversationId: "conversation", tasks: [] });
+  assert.equal(f.store.hasBackgroundActivity("conversation"), false);
+  const afterClear = await prepareProviderTransition(command, deps);
+  assert.ok(afterClear);
+  f.engine.execute(command, { steerFollowUp: "none", providerTransition: afterClear });
+  assert.deepEqual(f.snapshot().conversation.provider, { ...next, connection: "unknown" });
+});

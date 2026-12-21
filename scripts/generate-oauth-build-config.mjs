@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { BUNDLED_OAUTH_ENV_KEYS } from "./bundledOAuthClients.mjs";
 
 const OAUTH_ENV_KEYS = [
   "NORA_GITHUB_CLIENT_ID",
   "NORA_GITHUB_OAUTH_HOST",
   "NORA_GITLAB_CLIENT_ID",
-  "NORA_GITLAB_OAUTH_HOST"
+  "NORA_GITLAB_OAUTH_HOST",
+  ...BUNDLED_OAUTH_ENV_KEYS
 ];
 
 function loadEnvFile() {

@@ -1,3 +1,5 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
+import { WorkHome } from "../workspace-home/work-home/WorkHome";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
 import { useWorkspaceHome } from "@/components/app/hooks/useWorkspaceHome";
 import { WorkspaceHome } from "../workspace-home/WorkspaceHome";
@@ -28,10 +30,11 @@ function WorkspaceHomeSurface() {
 }
 
 function SidebarModeHome({ mode, botsHome }: SidebarModeHomeProps) {
+  const experience = useExperience();
   switch (mode) {
     case "inbox": return <InboxPage />;
     case "apps": return <AppsCenter />;
-    case "threads": return <WorkspaceHomeSurface />;
+    case "threads": return experience === "work" ? <WorkHome /> : <WorkspaceHomeSurface />;
     case "bots": return botsHome === "routines" ? <RoutineCalendarPage /> : <BotsHome />;
     // The Mobile page covers the sidebar and center from the workspace view, so the center stays empty beneath it.
     case "mobile": return null;

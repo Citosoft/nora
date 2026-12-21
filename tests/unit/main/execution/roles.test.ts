@@ -12,6 +12,8 @@ test("role taxonomy and custom limits share one profile source", () => {
     const selection = profile.id === "custom" ? { id: "custom" as const, description: "Community organiser" } : { id: profile.id };
     assert.ok(roleSnapshotSchema.safeParse(snapshotRole(selection)).success);
     assert.equal(profile.starters.length, 3);
+    assert.equal(new Set(profile.starters.map((starter) => starter.label)).size, 3);
+    for (const starter of profile.starters) assert.ok(starter.prompt.length > starter.label.length);
   }
   assert.equal(roleSelectionSchema.safeParse({ id: "custom", description: " " }).success, false);
   assert.equal(roleSelectionSchema.safeParse({ id: "custom", description: "a".repeat(501) }).success, false);

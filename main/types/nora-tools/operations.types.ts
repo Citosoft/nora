@@ -1,3 +1,5 @@
+import type { LoopRunPlacement } from "@main/types/loopLaunch.types";
+import type { ConnectorAuthPromptBroker } from "@main/types/connectors/authPrompt.types";
 import type { NoraWorkerWorkspaces } from "./workerWorkspaces.types";
 import type { NoraTerminalInfo } from "@main/types/nora-tools/noraTools.types";
 import type { WindowSettingsPort } from "@shared/types/nora-tools/settings.types";
@@ -13,7 +15,7 @@ import type { SecretService } from "@main/types/secrets/secrets.types";
 import type { LoopRunner } from "@main/types/loopRunner.types";
 import type { AppService } from "@main/types/apps/apps.types";
 import type { TaskImportSourceService } from "@main/types/tasks/importSources.types";
-import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
+import type { ConnectorService, ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { Routine, RoutineInput, RoutineList } from "@shared/types/bots/routines.types";
 import type { BrowserControlService } from "@main/types/browser/browserCdp.types";
 import type { ComputerUseService } from "@main/types/computer-use/driver.types";
@@ -33,13 +35,16 @@ export interface NoraTaskStore {
 }
 /** The window's project for a native workspace, which owns its task board and workflows. */
 export interface NoraShellProject { id: string; name: string; }
-/** Where a workflow run of a shell project starts; runs prepare against the project open in Nora, so others are unavailable. */
-export type NoraWorkflowRunPlacement = "worktree" | "project-folder" | "unavailable";
 /** Workflow access for Nora's tools: the app's own workflow runner, so saves and runs behave exactly as in the Workflows tool. */
 export interface NoraWorkflowStore {
   runner: Pick<LoopRunner, "listDefinitions" | "saveDefinition" | "listRuns" | "getRun" | "startRun" | "pauseRun" | "resumeRun" | "cancelRun" | "reportStage">;
-  runPlacement(projectId: string): NoraWorkflowRunPlacement;
+  runPlacement(projectId: string): LoopRunPlacement;
 }
+export interface NoraConnectorOptions {
+  connectors: NoraToolOperationOptions["connectors"];
+  connectorAuthPrompts: Pick<ConnectorAuthPromptBroker, "ask">;
+}
+
 export interface NoraToolOperationOptions {
   workerWorkspaces?: NoraWorkerWorkspaces;
   host: BotConversationHost;
@@ -61,6 +66,8 @@ export interface NoraToolOperationOptions {
   /** Apps the agent builds, and the connector tools they are built on. */
   apps: AppService;
   connectorTools: ConnectorToolAccess;
+  /** The user's connectors, which Nora threads manage on their behalf. */
+  connectors: Pick<ConnectorService, "list" | "create" | "setEnabled" | "remove" | "signIn" | "refresh">;
   /** Open workspace terminals and the permanent local dock; absent when the classic session surface is unavailable. */
   terminals?: NoraTerminalStore;
   /** Bot routines; absent when the scheduler is unavailable in this environment. */

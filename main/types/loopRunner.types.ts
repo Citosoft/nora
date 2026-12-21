@@ -12,14 +12,20 @@ import type {
 import type { LoopStore } from "./loopStore.types";
 import type { PreparedLoopRunWorktree, PrepareLoopRunWorktreeInput } from "./prepareLoopRunWorktree.types";
 import type { RunBudget } from "@shared/types/conversation/budget.types";
+import type { LoopOrgApprovalsPort } from "./org-server/approvals.types";
 
 export interface LoopStageResult {
+  output?: import("@shared/types/loop.types").WorkflowJson;
+  nextStageId?: string | null;
   outcome: import("@shared/appTypes").LoopRoleOutcome;
   summary: string;
+  reviewFiles?: string[];
+  links?: import("@shared/appTypes").LoopReviewLink[];
 }
 
 export interface LoopRunnerDeps {
   store: LoopStore;
+  connectors?: () => import("./connectors/connectors.types").ConnectorToolAccess;
   runtime: LoopThreadRuntime;
   resolveBot?: (projectId: string, botId: string) => BotDefinition | null;
   nowIso: () => string;
@@ -32,6 +38,9 @@ export interface LoopRunnerDeps {
   /** Saves can come from the window or Nora's tools, so every save is broadcast for the Workflows tool to pick up. */
   notifyDefinitionChanged: (definition: LoopDefinition) => void;
   resolveWorkspaceStatePath: (projectId: string, relativePath: string) => Promise<string>;
+  /** Routes `kind: "approval"` workflow stages through the user's active organisation. */
+  personalApprovals?: ReturnType<typeof import("../loops/personalApprovals").createPersonalApprovals>;
+  orgApprovals?: LoopOrgApprovalsPort;
 }
 
 export interface LoopRunner {
@@ -49,7 +58,7 @@ export interface LoopRunner {
   dispose: () => void;
 }
 
-export interface ResolvedLoopStage extends LoopRoleDefinition { botSnapshot?: BotSnapshot; }
+export type ResolvedLoopStage = LoopRoleDefinition & { botSnapshot?: BotSnapshot; }
 export interface LoopThreadRuntime {
   prepare(run: LoopRun, signal: AbortSignal): Promise<LoopRunRole[]>;
   execute(input: { conversationId: string; prompt: string; timeoutMs: number; budget?: RunBudget; signal: AbortSignal; onOutput(text: string): void }): Promise<LoopThreadResult>;

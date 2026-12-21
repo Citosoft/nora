@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import {
   readStoredOnboardingCompleted,
@@ -17,6 +18,7 @@ import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 export function useStartupDependencies({
   setUiState
 }: UseStartupDependenciesArgs): UseStartupDependenciesResult {
+  const work = useExperience() === "work";
   const [isOnboardingCompleted, setIsOnboardingCompleted] = useState(() => readStoredOnboardingCompleted());
   const [startupDependencyReport, setStartupDependencyReport] = useState<StartupDependencyReport | null>(null);
   const [isLoadingStartupDependencies, setIsLoadingStartupDependencies] = useState(true);
@@ -42,8 +44,8 @@ export function useStartupDependencies({
   }, []);
 
   useEffect(() => {
-    void reloadStartupDependencyReport();
-  }, [reloadStartupDependencyReport]);
+    if (!work) void reloadStartupDependencyReport();
+  }, [work, reloadStartupDependencyReport]);
 
   const installStartupDependencyWithRefresh = useCallback(async (dependencyId: StartupDependencyId): Promise<void> => {
     setStartupDependencyInstallTargetId(dependencyId);
@@ -88,6 +90,12 @@ export function useStartupDependencies({
     setStartupDependenciesDismissed(true);
     writeStoredStartupDependenciesDismissed(true);
   }, []);
+
+  // Work onboarding already finished at the role and model screens. Changing roles later
+  // should reveal the project workspace without launching a second first-run wizard.
+  useEffect(() => {
+    if (work && !isOnboardingCompleted) completeOnboarding();
+  }, [work, isOnboardingCompleted, completeOnboarding]);
 
   const copyStartupDependencyInstructions = useCallback(async (dependency: StartupDependency): Promise<void> => {
     const content = buildStartupDependencyCopyText(dependency);
@@ -136,10 +144,10 @@ export function useStartupDependencies({
   const missingOptionalStartupDependencies = missingStartupDependencies.filter((dependency) => dependency.severity === "optional");
   const missingOptionalStartupDependencyCount = missingOptionalStartupDependencies.length;
   const isStartupDependencyDialogBusy = isLoadingStartupDependencies || startupDependencyInstallTargetId !== null;
-  const isOnboardingOpen = !isOnboardingCompleted;
+  const isOnboardingOpen = !work && !isOnboardingCompleted;
   const shouldShowStartupDependenciesDialog =
     (!isOnboardingOpen && showStartupDependenciesDialog) ||
-    ((!isLoadingStartupDependencies && missingStartupDependencies.length > 0) &&
+    (!work && (!isLoadingStartupDependencies && missingStartupDependencies.length > 0) &&
       (!isOnboardingOpen && !startupDependenciesDismissed));
 
   const handleStartupDependenciesDialogOpenChange = useCallback((open: boolean): void => {

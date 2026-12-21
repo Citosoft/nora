@@ -25,7 +25,7 @@ function setup(info: RuntimeInfo | Error) {
     },
     uploadAttachment: unused, settings: unused, updateSettings: unused, botSettings: unused, saveBot: unused,
     providerOptions: unused, projects: unused, bots: unused, createBotChat: unused, conversations: unused, conversation: unused, timeline: unused, tasks: unused, events: unused,
-    realtimeTicket: unused, realtimeUrl: unused, createConversation: unused, sendMessage: unused, decideAction: unused, cancelTask: unused, inbox: unused, updateInbox: unused
+    realtimeTicket: unused, realtimeUrl: unused, createConversation: unused, sendMessage: unused, decideAction: unused, cancelTask: unused, inbox: unused, updateInbox: unused, respondOrgApproval: unused, readOrgThread: unused, replyOrgThread: unused
   };
   const session = createRuntimeSession({
     runtimeId: "rt", hostname: "abc123.remote.withnora.run", client, now: () => new Date("2026-11-16T10:00:00.000Z"),

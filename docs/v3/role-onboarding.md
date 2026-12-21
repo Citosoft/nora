@@ -13,25 +13,29 @@ Status: role flow and mappings approved on 2026-11-09; implementation is in prog
 ## Approved first-launch behavior
 
 1. Show “What kind of work do you do?” with the eight choices. Single selection; General provides an explicit broad starting point. Custom reveals a labeled role description, limited to 500 characters. No model call is needed to classify it.
-2. Selecting a role previews its pinned tools, three starter tasks and a brief explanation of assistant guidance. Continue records the app default and opens Personal. No repository or provider sign-in is required to reach the workspace.
-3. Personal opens an empty conversation draft with role-specific starters and the ordinary composer. Show provider setup only when needed; preserve entered text when readiness blocks sending. Starter selection fills a draft rather than sending automatically.
+2. Selecting a role previews the Home layout, three starter tasks and the guidance for new chats. Continue records the app default and opens Personal. No repository or provider sign-in is required to reach the workspace.
+3. Work roles offer a choice of Claude or ChatGPT. Nora reuses the local installation and account when available. Otherwise it downloads and verifies the software and starts browser sign-in. It checks the available models before saving the selected provider and model for new chats. Setup never sends a test message.
+4. Skip for now opens Home without requiring an account. An in-progress download may finish in the background. Resume in Settings → Providers or use the shortcut on Work Home when no provider is installed.
+5. Personal opens Home with role-specific starters and the ordinary composer. Preserve entered text when readiness blocks sending. Starter selection fills an editable draft.
 
-Settings → Personalization changes the app default. Workspace settings → Role offers **Use app default** plus the same presets/custom choice. Changes show “Applies to new conversations”; a visible conversation role indicator explains why an existing conversation keeps its previous role. Changing a setting never silently creates a replacement native session. New conversation is the deliberate way to use the new role.
+The title bar and Settings → General → Work role open the same picker. Choosing a different app role opens Home and keeps open tabs. Developer and Designer use the project layout. Other roles use Work Home. Without a role Nora uses the project layout. Workspace overrides guide local conversations without changing the app layout.
 
 ## Approved mappings
 
-These are initial pins and suggestions, not restrictions. A common Tools entry exposes all available capabilities. Existing user pins and explicit settings take precedence over role defaults. Provider/model, reasoning, permissions and paid services do not change automatically with role.
+Work Home starts with Workflows, Tasks and Knowledge pinned. Project Home uses the role’s project tools. Saved pins take precedence within each layout. Changing roles keeps the provider, model, permissions and paid services unchanged.
 
-| Role | Initially prominent tools | Starter tasks | Assistant guidance |
-| --- | --- | --- | --- |
-| Developer | Files, changes when Git is available, terminal, browser | Inspect a codebase; investigate a bug; plan a change | Establish constraints, inspect relevant code, verify behavior and distinguish observed changes from authorship. |
-| Designer | Files, previews, notes, browser | Shape a design brief; compare interaction options; improve interface copy | Clarify audience and constraints, present concrete alternatives, account for accessibility and explain tradeoffs. |
-| Product & project management | Tasks, notes, files, workflows | Define scope; plan a milestone; turn notes into requirements | Make outcomes, priorities, dependencies and acceptance criteria explicit. |
-| Writing & content | Files, editor, notes | Outline a document; draft from notes; revise for an audience | Clarify audience and voice, preserve factual intent and make revision choices reviewable. |
-| Research & analysis | Files, notes, browser when available | Summarize supplied sources; compare options; build an evidence brief | Track sources, separate evidence from inference and communicate uncertainty. |
-| Business & operations | Tasks, files, notes, workflows | Document a process; prepare a decision brief; build a checklist | Identify owners, inputs, outputs, exceptions and practical next actions. |
-| General | Files, tasks, notes | Understand something; plan work; draft something | Ask for essential context, use plain language and adapt to the task. |
-| Describe my role | General defaults plus editable description | General starters initially | Include the user's description as personalization, subordinate to permission and system policies. No inferred tools or privileges. |
+| Role | Home | Example starter |
+| --- | --- | --- |
+| Developer | Project | Investigate a bug |
+| Designer | Project | Shape a design brief |
+| Product & project management | Work | Plan a milestone |
+| Writing & content | Work | Draft from notes |
+| Research & analysis | Work | Build an evidence brief |
+| Business & operations | Work | Document a process |
+| General | Work | Plan my day |
+| Describe my role | Work | Prepare a handover |
+
+Each profile in `shared/personalization/profiles.ts` supplies three editable prompts and the guidance for new conversations.
 
 Only show tools/starters supported by the installed app and effective provider. Browser tabs do not imply assistant web-search capability. Files do not imply attachment ingestion; native adapters currently do not advertise attachments. Designer and writer roles do not promise image generation or formatted document export. Unsupported functions must not become decorative controls.
 
@@ -61,7 +65,7 @@ Ask once on first v3 launch. Do not infer a role from repository presence. Keep 
 
 - First-run selection, custom validation, General, reload/restart persistence and provider-unready draft preservation work without a repository.
 - Personal creation is idempotent and handles denied/unavailable storage without native submission or lost input.
-- Every preset changes supported pins, starters and guidance consistently; all other supported tools remain discoverable.
+- Every preset supplies starters and guidance. The layout determines which tools are visible.
 - App inheritance and workspace overrides are independent of Git capability and environment; role never broadens permissions or silently changes provider/model.
 - Changing either default leaves existing conversations, subsequent turns, running/queued work and resumed sessions on their saved guidance; new conversations adopt the new effective role.
 - Migrated history and explicit user preferences survive; missing historical role snapshots do not invent past guidance.
@@ -70,4 +74,4 @@ Ask once on first v3 launch. Do not infer a role from repository presence. Keep 
 
 ## Implementation boundary
 
-The role behavior is approved. Preserve Nora’s current chrome, sidebar, tabs/grids and tools while integrating it; the native interaction surface replaces managed execution, not the whole shell. Implement role contracts, settings persistence, workspace admission, guidance snapshots and migration through the shared native architecture before connecting the affected UI. Keep shell composition on existing region ports. Role contracts, settings persistence, idempotent Personal provisioning, conversation guidance snapshots and initial React feature components now exist. The original renderer/bootstrap remain active; these new components and IPC factories are not mounted/exposed in production yet. Complete integration through existing shell ports and all affected execution callers before the native replacement is activated. Do not add a v2/v3 mode toggle.
+The title bar and General settings share `WorkRoleDialog`. `effectiveExperience` derives the layout from the app role. Workspace overrides resolve independently in `effectiveRole`. The execution host snapshots the role on conversation creation.

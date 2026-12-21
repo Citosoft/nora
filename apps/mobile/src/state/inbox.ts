@@ -29,14 +29,16 @@ export function mobileInboxSections(items: readonly InboxItem[], now: string): M
 }
 
 /** Headline, detail and icon for a row that is not a request; mobile cannot open workflows or settings, so it says where to go. */
-export function describeInboxEntry(item: Exclude<InboxItem, { kind: "request" }>): InboxEntryDescription {
+export function describeInboxEntry(item: Exclude<InboxItem, { kind: "request" | "org-approval" | "org-thread" }>): InboxEntryDescription {
   switch (item.kind) {
     case "outcome": {
       const failed = item.run.state === "failed", stopped = item.run.state === "interrupted";
       return { title: item.conversation.title, detail: item.preview ?? (failed ? item.run.failure?.message ?? "Failed" : stopped ? "Stopped" : "Finished"),
         icon: failed ? "alert-circle-outline" : "checkmark-circle-outline", tone: failed ? "danger" : stopped ? "warning" : "default" };
     }
-    case "workflow": return item.status === "paused"
+    case "workflow": return item.decision
+      ? { title: item.decision.title, detail: item.decision.message, icon: "git-network-outline", tone: "warning" }
+      : item.status === "paused"
       ? { title: `${item.workflowName} paused`, detail: `${item.stopReason ?? item.objective} · Review it in Nora on your computer.`, icon: "git-network-outline", tone: "warning" }
       : { title: `${item.workflowName} finished`, detail: item.objective || null, icon: "git-network-outline", tone: "default" };
     case "connector": return { title: `${item.name} needs you to sign in`, detail: "Sign in again in Nora on your computer.", icon: "extension-puzzle-outline", tone: "warning" };

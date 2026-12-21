@@ -1,22 +1,22 @@
-import type { AppSettings } from "@shared/appTypes";
 import type { NoraSettingsOperations } from "@main/types/nora-tools/noraTools.types";
 import type { NoraToolOperationOptions, NoraSettingsOptions } from "@main/types/nora-tools/operations.types";
-import { agentSettingsPatchSchema, generalSettingsSchema } from "@shared/nora-tools/settings";
+import { agentSettingsPatchSchema, agentSettingsSchema } from "@shared/nora-tools/settings";
 import { threadPreferences } from "@shared/personalization/threads";
-
-function readStoredSettings(settings: AppSettings) {
-  const { threads: _threads, idleCompaction: _idle, threadModel: _model, ...personalization } = settings.personalization;
-  return { general: generalSettingsSchema.strip().parse(settings), personalization, threads: {
-    ...threadPreferences(settings.personalization), idleCompaction: settings.personalization.idleCompaction ?? "suggest",
-    threadModel: settings.personalization.threadModel ?? null
-  } };
-}
 
 export function createSettingsOperations(options: Pick<NoraToolOperationOptions, "boot"> & NoraSettingsOptions): NoraSettingsOperations {
   const read: NoraSettingsOperations["read"] = async () => {
     const window = await options.windowSettings.request({});
     const sync = await options.settingsSync.request({ kind: "read" });
-    return { ...readStoredSettings(options.readSettings()), ...window, syncEnabled: sync.enabled };
+    const settings = options.readSettings();
+    const { personalization } = settings;
+    const result = agentSettingsSchema.safeParse({
+      general: settings, personalization, appearance: window.appearance, local: window.local, syncEnabled: sync.enabled,
+      threads: { ...threadPreferences(personalization), idleCompaction: personalization.idleCompaction ?? "suggest",
+        threadModel: personalization.threadModel ?? null }
+    });
+    // Validation diagnostics can contain stored values. Never send them to the model.
+    if (!result.success) throw new Error("Nora could not read the available preferences.");
+    return result.data;
   };
   return {
     read,
@@ -38,7 +38,6 @@ export function createSettingsOperations(options: Pick<NoraToolOperationOptions,
           const general = patch.general;
           return { ...current, ...general, personalization,
             ai: { ...current.ai, ...general?.ai,
-              apiKeys: { ...current.ai.apiKeys, ...general?.ai?.apiKeys },
               modelByProvider: { ...current.ai.modelByProvider, ...general?.ai?.modelByProvider } },
             voice: { ...current.voice, ...general?.voice },
             lifecycle: { ...current.lifecycle, ...general?.lifecycle },

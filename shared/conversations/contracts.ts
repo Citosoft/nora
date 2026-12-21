@@ -48,6 +48,12 @@ export const usageSchema = z.object({
   cacheCreationInputTokens: z.number().int().nonnegative().optional(),
   outputTokens: z.number().int().nonnegative()
 }).strict();
+/** Spend a runtime itself reports for one turn; an estimate from the provider, never a billing statement. */
+export const costSchema = z.object({
+  amount: z.number().nonnegative().finite(),
+  /** ISO 4217 code as the runtime reported it. */
+  currency: z.string().regex(/^[A-Z]{3}$/)
+}).strict();
 /** How full the native model context is, as reported by the runtime after its latest model request. */
 export const contextUsageSchema = z.object({
   usedTokens: z.number().int().nonnegative(),
@@ -178,6 +184,10 @@ export const runSchema = z.object({
   promptSuggestion: promptSuggestionSchema.optional(),
   failure: failureSchema.nullable(),
   usage: usageSchema.nullable(),
+  /** Provider-reported spend for this turn; absent when the runtime reports none or this turn's share is unknown. */
+  cost: costSchema.optional(),
+  /** Model id the runtime reports actually answered, which can differ from the requested alias (for example "opus"). */
+  servedModel: id.optional(),
   review: z.enum(["pending", "ready", "unavailable"])
 }).strict();
 const itemBase = { id, runId: id, createdAt: time };

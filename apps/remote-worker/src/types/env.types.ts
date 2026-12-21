@@ -1,3 +1,5 @@
+import type { ServerTokenPrivateJwk } from "@shared/types/org-server/serverTokens.types";
+
 /** Raw bindings Cloudflare passes to the Worker. Values are validated by `parseWorkerConfig` before use. */
 export interface WorkerBindings {
   readonly CLERK_SECRET_KEY?: string;
@@ -7,6 +9,8 @@ export interface WorkerBindings {
   readonly CLOUDFLARE_ZONE_ID?: string;
   readonly HOSTNAME_SECRET?: string;
   readonly EXPO_ACCESS_TOKEN?: string;
+  readonly SERVER_TOKEN_SIGNING_KEY?: string;
+  readonly SERVER_TOKEN_ISSUER?: string;
   readonly RUNTIME_HOSTNAME_SUFFIX?: string;
   readonly MAX_RUNTIMES_PER_USER?: string;
   readonly ALLOWED_ORIGINS?: string;
@@ -24,6 +28,9 @@ export interface WorkerConfig {
   readonly hostnameSecret: string;
   /** Null when the secret is unset: phones can still register, but sending answers `internal`. */
   readonly expoAccessToken: string | null;
+  /** Null when unset: `/v1/server-tokens` answers `internal` and the JWKS is not served. */
+  readonly serverTokenSigningKey: ServerTokenPrivateJwk | null;
+  readonly serverTokenIssuer: string;
   readonly runtimeHostnameSuffix: string;
   readonly maxRuntimesPerUser: number;
   readonly allowedOrigins: readonly string[];

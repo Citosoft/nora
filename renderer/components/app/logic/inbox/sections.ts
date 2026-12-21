@@ -12,6 +12,11 @@ export function inboxItemText(item: InboxItem): string {
     case "workflow": return `${item.workflowName} ${item.objective} ${item.stopReason ?? ""}`;
     case "connector": return item.name;
     case "alert": return `${item.appName} ${item.title} ${item.detail ?? ""}`;
+    case "org-approval": {
+      const attachmentWords = item.attachments.map((entry) => entry.kind === "document" ? `${entry.title} ${entry.path ?? ""}` : entry.label).join(" ");
+      return `${item.orgName} ${item.title} ${item.workflowName} ${item.requestedBy} ${item.message} ${attachmentWords}`;
+    }
+    case "org-thread": return `${item.orgName} ${item.title} ${item.authorName ?? ""} ${item.preview ?? ""}`;
   }
 }
 

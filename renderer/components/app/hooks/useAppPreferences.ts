@@ -541,11 +541,8 @@ export function useAppPreferences(): AppPreferences {
 
   useAgentWindowSettings({
     themeMode: updateThemeMode, colorTheme: updateColorTheme, accentColor: updateAccentColor, terminalThemeId: updateTerminalTheme,
-    terminalFontId: updateTerminalFont, uiFontId: updateUiFont, userDisplayName: updateUserDisplayName,
-    defaultIdeId: updateDefaultIde, forceMacTitleBarPreview: updateForceMacTitleBarPreview,
-    githubToken: updateGithubToken, gitlabToken: updateGitlabToken, gitlabHost: updateGitlabHost, vercelToken: updateVercelToken,
-    githubAccountLabel: updateGithubAccountLabel, gitlabAccountLabel: updateGitlabAccountLabel,
-    vercelAccountLabel: updateVercelAccountLabel, vercelWorkspaceLinks: updateVercelWorkspaceLinks
+    terminalFontId: updateTerminalFont, uiFontId: updateUiFont,
+    defaultIdeId: updateDefaultIde, forceMacTitleBarPreview: updateForceMacTitleBarPreview
   });
 
   return {

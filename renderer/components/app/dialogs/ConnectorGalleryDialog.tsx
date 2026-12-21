@@ -23,7 +23,7 @@ export function ConnectorGalleryDialog({ open, onOpenChange, onCreate, accessCho
         <Dialog.Content className="fixed left-1/2 top-1/2 z-[30001] -translate-x-1/2 -translate-y-1/2 focus:outline-none">
           <DialogContent className="w-[min(52rem,calc(100vw-2rem))]" onClose={() => onOpenChange(false)}
             headerTitle={<Dialog.Title className="flex items-center gap-2"><Plug className="size-4 text-primary" />Add connector</Dialog.Title>}>
-            <Dialog.Description className="px-5 text-sm text-muted-foreground">Connect a work tool through its official MCP server. Nora signs in with your account and keeps the credentials.</Dialog.Description>
+            <Dialog.Description className="px-5 text-sm text-muted-foreground">Choose a hosted or built-in MCP server. Nora manages the connection and keeps credentials on your device.</Dialog.Description>
             <DialogBody className="thin-scrollbar max-h-[60vh] overflow-y-auto px-5 py-4">
               <ConnectorGalleryGrid addedUrls={addedUrls} onPick={(entry) => setPicked({ kind: "preset", entry })} onCustom={() => setPicked({ kind: "custom" })} />
             </DialogBody>

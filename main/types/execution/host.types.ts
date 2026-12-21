@@ -43,6 +43,10 @@ export interface HostDependencies {
   onFailure: (failure: ExecutionFailure) => void;
   effectConcurrency?: number;
   shutdownGraceMs?: number;
+  /** Optional JSON file path for persisting provider catalogs across restarts. */
+  catalogCachePath?: string;
+  /** Optional freshness TTL override for the host's provider catalog cache. */
+  catalogCacheTtlMs?: number;
 }
 export type HostLifecycle = "idle" | "running" | "stopping" | "faulted" | "stopped";
 export interface WorkerGroup {

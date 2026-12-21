@@ -1,11 +1,14 @@
+import { useKnownProviderConnection } from "@/components/app/hooks/useKnownProviderConnection";
 import { ProviderAccountActionButton, ProviderAccountStatus } from "@/components/app/panels/settings/ProviderAccountStatus";
 import { ToggleButton } from "@/components/app/panels/settings/settingsUi";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { ProviderListRowProps } from "@/components/app/types/providerList.types";
 
 export function ProviderListRow({ tool, accountView, loginMethods, connecting, onToggle, onSignIn }: ProviderListRowProps) {
+  const knownConnection = useKnownProviderConnection(tool.id, "local");
+  const connection = accountView?.status === "ready" ? accountView.connection : knownConnection;
   return <li className="flex items-center gap-4 border-b border-border/60 py-4 last:border-0">
-    <AgentToolIcon connection={accountView?.status === "ready" ? accountView.connection : undefined} toolId={tool.id} label={tool.label} className="size-9" />
+    <AgentToolIcon connection={connection} toolId={tool.id} label={tool.label} className="size-9" />
     <div className="min-w-0 flex-1">
       <div className="font-medium text-foreground">{tool.label}</div>
       {!tool.enabled ? <p className="text-sm text-muted-foreground">Enable {tool.label} to check its sign-in.</p>

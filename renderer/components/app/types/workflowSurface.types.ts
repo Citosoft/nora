@@ -1,7 +1,9 @@
+import type { WorkflowTemplate } from "@shared/types/workflows/workflowTemplate.types";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { ReactNode } from "react";
 import type { AgentCatalogEntry, LoopDefinition, LoopRoleDefinition, LoopRoleKind, LoopRun, LoopRunStatus, WorkspaceSummary } from "@shared/appTypes";
 import type { LoopLimitsDraft } from "@shared/loopLimits";
+import type { LoopTriggerStatus } from "@shared/types/loopTrigger.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ModelCatalogStore } from "@/components/app/types/modelPicker.types";
 import type { WorkflowRunTask } from "@/components/app/types/workflowLaunch.types";
@@ -40,12 +42,23 @@ export interface WorkflowModelSelectProps {
 export interface WorkflowAgentListProps { agents: WorkflowAgentSummary[]; }
 export interface WorkflowDetailListProps { items: readonly (readonly [label: string, value: ReactNode])[]; }
 export interface WorkflowRunStatusBadgeProps { status: LoopRunStatus; }
-export interface WorkflowDefinitionRowProps { definition: LoopDefinition; agents: WorkflowAgentSummary[]; onEdit(): void; onRun(): void; onDelete(): void; }
+export interface WorkflowDefinitionRowProps { definition: LoopDefinition; /** The workspace's workflows, to name the one a chain follows. */ definitions: readonly LoopDefinition[]; /** Scheduler status when the workflow's trigger is armed. */ triggerStatus?: LoopTriggerStatus; agents: WorkflowAgentSummary[]; onEdit(): void; onRun(): void; onDelete(): void; }
 export interface WorkflowAgentChipsProps { agents: WorkflowAgentSummary[]; }
 export interface WorkflowRunRowProps { run: LoopRun; needsInput: boolean; onOpen(): void; onDelete: (() => void) | null; }
 export interface WorkflowDesignerProps {
   projectId: string; agentCatalog: AgentCatalogEntry[]; definition: LoopDefinition | null;
+  /** Pre-fills a new workflow; ignored when editing a saved `definition`. */
+  template?: WorkflowTemplate;
+  /** Every saved workflow in the workspace, offered as chain sources; the designer leaves out the one being edited. */
+  otherDefinitions: readonly LoopDefinition[];
   onBack(): void; onSaved(definition: LoopDefinition): void;
+}
+export interface RunGoalTemplatePickerProps {
+  selectedId: string;
+  selectedDescription: string | null;
+  /** Which templates have something to work on: specs, task files, or review feedback to address. */
+  availability: { specs: boolean; tasks: boolean; reviewFeedback: boolean };
+  onChange(templateId: string): void;
 }
 export interface WorkflowRunSetupProps {
   definition: LoopDefinition;
@@ -57,7 +70,7 @@ export interface WorkflowRunMonitorProps {
   run: LoopRun; onBack(): void; onRunChanged(run: LoopRun): void; onCreateChangeRequest(run: LoopRun): Promise<void>;
 }
 export interface WorkspaceWorkflowsProps { workspace: WorkspaceSummary; agentCatalog: AgentCatalogEntry[]; onCreateChangeRequest(run: LoopRun): Promise<void>; }
-export type WorkflowSelection = { kind: "overview" } | { kind: "design"; definition: LoopDefinition | null }
+export type WorkflowSelection = { kind: "overview" } | { kind: "design"; definition: LoopDefinition | null; template?: WorkflowTemplate }
   | { kind: "run"; definition: LoopDefinition; task: WorkflowRunTask | null } | { kind: "monitor"; runId: string };
 
 export interface WorkflowStageEditorProps extends Omit<WorkflowAgentFieldsProps, "value" | "onChange"> {
@@ -68,7 +81,8 @@ export interface WorkflowStageEditorProps extends Omit<WorkflowAgentFieldsProps,
   index: number;
   count: number;
   bots: readonly BotDefinition[];
-  onChange(partial: Partial<LoopRoleDefinition>): void;
+  onChange(next: LoopRoleDefinition): void;
+  onInvalid(invalid: boolean): void;
   onRemove(): void;
   onMove(direction: -1 | 1): void;
 }

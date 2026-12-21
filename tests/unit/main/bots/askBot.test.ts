@@ -15,7 +15,7 @@ const boot = { environmentId: "local", cursor: 0, sharedBots: [], providers: [],
 const setup = (reply: Parameters<typeof fakeHost>[1]) => {
   const fake = fakeHost(bots, reply);
   let sequence = 0;
-  const asks = createAskOperations({ host: fake.host, nextId: () => `id${++sequence}`, boot: () => boot, saveBot: async () => {}, memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never });
+  const asks = createAskOperations({ host: fake.host, nextId: () => `id${++sequence}`, boot: () => boot, saveBot: async () => {}, memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never, connectors: {} as never });
   return { fake, asks };
 };
 const signal = new AbortController().signal;
@@ -71,7 +71,7 @@ test("ask_bot keeps a workspace bot within the caller's read access", async () =
   const bootWithLocal = { ...boot, personalization: { ...boot.personalization, bots: { global: bots, workspaces: { w: { private: [local], hidden: [] } } } } } as NativeBoot;
   const fake = fakeHost([...bots, local], () => "ok");
   let sequence = 0;
-  const asks = createAskOperations({ host: fake.host, nextId: () => `id${++sequence}`, boot: () => bootWithLocal, saveBot: async () => {}, memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never });
+  const asks = createAskOperations({ host: fake.host, nextId: () => `id${++sequence}`, boot: () => bootWithLocal, saveBot: async () => {}, memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never, connectors: {} as never });
   const parent = conversation("review", { workspace: { ...workspace, access: "read" } });
   fake.add(parent);
   const result = await asks.ask("quill", "What looks wrong?", "reply", { conversation: parent, audience: "nora" }, signal);

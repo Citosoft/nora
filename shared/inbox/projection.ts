@@ -17,15 +17,17 @@ export const inboxItemId = Object.freeze({
   workflow: (runId: string, status: string, updatedAt: string) => `workflow:${runId}:${status}:${updatedAt}`,
   connector: (connectorId: string) => `connector:${connectorId}`,
   /** Keyed by when it fired, so an alert that clears and fires again comes back as a new item. */
-  alert: (appId: string, alertId: string, firedAt: string) => `alert:${appId}:${alertId}:${firedAt}`
+  alert: (appId: string, alertId: string, firedAt: string) => `alert:${appId}:${alertId}:${firedAt}`,
+  orgApproval: (server: string, orgId: string, approvalId: string) => `org-approval:${server}:${orgId}:${approvalId}`,
+  orgThread: (server: string, orgId: string, threadId: string) => `org-thread:${server}:${orgId}:${threadId}`
 });
 
 export function inboxTier(item: InboxItem): InboxTier {
   switch (item.kind) {
-    case "request": case "connector": return "needs-you";
+    case "request": case "connector": case "org-approval": return "needs-you";
     case "workflow": return item.status === "paused" ? "needs-you" : "update";
     case "outcome": return "update";
-    case "alert": return item.tier;
+    case "alert": case "org-thread": return item.tier;
   }
 }
 
@@ -35,6 +37,8 @@ export function inboxTarget(item: InboxItem): InboxTarget {
     case "workflow": return { kind: "workflow", projectId: item.projectId, runId: item.runId };
     case "connector": return { kind: "connectors" };
     case "alert": return { kind: "app", appId: item.appId };
+    case "org-approval": return { kind: "inbox" };
+    case "org-thread": return { kind: "org-thread", server: item.server, orgId: item.orgId, threadId: item.threadId };
   }
 }
 
@@ -83,6 +87,10 @@ function candidates(sources: InboxSources, ledger: InboxLedger, now: string): In
     conversation, run: latestRun, preview: sources.previews.get(latestRun.id) ?? null }] : []);
   const oldest = new Date(Date.parse(now) - INBOX_UPDATE_RETENTION_MS).toISOString();
   const workflows: InboxItem[] = sources.workflows.flatMap((run) => {
+    if (run.decision) return [{ ...unmarked, kind: "workflow" as const, id: "workflow-approval:" + run.decision.id,
+      workspaceId: run.workspaceId, occurredAt: run.updatedAt, projectId: run.projectId, runId: run.runId,
+      workflowName: run.workflowName, objective: run.objective, status: "paused" as const,
+      decision: run.decision, stopReason: run.decision.title + " — " + run.decision.message }];
     const paused = run.status === "paused" && !isLoopRunStoppedByUser(run.stopReason);
     const completed = run.status === "completed" && run.updatedAt >= ledger.baselineAt && run.updatedAt >= oldest;
     if (!paused && !completed) return [];
@@ -94,7 +102,44 @@ function candidates(sources: InboxSources, ledger: InboxLedger, now: string): In
     .map((connector) => ({ ...unmarked, kind: "connector", id: inboxItemId.connector(connector.id), workspaceId: null, occurredAt: ledger.baselineAt, connectorId: connector.id, name: connector.name }));
   const alerts: InboxItem[] = sources.alerts.map((alert) => ({ ...unmarked, kind: "alert", id: inboxItemId.alert(alert.appId, alert.alertId, alert.firedAt), workspaceId: alert.workspaceId,
     occurredAt: alert.firedAt, appId: alert.appId, appName: alert.appName, alertId: alert.alertId, title: alert.title, detail: alert.detail, tier: alert.tier }));
-  return [...requests, ...outcomes, ...workflows, ...connectors, ...alerts];
+  const orgApprovals: InboxItem[] = (sources.orgApprovals ?? []).map((approval) => ({
+    ...unmarked,
+    kind: "org-approval",
+    id: inboxItemId.orgApproval(approval.server, approval.orgId, approval.approvalId),
+    workspaceId: null,
+    occurredAt: approval.createdAt,
+    server: approval.server,
+    orgId: approval.orgId,
+    orgName: approval.orgName,
+    approvalId: approval.approvalId,
+    title: approval.title,
+    message: approval.message,
+    workflowName: approval.workflowName,
+    requestedBy: approval.requestedBy,
+    approver: approval.approver,
+    attachments: approval.attachments ? [...approval.attachments] : [],
+    expiresAt: approval.expiresAt
+  }));
+  const orgThreads: InboxItem[] = (sources.orgThreads ?? [])
+    .filter((thread) => thread.unreadCount > 0)
+    .map((thread) => ({
+      ...unmarked,
+      kind: "org-thread",
+      id: inboxItemId.orgThread(thread.server, thread.orgId, thread.threadId),
+      workspaceId: null,
+      occurredAt: thread.updatedAt,
+      server: thread.server,
+      orgId: thread.orgId,
+      orgName: thread.orgName,
+      threadId: thread.threadId,
+      title: thread.title,
+      authorName: thread.authorName,
+      preview: thread.preview ? trimPreview(thread.preview) : null,
+      unreadCount: thread.unreadCount,
+      hasUnreadMention: thread.hasUnreadMention,
+      tier: thread.hasUnreadMention ? "needs-you" : "update"
+    }));
+  return [...requests, ...outcomes, ...workflows, ...connectors, ...alerts, ...orgApprovals, ...orgThreads];
 }
 
 function applyMark(candidate: InboxItem, mark: InboxMark | undefined, now: string): InboxItem | null {

@@ -1,3 +1,5 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
+import { bindingModelName } from "@shared/providers/modelName";
 import { ChevronDown, ChevronUp, FileCode2, GitBranch } from "lucide-react";
 import { formatChangeTotals } from "@/components/app/logic/thread-workspace/insights";
 import { formatAgentMode } from "@/components/app/logic/utils";
@@ -21,6 +23,7 @@ import { ThreadInsightsSectionsDropdown } from "./ThreadInsightsSectionsDropdown
 import { useThreadInsightsSections } from "@/components/app/hooks/useThreadInsightsSections";
 
 export function ThreadInsightsPanel({ header, providerLabel, connectors, skills, changes, subagents, outputs, webSources, branch, pins, expanded, busy, canSettle, hasOlderHistory, onToggle, onLoadHistory, onOpenOutput, onSettleChange, accessToggle }: ThreadInsightsPanelProps) {
+  const work = useExperience() === "work";
   const detailsId = useId();
   const sections = useThreadInsightsSections();
   const show = sections.isVisible;
@@ -29,7 +32,7 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
   const accessLabel = formatAgentMode(conversation.workspace.access);
   const branchChanges = branch.changes.status === "ready" ? branch.changes.value : null;
   // Live agent work outranks change counts while the panel is collapsed; the checkout's branch diff outranks turn evidence.
-  const compactSummary = subagents.running ? `${subagents.running} ${subagents.running === 1 ? "subagent" : "subagents"} running`
+  const compactSummary = work ? "Thread details" : subagents.running ? `${subagents.running} ${subagents.running === 1 ? "subagent" : "subagents"} running`
     : branchChanges ? formatChangeTotals(branchChanges, branchChanges.partial)
     : changes.status === "ready" && changes.scope === "turn" && changes.additions !== null && changes.deletions !== null
     ? formatChangeTotals({ files: changes.files, additions: changes.additions, deletions: changes.deletions }, changes.partial)
@@ -49,14 +52,14 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
         <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground">
           <ThreadAccessBadge access={conversation.workspace.access} disabled={accessToggle?.disabled}
             onToggle={accessToggle?.onToggle} />
-          <span>{conversation.archivedAt ? "Settled" : active ? active.state.replaceAll("-", " ") : "Ready"} · {conversation.provider.model}</span>
+          <span>{conversation.archivedAt ? "Settled" : active ? active.state.replaceAll("-", " ") : "Ready"} · {bindingModelName(conversation.provider)}</span>
         </p>
-        {conversation.workspace.branch && <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground"><GitBranch className="size-3 shrink-0" aria-hidden="true" /><span className="truncate" title={conversation.workspace.branch}>{conversation.workspace.branch}</span></p>}
+        {!work && conversation.workspace.branch && <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground"><GitBranch className="size-3 shrink-0" aria-hidden="true" /><span className="truncate" title={conversation.workspace.branch}>{conversation.workspace.branch}</span></p>}
       </div>}
       {show("pinned") && <ThreadPinnedMessages pins={pins} />}
-      {show("ide") &&<ThreadIdePicker key={conversation.id} workspace={conversation.workspace} />}
+      {!work && show("ide") &&<ThreadIdePicker key={conversation.id} workspace={conversation.workspace} />}
       {show("subagents") && subagents.agents.length > 0 && <ThreadSubagents summary={subagents} />}
-      {show("changes") && <div className="space-y-2 border-t border-border/50 pt-3">
+      {!work && show("changes") && <div className="space-y-2 border-t border-border/50 pt-3">
         <p className="font-medium">Reviewed changes</p>
         {changes.status === "ready" ? <>
           <div className="flex items-center justify-between gap-2 tabular-nums"><span>{changes.files} {changes.files === 1 ? "file" : "files"}</span>{changes.scope === "turn" && changes.additions !== null && changes.deletions !== null && <DiffCounts counts={{ additions: changes.additions, deletions: changes.deletions }} />}</div>
@@ -66,7 +69,7 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
       </div>}
       {show("outputs") && <ThreadOutputs outputs={outputs} partial={hasOlderHistory} onOpen={onOpenOutput} />}
       {show("web-sources") && webSources.length > 0 && <ThreadWebSources sources={webSources} partial={hasOlderHistory} />}
-      {show("branch") && <ThreadBranchSection branch={branch} />}
+      {!work && show("branch") && <ThreadBranchSection branch={branch} />}
       {show("connectors") && connectors && <ThreadConnectors connectors={connectors} />}
       {/* Group and direct chats run on Nora's coordinators, which get no connectors. */}
       {show("nora-connectors") && !conversation.group && !conversation.direct && <NoraThreadConnectors subject={connectorSubjectOf(conversation)} />}

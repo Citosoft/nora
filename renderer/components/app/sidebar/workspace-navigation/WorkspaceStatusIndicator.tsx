@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { Circle, GitBranch, LoaderCircle } from "lucide-react";
 import { useWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
 import type { WorkspaceToolProps } from "@/components/app/types/workspaceNavigation.types";
@@ -6,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 export function WorkspaceStatusIndicator({ workspace }: WorkspaceToolProps) {
   const { utilities: { status }, onOpenConnectionsSettings } = useWorkspaceSidebarPorts();
+  if (useExperience() === "work") return null;
   const active = status.entries.at(-1);
   const remote = workspace.project.location?.kind === "ssh" ? workspace.project.location : null;
   return <Popover>

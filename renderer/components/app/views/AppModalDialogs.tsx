@@ -1,4 +1,5 @@
 import { DirectoryAppInstallDialog } from "@/components/app/dialogs/DirectoryAppInstallDialog";
+import { OrganizationInviteDialog } from "@/components/app/dialogs/OrganizationInviteDialog";
 import { CreateTaskDialog } from "@/components/app/dialogs/CreateTaskDialog";
 import { PersonalWorkspaceIntro } from "@/components/app/dialogs/PersonalWorkspaceIntro";
 import { ObsidianWorkspaceSetupDialog } from "@/components/app/dialogs/ObsidianWorkspaceSetupDialog";
@@ -33,6 +34,7 @@ export const AppModalDialogs = () => {
   return (
     <>
       <DirectoryAppInstallDialog />
+      <OrganizationInviteDialog />
       <ReleaseNotesDialog
         releaseNotes={postUpdateReleaseNotes}
         subtitle="Nora has been updated. Here’s what’s new in this version."

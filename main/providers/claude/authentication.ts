@@ -52,7 +52,7 @@ export function normalizeClaudeConnection(account: AccountInfo): ProviderConnect
   switch (claudeLogin(account)) {
     case "claude.ai": return "subscription";
     case "console": case "api-key": case "third-party": return "api";
-    case "token": return account.subscriptionType ? "subscription" : "unknown";
+    case "token": return account.subscriptionType || account.email ? "subscription" : "unknown";
     case "none": case "unknown": return "unknown";
   }
 }

@@ -42,7 +42,8 @@ import { codexLocalImage } from "./userInput";
 import { buildProviderTurnInput } from "@main/execution/turnInput";
 import type { MessageAttachments, UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 import { codexTotalUsage, updateCodexTurnUsage, EMPTY_CODEX_USAGE } from "./tokenUsage";
-import { accountSchema, rateLimitsEventSchema, deltaSchema, itemEventSchema, questionSchema, readThreadSchema, reasoningEffortSchema, routingSchema, turnEventSchema, usageEventSchema } from "./nativeSchemas";
+import { CODEX_ELICITATION_METHOD, mapCodexElicitation } from "./elicitation";
+import { accountSchema, elicitationSchema, rateLimitsEventSchema, deltaSchema, itemEventSchema, questionSchema, readThreadSchema, reasoningEffortSchema, routingSchema, turnEventSchema, usageEventSchema } from "./nativeSchemas";
 
 /** Structured protocol boundary; capabilities are discovered from the configured runtime. */
 export class CodexAdapter implements ExecutionProvider {
@@ -464,14 +465,16 @@ export class CodexAdapter implements ExecutionProvider {
     const active = this.byThread.get(threadId);
     if (!active) throw new Error("Request has no active owner");
     const requestScope = threadToolScope(active.snapshot.conversation);
-    // Read-only and app-builder threads cannot approve edits or unsandboxed commands; agent/full threads still ask as usual.
-    if ((isReadOnlyToolScope(requestScope) || requestScope === "apps")
-      && (method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval")) return { decision: "decline" };
+    // Read-only and app-builder threads cannot approve edits, unsandboxed commands or MCP tool calls; agent/full threads still ask as usual.
+    if (isReadOnlyToolScope(requestScope) || requestScope === "apps") {
+      if (method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval") return { decision: "decline" };
+      if (method === CODEX_ELICITATION_METHOD) return { action: "decline" };
+    }
     const id = JSON.stringify([active.run.id, nativeId]);
     const common = { id, nativeId: JSON.stringify(nativeId), runId: active.run.id, attemptId: active.run.attemptId, status: "pending" as const,
       createdAt: this.options.now(), expiresAt: new Date(Date.parse(this.options.now()) + (this.options.requestLifetimeMs ?? 30 * 60_000)).toISOString() };
     let request: RuntimeRequest;
-    let decisions: Readonly<Record<string, JsonValue>> = {};
+    let reply: CodexPendingRequest["reply"];
     if (method === "item/tool/requestUserInput") {
       const native = questionSchema.parse(params);
       if (native.turnId !== active.nativeTurnId) throw new Error("Stale question");
@@ -479,12 +482,32 @@ export class CodexAdapter implements ExecutionProvider {
         const options = question.options?.map((option) => option.label) ?? [];
         return { id: question.id, text: question.question, options, multiple: false, allowOther: options.length > 0 };
       }) };
+      reply = (response) => {
+        if (response.kind !== "question") throw new Error("Unsupported question answer");
+        return { answers: Object.fromEntries(Object.entries(response.answers).map(([key, answers]) => [key, { answers }])) };
+      };
     } else if (method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval") {
       const policy = this.options.policies[active.snapshot.conversation.provider.permissionPolicy];
       const autoReview = policy && !active.autoReviewChosen ? codexAutoReviewPolicy(this.options.policies, policy) : null;
       const normalized = normalizeCodexApproval(method, params, active.nativeTurnId, active.items, active.run.id, autoReview);
-      decisions = normalized.decisions;
+      const { decisions } = normalized;
       request = { ...common, kind: "approval", ...normalized.request };
+      reply = (response) => {
+        const decision = response.kind === "approval" ? decisions[response.optionId] : undefined;
+        if (response.kind !== "approval" || decision === undefined) throw new Error("Unsupported approval decision");
+        if (response.optionId === CODEX_ALLOW_AND_AUTO_REVIEW) active.autoReviewChosen = true;
+        return { decision };
+      };
+    } else if (method === CODEX_ELICITATION_METHOD) {
+      const native = elicitationSchema.parse(params);
+      if (native.turnId && native.turnId !== active.nativeTurnId) return { action: "decline" };
+      const mapped = mapCodexElicitation(native, common.nativeId);
+      if (!mapped) {
+        console.warn(`Codex elicitation from "${native.serverName}" declined: unsupported mode "${native.mode}"`);
+        return { action: "decline" };
+      }
+      request = { ...common, ...mapped.details };
+      reply = mapped.toResponse;
     } else throw new Error("Unsupported native request");
     return new Promise<JsonValue>((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -494,7 +517,7 @@ export class CodexAdapter implements ExecutionProvider {
         finally { reject(new Error("Native request expired")); }
       }, this.options.requestLifetimeMs ?? 30 * 60_000);
       timeout.unref();
-      this.requests.set(id, { attemptId: active.run.attemptId, decisions,
+      this.requests.set(id, { attemptId: active.run.attemptId, reply,
         resolve: (response) => { clearTimeout(timeout); resolve(response); }, reject: (error) => { clearTimeout(timeout); reject(error); } });
       try { active.emit({ kind: "request", eventId: `request:${id}`, conversationId: active.snapshot.conversation.id, runId: active.run.id, attemptId: active.run.attemptId, request }); }
       catch (error) { this.requests.delete(id); clearTimeout(timeout); reject(error); }
@@ -504,15 +527,8 @@ export class CodexAdapter implements ExecutionProvider {
   async respond(execution: ProviderExecution, request: RuntimeRequest, response: RequestResponse, emit: EmitProviderUpdate): Promise<void> {
     const pending = this.requests.get(request.id);
     if (!pending || pending.attemptId !== execution.run.attemptId) throw new Error("Native request expired");
-    const decision = response.kind === "approval" ? pending.decisions?.[response.optionId] : undefined;
-    if (response.kind === "approval" && decision === undefined) throw new Error("Unsupported approval decision");
-    const result: JsonValue = response.kind === "approval" ? { decision: decision ?? response.optionId }
-      : { answers: Object.fromEntries(Object.entries(response.answers).map(([key, answers]) => [key, { answers }])) };
-    if (response.kind === "approval" && response.optionId === CODEX_ALLOW_AND_AUTO_REVIEW) {
-      const active = this.byAttempt.get(execution.run.attemptId);
-      if (active) active.autoReviewChosen = true;
-    }
-    pending.resolve(result); this.requests.delete(request.id);
+    // The reply converter rejects an answer that does not fit the request, leaving it pending for the user to answer again.
+    pending.resolve(pending.reply(response)); this.requests.delete(request.id);
     // Resolution is recorded only after serverRequest/resolved, not after writing to stdin.
     void emit;
   }

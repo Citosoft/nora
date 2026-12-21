@@ -106,6 +106,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     notify("item/agentMessage/delta", { ...route, itemId: "message", delta: "world" });
     notify("item/completed", { ...route, item: { id: "message", type: "agentMessage", text: "Hello world" } });
     if (mode === "question" && !resumeCount) send({ id: 99, method: "item/tool/requestUserInput", params: { ...route, itemId: "q", questions: [{ id: "pick", question: "Pick one", isOther: true, options: [{ label: "A" }, { label: "B" }] }] } });
+    else if (mode === "elicitation" && !resumeCount) send({ id: 99, method: "mcpServer/elicitation/request", params: { ...route, serverName: "nora", message: 'Allow the nora MCP server to run tool "add_connector"?', mode: "form", requestedSchema: { type: "object", properties: {} } } });
     else if (["approval", "crash-known"].includes(mode) && !resumeCount) send({ id: 99, method: "item/commandExecution/requestApproval", params: { ...route, itemId: "command", command: "npm test", availableDecisions: ["accept", "decline"] } });
     else finish();
   } else if (message.method === "turn/interrupt") {
@@ -114,6 +115,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (message.method === "thread/read") {
     send({ id: message.id, result: { thread: { id: "thread", turns: [{ id: "turn", status: mode === "crash-known" ? "inProgress" : "completed", items: [{ id: "message", type: "agentMessage", text: "Recovered" }], error: null }] } } });
   } else if (message.id === 99) {
+    // An MCP elicitation reply is `{ action }`; anything else means the adapter refused or mistranslated the request.
+    if (mode === "elicitation" && message.result?.action !== (process.env.NORA_CODEX_EXPECT_ACTION || "accept")) {
+      notify("turn/completed", { threadId: "thread", turn: { id: "turn", status: "failed", error: null } }); return;
+    }
     if (mode === "scoped-approval" && JSON.stringify(message.result?.decision) !== JSON.stringify({ acceptWithExecpolicyAmendment: { execpolicy_amendment: ["npm", "test"] } })) {
       notify("turn/completed", { threadId: "thread", turn: { id: "turn", status: "failed", error: null } }); return;
     }

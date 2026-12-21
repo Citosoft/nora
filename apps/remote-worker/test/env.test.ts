@@ -22,6 +22,7 @@ describe("parseWorkerConfig", () => {
     expect(config?.runtimeHostnameSuffix).toBe("remote.withnora.run");
     expect(config?.maxRuntimesPerUser).toBe(3);
     expect(config?.allowedOrigins).toEqual(["https://app.withnora.run"]);
+    expect(config?.serverTokenIssuer).toBe("https://remote-api.withnora.run");
   });
 
   it("treats the Expo access token as optional", () => {
@@ -36,11 +37,13 @@ describe("parseWorkerConfig", () => {
       ...validEnv,
       MAX_RUNTIMES_PER_USER: "5",
       ALLOWED_ORIGINS: "https://app.withnora.run, http://localhost:8081",
-      RUNTIME_HOSTNAME_SUFFIX: "Runtimes.Withnora.Run"
+      RUNTIME_HOSTNAME_SUFFIX: "Runtimes.Withnora.Run",
+      SERVER_TOKEN_ISSUER: "https://remote-api-dev.withnora.run"
     });
     expect(config?.maxRuntimesPerUser).toBe(5);
     expect(config?.allowedOrigins).toEqual(["https://app.withnora.run", "http://localhost:8081"]);
     expect(config?.runtimeHostnameSuffix).toBe("runtimes.withnora.run");
+    expect(config?.serverTokenIssuer).toBe("https://remote-api-dev.withnora.run");
   });
 
   it.each([
@@ -53,7 +56,8 @@ describe("parseWorkerConfig", () => {
     ["quota not a number", { MAX_RUNTIMES_PER_USER: "many" }],
     ["missing limiter binding", { PROVISION_RATE_LIMITER: undefined }],
     ["missing push limiter binding", { PUSH_RATE_LIMITER: undefined }],
-    ["blank Expo access token", { EXPO_ACCESS_TOKEN: "  " }]
+    ["blank Expo access token", { EXPO_ACCESS_TOKEN: "  " }],
+    ["plain http server token issuer", { SERVER_TOKEN_ISSUER: "http://remote-api-dev.withnora.run" }]
   ])("rejects %s", (_label, override) => {
     expect(parseWorkerConfig({ ...validEnv, ...override })).toBeNull();
   });

@@ -3,7 +3,8 @@ import test from "node:test";
 import { routineInputSchema } from "@shared/bots/routines/contracts";
 import { validateRoutineSchedule } from "@shared/bots/routines/schedule";
 import { ROUTINE_TEMPLATES } from "@shared/bots/routines/templates";
-import { applyRoutineTemplate, newRoutineDraft, parseRoutineToolArgs, routineDraft, routineInputFromDraft, routineTriggerFromDraft } from "@/components/app/logic/routineEditor";
+import { applyRoutineTemplate, newRoutineDraft, routineDraft, routineInputFromDraft, routineTriggerFromDraft } from "@/components/app/logic/routineEditor";
+import { parseConnectorToolArgs } from "@/components/app/logic/connectorPollDraft";
 import { routineEditorSteps, routineStepReachable } from "@/components/app/logic/routineEditorSteps";
 import { routineActivityPhrases, routineNextRunText } from "@/components/app/logic/routineListText";
 import { routineChainSources } from "@/components/app/logic/routineTriggerSources";
@@ -89,18 +90,18 @@ test("connector triggers explain what is missing before they can be saved", () =
   assert.deepEqual(routineTriggerFromDraft({ ...base, connectorId: CONNECTOR_ID }), { ok: false, error: "Choose the tool to check." });
   assert.equal(routineTriggerFromDraft({ ...base, connectorId: CONNECTOR_ID, tool: "list", pollMinutes: 1 }).ok, false);
   assert.deepEqual(routineTriggerFromDraft({ ...base, connectorId: CONNECTOR_ID, tool: "list", toolArgs: "[1]" }),
-    parseRoutineToolArgs("[1]"));
+    parseConnectorToolArgs("[1]"));
   assert.throws(() => routineInputFromDraft(base, "ada", now), /Choose a connector/);
   const steps = routineEditorSteps(false, { ...base, name: "n", instruction: "i" }, null, [], noNames);
   assert.equal(steps.find((step) => step.id === "schedule")?.complete, false);
 });
 
 test("tool arguments accept blank text or a JSON object only", () => {
-  assert.deepEqual(parseRoutineToolArgs("  "), { ok: true, args: {} });
-  assert.deepEqual(parseRoutineToolArgs('{"a": 1}'), { ok: true, args: { a: 1 } });
-  assert.equal(parseRoutineToolArgs("{oops").ok, false);
-  assert.equal(parseRoutineToolArgs("null").ok, false);
-  assert.equal(parseRoutineToolArgs('"text"').ok, false);
+  assert.deepEqual(parseConnectorToolArgs("  "), { ok: true, args: {} });
+  assert.deepEqual(parseConnectorToolArgs('{"a": 1}'), { ok: true, args: { a: 1 } });
+  assert.equal(parseConnectorToolArgs("{oops").ok, false);
+  assert.equal(parseConnectorToolArgs("null").ok, false);
+  assert.equal(parseConnectorToolArgs('"text"').ok, false);
 });
 
 test("a chained routine round-trips, is summarised with its source's name and never offers a loop", () => {

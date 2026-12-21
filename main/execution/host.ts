@@ -1,3 +1,4 @@
+import { withModelNames } from "@shared/providers/modelName";
 import { captureProviderConnection } from "./providerConnection";
 import type { ExternalSessionsResult } from "@shared/types/conversation/externalSessions.types";
 import { externalTranscriptHistory } from "./externalImport";
@@ -16,6 +17,7 @@ import type { ExternalSessionReader, SuppliedHistory } from "@main/types/executi
 import type { EventSubscription } from "@main/types/execution/engine.types";
 import type { FollowUpSteering } from "@main/types/execution/steering.types";
 import { ConversationEngine } from "./engine";
+import { ProviderCatalogCache } from "./catalogCache";
 import { EffectWorker } from "./effectWorker";
 import { ExecutionOwnership } from "./ownership";
 import { ExecutionCommandError } from "./errors";
@@ -63,10 +65,12 @@ export class ExecutionHost {
   private readonly concurrency: number;
   private readonly naming: ConversationNaming | null;
   private readonly contextReads = new Map<string, Promise<ContextUsage | null>>();
+  private readonly catalogCache: ProviderCatalogCache;
 
   constructor(private readonly deps: HostDependencies) {
     this.concurrency = deps.effectConcurrency ?? 8;
     if (!Number.isSafeInteger(this.concurrency) || this.concurrency < 1) throw new Error("Effect concurrency must be a positive integer");
+    this.catalogCache = new ProviderCatalogCache({ cachePath: deps.catalogCachePath, freshTtlMs: deps.catalogCacheTtlMs });
     this.ownership = new ExecutionOwnership({ store: deps.store, owner: deps.owner, isProcessAlive: deps.isProcessAlive });
     this.engine = new ConversationEngine({ store: deps.store, now: deps.now, nextId: deps.nextId,
       assertOwnership: () => this.ownership.assertCurrent(), onEffectsUnblocked: () => this.schedule() });
@@ -318,7 +322,17 @@ export class ExecutionHost {
     if (this.lifecycle !== "running" || workspace.environmentId !== this.deps.store.environmentId) {
       throw new ExecutionCommandError("environment", "Provider discovery must run on the owning execution host");
     }
-    return this.deps.providers.resolve(kind, instanceId).catalog(workspace);
+    const provider = this.deps.providers.resolve(kind, instanceId);
+    return this.catalogCache.get(kind, instanceId, async () => {
+      const result = await provider.catalog(workspace);
+      return result.status === "available" ? { ...result, catalog: withModelNames(result.catalog) } : result;
+    });
+  }
+
+  /** Invalidates one provider instance's cached catalog, or all cached catalogs when omitted. */
+  invalidateCatalogs(provider?: Pick<ProviderBinding, "kind" | "instanceId">): void {
+    if (provider) this.catalogCache.invalidate(provider.kind, provider.instanceId);
+    else this.catalogCache.invalidateAll();
   }
 
   /**
@@ -366,7 +380,9 @@ export class ExecutionHost {
   /** Adds a runtime installed after startup; existing conversations keep the provider they were bound to. */
   adoptProvider(provider: ExecutionProvider): boolean {
     if (this.lifecycle !== "running") return false;
-    return this.deps.providers.adopt(provider);
+    const adopted = this.deps.providers.adopt(provider);
+    if (adopted) this.catalogCache.invalidate(provider.kind, provider.instanceId);
+    return adopted;
   }
 
   /** Resolves a registered provider adapter on this host, or null when unavailable. */
@@ -380,8 +396,21 @@ export class ExecutionHost {
       throw new ExecutionCommandError("environment", "Provider accounts must be read on the owning execution host");
     }
     const provider = this.deps.providers.resolve(request.providerKind, request.instanceId);
-    return provider.account ? provider.account(request.action)
-      : { kind: "unavailable", message: "This runtime does not expose its account." };
+    if (request.action.kind === "login") {
+      this.catalogCache.invalidate(request.providerKind, request.instanceId);
+    }
+    const result = provider.account
+      ? await provider.account(request.action)
+      : { kind: "unavailable" as const, message: "This runtime does not expose its account." };
+    if (result.kind === "account") {
+      const authentication = result.account.state === "signed-in" ? "present"
+        : result.account.state === "signed-out" ? "required" : "unknown";
+      this.catalogCache.updateAccount(request.providerKind, request.instanceId, {
+        ...(result.connection !== undefined ? { connection: result.connection } : {}),
+        authentication
+      });
+    }
+    return result;
   }
 
   private schedule(): void {

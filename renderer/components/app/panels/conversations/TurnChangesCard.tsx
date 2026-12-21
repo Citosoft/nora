@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { useId, useState } from "react";
 import { ChevronDown, FileDiff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,8 +21,15 @@ export function TurnChangesCard({ review, undo }: TurnChangesCardProps) {
   const filesId = useId();
   const noteId = useId();
   const count = review.changes.length;
+  const work = useExperience() === "work";
   if (count === 0) return null;
 
+  if (work) return <section className="space-y-2 text-sm">
+    <div className="flex items-center gap-3">Updated {count} {count === 1 ? "file" : "files"}
+      {undo && <TurnUndoButton undo={undo} fileCount={count} />}
+    </div>
+    {undo && <TurnUndoNotice undo={undo} fileCount={count} />}
+  </section>;
   const hiddenCount = Math.max(0, count - previewLimit);
   const visible = showAll || viewChanges ? review.changes : review.changes.slice(0, previewLimit);
   const partial = review.changes.some((change) => patchLineCounts(change.patch) === null);

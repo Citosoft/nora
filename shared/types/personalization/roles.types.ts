@@ -4,10 +4,12 @@ import type { roleSelectionSchema, roleSnapshotSchema, personalizationSchema } f
 export type RoleSelection = z.infer<typeof roleSelectionSchema>;
 export type RoleSnapshot = z.infer<typeof roleSnapshotSchema>;
 export type Personalization = z.infer<typeof personalizationSchema>;
+export type Experience = "developer" | "work";
 export type RoleId = RoleSelection["id"];
+export interface RoleStarter { label: string; prompt: string; }
 export interface RoleProfile {
   id: RoleId;
   label: string;
-  starters: readonly string[];
+  starters: readonly RoleStarter[];
   guidance: string;
 }

@@ -1,10 +1,12 @@
 import type { z } from "zod";
 import type { AiGenerationSource, AiRuntimeTaskProvider, AiSettings } from "@shared/appTypes";
+import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
 
 export type JsonSchemaObject = Record<string, unknown>;
 
 export interface TextGenerationRequest {
   signal?: AbortSignal;
+  maxOutputTokens?: number;
   system: string;
   user: string;
   /** Optional JSON Schema for native structured output; providers that support it enforce the schema and may populate `structuredOutput`. */
@@ -54,4 +56,15 @@ export interface RuntimeTextInput {
   request: TextGenerationRequest;
   /** Null keeps the runtime's default model. */
   model: string | null;
+}
+export interface AcpRuntimeTextInput extends RuntimeTextInput {
+  kind: AcpProviderKind;
+  label: string;
+  args: readonly string[];
+}
+export interface RuntimeTextTarget {
+  executable: string;
+  label: string;
+  args: readonly string[];
+  env?: Readonly<Record<string, string>>;
 }

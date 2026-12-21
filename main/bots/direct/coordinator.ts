@@ -4,7 +4,7 @@ import { HEARTBEAT_OK_TOKEN, isHeartbeatOkReply } from "@shared/bots/heartbeat";
 import { isBotIntroPrompt, stripBotIntroMarker } from "@shared/bots/intro";
 import { askBotThread, authorOf } from "@main/bots/conversations/runner";
 import { chatBotFor } from "@shared/bots/noraChat";
-import { directWorker } from "./worker";
+import { directModelChange, directWorker } from "./worker";
 import { reconcileChatRun, startChatRun } from "@main/bots/chats/chatRun";
 import { directPrompt } from "./prompt";
 import { resolveDirectRoute } from "./routing";
@@ -68,7 +68,8 @@ export class DirectCoordinator implements ExecutionProvider {
       const defaultAccess = bot.capabilities?.defaultAccess ?? "write";
       const threadId = route.kind === "continue" ? route.threadId
         : await worker.start(conversation, { ...workspace.workspace, access: defaultAccess }, route.title, route.done ? { done: route.done } : {});
-      const reply = await askBotThread(this.options, { conversationId: threadId, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
+      const providerChange = route.kind === "continue" ? await directModelChange(this.options, bot.id, threadId) : undefined;
+      const reply = await askBotThread(this.options, { conversationId: threadId, providerChange, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
         instruction: isIntro ? stripBotIntroMarker(execution.run.instruction) : directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null),
         ...(!isIntro && execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run),
         onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });

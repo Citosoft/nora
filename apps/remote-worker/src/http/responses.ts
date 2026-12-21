@@ -17,6 +17,8 @@ const STATUS_BY_CODE: Readonly<Record<DirectoryErrorCode, number>> = {
 const BASE_HEADERS: Readonly<Record<string, string>> = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff"
 };
 

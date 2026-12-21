@@ -1,3 +1,4 @@
+import { roleProfile } from "@shared/personalization/profiles";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
@@ -8,6 +9,21 @@ import { resolveThreadShellNavigation } from "@/components/app/logic/thread-work
 import { threadBinding, threadSummary, threadWorkspaceFixture } from "./threadWorkspaceFixtures";
 import { ConversationAccessError } from "@shared/conversations/errors";
 import type { ThreadRunState } from "@/components/app/types/thread-workspace/ports.types";
+
+test("a role starter opens an editable draft with the selected guidance without sending", () => {
+  const fixture = threadWorkspaceFixture();
+  const store = createThreadWorkspaceStore(fixture.deps);
+  const role = { id: "operations" } as const;
+  const boot = store.snapshot().boot;
+  store.updateBoot({ ...boot, personalization: { ...boot.personalization, defaultRole: role } });
+  const starter = roleProfile(role).starters[0];
+  const id = store.openDraft({ workspaceId: "personal", text: starter.prompt });
+  const draft = store.snapshot().layout.documents.find((document) => document.id === id);
+  assert.equal(draft?.target.kind, "draft");
+  assert.equal(draft?.text, starter.prompt);
+  assert.deepEqual(draft?.role, role);
+  assert.equal(fixture.commands.length, 0);
+});
 
 function openDraft(f: ReturnType<typeof threadWorkspaceFixture>, text = "Write a brief") {
   const store = createThreadWorkspaceStore(f.deps);

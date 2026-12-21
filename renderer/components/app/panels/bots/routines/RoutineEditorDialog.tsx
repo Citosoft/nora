@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { isNoraChat } from "@shared/bots/noraChat";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ROUTINE_TEMPLATES } from "@shared/bots/routines/templates";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function RoutineEditorDialog({ bot, routine, workspaces, defaultWorkspace
           </div>
           <div className="flex items-center gap-2 border-t bg-muted/45 px-6 py-3">
             {error ? <p role="alert" className="min-w-0 flex-1 truncate text-sm text-destructive" title={error}>{error}</p>
-              : <p className="flex-1 text-xs text-muted-foreground">{bot.name} runs this while Nora is open, with its own model and permissions.</p>}
+              : <p className="flex-1 text-xs text-muted-foreground">{isNoraChat(bot.id) ? "Nora runs this while the app is open, on her chat model." : `${bot.name} runs this while Nora is open, with its own model and permissions.`}</p>}
             <Dialog.Close asChild><Button type="button" variant="ghost" disabled={busy}>Cancel</Button></Dialog.Close>
             {index > 0 && <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(steps[index - 1].id)}>Back</Button>}
             {/* An existing routine can be saved from any step; a new one is created from the last. */}

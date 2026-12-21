@@ -4,8 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
-import { parseRoutineToolArgs, routineTriggerFromDraft } from "@/components/app/logic/routineEditor";
-import { routinePollConnectors } from "@/components/app/logic/routineTriggerSources";
+import { connectorPollFromDraft, parseConnectorToolArgs } from "@/components/app/logic/connectorPollDraft";
 import type { RoutineConnectorPollFieldsProps } from "@/components/app/types/botRoutines.types";
 
 const label = "text-xs font-medium text-muted-foreground";
@@ -17,21 +16,21 @@ function Field({ title, hint, children }: { title: string; hint?: string; childr
 }
 
 /**
- * A connector tool Nora calls directly on an interval, without the model; the bot only runs when the tool returns new or changed
- * items. The first check records a baseline and does not wake the bot.
+ * A connector tool Nora calls directly on an interval, without the model; the owner only runs when the tool returns new or changed
+ * items. The first check records a baseline and does not wake it. Shared by routines and workflows, which differ only in `scope`.
  */
-export function RoutineConnectorPollFields({ draft, disabled, bot, onChange }: RoutineConnectorPollFieldsProps) {
+export function RoutineConnectorPollFields({ draft, disabled, scope, onChange }: RoutineConnectorPollFieldsProps) {
   const { connectors, loadError } = useNoraConnectors();
-  const available = routinePollConnectors(connectors ?? [], bot, draft.workspaceId);
+  const available = scope.filter(connectors ?? []);
   const connector = available.find((entry) => entry.id === draft.connectorId) ?? null;
   const tools = connector?.tools ?? [];
   const tool = tools.find((entry) => entry.name === draft.tool) ?? null;
-  const args = parseRoutineToolArgs(draft.toolArgs);
-  const trigger = routineTriggerFromDraft(draft);
+  const args = parseConnectorToolArgs(draft.toolArgs);
+  const trigger = connectorPollFromDraft(draft);
   // The connector and tool lists say what is missing on their own; only explain problems the fields do not show.
   const problem = !trigger.ok && args.ok && draft.connectorId && draft.tool.trim() ? trigger.error : null;
   if (connectors && !available.length && !draft.connectorId) {
-    return <p className="text-xs text-muted-foreground">{bot.name} has no connectors turned on. Choose its connectors in the bot's settings, then come back to watch one.</p>;
+    return <p className="text-xs text-muted-foreground">{scope.emptyMessage}</p>;
   }
   return <fieldset className="grid gap-3" disabled={disabled}>
     <legend className="sr-only">Connector trigger</legend>
@@ -40,7 +39,7 @@ export function RoutineConnectorPollFields({ draft, disabled, bot, onChange }: R
       <Field title="Connector">
         <Select aria-label="Connector" value={draft.connectorId} disabled={disabled || !connectors} onChange={(event) => onChange({ connectorId: event.target.value, tool: "" })}>
           <option value="">{connectors ? "Choose a connector" : "Loading connectors…"}</option>
-          {connectors && draft.connectorId && !connector && <option value={draft.connectorId}>A connector {bot.name} can no longer use</option>}
+          {connectors && draft.connectorId && !connector && <option value={draft.connectorId}>{scope.unavailableLabel}</option>}
           {available.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </Select></Field>
       <Field title="Tool">
@@ -71,6 +70,6 @@ export function RoutineConnectorPollFields({ draft, disabled, bot, onChange }: R
       </Field>
     </div>
     {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
-    <p className="text-xs text-muted-foreground">Nora calls the tool itself, without using the model, and wakes {bot.name} only when items are new or changed. The first check just records what is there.</p>
+    <p className="text-xs text-muted-foreground">{scope.note}</p>
   </fieldset>;
 }

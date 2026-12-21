@@ -18,6 +18,7 @@ export function createDemoInbox(store: DemoStore) {
     workflows: [], connectors: [], alerts: [], previews: new Map([...store.threads.values()].flatMap(view => view.items.flatMap(item =>
       item.kind === "message" && item.role === "assistant" ? [[item.runId, item.text.slice(0, 280)] as const] : []))) }, ledger, store.now()).snapshot;
   const update = (command: InboxCommand): InboxSnapshot => {
+    if (command.kind === "workflow-decision") throw new Error("Workflow approvals require a linked computer.");
     const ids = command.kind === "mark-thread-read" ? read().items.flatMap(item => "conversation" in item && item.conversation.id === command.conversationId ? [item.id] : []) : command.itemIds;
     for (const id of ids) {
       const mark = ledger.marks[id] ?? {};

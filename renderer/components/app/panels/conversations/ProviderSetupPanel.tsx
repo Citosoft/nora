@@ -1,3 +1,4 @@
+import { useExperience } from "@/components/app/hooks/useExperience";
 import { useId } from "react";
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,15 @@ function StepMarker({ step, index }: ProviderSetupStepMarkerProps) {
 }
 
 /** Stands in for the composer while no provider runtime is registered, guiding the user through setting one up. */
-export function ProviderSetupPanel({ setup, visible, translucent }: ProviderSetupPanelProps) {
+export function ProviderSetupPanel(props: ProviderSetupPanelProps) {
+  if (useExperience() === "work" && props.setup) return <section className="space-y-3 rounded-lg border bg-card p-4">
+    <p className="text-sm">Connect a model to start chatting. Your draft will stay here.</p>
+    <Button onClick={props.setup.openProviderSettings}>Connect a model</Button>
+  </section>;
+  return <DeveloperSetup {...props} />;
+}
+
+function DeveloperSetup({ setup, visible, translucent }: ProviderSetupPanelProps) {
   const { steps, checking, checkAgain, openProviderSettings } = useProviderSetup(setup, visible);
   const headingId = useId();
   return <section aria-labelledby={headingId} className={cn("space-y-4 rounded-lg border p-4 shadow-sm", translucent ? "bg-card/80 backdrop-blur-sm" : "bg-card")}>

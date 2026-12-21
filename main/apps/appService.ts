@@ -2,10 +2,10 @@ import { APP_SAMPLE_MAX_BYTES, APP_SOURCE_PAGED_ROW_LIMIT } from "@shared/apps/c
 import { DEFAULT_APP_ICON } from "@shared/apps/icons";
 import { moveAppPanel } from "@shared/apps/panelLayout";
 import type { AppIcon, AppActionResult, AppDefinition, AppRenderData, AppSource, AppSourceState, AppSpec, AppSpecInput } from "@shared/types/apps/apps.types";
-import type { Connector, ConnectorSubject } from "@shared/types/connectors/connectors.types";
+import type { Connector } from "@shared/types/connectors/connectors.types";
 import type { JsonValue } from "@main/jsonValue";
 import type { AppService, AppServiceOptions } from "@main/types/apps/apps.types";
-import type { ConnectorToolCallResult } from "@main/types/connectors/connectors.types";
+import type { ConnectorCallContext, ConnectorToolCallResult } from "@main/types/connectors/connectors.types";
 import { ConnectorToolError } from "@main/connectors/toolError";
 import { compileSelect, selectRows, toolResultInput } from "./selectRows";
 import { resolveSourceArgs, sourceHasBoundArgs } from "./sourceArgs";
@@ -43,7 +43,9 @@ export function createAppService(options: AppServiceOptions): AppService {
   const backgroundTimers = new Map<string, unknown[]>();
   const inflight = new Map<string, Promise<void>>();
 
-  const subjectOf = (app: Pick<AppDefinition, "workspaceId">): ConnectorSubject => ({ workspaceId: app.workspaceId, botId: null });
+  /** An app is a Nora-owned subject in its workspace and the caller of its own sources and actions. */
+  const callFrom = (app: Pick<AppDefinition, "id" | "workspaceId">): ConnectorCallContext => ({
+    subject: { workspaceId: app.workspaceId, botId: null }, caller: { kind: "app", appId: app.id } });
   const publish = (): void => options.onChanged(store.list());
   const existing = (id: string): AppDefinition => {
     const app = store.get(id);
@@ -65,7 +67,7 @@ export function createAppService(options: AppServiceOptions): AppService {
   /** What a source's select expression sees: a connector tool's result, or a file's rows or JSON. `extra` carries a page's offset or cursor. */
   async function readSource(app: AppDefinition, source: AppSource, inputs: Record<string, JsonValue> | undefined, extra: Record<string, JsonValue> = {}): Promise<JsonValue> {
     if (source.kind === "file") return options.files.read(source.path);
-    const result = await connectors.call(source.connectorId, source.tool, { ...resolveSourceArgs(source, inputs), ...extra }, subjectOf(app));
+    const result = await connectors.call(source.connectorId, source.tool, { ...resolveSourceArgs(source, inputs), ...extra }, callFrom(app));
     if (result.isError) throw new ConnectorToolError("tool-failed", resultMessage(result));
     return toolResultInput(result);
   }
@@ -297,7 +299,7 @@ export function createAppService(options: AppServiceOptions): AppService {
       let result: AppActionResult;
       let logged: string;
       try {
-        const outcome = describeActionOutcome(await connectors.call(action.connectorId, action.tool, args, subjectOf(app)));
+        const outcome = describeActionOutcome(await connectors.call(action.connectorId, action.tool, args, callFrom(app)));
         result = { message: outcome.summary, isError: outcome.isError };
         logged = outcome.full;
       } catch (error) {
@@ -314,7 +316,9 @@ export function createAppService(options: AppServiceOptions): AppService {
       let result: JsonValue;
       if (input.kind === "file") result = await options.files.read(input.path);
       else {
-        const reply = await connectors.call(input.connectorId, input.tool, input.args, input.subject);
+        // Sampling runs while an agent builds the app, so the building thread made the call.
+        const reply = await connectors.call(input.connectorId, input.tool, input.args,
+          { subject: input.subject, caller: { kind: "conversation", conversationId: input.threadId } });
         if (reply.isError) throw new Error(resultMessage(reply));
         result = toolResultInput(reply);
       }

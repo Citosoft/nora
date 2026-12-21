@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkoutModelCatalog, createModelCatalogStore, nativeProviderKey, readCheckoutModelCatalog } from "@/components/app/logic/modelCatalogStore";
+import { checkoutModelCatalog, createModelCatalogStore, invalidateModelCatalogs, nativeProviderKey, readCheckoutModelCatalog } from "@/components/app/logic/modelCatalogStore";
 import { pickerWorkspace, codexProvider, claudeProvider, pickerCatalog, deferredCatalog } from "./modelPickerFixtures";
 
 test("committed and browsing views share discovery while provider kinds and accounts stay isolated", async () => {
@@ -39,17 +39,21 @@ test("refresh keeps the loaded catalog visible and shares an in-flight request",
   assert.equal(calls, 2);
 });
 
-test("checkout cache shares equivalent workspace reads without crossing clients or checkouts", async () => {
+test("environment cache shares reads across checkouts and branches without crossing clients or environments", async () => {
   let calls = 0;
   const client = { async catalog() { calls++; return pickerCatalog(); } };
   const deps = { client, workspace: pickerWorkspace };
   const original = checkoutModelCatalog(deps);
-  const equivalent = { client, workspace: { ...pickerWorkspace } };
-  assert.equal(checkoutModelCatalog(equivalent), original);
+  const otherCheckout = { client, workspace: { ...pickerWorkspace, checkoutId: "other", branch: "feature/cache" } };
+  assert.equal(checkoutModelCatalog(otherCheckout), original);
   assert.notEqual(checkoutModelCatalog({ ...deps, client: { ...client } }), original);
-  assert.notEqual(checkoutModelCatalog({ ...deps, workspace: { ...pickerWorkspace, checkoutId: "other" } }), original);
-  await Promise.all([original.load(codexProvider), readCheckoutModelCatalog(equivalent, codexProvider)]);
+  assert.notEqual(checkoutModelCatalog({ ...deps, workspace: { ...pickerWorkspace, environmentId: "env-other" } }), original);
+  await Promise.all([original.load(codexProvider), readCheckoutModelCatalog(otherCheckout, codexProvider)]);
   assert.equal(calls, 1);
+
+  invalidateModelCatalogs(codexProvider);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(calls, 2);
 });
 
 test("raw model discovery errors stay out of the picker", async () => {

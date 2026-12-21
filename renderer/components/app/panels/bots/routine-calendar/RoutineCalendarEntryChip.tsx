@@ -1,4 +1,4 @@
-import { BotAvatar } from "@/components/app/shared/BotAvatar";
+import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { ROUTINE_CALENDAR_STATUS_STYLES } from "@/components/app/constants/routineLabels";
@@ -18,7 +18,7 @@ export function RoutineCalendarEntryChip({ item, detailed = false, ...actions }:
           detailed ? "py-2" : "py-0.5", !routine.active && entry.status === "scheduled" && "opacity-60")}>
         <span className={cn("size-2 shrink-0 rounded-full", status.dot)} aria-hidden="true" />
         <span className="shrink-0 tabular-nums text-muted-foreground">{time}</span>
-        {bot && <BotAvatar avatar={bot.avatar} size={detailed ? 20 : 14} />}
+        {bot && <SpeakerAvatar botId={routine.botId} avatar={bot.avatar} size={detailed ? 20 : 14} />}
         <span className="min-w-0 truncate">{detailed && bot ? `${bot.name} · ` : ""}{routine.name}</span>
         {detailed && <span className="ml-auto shrink-0 text-muted-foreground">{status.label}</span>}
       </button>

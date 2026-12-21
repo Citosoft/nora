@@ -1,18 +1,16 @@
 import { useId, useState } from "react";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { rolePresentation } from "@/components/app/constants/rolePresentation";
 import { roleProfiles } from "@shared/personalization/profiles";
 import type { RolePickerProps } from "@/components/app/types/personalization.types";
 import { presetRoleSchema } from "@shared/personalization/contracts";
-import { defaultWorkspaceToolPins, workspaceToolLabels } from "@/components/app/logic/workspace-navigation/tools";
 
 export function RolePicker({ value, onChange, disabled, variant = "cards" }: RolePickerProps) {
   const compact = variant === "compact";
   const id = useId();
   const [custom, setCustom] = useState(value?.id === "custom" ? value.description : "");
   const [selected, setSelected] = useState(value?.id ?? "general");
-  const profile = roleProfiles.find((entry) => entry.id === selected);
   return <div className="role-picker space-y-4">
     <fieldset disabled={disabled}>
       <legend className={compact ? "sr-only" : "mb-3 text-xs font-medium text-muted-foreground"}>Choose your starting point</legend>
@@ -53,15 +51,7 @@ export function RolePicker({ value, onChange, disabled, variant = "cards" }: Rol
           setCustom(description);
           onChange(description.trim() ? { id: "custom", description: description.trim() } : null);
         }} />
-      <p id={`${id}-custom-hint`} className="mt-2 text-xs text-muted-foreground">Up to 500 characters. Starts with General tools.</p>
-    </div>}
-    {!compact && <div aria-live="polite" aria-atomic="true" className="role-preview flex items-start gap-3 rounded-xl border border-primary/15 p-4 text-sm">
-      <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="text-xs font-medium">Your starting point · {profile?.label}</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{profile?.starters.join(" · ")}</p>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">Pinned in your sidebar: {workspaceToolLabels(defaultWorkspaceToolPins(profile?.id ?? null)).join(", ")}. Tools a workspace lacks are left out.</p>
-      </div>
+      <p id={`${id}-custom-hint`} className="mt-2 text-xs text-muted-foreground">Up to 500 characters. Nora uses this description in new chats.</p>
     </div>}
   </div>;
 }

@@ -1,3 +1,6 @@
+import type { ConnectorGalleryEntry } from "@shared/types/connectors/gallery.types";
+import type { NoraConnectors } from "./noraConnectors.types";
+import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
 import type { ChatActivityEvent } from "./chatActivity.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
@@ -20,7 +23,7 @@ export type ChatParticipants =
   | { kind: "direct"; bot: { botId: string; name: string; role: string; avatar: BotAvatar } }
   | { kind: "group"; members: readonly { botId: string; name: string; role: string; avatar: BotAvatar }[]; writer: string | null; lead: string | null };
 /** A work thread behind a chat, as the chat shows it; `branch` marks a side chat the user started rather than a task the chat routed. */
-export interface ChatWorkThread { connection: ProviderConnectionKind; providerKind: ProviderBinding["kind"]; model: string; canSettle: boolean; latestRun: ConversationSummary["latestRun"]; phase: ChatWorkPhase; author: ChatBranchBot | null; status: string; id: string; botId: string | null; title: string; workspaceId: string; workspaceName: string | null; working: boolean; waiting: boolean; settled: boolean; branch: ChatBranch | null; createdAt: string; updatedAt: string; }
+export interface ChatWorkThread { parentId: string | null; connection: ProviderConnectionKind; providerKind: ProviderBinding["kind"]; instanceId: string; model: string; canSettle: boolean; latestRun: ConversationSummary["latestRun"]; phase: ChatWorkPhase; author: ChatBranchBot | null; status: string; id: string; botId: string | null; title: string; workspaceId: string; workspaceName: string | null; working: boolean; waiting: boolean; settled: boolean; branch: ChatBranch | null; createdAt: string; updatedAt: string; }
 /** A branch being started: shown as its own tab until its first message creates the thread (`threadId`) and that thread is listed. */
 export interface ChatBranchDraft {
   key: string; botId: string; from: ChatBranchOrigin | null; threadId: string | null;
@@ -39,9 +42,12 @@ export type ChatBranchBot = Extract<ChatParticipants, { kind: "direct" }>["bot"]
 /** One row of a chat transcript: a message (grouped with the author's previous one when `continued`) or a quiet notice. */
 export type ChatEntry =
   | { kind: "message"; id: string; from: "user" | "bot"; author: BotAuthor | null; text: string; createdAt: string; complete: boolean;
-    workThreadId: string | null; continued: boolean }
+    workThreadId: string | null; continued: boolean;
+    offers?: { body: string; services: readonly ConnectorGalleryEntry[] } }
   | { kind: "notice"; id: string; text: string; workThreadId?: string };
+export interface ChatConnectorCardProps { service: ConnectorGalleryEntry; controls: NoraConnectors; }
 export interface ChatMessageProps {
+  connectors: NoraConnectors;
   mentions?: readonly ComposerSuggestionOption[];
   entry: Extract<ChatEntry, { kind: "message" }>;
   workThread: ChatWorkThread | null;
@@ -103,7 +109,12 @@ export interface ChatBranchViewProps {
   chatWorkspaceName: string | null;
 }
 export interface ChatGreetingProps { participants: ChatParticipants; }
-export interface ChatTypingProps { botId: string; name: string; avatar: BotAvatar; workspaceName: string | null; waiting: boolean; }
+export interface ChatTypingProps {
+  bot: ChatBranchBot;
+  thread: ChatWorkThread | null;
+  /** Branches already have a live view of the work thread. */
+  view?: ConversationView | null;
+}
 export interface ChatWorkspacePickerProps {
   workspaces: readonly NativeWorkspace[];
   selectedId: string;
@@ -155,6 +166,6 @@ export interface ChatSidebarProps {
 /** The bot a direct chat's sidebar is headed by, with its live face state. */
 /** Resetting a saved direct chat; `disabled` while it has work in flight, which the reset would refuse. */
 export interface ChatResetControl { disabled: boolean; run(): Promise<void>; }
-export interface ChatSidebarBot { bot: ChatBranchBot; state: BotAvatarState; reset: ChatResetControl | null; }
+export interface ChatSidebarBot { model: string | null; activeModel: string | null; bot: ChatBranchBot; state: BotAvatarState; reset: ChatResetControl | null; }
 export interface ChatResetDialogProps { open: boolean; name: string; onCancel(): void; onConfirm(): Promise<void>; }
 export interface ChatConnectorsPanelProps { subject: ConnectorSubject; }

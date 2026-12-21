@@ -51,15 +51,6 @@ export type WorkspaceQuickSearchSource = {
   filePaths: readonly string[];
 };
 
-export type WorkspaceQuickSearchRow = {
-  key: string;
-  group: WorkspaceQuickSearchGroupId;
-  title: string;
-  subtitle: string | null;
-  searchText: string;
-  pick: WorkspaceQuickSearchPick;
-};
-
 export type TitleBarWorkspaceQuickSearchConfig = {
   source: WorkspaceQuickSearchSource;
   openRequestId: number;
@@ -73,5 +64,3 @@ export type TitleBarWorkspaceQuickSearchProps = TitleBarWorkspaceQuickSearchConf
   /** Text tone shared with the other title bar icon buttons. */
   iconToneClass: string;
 };
-
-export type WorkspaceQuickSearchGroups = Record<WorkspaceQuickSearchGroupId, WorkspaceQuickSearchRow[]>;

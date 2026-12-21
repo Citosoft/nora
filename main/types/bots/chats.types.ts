@@ -42,9 +42,11 @@ export interface DirectWorkerDeps extends BotRunnerDeps {
 /** A direct chat's bot in one workspace: who it is, and how it starts a work thread there. */
 export interface DirectWorker {
   profile: ChatBotProfile;
-  start(parent: Conversation, workspace: WorkspaceRef, title: string, options?: BotThreadOptions): Promise<string>;
+  start(parent: Conversation | null, workspace: WorkspaceRef, title: string, options?: BotThreadOptions): Promise<string>;
 }
 export interface DirectCoordinatorOptions extends DirectWorkerDeps {
+  /** Only an explicit chat choice overrides a continued task's model. */
+  noraChatModel(): ThreadModelDefault | null;
   now(): string;
   /** Workspaces registered on this host. */
   workspaces(): readonly ChatWorkspace[];

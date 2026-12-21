@@ -1,3 +1,4 @@
+import { modelName } from "@shared/providers/modelName";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
 import type { WorkflowModelSelectProps } from "@/components/app/types/workflowSurface.types";
 import { Select } from "@/components/ui/select";
@@ -15,7 +16,7 @@ export function WorkflowModelSelect({ provider, catalogs, toolId, model, onChang
       <option value="">{loading ? "Loading models…" : <ProviderOptionLabel kind={toolId} label="Agent default" />}</option>
       {models.map((entry) => <option key={entry.id} value={entry.id}><ProviderOptionLabel kind={toolId} label={entry.name || entry.id} /></option>)}
       {model && !loading && !models.some((entry) => entry.id === model)
-        ? <option value={model}><ProviderOptionLabel kind={toolId} label={`${model} (unavailable)`} /></option> : null}
+        ? <option value={model}><ProviderOptionLabel kind={toolId} label={`${modelName(model, toolId)} (unavailable)`} /></option> : null}
     </Select>
     {status ? <p role="status" className="text-xs font-normal text-muted-foreground">{status}</p> : null}
   </>;

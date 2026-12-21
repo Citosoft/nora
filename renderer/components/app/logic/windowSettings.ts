@@ -1,15 +1,12 @@
 import * as persistence from "@/components/app/logic/appPersistence";
+import { agentAppearanceSchema } from "@shared/nora-tools/windowSettings";
 import { readPortableAppearance } from "@/components/app/logic/account/syncedPreferences";
 import type { WindowSettings, WindowSettingsPatch } from "@shared/types/nora-tools/settings.types";
 import type { SettingsSetters, WindowPreferences, WindowSettingsSetters } from "@/components/app/types/agentSettings.types";
 
 export function readWindowSettings(): WindowSettings {
-  return { appearance: readPortableAppearance(), local: {
-    defaultIdeId: persistence.readStoredDefaultIdeId(), forceMacTitleBarPreview: persistence.readStoredForceMacTitleBarPreview(),
-    githubToken: persistence.readStoredGithubToken(), gitlabToken: persistence.readStoredGitlabToken(),
-    gitlabHost: persistence.readStoredGitlabHost(), vercelToken: persistence.readStoredVercelToken(),
-    githubAccountLabel: persistence.readStoredGithubAccountLabel(), gitlabAccountLabel: persistence.readStoredGitlabAccountLabel(),
-    vercelAccountLabel: persistence.readStoredVercelAccountLabel(), vercelWorkspaceLinks: persistence.readStoredVercelWorkspaceLinks()
+  return { appearance: agentAppearanceSchema.strip().parse(readPortableAppearance()), local: {
+    defaultIdeId: persistence.readStoredDefaultIdeId(), forceMacTitleBarPreview: persistence.readStoredForceMacTitleBarPreview()
   } };
 }
 

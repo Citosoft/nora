@@ -128,7 +128,8 @@ export function decideUpdate(snapshot: ConversationState, update: ProviderUpdate
       break;
     case "finished": {
       expireRequests();
-      add({ kind: "run", run: { ...run, state: update.status, failure: update.failure, usage: update.usage, updatedAt: context.now } });
+      add({ kind: "run", run: { ...run, state: update.status, failure: update.failure, usage: update.usage,
+        ...(update.cost ? { cost: update.cost } : {}), ...(update.servedModel ? { servedModel: update.servedModel } : {}), updatedAt: context.now } });
       const hasPriority = Boolean(snapshot.conversation.priorityRunId
         && snapshot.runs.some((entry) => entry.id === snapshot.conversation.priorityRunId && entry.state === "queued" && !entry.steering));
       const shouldPause = !hasPriority && (snapshot.conversation.queuePaused || update.status !== "completed");

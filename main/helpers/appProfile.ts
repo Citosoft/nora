@@ -3,13 +3,22 @@ import type { App } from "electron";
 import { configureNoraRoot } from "@main/noraPaths";
 import type { AppProfile, AppProfileInput } from "@main/types/appProfile.types";
 
+const PROFILE_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+/** A valid extra profile name, or null; anything else is ignored so a stray variable cannot create odd directories. */
+export function parseDevelopmentProfileName(value: string | undefined): string | null {
+  const name = value?.trim().toLowerCase();
+  return name && PROFILE_NAME_PATTERN.test(name) ? name : null;
+}
+
 export function resolveAppProfile(input: AppProfileInput): AppProfile {
   if (input.isPackaged) return { kind: "installed", noraRoot: path.join(input.homeDirectory, ".nora") };
+  const name = parseDevelopmentProfileName(input.developmentProfileName);
   return {
     kind: "development",
-    noraRoot: path.join(input.homeDirectory, ".nora-dev"),
+    noraRoot: path.join(input.homeDirectory, name ? `.nora-dev-${name}` : ".nora-dev"),
     // Matches the "<productName> Development" app bundle the dev script registers on macOS.
-    userDataDirectory: path.join(input.appDataDirectory, `${input.productName} Development`)
+    userDataDirectory: path.join(input.appDataDirectory, name ? `${input.productName} Development ${name}` : `${input.productName} Development`)
   };
 }
 

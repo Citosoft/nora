@@ -217,12 +217,22 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 
 ### Workspace navigation (sidebar rail, tools, title-bar tabs)
 
+- Global Home is the project-selector overlay in `AppMainCenterContent` → `ProjectSelectorScreen` → `NoWorkspaceHome`, separate from each workspace’s `WorkHome`. Home triage joins the live Inbox, all-workspace threads, loaded task boards and the existing agenda in `useHomeFocus`. Main adds selected mail connectors via shared/focus/mail.ts and shares the original `mail-triage.json` usage ledger across sources. Suppress both the waiting thread and its delegating parent for snoozed requests (`logic/workspace-home/focus.ts`).
+
 - Rail tools (Files, Documents, Terminals, …) are `WorkspaceToolId` routes, not `SidebarMode`s. Adding one touches `constants/workspaceTools.ts`, `logic/workspace-navigation/{tools,preferences,toolSidebars}.ts`, `WorkspaceToolSidebar.tsx`, `WorkspaceToolContent.tsx`, the primary action switch in `sidebar/WorkspaceSidebar.tsx`, and `WorkspaceHomeToolGrid.tsx`. Several of these switches are not exhaustive, so `tsc` will not flag a missed case.
 - Code outside the navigation provider (file opens, browser and forge launches, diffs) switches tools by setting `uiState.workspaceToolRequest` via `logic/workspace-navigation/toolRequests.ts`; `hooks/useWorkspaceToolNavigation.ts` applies it.
 - `chrome/WorkspaceTitleBarTabs.tsx` coordinates every title-bar tab mode. A new tab mode needs entries in its per-mode records plus `TITLE_BAR_TAB_MODES` and `resolveNaturalTabStripMode` in `logic/titleBarTabStrip.ts`.
 - Files and diffs render only in Files mode (`panels/workspace-tools/WorkspaceFilesTool.tsx`, `logic/filesCenter.ts`), not in the thread center. `openFileEditor` switches to Files unless called with `reveal: false` (restores, Documents, Tasks). Diff opens go through `hooks/useCenterDiffController.ts`.
 - The workspace file tree is shared by the changes column and the Files sidebar through `context/workspaceFilesContext.tsx`, which is mounted in `views/AppSignedInWorkspaceView.tsx`.
 - Saved preferences retire old tool ids in `storedToolSchema` (`preferences.ts`); `files` was a retired pre-2.0 id that now maps to Files mode.
+
+### Work experience and managed providers
+
+- The app role determines the layout and default rail pins. Workspace overrides guide conversations. `readPersonalization` strips the retired `experience` key before strict validation so older settings retain their role and thread preferences.
+
+- Role selection runs in `NativeRuntimeProvider` before `AppRoot` mounts. The separate developer wizard and dependency scan live in `useStartupDependencies`. Personal must open without invoking Git in both `execution/workspaceGit.ts` and `orchestrator/workspaceTarget.ts` because macOS may launch its tools installer even for a probe.
+- First-run Work setup must use the provider returned by `install-provider` because the initiating React render still has the pre-install list. Refresh the Personal model catalog after login to bypass cached sign-out results (`WorkSetup.tsx`, `logic/workSetup.ts`).
+- Provider execution uses `nativeProviderDiscovery.ts`, while the Settings catalog uses `environmentDetection.ts`. Both need the managed fallback. When upgrading the Claude SDK, refresh the matching archive hashes in `main/providers/managed/releases.ts` from the lockfile.
 
 ### Message attachments
 
@@ -236,3 +246,69 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 - Idle cost is mostly fixed: Chromium and loaded module code (main JS heap about 64MB, renderer about 47MB, a 6.9MB single-file renderer bundle). Growth is per terminal (about 5-7MB renderer plus a 10-15MB shell process) and per mounted thread pane, so memory work targets what stays mounted: `SessionTabPane` `retained` with `useRecentlyActiveIds` (threads, terminals) and `releaseDetachedTerminalSession`.
 - A measurement harness is easy to build outside the repo: copy `dist/` to a temp dir with a symlinked `node_modules`, launch `electron -r <preload.js> .`, and drive the real UI through `window.nora` (for example `createTerminal`, `focusTerminal`, `destroyTerminal`). Clean up what it creates in the dev profile (`~/.nora-dev`).
 - Many-thread measurements need no providers: launch with `HOME=<tmp>` holding a copy of `~/.nora-dev` (the state root follows `os.homedir()`, but Electron userData does not, so back up and restore any renderer `localStorage` keys you change, e.g. `nora-thread-views:v1:local`). Clone a conversation's rows in `state/execution.sqlite` (`conversation_heads`, `conversation_runs`, `conversation_items`) under new ids with the item ids suffixed, then write a matching layout. Measured on 13 visited 600-item threads: renderer +78-113MB and about 21,000 DOM nodes without the retention cap, +34-49MB and about 7,100 with it.
+
+### Turn cost and usage
+
+- Runtimes report spend as a running total, not per turn: Claude's `total_cost_usd` is cumulative for one `query()` (a live session spans many turns, and a resumed session's first result already includes earlier turns), and ACP `usage_update.cost` is cumulative per session. `main/providers/turnSpend.ts` splits these into per-turn shares, which become `run.cost`. A resumed or loaded session's first turn stays unknown on purpose. Claude crash results can carry a zeroed total, so zeros are never observed.
+- `run.usage` holds tokens only (ACP never reports tokens), and `run.servedModel` is the model Claude reports actually answering, which can differ from the requested alias in `conversation.provider.model`.
+- Connector tool calls carry a `ConnectorCaller` (conversation, app, routine, task import or unattributed), which policy approvals and usage records use to say what acted.
+- Org usage records (`main/org-server/usage/`) are built from the engine event stream, only for runs this session saw running (old runs re-emit `run` events when their review settles), only while an org is active, and queue in `org-usage-outbox.json` before batched `ingest-usage` uploads. Usage batch and per-record limits in `ORG_LIMITS` are sized together so a worst-case batch fits `requestBodyMaxBytes`; change them together.
+- The "Sent / Never sent" list members see (`USAGE_SHARED_FIELDS` in `renderer/components/app/logic/organizations/usageInsights.ts`) describes `buildUsageRecord`; change both together. Whether admins see members by name is `usageMemberView` on the org policy (default anonymous), enforced by the org server's summary, not the UI.
+
+### Org servers (multiplayer)
+
+- `apps/org-worker` is the org server for Nora Cloud and self-hosting (same build, config only). Contracts live in `shared/org-server/`; sign-in is a Nora server token from `remote-api` `POST /v1/server-tokens`, bound to one server origin (`aud`) and verified against `remote-api`'s `/.well-known/jwks.json`. Clerk Organizations is deliberately not used.
+- Core logic in `apps/org-worker/src/core/` is synchronous over a `SqlDatabase` port so each org operation runs in one transaction without yielding; anything async (hashing invite codes and definitions) happens in the HTTP handler before calling the org. Operations are data (`OrgOperation`) sent to one `call` entry point; platform APIs stay in `src/cloudflare/`.
+- Worker tests run the real core on Node's built-in `node:sqlite` (`test/fakes/sqliteDatabase.ts`). For a runtime check, `wrangler dev` runs workerd; signed-in calls need `--var JWKS_URL:` pointing at a local server publishing a test key, with tokens signed for `aud: http://localhost:8787`.
+- Activity payloads use `kind` as the discriminator, so library references use `itemKind` for the item's kind.
+- Invite links are served by the org server itself (`<server>/join/<orgId>/<code>`, Nora Cloud is `https://teams.withnora.run`), so the link's origin identifies the server; the page opens `nora://join/<orgId>/<code>[?server=]`. Both forms are built and parsed only in `shared/org-server/inviteLinks.ts`.
+- The session's active org (policies, approvals, usage) is owned by main: the organisation service resolves it (saved choice while the user still belongs to it, else the first org), persists it in `org-servers.json` and publishes it as `OrganizationView.activeOrg`. `main/org-server/activeOrg.ts` reads it for policies, approvals and usage, and the renderer's `selectOrg` sends a `select-org` request instead of keeping its own copy.
+- Desktop side lives in `main/org-server/` (composed in `desktop.ts`, wired in `main.ts`): server tokens come from `RemoteControlPlane.issueServerToken` and are cached per session and origin; every signed-in call is an `OrgAction` from `shared/org-server/actions.ts`, which owns the route table and result schemas (the org-worker test `actionRoutes.test.ts` checks each action reaches its server route). The renderer uses `window.nora.organizations` (`run` returns a typed `OrgRunOutcome`, since custom error fields do not survive the context bridge). Events use `ws` because the socket needs an Authorization header. Only `nora://join` links are taken from the OS; web invite links are pasted in the app.
+
+### Workflow triggers and scheduling
+
+- Routines and workflows share the scheduling core in `main/scheduling/` (due timer, missed-run settlement, connector polling). Routine-only rules (quiet hours, daily caps, chaining, auto-pause) stay in `main/bots/routines/`. The trigger contract is `shared/loops/triggers.ts`; `LoopDefinition.trigger` and `triggerEnabled` default to manual/off for stored definitions (`loopStore` migrates on read).
+- `main/loops/loopTriggers.ts` is the runtime: its state (next run, poll baseline, last outcome) lives in `workflow-triggers.json`, not on the definition. It re-reads the definition at fire time, and `workflow-finished` only reacts to runs it saw in progress this session (fed by `notifyRunChanged` in `main.ts`). Chains stop after four links.
+- Automatic and tool-started runs share `main/loops/launchRun.ts`, which uses `orchestrator/projectWorkspace.ts` to resolve live state or an inactive summary. Background preparation must persist just the target worktree, since `persistWorkspaceState` saves the active session and its UI selections.
+
+### Codex runtime
+
+- Codex sends `mcpServer/elicitation/request` for its confirmation before any non-read-only MCP tool marked open-world or destructive, and for an MCP server's own forms and sign-in links. `providers/codex/elicitation.ts` maps it through the shared `mapMcpElicitation`; each pending request carries its own `reply` converter (`CodexPendingRequest`). An unhandled method is refused without any UI, which Codex reports as "user rejected MCP tool call". Regenerate Codex's protocol with `codex app-server generate-json-schema --out <dir>` to see which server requests exist.
+- The fixture server for adapter tests is `tests/unit/main/execution/fixtures/codexServer.cjs`; add a `NORA_CODEX_FIXTURE_MODE` there to exercise a new native request.
+
+### Agent settings
+
+- Both `get_settings` and `update_settings` return the same projection in `main/nora-tools/operations/settings.ts`. Keep the nested allowlists in `shared/nora-tools/settings.ts` explicit. The separate agent window bridge (`shared/nora-tools/windowSettings.ts`) must never request integration tokens from renderer storage.
+
+### Chat activity
+
+- In a DM, `ThreadViewContent.tsx` supplies both `workThreads` (this chat’s descendants) and `botWorkThreads` (the bot’s cross-chat Work list, deliberately excluding the answering tasks). Activity needs the former. Tool history and the original `chatText` are on the child timelines, while the coordinator stores replies and transient waits.
+
+### Nora's chat model
+
+- The direct chat itself stays on `DIRECT_BINDING`. Its child task runs the model. For follow-ups, `main/bots/direct/worker.ts` compares the explicit `personalization.noraChatModel` with that task and passes `providerChange` through `startBotAsk` on the next submit, where the execution host saves context. New-thread defaults alone do not switch open tasks.
+
+### Nora's first-load welcome
+
+- The `welcome-nora` personalization request (`main/personalization/service.ts`) is the single gate: it checks `personalization.noraWelcomedAt`, a runtime and the Personal workspace, saves the time, then `sendChatIntro` (`main/bots/direct/intro.ts`) opens Nora's global direct chat and submits `buildNoraWelcomeInstruction` behind the hidden `BOT_INTRO_MARKER`. The renderer only nudges it through `hooks/useNoraWelcome.ts`.
+- A gallery entry's `registration` must match its sign-in server: check the server's OAuth metadata (the `WWW-Authenticate` `resource_metadata` of an unauthenticated MCP `initialize`, then the authorization server's `registration_endpoint`). `dynamic` on a server without one adds a connector that can never sign in ("does not support dynamic client registration"). Some vendors answer 403 to non-browser clients, so verify those by adding them in the app.
+- Chat connector cards have two paths. A trailing “Connect <service>” in a reply becomes a gallery setup card via `shared/connectors/chatOffers.ts`. A live `sign_in_connector` call instead waits on `requestConnectorSignIn` in `main/connectors/authPrompts.ts` with both task and parent chat ids. Only the Authorize button invokes OAuth via `registerConnectorAuthPromptIpc`.
+- Nora manages connectors through `list_connectors` / `add_connector` / `sign_in_connector` / `update_connector` / `remove_connector` (`main/nora-tools/operations/connectors.ts`, wrapping `ConnectorService`). Only OAuth servers are added there: API-key servers and gallery entries with `registration: "client"` need secrets that must not pass through chat, so they stay in Settings → MCP Servers. Nora can own routines: `botId: "nora"` resolves through `chatBotFor`, the scheduler's `startThread` dep (wired in `nativeRuntime.ts` through `directWorker`) starts her routine threads as ordinary Nora threads, and `routine*`/`create_routine` default to her when `bot_id` is omitted. A routine owner in the renderer is a `RoutineOwner`, not a `BotDefinition`. Her tool guidance is `NORA_PROACTIVE_GUIDANCE` in `main/nora-tools/runContext.ts`.
+
+### Built-in email connections
+
+- The `nora-mail://` identifiers in `shared/connectors/mail.ts` stay local. Both Home and apps (`main/connectors/toolClient.ts`) and threads (`gateway.ts`) dispatch to `mail/server.ts` after policy checks. Keep their tool definitions aligned with `shared/focus/mail.ts`. Only conversation calls receive the chat draft approval callback. Home and other background callers must never receive it.
+- The bundled Softeria CLI has its own credential cache. Keep the per-call profile isolated, keytar off, and the cache filenames in `main/connectors/mail/microsoft.ts` in sync when updating the package.
+
+### Connector OAuth clients
+
+- Services whose servers do not register clients (`registration: "client"` in the gallery) need an OAuth app. For Google, Nora supplies its own "Nora Desktop" client from the build: `NORA_GOOGLE_CLIENT_ID` / `NORA_GOOGLE_CLIENT_SECRET` go through `scripts/generate-oauth-build-config.mjs` into `dist/runtime/oauth-build-config.json`, read in main by `main/connectors/bundledClients.ts` (used by `ConnectorOAuthClient`). The window only learns which families are covered, via the `__NORA_BUNDLED_OAUTH_FAMILIES__` define, and decides with `needsOwnClient(entry, families)`. Release CI passes both from GitHub secrets; with them unset, behaviour is the old "paste your own client".
+- Google no longer shows an existing client's secret in the console; a new one must be added to see it (once).
+
+### Renderer assets
+
+- The app protocol only serves flat filenames in `brand-icons/` and `product-icons/` (see `main/account/assets.ts`). The build copies nested folders too, so check generated URLs with `accountAssetPath` for both account schemes.
+
+### Development builds
+
+- `scripts/dev.mjs` forks `scripts/watchMain.mjs` to stage TypeScript output before alias resolution and atomic publication. Concurrent `tsc --watch` and `tsc-alias -w` writes to live `dist` previously left unresolved imports or truncated modules when multiple dev sessions shared a checkout.

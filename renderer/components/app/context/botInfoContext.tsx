@@ -1,3 +1,4 @@
+import { NORA_BOT_ID } from "@shared/bots/catalog";
 import { createContext, useMemo, useState } from "react";
 import { knownBotIds } from "@shared/bots/catalog";
 import { buildBotInfo } from "@/components/app/logic/botInfo";
@@ -27,8 +28,8 @@ export function BotInfoProvider({ children }: BotInfoProviderProps) {
   const now = useThreadTime();
   const workspaceId = state.layout.focusedWorkspaceId;
   const workspace = state.boot.workspaces.find((entry) => entry.id === workspaceId) ?? null;
-  const { bots, rows } = useWorkspaceBotRoster(state, workspace?.id ?? null);
   const [infoId, setInfoId] = useState<string | null>(null);
+  const { bots, rows, noraModel } = useWorkspaceBotRoster(state, workspace?.id ?? null, infoId === NORA_BOT_ID);
   const [editor, setEditor] = useState<{ botId: string; key: number } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const actions = useMemo<BotInfoActions>(() => ({
@@ -37,8 +38,8 @@ export function BotInfoProvider({ children }: BotInfoProviderProps) {
     remove: setDeletingId
   }), []);
   const providers = useMemo(() => new Map(state.boot.providers.map((provider) => [provider.kind, provider.label])), [state.boot.providers]);
-  const info = useMemo(() => infoId ? buildBotInfo(buildBotNavigation(bots, rows, "", workspace?.name ?? null).flatMap((group) => group.items).find((item) => item.id === infoId),
-    bots, rows, providers) : null, [infoId, bots, rows, workspace, providers]);
+  const info = useMemo(() => infoId ? buildBotInfo(buildBotNavigation(bots, rows, "", workspace?.name ?? null, { noraModel }).flatMap((group) => group.items).find((item) => item.id === infoId),
+    bots, rows, providers) : null, [infoId, bots, rows, noraModel, workspace, providers]);
   // Routine runs may land in work threads hidden from the list, so they are looked up among every row.
   const allRows = useMemo(() => workspace ? buildThreadNavigation(state, workspace.id, "all") : [], [state, workspace]);
   const open = (row: ThreadNavigationRow): void => { closeTool(); openRow(row); };

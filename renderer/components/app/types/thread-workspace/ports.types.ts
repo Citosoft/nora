@@ -80,7 +80,7 @@ export interface ThreadNavigationPorts {
   state: ThreadWorkspaceSnapshot;
   focusWorkspace(workspaceId: string): void;
   showHome(): void;
-  openDraft(workspaceId: string): void;
+  openDraft(workspaceId: string, text?: string, botId?: string): void;
   openRow(row: ThreadNavigationRow): void;
   togglePin(conversationId: string): void;
   refresh(): void;

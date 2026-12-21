@@ -1,8 +1,35 @@
+import { openRoleHome } from "@/components/app/logic/workspace-navigation/roleHome";
+import { parseSidebarPreferences } from "@/components/app/logic/workspace-navigation/preferences";
+import { updateWorkspaceView } from "@/components/app/logic/workspace-navigation/viewState";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveThreadShellNavigation } from "@/components/app/logic/thread-workspace/shellNavigation";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { threadWorkspaceFixture } from "./threadWorkspaceFixtures";
+
+test("Work Home leaves the current tool and sidebar mode without losing open drafts", () => {
+  const fixture = threadWorkspaceFixture();
+  const store = createThreadWorkspaceStore(fixture.deps);
+  const id = store.openDraft({ workspaceId: "project", text: "Unsent message" });
+  assert.ok(id);
+  const before = store.snapshot();
+  let preferences = updateWorkspaceView(parseSidebarPreferences(null), "project", { activeTool: "tasks", taskPath: "plan" });
+  preferences.sidebarMode = "apps";
+  openRoleHome({
+    closeTool() { preferences = updateWorkspaceView(preferences, "project", { activeTool: null }); },
+    setPreferences(change) { preferences = typeof change === "function" ? change(preferences) : change; }
+  }, store.showHome);
+
+  assert.equal(preferences.sidebarMode, "threads");
+  assert.equal(preferences.workspaceViews.project.activeTool, null);
+  assert.equal(preferences.workspaceViews.project.taskPath, "plan");
+  const after = store.snapshot();
+  assert.equal(after.layout.activeId, null);
+  assert.equal(resolveThreadShellNavigation(after, before.focusRevision).kind, "reveal");
+  assert.deepEqual(after.layout.openIds, before.layout.openIds);
+  assert.deepEqual(after.layout.documents, before.layout.documents);
+  assert.equal(fixture.commands.length, 0);
+});
 
 test("Home reveals the workspace surface after a merge request has deactivated the thread", () => {
   const f = threadWorkspaceFixture();

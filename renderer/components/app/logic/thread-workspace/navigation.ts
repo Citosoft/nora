@@ -1,3 +1,4 @@
+import { bindingModelName } from "@shared/providers/modelName";
 import type { ThreadDocument, ThreadWorkspaceSnapshot } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadNavigationFilter, ThreadNavigationRow, ThreadNavigationStatus, ThreadRunState } from "@/components/app/types/thread-workspace/ports.types";
 import { isChat } from "@/components/app/logic/directChats";
@@ -30,11 +31,12 @@ export function buildThreadNavigation(state: ThreadWorkspaceSnapshot, workspaceI
   // Direct chats belong to their bot, not a workspace; the Bots sidebar reaches them from any workspace.
   if (filter !== "settled") for (const document of state.layout.documents) {
     if (document.target.kind !== "draft" || document.source?.kind === "app" || document.direct || (workspaceId && document.workspaceId !== workspaceId)) continue;
+    const binding = state.runtime[document.id]?.readyBinding ?? document.provider;
     const sending = !!state.runtime[document.id]?.busy;
     const unconfirmed = !!document.pending && !sending;
     rows.push({ id: document.id, target: { kind: "draft", documentId: document.id }, title: threadDocumentTitle(document, state.summaries),
       workspaceId: document.workspaceId, providerKind: document.provider?.kind ?? null, providerConnection: document.provider?.connection ?? "unknown",
-      model: document.group ? null : (state.runtime[document.id]?.readyBinding ?? document.provider)?.model ?? null,
+      model: document.group || !binding ? null : bindingModelName(binding),
       bot: null, group: draftGroup(state, document.workspaceId, document.group?.botIds), status: sending ? "Starting" : unconfirmed ? "Delivery unconfirmed" : "Draft",
       active: sending || unconfirmed, working: sending, unread: false, attention: unconfirmed, pinned: false, selected: document.id === state.layout.activeId,
       hasDraft: !isEmptyDraft(document), queuedCount: 0, updatedAt: document.updatedAt });
@@ -59,7 +61,7 @@ export function buildThreadNavigation(state: ThreadWorkspaceSnapshot, workspaceI
     const document = threadDocuments.get(conversation.id);
     rows.push({ id: conversation.id, parentId: conversation.parentId, target: { kind: "thread", conversationId: conversation.id }, title: conversation.title,
       workspaceId: conversation.workspace.projectId, providerKind: conversation.provider.kind, providerConnection: conversation.provider.connection ?? "unknown", origin: conversation.origin,
-      model: conversation.group ? null : conversation.provider.model,
+      model: conversation.group ? null : bindingModelName(conversation.provider),
       bot: conversation.bot ? { botId: conversation.bot.botId, name: conversation.bot.name, avatar: conversation.bot.avatar } : null,
       group: conversation.group?.members ?? null,
       waitingOn: conversation.archivedAt ? null : waiting?.get(conversation.id) ?? null,

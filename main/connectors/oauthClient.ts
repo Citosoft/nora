@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { OAuthClientProvider, OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { withProviderAuthorizationParams } from "./authorizationParams";
+import { bundledClientFor } from "./bundledClients";
 import type { ConnectorOAuthSession, ConnectorStore, StoredConnector } from "@main/types/connectors/connectors.types";
 
 /** A token this close to expiry is refreshed before use rather than sent and rejected. */
@@ -46,7 +48,7 @@ export class ConnectorOAuthClient implements OAuthClientProvider {
   }
 
   saveClientInformation(information: OAuthClientInformationMixed): void {
-    // A pre-registered client is configured by the user, not learned from the server.
+    // A pre-registered or bundled client is configured, not learned from the server.
     if (this.customClient()) return;
     this.store.updateSecrets(this.connector.id, { client: { information, redirectUri: this.session.redirectUrl } });
   }
@@ -59,12 +61,15 @@ export class ConnectorOAuthClient implements OAuthClientProvider {
 
   saveDiscoveryState(discovery: OAuthDiscoveryState): void { this.store.updateSecrets(this.connector.id, { discovery }); }
 
+  /** Only the first request of a sign-in opens the browser: a second 401 in the same attempt must not open another tab. */
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
+    if (this.signInRequired) return;
     this.signInRequired = true;
-    await this.session.openAuthorization?.(authorizationUrl);
+    await this.session.openAuthorization?.(withProviderAuthorizationParams(authorizationUrl, this.connector.url));
   }
 
-  saveCodeVerifier(codeVerifier: string): void { this.verifier = codeVerifier; }
+  /** Kept from the request whose sign-in page is open, so a later request in the same attempt cannot invalidate the code the user returns. */
+  saveCodeVerifier(codeVerifier: string): void { if (!this.signInRequired) this.verifier = codeVerifier; }
 
   codeVerifier(): string {
     if (!this.verifier) throw new Error("The sign-in was not started from this window.");
@@ -81,7 +86,8 @@ export class ConnectorOAuthClient implements OAuthClientProvider {
   }
 
   private customClient(): { clientId: string; clientSecret?: string } | null {
-    if (this.connector.auth.kind !== "oauth" || !this.connector.auth.clientId) return null;
+    if (this.connector.auth.kind !== "oauth") return null;
+    if (!this.connector.auth.clientId) return bundledClientFor(this.connector.url);
     const clientSecret = this.store.secrets(this.connector.id).clientSecret;
     return { clientId: this.connector.auth.clientId, ...(clientSecret ? { clientSecret } : {}) };
   }

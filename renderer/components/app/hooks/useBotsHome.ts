@@ -13,8 +13,8 @@ export function useBotsHome(): BotsHomeState {
   const workspaceId = state.layout.focusedWorkspaceId;
   const workspace = state.boot.workspaces.find((entry) => entry.id === workspaceId) ?? null;
   const { personalization, sharedBots } = state.boot;
-  const { bots, rows } = useWorkspaceBotRoster(state, workspace?.id ?? null);
-  const items = useMemo(() => buildBotNavigation(bots, rows, "", workspace?.name ?? null).flatMap((group) => group.items), [bots, rows, workspace]);
+  const { bots, rows, noraModel } = useWorkspaceBotRoster(state, workspace?.id ?? null);
+  const items = useMemo(() => buildBotNavigation(bots, rows, "", workspace?.name ?? null, { noraModel }).flatMap((group) => group.items), [bots, rows, noraModel, workspace]);
   const groupThreads = useMemo(() => rows.filter((row) => row.group).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [rows]);
   const role = workspace ? effectiveRole(personalization, workspace.id) : personalization.defaultRole;
   const templates = useMemo(() => templatesForRole(role), [role]);

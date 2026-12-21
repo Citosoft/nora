@@ -1,4 +1,5 @@
 import { RemoteAccessSettingsSection } from "@/components/app/panels/settings/RemoteAccessSettingsSection";
+import { OrganizationsSettingsSection } from "@/components/app/panels/settings/OrganizationsSettingsSection";
 import { useSettingRowReveal } from "@/components/app/hooks/useSettingRowReveal";
 import { AiSettingsSection } from "@/components/app/panels/settings/AiSettingsSection";
 import { AppearanceSettingsSection } from "@/components/app/panels/settings/AppearanceSettingsSection";
@@ -31,11 +32,13 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { trackAnalyticsEvent } from "@/lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export function SettingsPage({ initialGroup }: SettingsPageProps) {
+export function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
+  const initialGroup = typeof destination === "string" ? destination : destination?.group;
   const [group, setGroup] = useState<SettingsGroup>(initialGroup ?? "appearance");
-  const previousInitialGroupRef = useRef<SettingsGroup | undefined>(initialGroup);
+  const previousDestination = useRef(destination);
   const contentRef = useRef<HTMLDivElement>(null);
-  const [revealTarget, setRevealTarget] = useState<SettingRowRevealTarget | null>(null);
+  const [revealTarget, setRevealTarget] = useState<SettingRowRevealTarget | null>(() =>
+    typeof destination === "object" ? { ...destination, requestId: 1 } : null);
   useSettingRowReveal(contentRef, group, revealTarget);
   useEffect(() => { trackAnalyticsEvent({ name: "view.opened", properties: { view: `settings:${group}` } }); }, [group]);
 
@@ -45,11 +48,14 @@ export function SettingsPage({ initialGroup }: SettingsPageProps) {
   }, []);
 
   useEffect(() => {
-    if (initialGroup && initialGroup !== previousInitialGroupRef.current) {
-      setGroup(initialGroup);
+    if (!destination || destination === previousDestination.current) return;
+    previousDestination.current = destination;
+    if (typeof destination === "object") revealSetting(destination);
+    else {
+      setGroup(destination);
+      setRevealTarget(null);
     }
-    previousInitialGroupRef.current = initialGroup;
-  }, [initialGroup]);
+  }, [destination, revealSetting]);
 
   return (
     <div className="settings-page-surface flex h-full min-h-0 flex-col bg-white dark:bg-background">
@@ -133,6 +139,7 @@ export function SettingsPage({ initialGroup }: SettingsPageProps) {
           <TabsContent value="integrations" className="mt-0">
             <IntegrationsSettingsSection />
           </TabsContent>
+          <TabsContent value="organizations" className="mt-0"><OrganizationsSettingsSection /></TabsContent>
           <TabsContent value="remoteAccess" className="mt-0"><RemoteAccessSettingsSection /></TabsContent>
           <TabsContent value="connections" className="mt-0">
             <ConnectionsSettingsSection />

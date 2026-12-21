@@ -21,7 +21,7 @@ export interface PushNotificationsPlatform {
    * Delivers the `data` of each notification the user taps, including the one that launched the app. Each tap is
    * delivered once.
    */
-  onTap(listener: (data: unknown) => void): () => void;
+  onTap(listener: (data: unknown, decision?: "approved" | "rejected") => void): () => void;
 }
 
 /** Where this phone stands with phone notifications, for Settings. */
@@ -90,4 +90,10 @@ export interface PushNotificationsPresentation {
   footer: string;
   /** Permission was refused; only the phone's settings can grant it now. */
   openSettings: boolean;
+}
+
+export interface PendingPushDecision {
+  runtimeId: string;
+  id: string;
+  action: "approved" | "rejected";
 }
