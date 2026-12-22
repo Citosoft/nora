@@ -1,14 +1,6 @@
 # Nora v3 implementation handoff
 
-Updated: 2026-11-09. This is the durable handoff for the supplied native-execution plan. Update it at each completed boundary and before stopping. Do not infer production readiness from code existence.
-
-## Authorization and working tree
-
-- The user supplied the complete implementation plan and AGENTS.md rules; both remain authoritative.
-- The user explicitly approved the complete written UI specification on 2026-10-21 (“i approve”). See [decision record](ui-discovery.md#approval-checkpoints). Frontend implementation is authorized. Final implemented-experience review is still required.
-- The user requested persistent progress tracking so another agent can continue.
-- Before this task: `THIRD_PARTY_NOTICES.md` was modified and `docs/` was untracked. Preserve those existing changes. Do not reset the working tree or commit without instruction.
-- Supported Node: `/home/daniel/.nvm/versions/node/v24.16.0/bin/node`; default shell Node is 20.19.2. npm lives beside the supported binary. Tests that spawn child processes require sandbox escalation in this environment: sandboxed children can silently exit without running. Do not accept a sandboxed `node --test` file count as proof that test cases executed.
+This historical record covers the native execution work through 10 November 2026. Test results and open tasks describe the checkpoints below. For the current build and test commands, see the [repository guide](../../README.md#scripts).
 
 ## Completed implementation
 
@@ -37,20 +29,17 @@ These modules are **isolated foundations**. Production bootstrap does not instan
 
 ## Previous checkpoint verification — 2026-10-21
 
-- **640 repository tests pass, 0 failures and 0 skipped** using Node 24.16.0 outside the subprocess-restricted sandbox. This includes 63 native-execution tests: 16 engine, 13 adapter/catalog/registry, 4 ownership/migration, 4 host, 4 SQLite history/migration, 3 workspace authority, 2 local composition/Git, 2 effect worker, 2 IPC, 5 renderer client, and 2 each for command identity, SDK streaming, authentication metadata and conversation summaries. Log: `/tmp/nora-v3-unit-results.txt`.
-- `npm run build`, path hygiene, shell assembly imports and Nora bridge usage checks pass. Build log: `/tmp/nora-v3-build-results.txt`. Path hygiene covers tracked files only; new paths also received a manual naming/whitespace check.
+- **640 repository tests pass, 0 failures and 0 skipped** using Node 24.16.0. This includes 63 native-execution tests: 16 engine, 13 adapter/catalog/registry, 4 ownership/migration, 4 host, 4 SQLite history/migration, 3 workspace authority, 2 local composition/Git, 2 effect worker, 2 IPC, 5 renderer client, and 2 each for command identity, SDK streaming, authentication metadata and conversation summaries.
+- `npm run build`, path hygiene, shell assembly imports and Nora bridge usage checks pass. Path hygiene covers tracked files only; new paths also received a manual naming/whitespace check.
 - SQLite write/restart/recovery with the actual ownership guard passes under Node 24.16.0 and **bundled Electron 42.3.1 / Node 24.15.0** via `scripts/checkExecutionSqlite.mjs`. At that checkpoint the execution database schema was v3; the review continuation below upgrades it to v4. Atomic upgrades from v1/v2 preserve conversations, native identities, receipts, journal cursors, effects and ownership; malformed sources roll back without deletion. This does not implement the separate legacy Nora data migration.
 - Real Codex 0.132.0 stdio initialization, Claude SDK loading, and Claude 2.1.306 SDK model/account metadata controls pass in temporary configuration. Claude returned five catalog entries; normalized authentication was `unknown`. **No model instruction or inference was sent.** This does not prove authenticated model access, full live native lifecycle, packaged application or SSH acceptance.
 - Runtime/client identity uses the actual application version from the existing app metadata source, not the conceptual v3 version.
 - Regression coverage includes atomic rollback, uncertain submission, replay/idempotency, request expiry/abort, native response confirmation, stable timestamps, multi-block streaming, separate provider instances, host control capacity, view/subscription closure, shutdown recovery, and recency updates that do not reorder on token deltas. A queued instruction cannot hide the previous failed turn in summaries.
 - No known failing checks at this checkpoint. Production bootstrap and the live preload/UI still do not use the new runtime. The isolated IPC/preload/renderer-client flow is tested end to end. No user state has been migrated or deleted, and no v3 visual interface has been implemented despite its recorded approval.
-- Root version remains `0.2.2`; upcoming `changelogs/v0.2.3.md` contains an Improvements line for native execution groundwork; the review continuation adds one distinct line for review finalization. Documentation has no separate changelog line. Preserve the pre-existing notices timestamp while retaining the added SDK dependency notice.
 
 ## Product scope extension — 2026-11-09
 
-The owner expanded Nora beyond developer-only work and requested first-launch role selection that shapes app behavior. Recorded the confirmed direction and unresolved design decisions in [the brief](../V3.md#product-scope-extension-role-aware-workspaces), with implications in the interface specification and decision record (D40). No role taxonomy, adaptation mapping or onboarding layout is approved yet; no application behavior changed.
-
-The owner confirmed tools, defaults, assistant instructions and suggested workflows should adapt, using an app default with workspace overrides. Before continuing affected UI implementation, consult on role choices, concrete role-to-behavior mappings, general workspaces without repositories, and returning-user behavior. Update the screen specification and acceptance contract with the resulting decisions. Existing backend progress remains unchanged; do not assume its mandatory checkout binding already supports general workspaces.
+[Decision D40](../V3.md#product-scope-extension-role-aware-workspaces) introduced first-launch role selection. The app default and workspace overrides guide tools, defaults, assistant instructions and suggested workflows.
 
 ## Completed continuation: workspace review finalization — 2026-11-09
 
@@ -90,11 +79,10 @@ The owner confirmed tools, defaults, assistant instructions and suggested workfl
 
 ## Current verification — 2026-11-09
 
-- Node 24.16.0: **676 tests pass, 0 failures; 1 Linux-only test skipped on macOS** (677 total). Log: `/tmp/nora-v3-crash-unit-results.txt`.
-- `npm run build`, path hygiene, shell assembly imports and Nora bridge usage checks pass. Build log: `/tmp/nora-v3-crash-build-results.txt`. New first-party paths were also manually checked because path hygiene only enumerates tracked files.
+- Node 24.16.0: **676 tests pass, 0 failures; 1 Linux-only test skipped on macOS** (677 total).
+- `npm run build`, path hygiene, shell assembly imports and Nora bridge usage checks pass. New first-party paths were also manually checked because path hygiene only enumerates tracked files.
 - SQLite write/restart/recovery passes under Node 24.16.0 and bundled Electron 42.3.1 / Node 24.15.0. The runtime smoke also exercises private checkpoint persistence, saved-pair recovery and final review publication using simulated native outcomes, with no provider invocation.
 - Production bootstrap remains on the legacy runtime. Authenticated Codex acceptance was performed only in temporary state. No Claude inference, production user-state migration, SSH acceptance or v3 visual acceptance was performed. Role-based onboarding remains design work, with the two confirmed personalization decisions recorded above.
-- Root version is `0.2.2`; `changelogs/v0.2.3.md` has one distinct Improvements line each for workspace review finalization and turn checkpoints. Two Fixes lines cover native reasoning compatibility and authentication/runtime-readiness submission behavior. Documentation/test tooling changes do not add separate user-facing entries.
 
 ## Remaining plan deliverables
 
@@ -125,28 +113,27 @@ Continuation entry points:
 
 Remaining scale limits: pages are bounded by record count, not byte size. The durable journal retains cumulative item revisions; no compaction/output-blob storage exists. Resuming an active turn still loads that turn's items for timestamp reconciliation. The 5,000-message test establishes paging/selective-read behavior, not production-scale throughput or UI virtualization. Future SSH proxies must supply the same normalized operations through an asynchronous remote transport; the current resolver port is local and does not establish remote support.
 
-Focused validation after compilation and alias rewriting:
+For focused validation, use the Node version in `.nvmrc` and run these commands from the repository root after installing dependencies.
 
 ```sh
-/home/daniel/.nvm/versions/node/v24.16.0/bin/node node_modules/typescript/bin/tsc -p tsconfig.unit.json
-/home/daniel/.nvm/versions/node/v24.16.0/bin/node node_modules/tsc-alias/dist/bin/index.js -p tsconfig.unit.json
-/home/daniel/.nvm/versions/node/v24.16.0/bin/node dist-tests/tests/unit/main/execution/engine.test.js
-/home/daniel/.nvm/versions/node/v24.16.0/bin/node dist-tests/tests/unit/main/execution/adapters.test.js
+node scripts/cleanUnitTests.mjs
+npx tsc -p tsconfig.unit.json
+npx tsc-alias -p tsconfig.unit.json
+cp package.json dist-tests/
+node --test dist-tests/tests/unit/main/execution/engine.test.js dist-tests/tests/unit/main/execution/adapters.test.js
 ```
 
-After `npm run build`, use the supported Node binary with `scripts/checkExecutionSqlite.mjs` and `scripts/checkNativeExecution.mjs`. Run the SQLite script with `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron` for the bundled runtime. Native smoke sends no turn, uses temporary state and clears common API-key environment variables. Generated Codex protocol evidence was inspected at `/tmp/nora-v3-discovery.eP0T41/protocol` (CLI 0.132.0); regenerate from the installed CLI if unavailable rather than assuming a different version matches.
-
-Use escalation for subprocess tests as needed. Authentication/cost-bearing inference is separate from fixture/unit tests and must use isolated state with declared requirements. No production user state has been migrated or deleted. No v3 visual frontend has been implemented yet despite the recorded approval. Continue with native discovery/acceptance and the approved interface, then complete workflow/SSH/migration/cutover together at the documented production boundary.
+After `npm run build`, the SQLite and native execution checks use `scripts/checkExecutionSqlite.mjs` and `scripts/checkNativeExecution.mjs`. Keep authenticated provider checks separate from fixture tests and use isolated test data. Regenerate protocol schemas with the matching CLI version when comparing historical results.
 
 ## Role onboarding design continuation — 2026-11-09
 
 - Recorded D41–D43: seven presets plus custom; automatic Personal workspace; role changes affect new conversations only, preserving existing conversation guidance on future turns and resume.
 - Added [the reviewable proposal](role-onboarding.md) covering first run, role mappings, general folders, capability-based tools, inheritance/snapshots, returning users and acceptance. Concrete layouts/mappings remain pending owner review; no application behavior changed.
-- The next affected UI work follows this review. General workspace admission and persisted conversation role snapshots must join the existing execution/migration architecture, not introduce another runtime. Documentation-only work adds no user-visible changelog entry.
+- The next affected UI work follows this review. General workspace admission and persisted conversation role snapshots must join the existing execution/migration architecture, not introduce another runtime.
 
 ## Role implementation and UI correction — 2026-11-09
 
-- The owner approved role onboarding/mappings and implementation, then clarified that replacing v2 execution must preserve Nora’s existing UI as the base (D44). Removed the separate replacement shell and backed out premature main/preload/renderer cutover. Original entry points, existing chrome/sidebar/tabs/grids/editor/browser/manual terminals and launch behavior are restored. No v2/v3 switch or second production runtime was introduced.
+- Decision D44 retained Nora’s existing UI for the execution migration. Removed the separate replacement shell and backed out premature main/preload/renderer cutover. Original entry points, existing chrome/sidebar/tabs/grids/editor/browser/manual terminals and launch behavior are restored. No v2/v3 switch or second production runtime was introduced.
 - Added one shared role profile source, strict selection/settings/snapshot contracts, capability-filtered tool defaults and custom-role validation. Existing application settings load/save personalization while preserving other settings; old settings have no inferred role.
 - Added a host-owned catalog with idempotent, folder-backed Personal creation, canonical filesystem identities, protected registry writes and refusal of replaced/symlinked Personal directories. Typed personalization service/IPC/preload factories handle onboarding, app/workspace role settings and trusted existing-project binding. These factories are not registered in production.
 - Native conversations save immutable guidance on creation. Codex thread start/resume and Claude SDK prompt composition use the stored guidance separately from user instructions. Schema v6 preserves historical native guidance as unassigned, without changing journal events or receipts. Git capability is explicit even for detached checkouts.
@@ -155,7 +142,7 @@ Use escalation for subprocess tests as needed. Authentication/cost-bearing infer
 
 ### Verification after restoring the shell
 
-- Node 24.16.0: **686 tests pass, 0 failures; 1 Linux-only skip** (687 total). Build, path hygiene, shell-assembly imports, bridge policy and whitespace checks pass. Logs: `/tmp/nora-role-unit-results.txt`, `/tmp/nora-role-build-results.txt`.
+- Node 24.16.0: **686 tests pass, 0 failures; 1 Linux-only skip** (687 total). Build, path hygiene, shell-assembly imports, bridge policy and whitespace checks pass.
 - Tests cover role/custom validation, capability filtering and explicit pins, app/workspace inheritance, failed/retried onboarding, settings preservation, concurrent updates, Personal persistence/replacement/symlink rejection, immutable conversation guidance and schema-v5→v6 migration, structured Codex start/resume and Claude guidance, and instruction retry identity.
 - The detached shell was not visually accepted in Electron. Its attempted cutover has been removed. Production shell/entry/bootstrap files match their starting versions. No Claude inference or additional authenticated native inference was performed in this continuation.
 
@@ -170,15 +157,15 @@ Use escalation for subprocess tests as needed. Authentication/cost-bearing infer
 ## Model picker design refinement — 2026-11-09
 
 - Recorded D46: all components need polished design, with provider icons in a left-hand chooser and models in the right-hand pane of a popover. Specified browsing versus committing selection, dismissal/focus, real catalogs/account instances, state handling and Radix/icon reuse.
-- Prepared a focused interactive picker preview using Nora’s existing local provider icon images. It exercises provider browsing, model commit, dismissal and representative loading/empty/unavailable states. Preview model names are illustrative, not an entitlement or fresh catalog check. No production component or runtime behavior changed; no changelog entry is needed for this design-only update.
+- Prepared a focused interactive picker preview using Nora’s existing local provider icon images. It exercises provider browsing, model commit, dismissal and representative loading/empty/unavailable states. Preview model names are illustrative, not an entitlement or fresh catalog check. No production component or runtime behavior changed.
 
 ## Approved model picker implementation
 
 - Implemented the D46 two-column provider-icon/model popover in the prepared v3 thread components, reusing Radix popovers, Nora tokens and existing product logos. Browsing/cancel is separate from committing a model; native catalogs remain authoritative. Added explicit loading/empty/unavailable/sign-in states, refresh, selected model/account identity and keyboard/focus behavior.
 - Replaced the preliminary separate provider/model dropdowns completely within that component. Moved reasoning/permissions into Thread options while retaining the visible effective policy. New provider selection requires an explicit supported permission choice; existing thread bindings are locked. Inherited model/policy defaults resolve once and do not change when the catalog is reordered; removed explicit models block sending instead of silently substituting another.
 - Added one workspace-scoped catalog source shared by the committed selection and browsing pane. It deduplicates concurrent reads, keeps provider kinds/accounts separate, ignores stale refresh responses and sanitizes failures/mismatched catalog identity. React review covered stable store snapshots, effect dependencies, draft preservation and accessible popover controls.
-- Verification: **691 unit tests pass, 0 failures, 1 Linux-only skip** (692 total); build, UI fixture typecheck, path hygiene, shell assembly imports, bridge policy and whitespace checks pass. Added five behavioral tests for catalog concurrency/identity/recovery and binding validation. Logs: `/tmp/nora-model-picker-unit-results.txt`, `/tmp/nora-model-picker-build-results.txt`.
-- `scripts/checkModelPickerUi.cjs` passed actual Chromium/Radix component acceptance for browse vs commit, Escape/focus return, explicit permissions after provider change, refresh/default reorder, errors/empty/auth, saved/locked settings, draft preservation and narrow viewport fit. Light/dark and narrow screenshots were visually inspected under `/tmp/nora-model-picker-evidence/`. The test runs with fixture catalogs and temporary state; no native inference or user-state change. Re-run after build with `npm run test:ui:models`.
+- Verification: **691 unit tests pass, 0 failures, 1 Linux-only skip** (692 total); build, UI fixture typecheck, path hygiene, shell assembly imports, bridge policy and whitespace checks pass. Added five behavioral tests for catalog concurrency/identity/recovery and binding validation.
+- `scripts/checkModelPickerUi.cjs` passed actual Chromium/Radix component acceptance for browse vs commit, Escape/focus return, explicit permissions after provider change, refresh/default reorder, errors/empty/auth, saved/locked settings, draft preservation and narrow viewport fit. Light/dark and narrow screenshots were visually inspected. The test runs with fixture catalogs and temporary state; no native inference or user-state change. Re-run after build with `npm run test:ui:models`.
 - This completes the picker component boundary, not the full New thread screen or application cutover. Existing `renderer/App.tsx`, `main/main.ts`, preload exposure and Nora shell remain unchanged. Continue by adapting the shared thread screen and unified thread navigation through the existing region ports, then migrate launch/handoff/workflow callers with the production replacement. No detached shell or v2/v3 mode was introduced.
 
 ## Thread workspace components — 2026-11-10
@@ -188,5 +175,5 @@ Use escalation for subprocess tests as needed. Authentication/cost-bearing infer
 - Added focused sidebar, tab, center and reusable pane components using the existing center stack, UI primitives and tokens. The direct New thread screen has role starters, the approved provider/model popover, workspace and registered Git checkout selection. Existing conversation bindings/guidance stay fixed. Historical unassigned guidance is not silently replaced by the current role. Existing inactive center panes are now inert as well as visually hidden.
 - Workspace/checkout controls select only host-admitted registry entries. Creating or provisioning another branch/checkout remains part of the complete launch integration; these components do not mutate a bound thread's branch or pretend a new checkout exists.
 - Production activation is still outstanding: replace the existing managed-agent/API-chat launch, handoff, workflow, tabs/grids and saved-reference consumers together, using these components through the shell's composition boundary. No legacy `AgentSession` adapter, second execution runtime, v2/v3 switch, bootstrap/preload cutover or detached production shell was introduced. Current application entry points remain unchanged.
-- Chromium acceptance passed for connected sidebar/tabs/composer, independent drafts, role starters, inert focus, close/reopen, stable first-send identity, lost-reply retry and retained follow-up drafts. The model-picker suite also passes after extracting the shared isolated fixture host. Screenshots were inspected in light and dark themes under `/tmp/nora-thread-evidence/`; both suites use temporary state and fixture catalogs, without native inference or user-state changes. Run after build with `npm run test:ui:threads` and `npm run test:ui:models`.
-- Verification: **701 unit tests pass, 0 failures, 1 Linux-only skip** (702 total), including ten new thread-state/recovery/navigation tests. Production build, UI fixture typecheck, path hygiene, shell-assembly imports, bridge policy and whitespace checks pass. Logs: `/tmp/nora-thread-unit-results.txt`, `/tmp/nora-thread-build-results.txt`, `/tmp/nora-thread-ui-results.txt`. Changelog entries are in the upcoming `v0.2.3` file; generated-notice timestamp noise was removed.
+- Chromium acceptance passed for connected sidebar/tabs/composer, independent drafts, role starters, inert focus, close/reopen, stable first-send identity, lost-reply retry and retained follow-up drafts. The model-picker suite also passes after extracting the shared isolated fixture host. Screenshots were inspected in light and dark themes; both suites use temporary state and fixture catalogs, without native inference or user-state changes. Run after build with `npm run test:ui:threads` and `npm run test:ui:models`.
+- Verification: **701 unit tests pass, 0 failures, 1 Linux-only skip** (702 total), including ten new thread-state/recovery/navigation tests. Production build, UI fixture typecheck, path hygiene, shell-assembly imports, bridge policy and whitespace checks pass.

@@ -8,8 +8,9 @@ For a full self-hosting walkthrough, see [`docs/self-hosting-org-server.md`](../
 Sign-in is always Nora's. The desktop exchanges its Nora session at `remote-api` (`POST /v1/server-tokens`) for a
 short-lived token bound to one server's origin, and this server verifies it against Nora's public keys
 (`https://remote-api.withnora.run/.well-known/jwks.json`). A server never sees Clerk tokens and needs no Clerk keys.
-The server never runs agents or holds connector credentials: members install shared items and run them with their
-own connections.
+Members run shared items locally with their own connections. Review shared content for sensitive data and
+protect stored webhook URLs. See [invite link handling](../../docs/self-hosting-org-server.md#protect-invite-links)
+before enabling request logging.
 
 ## Layout
 

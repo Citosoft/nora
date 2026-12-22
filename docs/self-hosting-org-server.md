@@ -1,27 +1,25 @@
 # Self-Hosting the Nora Org Server
 
-Nora Cloud (`https://teams.withnora.run`) and self-hosted organisation servers run the exact same open-source Worker in [`apps/org-worker`](../apps/org-worker/). You can deploy it to your own Cloudflare account so all organisation data — memberships, shared library items, approvals, governance policies, shared threads, activity, and AI usage summaries — stays inside your own infrastructure.
+Nora Cloud (`https://teams.withnora.run`) and self-hosted organisation servers run the exact same open-source Worker in [`apps/org-worker`](../apps/org-worker/). Hosting the Worker in your Cloudflare account gives you control over the organisation database. Members still authenticate through Nora, and optional notifications can send information to other services.
 
 ## What the server stores (and what stays local)
 
-**Stored in your server (Cloudflare Durable Objects with SQLite):**
-- Organisations, member rosters, roles (`Owner`, `Admin`, `Builder`, `Member`), and hashed invite codes
-- Published library definitions (bots, workflows, and apps — stripped of credentials and local paths)
-- Workflow and connector policy approval requests, review attachments, and decisions
-- Connector governance policies (`block` / `ask` / `log` rules and optional Slack/Teams approval webhooks)
-- Shared thread transcripts (only for threads a member explicitly shares, scoped to invited participants)
-- Aggregated AI usage records (counts, models, tools, token/cost totals — never prompts, replies, or files)
+The Worker stores the following in Cloudflare Durable Objects backed by SQLite.
 
-**Never sent to the org server:**
-- AI provider API keys, OAuth tokens, or connector credentials
-- Local workspace files, terminals, or raw tool-call payloads
-- Private threads that have not been shared
+- Memberships, roles, invite hashes and activity records.
+- Published bot, workflow and app definitions. Review instructions, prompts and configuration before publishing. Credential detection can miss secrets in free text.
+- Approval requests, document contents, links, edits and decisions. Approval titles also appear in organisation activity.
+- Connector policies and optional webhook URLs. Treat webhook URLs as secrets and restrict access to storage and backups.
+- Shared thread messages. When the owner mentions another organisation member in a shared thread, that member can gain access to the discussion.
+- AI usage summaries such as models, tools, token counts and costs. The usage records exclude prompts, replies and file contents.
 
-The org server never executes AI models or connector tools. Members install shared items locally and run them with their own accounts and connections.
+Members run installed items locally with their own provider and connector accounts. The server does not automatically copy workspace files, private conversations or local credentials. **Anything included in a shared message, published definition or review document goes to the server.** Check the contents and recipients before sharing.
+
+If you enable approval webhooks, the configured destination receives the organisation name, approval title, requester identity (which can be an email address) and review link. Use a restricted channel and keep sensitive details out of titles. The webhook omits the review documents.
 
 ## How authentication works
 
-Self-hosting requires **no Clerk account and no auth secrets**:
+The org Worker verifies signatures using public keys. You do not need to configure a Clerk secret or a signing key on it.
 
 1. Every member signs in to Nora Desktop with their normal Nora account.
 2. When connecting to your server (for example `https://nora.yourcompany.com`), Nora Desktop exchanges its session at `https://remote-api.withnora.run/v1/server-tokens` for a short-lived ES256 JWT whose `aud` claim is bound strictly to `https://nora.yourcompany.com`.
@@ -88,7 +86,7 @@ npm run typecheck && npm test
     { "tag": "v1", "new_sqlite_classes": ["OrgHub", "UserHub"] }
   ],
 
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
 
   // Optional: per-user rate limiting (requires Workers Paid or eligible plan)
   "ratelimits": [
@@ -96,6 +94,12 @@ npm run typecheck && npm test
   ]
 }
 ```
+
+### Protect invite links
+
+Invite links contain a code that grants access subject to the invite restrictions. The database stores a hash, but the full link can appear in request logs. The example disables [Worker invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs). Check any proxy, analytics and log export settings separately. Use a synthetic invite to verify redaction before inviting members.
+
+Share invitations privately. Prefer an email restriction and a short expiry. Revoke exposed invitations and check the member list for unexpected joins.
 
 ### Configuration reference
 

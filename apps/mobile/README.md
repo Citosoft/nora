@@ -5,13 +5,13 @@ The Nora client for phones and browsers: sign in with the same Clerk account as 
 that ships first as a static web app / installable PWA at `https://app.withnora.run`, with iOS and Android builds from the
 same code later. Product spec: `docs/v3/Nora_v3_mobile_remote_spec_v1_1.md`.
 
-The app never talks to Nora servers during a conversation. It asks the control-plane Worker (`remote-api.withnora.run`)
-only for the list of computers linked to the account, then connects **directly** to each computer's own tunnel hostname
-(`https://<id>.withnora.run` in the testing configuration, `wss://…/v1/realtime`) with a fresh Clerk session token on every request.
+The control-plane Worker lists linked computers and manages push registration. Conversation requests and realtime
+events travel through each computer's Cloudflare Tunnel to the desktop. The desktop checks the account session
+and issues short-lived, single-use tickets for realtime connections. Redact ticket URLs from logs and support reports.
 
 ## Requirements
 
-- Node 24 (`~/.nvm/versions/node/v24.18.0/bin`), npm 11.
+- Node 24 and npm 11.
 - Only this folder needs `npm install`. The shared contracts in the repository's `shared/` folder are compiled in from
   source (see "Shared contracts").
 
@@ -29,8 +29,8 @@ Copy `.env.example` to `.env` (git-ignored):
 ### Clerk setup
 
 1. Use the Clerk application Nora Desktop already signs in with (runtimes only accept tokens from their owner's account).
-2. In the Clerk dashboard, add `https://app.withnora.run` (and `http://localhost:8081` for development) to the allowed
-   origins / authorized parties for that instance, and enable the sign-in methods you want on the web.
+2. Allow the exact web app origin in the matching Clerk instance. Use a separate development instance for
+   local origins such as `http://localhost:8081`. Enable the sign-in methods you want on the web.
 3. For native builds, enable the Native API and register the iOS bundle ID (`com.citosoft.nora`) and Android package
    (`run.withnora.app`) so the hosted
    sign-in (Account Portal) can redirect back; the `@clerk/expo` config plugin registers the callback scheme. In Clerk's
@@ -59,11 +59,9 @@ npm test                    # vitest: non-UI logic only
 
 ## Web export and deploy
 
-The Cloudflare Workers Static Assets configuration is in `wrangler.jsonc`, attached to `app.withnora.run`.
-Run `npm run deploy:web` to export the configured app and publish it. Wrangler login must have access to the
-configured Nora account. Keep the public Clerk key in `.env.local`; never put a Clerk secret in this package.
-The testing Worker issues random first-level runtime hostnames under `withnora.run` to use Universal SSL.
-
+For your own deployment, set the account and custom domain in `wrangler.jsonc` before running `npm run deploy:web`.
+Only use a Clerk **publishable** key in this package. Check the [runtime edge rules](../remote-worker/README.md#runtime-edge-rules)
+before linking computers. To export without publishing, run the following command.
 
 ```sh
 npm run export:web          # expo export --platform web, then stamps dist/sw.js
@@ -110,9 +108,15 @@ with `npx expo run:ios|android` or EAS (`npx eas-cli build`). Native-specific pi
 | `platform/pushNotifications` | `expo-notifications` (permission, Expo token, Android `default` channel, foreground banners, taps) | no-op (`platform: null`) |
 | `components/auth/SignInPanel` | Clerk hosted sign-in (`useHostedAuth`) | Clerk `<SignIn routing="hash">` |
 
-Preferences use AsyncStorage rather than SecureStore on native because nothing stored there is secret (preferences,
-computer names/hostnames, unsent commands) and the cached runtime list can exceed SecureStore's value-size guidance.
-Tokens stay in Clerk's storage only.
+### Device storage
+
+Clerk manages sign-in tokens through SecureStore on native devices and the browser session on web. Nora stores
+preferences, computer names and addresses, drafts and pending commands in AsyncStorage on native devices or
+`localStorage` on web. These stores provide no application-level encryption. Unsent messages can contain sensitive
+work material. Signing out through Settings clears drafts and pending commands.
+
+On native devices, push registration also stores a device ID and, while registered, the user ID and Expo push token.
+The device ID survives sign-out. Keep storage dumps out of bug reports.
 
 ### Push notifications
 
@@ -120,6 +124,10 @@ Native iOS and Android builds can notify the user when a thread finishes or some
 question, a connector sign-in, a paused workflow). The phone never hears from its computers directly about this: the
 desktop asks the control-plane Worker to push, and the Worker sends through Expo's push service to every phone
 registered on the account (see `apps/remote-worker/README.md`, contract in `shared/remote-access/push.ts`).
+
+Notification titles and bodies can include thread names, completion summaries and approval text. These pass
+through the Worker and Expo and may appear on a lock screen. Leave push off for sensitive work or hide previews
+in the device's notification settings.
 
 - **Opt-in.** Settings → Notifications (`pushNotificationsEnabled`, off by default). Turning it on asks for the OS
   permission and registers only if it is granted; when it was refused, Settings explains and offers **Open Settings**
