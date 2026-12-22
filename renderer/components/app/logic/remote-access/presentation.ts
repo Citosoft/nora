@@ -22,7 +22,10 @@ const ACTIONS: Record<RemoteAuditEntry["action"], string> = {
   "create-conversation": "Created a conversation",
   "send-message": "Sent a message",
   "decide-action": "Answered an approval or question",
-  "cancel-task": "Cancelled a task"
+  "cancel-task": "Cancelled a task",
+  "update-conversation": "Renamed or settled a conversation",
+  "run-routine": "Ran a routine",
+  "update-routine": "Paused or resumed a routine"
 };
 export function formatRemoteActivity(entry: RemoteAuditEntry): string {
   return `${ACTIONS[entry.action]} · ${entry.outcome === "accepted" ? "Accepted" : "Rejected"}`;

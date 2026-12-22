@@ -1,3 +1,3 @@
-import { HomeScreen } from "@/components/screens/HomeScreen";
+import { LaunchScreen } from "@/components/screens/LaunchScreen";
 
-export default HomeScreen;
+export default LaunchScreen;

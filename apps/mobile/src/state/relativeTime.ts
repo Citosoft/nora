@@ -49,3 +49,39 @@ export function relativeTime(iso: string, now: Date): string {
   }
   return "";
 }
+
+const minuteMs = 60_000, hourMs = 60 * minuteMs, dayMs = 24 * hourMs;
+
+/** "now", "3m", "2h", "Tue", "4 Dec": the time beside a message preview, where there is no room for a phrase. */
+export function shortTime(iso: string, now: Date): string {
+  const at = new Date(iso);
+  const age = now.getTime() - at.getTime();
+  if (Number.isNaN(age)) return "";
+  if (age < minuteMs) return "now";
+  if (age < hourMs) return `${Math.floor(age / minuteMs)}m`;
+  if (age < dayMs) return `${Math.floor(age / hourMs)}h`;
+  return at.toLocaleDateString(undefined, age < 6 * dayMs ? { weekday: "short" } : { day: "numeric", month: "short" });
+}
+
+const midnight = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+const calendarDaysAgo = (at: Date, now: Date): number => Math.round((midnight(now) - midnight(at)) / dayMs);
+const clockTime = (at: Date): string => at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/** "21:31", "Yesterday", "Tuesday", "4 Dec": when a chat last moved, as messaging apps list it. */
+export function listTime(iso: string, now: Date): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const days = calendarDaysAgo(at, now);
+  if (days <= 0) return clockTime(at);
+  return days === 1 ? "Yesterday" : at.toLocaleDateString(undefined, days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" });
+}
+
+/** "Today 08:00", "Yesterday 14:05", "Tuesday 09:30", "4 Dec 09:30": when a stretch of a chat began or a routine runs. */
+export function chatTime(iso: string, now: Date): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const days = calendarDaysAgo(at, now);
+  const day = days === 0 ? "Today" : days === 1 ? "Yesterday" : days === -1 ? "Tomorrow"
+    : at.toLocaleDateString(undefined, Math.abs(days) < 7 ? { weekday: "long" } : { day: "numeric", month: "short", ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  return `${day} ${clockTime(at)}`;
+}

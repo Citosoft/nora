@@ -26,6 +26,7 @@ function fakeCli() {
   const calls: string[] = [];
   const native = {
     async interrupt() { calls.push("interrupt"); },
+    async stopTask(taskId: string) { calls.push(`stopTask:${taskId}`); },
     close() { calls.push("close"); ended = true; wake?.(); },
     async setModel(model?: string) { calls.push(`model:${model}`); },
     async setPermissionMode(mode: PermissionMode) { calls.push(`mode:${mode}`); },
@@ -153,4 +154,30 @@ test("closing a session clears published background tasks", async () => {
   await session.close();
   assert.deepEqual(session.backgroundTasks(), []);
   assert.deepEqual(backgroundUpdates.at(-1), []);
+});
+
+test("stopTask stops one background task, keeps remaining tasks running, and ignores stale updates for the stopped task", async () => {
+  const cli = fakeCli();
+  const { session, backgroundUpdates } = open(cli);
+  cli.emit(
+    tasksChanged({ id: "task-1", description: "Dev server" }, { id: "task-2", description: "Test runner" }),
+    reply("Running both"),
+    claudeResult()
+  );
+  await frames(session.opening);
+
+  await session.stopTask("task-1");
+  assert.ok(cli.calls.includes("stopTask:task-1"));
+  assert.deepEqual(session.backgroundTasks(), [{ id: "task-2", description: "Test runner", kind: "local_bash" }]);
+  assert.deepEqual(backgroundUpdates.at(-1), [{ id: "task-2", description: "Test runner", kind: "local_bash" }]);
+
+  // A stale list that still mentions the stopped task must not bring it back.
+  cli.emit(tasksChanged({ id: "task-1", description: "Dev server" }, { id: "task-2", description: "Test runner" }));
+  await delay(10);
+  assert.deepEqual(session.backgroundTasks(), [{ id: "task-2", description: "Test runner", kind: "local_bash" }]);
+
+  await session.stopTask("task-2");
+  assert.deepEqual(session.backgroundTasks(), []);
+  await delay(60);
+  assert.equal(session.isLive(), false);
 });

@@ -14,6 +14,8 @@ export const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{24,64}$/, "Inva
 
 const timestampSchema = z.string().datetime();
 const orgNameSchema = z.string().trim().min(1).max(ORG_LIMITS.orgNameMaxLength);
+/** A lower-case email address such as `alex@acme.com`, used to lock an invite to one verified account. */
+export const inviteEmailSchema = z.string().trim().toLowerCase().email().max(320);
 /** A lower-case email domain such as `acme.com`, used to limit who may accept an invite. */
 export const emailDomainSchema = z.string().trim().toLowerCase().max(253)
   .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Invalid email domain");
@@ -38,8 +40,8 @@ export const orgSummarySchema = z.object({
   name: orgNameSchema,
   role: orgRoleSchema,
   joinedAt: timestampSchema
-}).strict();
-export const listOrgsResponseSchema = z.object({ orgs: z.array(orgSummarySchema).max(ORG_LIMITS.orgsPerUser) }).strict();
+});
+export const listOrgsResponseSchema = z.object({ orgs: z.array(orgSummarySchema).max(ORG_LIMITS.orgsPerUser) });
 
 export const orgMemberSchema = z.object({
   userId: noraUserIdSchema,
@@ -47,33 +49,35 @@ export const orgMemberSchema = z.object({
   name: z.string().max(200).nullable(),
   role: orgRoleSchema,
   joinedAt: timestampSchema
-}).strict();
+});
 
 export const orgSchema = z.object({
   id: orgIdSchema,
   name: orgNameSchema,
   createdAt: timestampSchema,
   createdBy: noraUserIdSchema
-}).strict();
+});
 
 export const orgDetailSchema = z.object({
   org: orgSchema,
-  you: z.object({ userId: noraUserIdSchema, role: orgRoleSchema, permissions: z.array(z.enum(ORG_PERMISSIONS)) }).strict(),
+  you: z.object({ userId: noraUserIdSchema, role: orgRoleSchema, permissions: z.array(z.enum(ORG_PERMISSIONS)) }),
   members: z.array(orgMemberSchema).max(ORG_LIMITS.membersPerOrg)
-}).strict();
+});
 
 export const createOrgRequestSchema = z.object({ name: orgNameSchema }).strict();
-export const createOrgResponseSchema = z.object({ org: orgSummarySchema }).strict();
+export const createOrgResponseSchema = z.object({ org: orgSummarySchema });
 export const renameOrgRequestSchema = z.object({ name: orgNameSchema }).strict();
-export const renameOrgResponseSchema = z.object({ org: orgSchema }).strict();
-export const deleteOrgResponseSchema = z.object({ deleted: z.literal(true), orgId: orgIdSchema }).strict();
+export const renameOrgResponseSchema = z.object({ org: orgSchema });
+export const deleteOrgResponseSchema = z.object({ deleted: z.literal(true), orgId: orgIdSchema });
 export const updateMemberRequestSchema = z.object({ role: orgRoleSchema }).strict();
-export const updateMemberResponseSchema = z.object({ member: orgMemberSchema }).strict();
-export const removeMemberResponseSchema = z.object({ removed: z.literal(true), userId: noraUserIdSchema }).strict();
+export const updateMemberResponseSchema = z.object({ member: orgMemberSchema });
+export const removeMemberResponseSchema = z.object({ removed: z.literal(true), userId: noraUserIdSchema });
 
 export const inviteSchema = z.object({
   id: inviteIdSchema,
   role: orgRoleSchema.exclude(["owner"]),
+  /** Omitted when not email-locked so older desktop clients with strict response schemas still parse non-email invites. */
+  email: inviteEmailSchema.nullable().optional(),
   emailDomain: emailDomainSchema.nullable(),
   createdBy: noraUserIdSchema,
   createdAt: timestampSchema,
@@ -81,21 +85,32 @@ export const inviteSchema = z.object({
   uses: z.number().int().nonnegative(),
   maxUses: z.number().int().positive().max(ORG_LIMITS.inviteMaxUses),
   revoked: z.boolean()
-}).strict();
-export const listInvitesResponseSchema = z.object({ invites: z.array(inviteSchema) }).strict();
+});
+export const listInvitesResponseSchema = z.object({ invites: z.array(inviteSchema) });
 
 export const createInviteRequestSchema = z.object({
   role: orgRoleSchema.exclude(["owner"]),
+  email: inviteEmailSchema.nullable().default(null),
   emailDomain: emailDomainSchema.nullable().default(null),
   expiresInHours: z.number().int().min(1).max(ORG_LIMITS.inviteMaxLifetimeHours).default(24 * 7),
-  maxUses: z.number().int().min(1).max(ORG_LIMITS.inviteMaxUses).default(25)
-}).strict();
+  maxUses: z.number().int().min(1).max(ORG_LIMITS.inviteMaxUses).default(1)
+}).strict().superRefine((value, ctx) => {
+  if (value.email !== null && value.emailDomain !== null) {
+    ctx.addIssue({ code: "custom", path: ["emailDomain"], message: "Choose either a specific email or an email domain, not both." });
+  }
+  if (value.email !== null && value.maxUses !== 1) {
+    ctx.addIssue({ code: "custom", path: ["maxUses"], message: "Email-locked invites are single-use." });
+  }
+  if (value.role === "admin" && value.email === null) {
+    ctx.addIssue({ code: "custom", path: ["email"], message: "Admin invites must be locked to a specific email address." });
+  }
+});
 /** The code is returned once, at creation; the server keeps only its hash. */
-export const createInviteResponseSchema = z.object({ invite: inviteSchema, code: inviteCodeSchema }).strict();
-export const revokeInviteResponseSchema = z.object({ revoked: z.literal(true), inviteId: inviteIdSchema }).strict();
+export const createInviteResponseSchema = z.object({ invite: inviteSchema, code: inviteCodeSchema });
+export const revokeInviteResponseSchema = z.object({ revoked: z.literal(true), inviteId: inviteIdSchema });
 
 export const acceptInviteRequestSchema = z.object({ code: inviteCodeSchema }).strict();
-export const acceptInviteResponseSchema = z.object({ org: orgSummarySchema }).strict();
+export const acceptInviteResponseSchema = z.object({ org: orgSummarySchema });
 
 /** What an invite link carries. Built and parsed by `inviteLinks.ts`; `server` is Nora Cloud unless the link names one. */
 export const inviteLinkSchema = z.object({ server: serverOriginSchema, orgId: orgIdSchema, code: inviteCodeSchema }).strict();

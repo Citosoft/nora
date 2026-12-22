@@ -1,31 +1,42 @@
 import { memo } from "react";
 import { Text, View } from "react-native";
+import type { BubbleColors } from "@/types/bot.types";
 import type { TimelineItemOf } from "@/types/conversationState.types";
 import type { Theme } from "@/types/theme.types";
 import { spacing, type } from "@/theme/tokens";
 import { messageText } from "@/state/timelineEntries";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
-import { BotAvatar } from "@/components/common/BotAvatar";
+import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
 import { Markdown } from "@/components/markdown/Markdown";
+import { MessageActions } from "./MessageActions";
+import { ReplyBubble } from "./ReplyBubble";
 import { UserBubble } from "./UserBubble";
 
+interface MessageItemProps {
+  item: TimelineItemOf<"message">;
+  closing: boolean;
+  /** Set in a bot's own chat: both sides are bubbles, and replies need no name because only one bot is talking. */
+  bubble: BubbleColors | null;
+}
+
 /** User messages as right-aligned bubbles; assistant replies as full-width Markdown that updates in place while streaming. */
-export const MessageItem = memo(function MessageItem({ item }: { item: TimelineItemOf<"message"> }) {
+export const MessageItem = memo(function MessageItem({ item, closing, bubble }: MessageItemProps) {
   const styles = useThemedStyles(createStyles);
   const text = messageText(item);
   if (item.role === "user") {
-    return <UserBubble text={text} attachments={item} />;
+    return <UserBubble colors={bubble} text={text} attachments={item} />;
   }
   return (
     <View style={styles.assistant} accessibilityLiveRegion={item.complete ? "none" : "polite"}>
-      {item.author ? (
+      {item.author && !bubble ? (
         <View style={styles.author}>
-          <BotAvatar avatar={item.author.avatar} name={item.author.name} size={22} />
+          <SpeakerAvatar botId={item.author.botId} avatar={item.author.avatar} name={item.author.name} size={22} />
           <Text style={styles.authorName}>{item.author.name}</Text>
         </View>
       ) : null}
-      {text ? <Markdown text={text} /> : null}
+      {!text ? null : bubble ? <ReplyBubble><Markdown text={text} /></ReplyBubble> : <Markdown text={text} />}
       {!item.complete ? <View style={styles.cursor} accessibilityLabel="Writing" /> : null}
+      {closing ? <MessageActions text={text} /> : null}
     </View>
   );
 });

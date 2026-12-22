@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import { routes } from "@/navigation/routes";
-import { editBotDraft, findEditableBot, newBotDraft, parseBotManagementIntent } from "@/state/botSettings";
+import { editBotDraft, findEditableBot, newBotDraft, parseBotDirectoryIntent } from "@/state/botSettings";
 import { notifyBotsChanged, subscribeToBotChanges } from "@/state/botSettingsChanges";
 
 const global: BotDefinition = { id: "reviewer", name: "Reviewer", role: "Review code", instructions: "Check for bugs", avatar: { seed: 8, palette: "teal" },
@@ -11,15 +11,13 @@ const privateBot: BotDefinition = { ...shared, name: "Private override", scope: 
 
 const intentFromHref = (href: string) => {
   const url = new URL(href, "https://nora.test");
-  return parseBotManagementIntent(url.searchParams.get("botId") ?? "", url.searchParams.get("create") ?? "", url.searchParams.get("workspaceId") ?? "");
+  return parseBotDirectoryIntent(url.searchParams.get("create") ?? "", url.searchParams.get("workspaceId") ?? "");
 };
 
 describe("direct bot management entry points", () => {
-  it("opens the requested bot and workspace without confusing a global bot with the same id", () => {
-    const intent = intentFromHref(routes.editBot("my computer", shared.id, shared.scope));
-    expect(intent).toEqual({ kind: "edit", botId: "reviewer", scope: { kind: "workspace", workspaceId: "work/one" } });
-    expect(routes.editBot("my computer", global.id, global.scope)).toBe("/runtimes/my%20computer/bots?botId=reviewer");
-    expect(intentFromHref(routes.editBot("rt", global.id, global.scope))).toEqual({ kind: "edit", botId: "reviewer", scope: { kind: "global" } });
+  it("names the bot's workspace in its profile address, so a global bot with the same id is not confused with it", () => {
+    expect(routes.botProfile("my computer", shared.id, shared.scope)).toBe("/runtimes/my%20computer/bot-profile/reviewer?workspaceId=work%2Fone");
+    expect(routes.botProfile("my computer", global.id, global.scope)).toBe("/runtimes/my%20computer/bot-profile/reviewer");
   });
 
   it("uses the effective private override for sidebar edits regardless of catalog ordering", () => {
@@ -34,7 +32,7 @@ describe("direct bot management entry points", () => {
     expect(newBotDraft("unique-id", 42, "work/one").scope).toEqual({ kind: "workspace", workspaceId: "work/one", storage: "private" });
     expect(intentFromHref(routes.createBot("rt"))).toEqual({ kind: "create", workspaceId: null });
     expect(newBotDraft("unique-id", 42).scope).toEqual({ kind: "global" });
-    expect(intentFromHref(routes.manageBots("rt"))).toEqual({ kind: "list" });
+    expect(intentFromHref(routes.bots("rt"))).toEqual({ kind: "list" });
   });
 
   it("keeps the bot's identity, avatar and revision when editing from a shortcut", () => {

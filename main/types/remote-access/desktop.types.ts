@@ -1,4 +1,5 @@
 import type { AccountRuntime } from "@main/types/account/runtime.types";
+import type { ProviderUsageReader } from "./providerUsage.types";
 import type { RuntimeApiOptions } from "./http/runtime.types";
 import type { RemoteAccessView } from "@shared/types/remote-access/remoteAccess.types";
 import type { InboxService } from "@main/types/inbox/inbox.types";
@@ -16,6 +17,9 @@ export interface DesktopRemoteAccessOptions {
   respondOrgApproval?: RuntimeApiOptions["respondOrgApproval"];
   readOrgThread?: RuntimeApiOptions["readOrgThread"];
   replyOrgThread?: RuntimeApiOptions["replyOrgThread"];
+  /** Reads a provider's plan usage; calls are shared for a minute before they reach it. */
+  providerUsage: ProviderUsageReader;
+  routines: NonNullable<RuntimeApiOptions["routines"]>;
   boot: RuntimeApiOptions["boot"];
   management: NonNullable<RuntimeApiOptions["management"]>;
   /** The user's "Notify my phone" setting. */

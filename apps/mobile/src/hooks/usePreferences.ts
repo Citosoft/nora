@@ -13,3 +13,9 @@ export function usePreferences(): { preferences: Preferences; update: Preference
   const preferences = useSyncExternalStore(store.subscribe, store.get, store.get);
   return { preferences, update: store.update };
 }
+
+/** False until the saved preferences were read, for decisions that must not be made on the defaults. */
+export function usePreferencesLoaded(): boolean {
+  const store = usePreferencesStore();
+  return useSyncExternalStore(store.subscribe, store.loaded, store.loaded);
+}

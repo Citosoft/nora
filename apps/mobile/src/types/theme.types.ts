@@ -5,11 +5,9 @@ export type ColorScheme = "light" | "dark";
 
 /** iOS semantic colours (system backgrounds, labels, fills and separators) plus Nora's monochrome tint. */
 export interface ThemeColors {
-  /** Plain screens such as a chat (systemBackground). */
+  /** Every page; cards and list groups are drawn on it in `composer`. */
   background: string;
-  /** Inset grouped screens such as lists and settings (systemGroupedBackground). */
-  groupedBackground: string;
-  /** Cells and cards on a grouped background (secondarySystemGroupedBackground). */
+  /** Bordered cards and raised controls. */
   surface: string;
   /** Fills behind bubbles, search fields and grey buttons (tertiary fill). */
   fill: string;

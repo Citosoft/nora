@@ -31,6 +31,8 @@ export const REMOTE_LIMITS = Object.freeze({
   /** A realtime socket must present a fresh ticket before this deadline or it is closed with `authExpired`. */
   realtimeAuthDeadlineMs: 5 * 60_000,
   maxRealtimeSockets: 16,
+  /** Longest excerpt of a bot's newest message in the bot list. */
+  botPreviewLength: 280,
   eventPageLimit: 200,
   timelinePageLimit: 200
 });

@@ -10,18 +10,7 @@ import { reviewExecution } from "./checkpoints/review";
 import { undoExecution } from "./checkpoints/undo";
 import type { EffectWorkerOptions } from "@main/types/execution/worker.types";
 import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
-
-const CONTROL_TIMEOUT_MS = 15_000;
-
-async function boundedControl<T>(work: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([work, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Runtime control timed out")), CONTROL_TIMEOUT_MS);
-      timer.unref();
-    })]);
-  } finally { clearTimeout(timer); }
-}
+import { boundedControl } from "./boundedControl";
 
 export class EffectWorker {
   constructor(private readonly engine: ConversationEngine, private readonly providers: ProviderResolver,

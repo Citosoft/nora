@@ -1,6 +1,8 @@
 import { readProviderOptions } from "./providerOptions";
+import { readProviderUsage } from "./providerUsage";
+import { readBotNotifications, readBotRoutines } from "./botProfile";
 import { readRemoteManagement } from "./management";
-import { RUNTIME_CAPABILITIES, runtimeInfoSchema, projectsResponseSchema, botsResponseSchema, conversationsResponseSchema, conversationsQuerySchema,
+import { RUNTIME_CAPABILITIES, runtimeInfoSchema, projectsResponseSchema, botsQuerySchema, botsResponseSchema, conversationsResponseSchema, conversationsQuerySchema,
   conversationDetailResponseSchema, timelineResponseSchema, timelineQuerySchema, tasksResponseSchema, eventsQuerySchema, eventsResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
 import { REMOTE_API_VERSION } from "@shared/remote-access/constants";
 import type { RuntimeApiOptions } from "@main/types/remote-access/http/runtime.types";
@@ -11,6 +13,7 @@ import { readRemoteOrgThread } from "./inbox";
 import { REMOTE_INBOX_ITEM_KINDS } from "@shared/inbox/contracts";
 import { remoteEventPage, remoteHeader } from "./remoteRuns";
 import { listRemoteBots } from "./botChats";
+import { withLastMessages } from "./botPreviews";
 import { describeMessage } from "@shared/conversations/messageAttachments";
 
 export function requireRemoteConversation(options: RuntimeApiOptions, id: string) {
@@ -22,6 +25,9 @@ export function requireRemoteConversation(options: RuntimeApiOptions, id: string
 /** File sending needs upload storage; settings and bot management need the management service. */
 function offersCapability(options: RuntimeApiOptions, capability: RuntimeCapability): boolean {
   if (capability === "attachments.upload" || capability === "messages.attachments") return Boolean(options.attachments);
+  if (capability === "providers.usage") return Boolean(options.providerUsage);
+  if (capability === "bots.routines") return Boolean(options.routines);
+  if (capability === "bots.notifications") return Boolean(options.botNotifications);
   if (capability === "org.approvals") return Boolean(options.respondOrgApproval);
   if (capability === "org.threads") return Boolean(options.readOrgThread && options.replyOrgThread);
   return Boolean(options.management) || (capability !== "settings.manage" && capability !== "bots.manage");
@@ -34,9 +40,16 @@ export async function readRuntimeRoute(options: RuntimeApiOptions, route: Runtim
     case "info": return Response.json(runtimeInfoSchema.parse({ apiVersion: REMOTE_API_VERSION, runtimeVersion: options.runtimeVersion,
       name: options.name(), environment: options.environment, environmentId: host.environmentId, capabilities: RUNTIME_CAPABILITIES.filter((capability) => offersCapability(options, capability)), cursor: host.eventCursor() }));
     case "settings": case "bot-settings": return readRemoteManagement(options, route.kind);
+    case "bot-routines": return readBotRoutines(options, route.id);
+    case "bot-notifications": return readBotNotifications(options, route.id);
     case "provider-options": return readProviderOptions(options, query);
+    case "provider-usage": return readProviderUsage(options);
     case "projects": return Response.json(projectsResponseSchema.parse({ projects: options.boot().workspaces.map(({ id, name, kind }) => ({ id, name, kind })) }));
-    case "bots": return Response.json(botsResponseSchema.parse({ bots: listRemoteBots(options.boot(), host.summaries()) }));
+    case "bots": {
+      const { include } = botsQuerySchema.parse(Object.fromEntries(query));
+      const bots = listRemoteBots(options.boot(), host.summaries());
+      return Response.json(botsResponseSchema.parse({ bots: include ? withLastMessages(host, bots) : bots }));
+    }
     case "conversations": {
       const input = conversationsQuerySchema.parse(Object.fromEntries(query));
       const conversations = host.summaries(input.projectId).filter(({ conversation }) => conversation.workspace.environmentId === host.environmentId

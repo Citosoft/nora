@@ -1,18 +1,23 @@
+import { router } from "expo-router";
 import type { ConnectedRuntime } from "@/types/runtimeSession.types";
 import { capabilityGate } from "@/state/runtimeCompatibility";
+import { layout } from "@/theme/tokens";
+import { routes } from "@/navigation/routes";
 import { Banner } from "@/components/common/Banner";
 import { Inset } from "@/components/common/Inset";
+import { ListRow } from "@/components/common/ListRow";
+import { ListSection } from "@/components/common/ListSection";
 import { ThreadPreferences } from "./ThreadPreferences";
-import { BotSettings } from "./BotSettings";
 
-export function ComputerSettings({ runtime }: { runtime: ConnectedRuntime }) {
+export function ComputerSettings({ runtime, runtimeId }: { runtime: ConnectedRuntime; runtimeId: string }) {
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const settings = capabilityGate(info, "settings.manage");
-  const bots = capabilityGate(info, "bots.manage");
   return <>
+    <ListSection separatorInset={layout.rowIconInset}>
+      <ListRow title="Usage" icon="speedometer-outline" accessory="chevron" onPress={() => router.push(routes.usage(runtimeId))} />
+      <ListRow title="Bots" icon="people-outline" accessory="chevron" onPress={() => router.push(routes.bots(runtimeId))} />
+    </ListSection>
     {settings.enabled ? <ThreadPreferences session={runtime.session} />
       : <Inset><Banner tone="neutral" title="Computer settings" message={settings.reason} /></Inset>}
-    {bots.enabled ? <BotSettings session={runtime.session} />
-      : <Inset><Banner tone="neutral" title="Bot management" message={bots.reason} /></Inset>}
   </>;
 }

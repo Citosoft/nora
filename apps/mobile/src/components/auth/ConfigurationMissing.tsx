@@ -24,7 +24,7 @@ export function ConfigurationMissing() {
 }
 
 const createStyles = (theme: Theme) => ({
-  safe: { flex: 1, backgroundColor: theme.colors.groupedBackground, alignItems: "center" as const, justifyContent: "center" as const, padding: spacing.lg },
+  safe: { flex: 1, backgroundColor: theme.colors.background, alignItems: "center" as const, justifyContent: "center" as const, padding: spacing.lg },
   card: { maxWidth: 480, width: "100%" as const, backgroundColor: theme.colors.surface, borderRadius: radii.xl, padding: spacing.xl, gap: spacing.md },
   title: { ...type.title2, color: theme.colors.text },
   body: { ...type.body, color: theme.colors.textMuted },

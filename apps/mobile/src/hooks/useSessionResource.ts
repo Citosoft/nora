@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LoadState, SessionResource } from "@/types/loadState.types";
+import type { LoadState, ReplaceableResource } from "@/types/loadState.types";
 import type { RuntimeClient } from "@/types/runtimeClient.types";
 import type { RuntimeSession, SessionResourceOptions } from "@/types/runtimeSession.types";
 import { errorMessage } from "@/api/http/remoteRequestError";
+import { onReconnected, stateAfterFailure } from "@/state/connectionHealth";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
 
 /**
@@ -10,11 +11,12 @@ import { subscribeToForeground } from "@/platform/foregroundSignals";
  * and when the app returns to the foreground. A failed refresh keeps showing the last good value.
  */
 export function useSessionResource<T>(session: RuntimeSession | null, load: (client: RuntimeClient) => Promise<T>,
-  options: SessionResourceOptions): SessionResource<T> {
+  options: SessionResourceOptions): ReplaceableResource<T> {
   const [state, setState] = useState<LoadState<T>>({ status: "loading" });
   const loadRef = useRef(load);
   loadRef.current = load;
   const generation = useRef(0);
+  const failed = useRef(false);
   const isAffectedBy = useRef(options.isAffectedBy);
   isAffectedBy.current = options.isAffectedBy;
   const debounceMs = options.debounceMs ?? 500;
@@ -24,11 +26,13 @@ export function useSessionResource<T>(session: RuntimeSession | null, load: (cli
     const current = ++generation.current;
     setState((previous) => previous.status === "ready" ? { ...previous, refreshing: true } : previous);
     loadRef.current(session.client).then((value) => {
-      if (current === generation.current) setState({ status: "ready", value, refreshing: false });
+      if (current !== generation.current) return;
+      failed.current = false;
+      setState({ status: "ready", value, refreshing: false });
     }, (error: unknown) => {
       if (current !== generation.current) return;
-      setState((previous) => ({ status: "error", message: errorMessage(error),
-        stale: previous.status === "ready" ? previous.value : previous.status === "error" ? previous.stale : null }));
+      failed.current = true;
+      setState((previous) => stateAfterFailure(previous, session.getSnapshot(), errorMessage(error)));
     });
   }, [session]);
 
@@ -49,13 +53,20 @@ export function useSessionResource<T>(session: RuntimeSession | null, load: (cli
     });
     const offReset = session.onReset(async () => refresh());
     const offForeground = subscribeToForeground(refresh);
+    const offReconnected = onReconnected(session, () => { if (failed.current) refresh(); });
     return () => {
       if (timer) clearTimeout(timer);
       offEvents();
       offReset();
       offForeground();
+      offReconnected();
     };
   }, [debounceMs, refresh, session]);
 
-  return { state, refresh };
+  const replace = useCallback((value: T) => {
+    generation.current += 1;
+    setState({ status: "ready", value, refreshing: false });
+  }, []);
+
+  return { state, refresh, replace };
 }

@@ -5,6 +5,7 @@ import type { Theme } from "@/types/theme.types";
 import { hairline, monospaceFont, radii, spacing, type } from "@/theme/tokens";
 import { parseMarkdown } from "@/markdown/parseMarkdown";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import { CodeBlock } from "./CodeBlock";
 import { MarkdownInline } from "./MarkdownInline";
 
 const headingStyles = [type.title2, type.title3, type.headline, type.headline, type.headline, type.headline];
@@ -24,11 +25,7 @@ function Block({ block }: { block: MarkdownBlock }) {
     case "paragraph":
       return <Text style={styles.text} selectable><MarkdownInline nodes={block.inline} /></Text>;
     case "code":
-      return (
-        <ScrollView horizontal style={styles.codeBlock} accessibilityLabel={block.language ? `${block.language} code` : "Code"}>
-          <Text style={styles.code} selectable>{block.text}</Text>
-        </ScrollView>
-      );
+      return <CodeBlock text={block.text} language={block.language} />;
     case "list":
       return (
         <View style={{ gap: spacing.xs }}>
@@ -64,11 +61,10 @@ function Block({ block }: { block: MarkdownBlock }) {
 }
 
 const createStyles = (theme: Theme) => ({
-  text: { ...type.body, lineHeight: 25, color: theme.colors.text },
+  text: { ...type.body, lineHeight: 23, color: theme.colors.text },
   heading: { marginTop: spacing.xs },
   muted: { color: theme.colors.textMuted },
   flex: { flex: 1 },
-  codeBlock: { backgroundColor: theme.colors.codeBackground, borderRadius: radii.md, padding: spacing.md + 2 },
   code: { ...type.code, fontFamily: monospaceFont, color: theme.colors.text },
   listRow: { flexDirection: "row" as const, gap: spacing.sm },
   quote: { borderLeftWidth: 3, borderLeftColor: theme.colors.separator, paddingLeft: spacing.md },

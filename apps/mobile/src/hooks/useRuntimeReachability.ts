@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
 import type { RuntimeReachability } from "@/types/reachability.types";
+import { connectionHealth, currentReachability, onReconnected } from "@/state/connectionHealth";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
 import { useRemoteAccess } from "./useRemoteAccess";
 
@@ -25,5 +26,11 @@ export function useRuntimeReachability(entry: RuntimeDirectoryEntry): { reachabi
   }, [attempt, entry.hostname, entry.installationId, services]);
 
   useEffect(() => subscribeToForeground(recheck), [recheck]);
-  return { reachability, recheck };
+
+  // The computer dropped or came back while this was on screen: the open connection knows before any probe does.
+  const session = services.sessions.get(entry);
+  const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+  useEffect(() => onReconnected(session, recheck), [recheck, session]);
+  const retry = useCallback(() => { session.resume(); recheck(); }, [recheck, session]);
+  return { reachability: currentReachability(reachability, connectionHealth(snapshot), new Date().toISOString()), recheck: retry };
 }

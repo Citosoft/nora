@@ -211,7 +211,7 @@ const createStyles = (theme: Theme) => ({
     borderRadius: radii.md,
     borderWidth: hairline,
     borderColor: theme.colors.separator,
-    padding: spacing.sm,
+    padding: spacing.md,
     gap: spacing.sm
   },
   docHeader: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm },

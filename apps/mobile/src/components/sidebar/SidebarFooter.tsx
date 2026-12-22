@@ -5,6 +5,7 @@ import type { StatusTone } from "@/types/conversationState.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, spacing, type } from "@/theme/tokens";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
+import { connectionTone } from "@/state/connectionHealth";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { AccountAvatar } from "@/components/common/AccountAvatar";
 import { StatusDot } from "@/components/common/StatusDot";
@@ -22,8 +23,7 @@ export function SidebarFooter({ runtimeId, runtimeName, onOpenSettings }: Sideba
   const insets = useSafeAreaInsets();
   const { user } = useAppAccount();
   const lookup = useRuntimeSession(runtimeId);
-  const tone: StatusTone = lookup.status !== "ready" ? "neutral" : lookup.snapshot.info.status === "error" ? "danger"
-    : lookup.snapshot.info.status === "ready" ? "success" : "neutral";
+  const tone: StatusTone = lookup.status === "ready" ? connectionTone(lookup.snapshot) : "neutral";
   const name = user?.fullName || user?.email || "Your account";
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, on ${runtimeName}. Settings`} onPress={onOpenSettings}

@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { router } from "expo-router";
 import type { InboxCommand, InboxItem } from "@shared/types/inbox/inbox.types";
 import type { ConnectedRuntime } from "@/types/runtimeSession.types";
+import { layout, spacing } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
 import { capabilityGate } from "@/state/runtimeCompatibility";
 import { mobileInboxSections } from "@/state/inbox";
@@ -11,11 +12,13 @@ import { useInbox } from "@/hooks/useInbox";
 import { useCommandRunner } from "@/hooks/useCommandRunner";
 import { useNow } from "@/hooks/useNow";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
+import { LoadFailure } from "@/components/runtimes/LoadFailure";
 import { RequestCard } from "@/components/approvals/RequestCard";
 import { Banner } from "@/components/common/Banner";
 import { Inset } from "@/components/common/Inset";
 import { ListSection } from "@/components/common/ListSection";
 import { NavButton } from "@/components/common/NavButton";
+import { SectionHeader } from "@/components/common/SectionHeader";
 import { StateView } from "@/components/common/StateView";
 import { RuntimeScreen } from "@/components/runtimes/RuntimeScreen";
 import { InboxEntryRow } from "@/components/inbox/InboxEntryRow";
@@ -32,13 +35,15 @@ export function InboxScreen({ runtimeId }: { runtimeId: string }) {
   const runner = useCommandRunner(session);
   const now = useNow();
   const [markError, setMarkError] = useState<string | null>(null);
+  /** The request being answered; one at a time, so several waiting ones read as a list. Null folds them all. */
+  const [openRequest, setOpenRequest] = useState<{ id: string | null } | null>(null);
   const refreshing = inbox.state.status === "ready" && inbox.state.refreshing;
   const apply = useCallback((command: InboxCommand) => {
     if (!session) return;
     setMarkError(null);
     session.client.updateInbox(command).then(inbox.refresh, (error: unknown) => setMarkError(errorMessage(error)));
   }, [session, inbox.refresh]);
-  const open = useCallback((item: InboxItem) => {
+  const openItem = useCallback((item: InboxItem) => {
     if (item.kind !== "request" && item.kind !== "outcome") return;
     if (marks && item.kind === "outcome" && !item.readAt) apply({ kind: "mark-read", itemIds: [item.id] });
     router.push(routes.conversation(runtimeId, item.conversation.id));
@@ -55,45 +60,51 @@ export function InboxScreen({ runtimeId }: { runtimeId: string }) {
         const orgApprovalGate = capabilityGate(runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "org.approvals");
         const orgThreadGate = capabilityGate(runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "org.threads");
         const sections = value ? mobileInboxSections(value.items, now.toISOString()) : [];
+        const requestIds = sections.flatMap((section) => section.items.flatMap((item) => item.kind === "request" ? [item.id] : []));
+        const openId = openRequest && (openRequest.id === null || requestIds.includes(openRequest.id)) ? openRequest.id : requestIds[0] ?? null;
         return (
           <>
             {state.status === "loading" ? <StateView kind="loading" message="Checking your inbox…" /> : null}
-            {state.status === "error" ? <Inset><Banner tone="danger" title="Couldn't load your inbox" message={state.message} /></Inset> : null}
+            {state.status === "error" ? <LoadFailure snapshot={runtime.snapshot} title="Couldn't load your inbox" message={state.message} /> : null}
             {markError ? <Inset><Banner tone="danger" title="Couldn't update your inbox" message={markError} /></Inset> : null}
             {value && !value.full ? <Inset><Banner tone="neutral" title="Approvals and questions only" message="Update Nora Desktop on this computer to see finished work and workflows here too." /></Inset> : null}
             {value && !sections.length ? (
               <StateView kind="empty" icon="checkmark-done-circle-outline" title="You're all caught up"
                 message="When an agent needs your approval or an answer, or finishes while you're away, it shows up here." />
             ) : null}
-            {sections.map((section) => (
-              <ListSection key={section.id} header={section.title}>
-                {section.items.map((item) => item.kind === "request"
-                  ? <RequestCard key={item.id} runtimeId={runtimeId} conversationId={item.conversation.id} request={item.request} runner={runner} gate={gate}
-                      context={item.notice.who} onOpenConversation={() => open(item)} />
-                  : item.kind === "org-approval"
-                    ? <OrgApprovalCard key={item.id} item={item} gate={orgApprovalGate} onRespond={async (req) => {
-                        if (!session) return;
-                        await session.client.respondOrgApproval(req);
-                        inbox.refresh();
-                      }} />
-                    : item.kind === "org-thread"
-                      ? <OrgThreadCard
-                          key={item.id}
-                          item={item}
-                          gate={orgThreadGate}
-                          onLoadHistory={async (query) => {
-                            if (!session) throw new Error("Not connected to this computer.");
-                            return session.client.readOrgThread(query);
-                          }}
-                          onReply={async (req) => {
-                            if (!session) return;
-                            await session.client.replyOrgThread(req);
-                            inbox.refresh();
-                          }}
-                        />
-                      : <InboxEntryRow key={item.id} item={item} now={now} onOpen={open} onCommand={marks ? apply : undefined} />)}
-              </ListSection>
-            ))}
+            {sections.map((section) => {
+              const cards = section.items.flatMap((item) => {
+                if (item.kind === "request") {
+                  const open = item.id === openId;
+                  return <RequestCard key={item.id} runtimeId={runtimeId} conversationId={item.conversation.id} request={item.request} runner={runner} gate={gate}
+                    context={item.notice.who} onOpenConversation={() => openItem(item)}
+                    fold={requestIds.length > 1 ? { folded: !open, onToggle: () => setOpenRequest({ id: open ? null : item.id }) } : undefined} />;
+                }
+                if (item.kind === "org-approval") {
+                  return <OrgApprovalCard key={item.id} item={item} gate={orgApprovalGate} onRespond={async (request) => {
+                    await runtime.session.client.respondOrgApproval(request);
+                    inbox.refresh();
+                  }} />;
+                }
+                if (item.kind === "org-thread") {
+                  return <OrgThreadCard key={item.id} item={item} gate={orgThreadGate} onLoadHistory={(query) => runtime.session.client.readOrgThread(query)}
+                    onReply={async (request) => {
+                      await runtime.session.client.replyOrgThread(request);
+                      inbox.refresh();
+                    }} />;
+                }
+                return [];
+              });
+              const rows = section.items.flatMap((item) => item.kind === "request" || item.kind === "org-approval" || item.kind === "org-thread" ? []
+                : <InboxEntryRow key={item.id} item={item} now={now} onOpen={openItem} onCommand={marks ? apply : undefined} />);
+              return (
+                <View key={section.id} style={{ gap: spacing.md }}>
+                  <SectionHeader title={section.title} />
+                  {cards.length ? <View style={{ gap: spacing.md, marginHorizontal: layout.gutter }}>{cards}</View> : null}
+                  <ListSection separatorInset={layout.iconRowInset}>{rows}</ListSection>
+                </View>
+              );
+            })}
           </>
         );
       }}

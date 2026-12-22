@@ -29,6 +29,10 @@ const capabilityExplanations: Record<RuntimeCapability, string> = {
   "bots.chat": "Chatting with bots remotely needs a newer Nora Desktop.",
   "inbox.read": "The full inbox needs a newer Nora Desktop; only approvals and questions show here.",
   "inbox.update": "Marking inbox items read or done needs a newer Nora Desktop.",
+  "providers.usage": "Update Nora Desktop on this computer to see plan usage and reset times here.",
+  "bots.routines": "Update Nora Desktop on this computer to see each bot's routines and choose which bots notify you.",
+  "bots.notifications": "Update Nora Desktop on this computer to choose which bots notify you.",
+  "conversations.update": "Update Nora Desktop on this computer to rename and archive chats from your phone.",
   "org.approvals": "Update Nora Desktop on this computer to answer organisation approvals from your phone.",
   "org.threads": "Update Nora Desktop on this computer to read and reply to shared threads from your phone.",
   realtime: "Live updates need a newer Nora Desktop. Pull to refresh to see changes."

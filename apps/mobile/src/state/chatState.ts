@@ -44,3 +44,8 @@ export function conversationStatus(view: ConversationView): ExecutionState {
   return deriveExecutionState({ latestRun: view.header.activeRuns.at(-1) ?? view.runHistory.runs.at(-1) ?? null,
     queuedCount: view.header.queuedRuns.length, pendingRequestCount: view.header.pendingRequests.length });
 }
+
+/** The run whose result is on screen, once nothing is running: a chat becomes unread each time this changes. Loaded chats carry no finished runs, only their items. */
+export function finishedRunId(view: ConversationView): string | null {
+  return view.header.activeRuns.length ? null : view.items.at(-1)?.runId ?? null;
+}

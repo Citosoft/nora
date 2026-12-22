@@ -3,7 +3,7 @@ import { NORA_CHAT } from "@shared/bots/noraChat";
 import { botAvatarStateForStatus } from "./botThreads";
 import type { EffectiveBot } from "@shared/types/bots/bots.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { BotNavigationGroup, BotNavigationItem, BotNavigationOptions, BotThreadNode } from "@/components/app/types/botNavigation.types";
 import type { ThreadNavigationRow } from "@/components/app/types/thread-workspace/ports.types";
 

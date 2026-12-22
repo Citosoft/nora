@@ -14,12 +14,15 @@ export interface ListRowProps {
   subtitle?: string | null | undefined;
   /** Right-aligned secondary text (iOS "value" cell). */
   value?: string | null | undefined;
-  icon?: IconTileSpec;
-  /** Custom leading content (e.g. a bot avatar or status dot) when an icon tile does not fit. */
+  /** A plain outline glyph before the title. */
+  icon?: IconName;
+  /** Custom leading content (e.g. a bot avatar or status dot) when a glyph does not fit. */
   leading?: ReactNode;
   /** Custom trailing content shown before the accessory. */
   trailing?: ReactNode;
   accessory?: RowAccessory;
+  /** Draws a switch in this position; `onPress` flips it. */
+  switchedOn?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   destructive?: boolean;
@@ -39,6 +42,34 @@ export interface ListSectionProps {
   /** Leading inset of the separators between rows; rows with icon tiles align them with the title. */
   separatorInset?: number;
   children: ReactNode;
+}
+
+/** A setting whose control sits in the row itself. */
+export interface ControlRowProps {
+  title: string;
+  subtitle?: string;
+  icon?: IconName;
+  children: ReactNode;
+}
+
+export interface SegmentOption<Id extends string> {
+  id: Id;
+  text: string;
+}
+
+export interface SegmentedControlProps<Id extends string> {
+  /** Spoken name of the group. */
+  label: string;
+  options: readonly SegmentOption<Id>[];
+  selectedId: Id;
+  onSelect: (id: Id) => void;
+  disabled?: boolean;
+}
+
+export interface SwitchIndicatorProps {
+  on: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
 }
 
 export interface ActionSheetOption {

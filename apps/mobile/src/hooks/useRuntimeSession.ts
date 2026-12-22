@@ -3,7 +3,7 @@ import type { RuntimeSession, RuntimeSessionLookup, RuntimeSessionSnapshot } fro
 import { useRemoteAccess } from "./useRemoteAccess";
 import { useRuntimeDirectory } from "./useRuntimeDirectory";
 
-const idleSnapshot: RuntimeSessionSnapshot = { info: { status: "loading" }, compatibility: null, connection: { kind: "idle" }, liveUpdates: false };
+const idleSnapshot: RuntimeSessionSnapshot = { info: { status: "loading" }, compatibility: null, connection: { kind: "idle" }, infoRetry: "none", liveUpdates: false };
 const noSubscription = (): (() => void) => () => undefined;
 
 /** The connected session for a runtime route parameter, started on first use and shared across screens. */

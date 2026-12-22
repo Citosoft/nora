@@ -1,21 +1,31 @@
-import type { RuntimeSession } from "./runtimeSession.types";
+import type { ConnectedRuntime, RuntimeSession } from "./runtimeSession.types";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { RemoteBot, RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
 import type { SaveRemoteBot } from "@shared/types/remote-access/management.types";
 
-export type BotEditorState = { kind: "closed" } | { kind: "open"; draft: SaveRemoteBot };
 export interface BotEditorProps {
   initial: SaveRemoteBot;
   projects: readonly RemoteProject[];
+  /** Saves and then closes or moves on; a rejection keeps the editor open with the reason. */
   onSave(input: SaveRemoteBot): Promise<void>;
   onClose(): void;
 }
 export interface BotSettingsData { bots: BotDefinition[]; projects: RemoteProject[]; }
 
-export type BotManagementIntent = { kind: "list" } | { kind: "create"; workspaceId: string | null }
-  | { kind: "edit"; botId: string; scope: RemoteBot["scope"] };
-export interface BotSettingsProps {
+/** What the bot list opens on. */
+export type BotDirectoryIntent = { kind: "list" } | CreateBotIntent;
+export interface CreateBotIntent { kind: "create"; workspaceId: string | null; }
+export type BotEditorIntent = CreateBotIntent | { kind: "edit"; botId: string; scope: RemoteBot["scope"] };
+export interface BotEditorHostProps {
   session: RuntimeSession;
-  intent?: BotManagementIntent;
+  intent: BotEditorIntent;
+  onSaved(bot: SaveRemoteBot): void;
+  onClose(): void;
 }
-export interface BotsScreenProps { runtimeId: string; intent: BotManagementIntent; }
+export interface BotDirectoryProps {
+  runtime: ConnectedRuntime;
+  runtimeId: string;
+  intent: BotDirectoryIntent;
+  onIntent(intent: BotDirectoryIntent): void;
+}
+export interface BotsScreenProps { runtimeId: string; intent: BotDirectoryIntent; }

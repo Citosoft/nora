@@ -135,6 +135,7 @@ function openClaudeSession(input: ClaudeOpenInput, runtime: ClaudeRuntimeOptions
     opening: { nativeTurnId: input.nativeTurnId, instruction: input.instruction, images: input.images, model: input.model, permissionMode: input.permissionMode },
     native: {
       interrupt: () => native.interrupt(),
+      stopTask: (taskId) => native.stopTask(taskId),
       close: () => { native.close(); void native.return(undefined).catch(() => undefined); },
       setModel: (model) => native.setModel(model),
       // Approval choices follow the session's live mode, so a mode set for a later turn applies to its approvals too.

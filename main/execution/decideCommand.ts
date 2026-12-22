@@ -152,6 +152,13 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
     if (state.conversation.archivedAt) add({ kind: "conversation", conversation: { ...state.conversation, archivedAt: null, reopenedAt: context.now } });
     return decision;
   }
+  if (command.kind === "stop-background-task") {
+    const next = command.taskId
+      ? state.backgroundTasks.filter((task) => task.id !== command.taskId)
+      : [];
+    if (next.length !== state.backgroundTasks.length) add({ kind: "background-tasks", tasks: next });
+    return decision;
+  }
   if (state.conversation.archivedAt) {
     if (command.kind === "archive") return decision;
     throw new ExecutionCommandError("conflict", "This thread is settled. Reopen it before continuing");

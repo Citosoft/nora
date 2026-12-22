@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { BotAvatar, BotDefinition, BotOrigin, BotTemplate, BotTemplateSuggestions, EffectiveBot, GroupRequest } from "@shared/types/bots/bots.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
-import type { BotAvatarState } from "./botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { ThreadNavigationRow } from "./thread-workspace/ports.types";
 
 export interface BotModelLabelProps { model: string | null; source?: "Chat model" | "Active model" | "Thread model"; }

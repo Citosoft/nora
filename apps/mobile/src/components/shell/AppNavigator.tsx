@@ -10,8 +10,8 @@ import { RuntimeDirectoryProvider } from "@/context/runtimeDirectoryContext";
 import { AuthLoading } from "./AuthLoading";
 import { useTheme } from "@/hooks/useTheme";
 
-const signedInScreens = ["index", "computers", "settings", "about", "runtimes/[runtimeId]/settings", "runtimes/[runtimeId]/index", "runtimes/[runtimeId]/new", "runtimes/[runtimeId]/inbox",
-  "runtimes/[runtimeId]/activity", "runtimes/[runtimeId]/bots/index", "runtimes/[runtimeId]/bots/[botId]", "runtimes/[runtimeId]/conversations/[conversationId]"] as const;
+const signedInScreens = ["index", "dashboard", "computers", "settings", "about", "help/[topic]", "runtimes/[runtimeId]/settings", "runtimes/[runtimeId]/index", "runtimes/[runtimeId]/new", "runtimes/[runtimeId]/inbox", "runtimes/[runtimeId]/usage",
+  "runtimes/[runtimeId]/bots/index", "runtimes/[runtimeId]/bots/[botId]", "runtimes/[runtimeId]/bot-profile/[botId]", "runtimes/[runtimeId]/conversations/[conversationId]"] as const;
 
 /** Real sessions and the isolated offline demo share the same guarded routes and views. */
 export function AppNavigator() {
@@ -26,7 +26,7 @@ export function AppNavigator() {
       <SignedInData signedIn={signedIn}>
         {decision ? <PushDecision request={decision} clear={setDecision} /> : null}
         <DemoFrame>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="sign-in" />
             </Stack.Protected>

@@ -36,7 +36,8 @@ export function orgWith(h: CoreHarness, members: ReadonlyArray<[Actor, "admin" |
   h.ok(ADA, { kind: "create", orgId: ORG_ID, name: "Acme" });
   members.forEach(([actor, role], index) => {
     const codeHash = `hash-${role}-${index}`;
-    h.ok(ADA, { kind: "create-invite", codeHash, input: { role, emailDomain: null, expiresInHours: 24, maxUses: 5 } });
+    const email = role === "admin" ? actor.email : null;
+    h.ok(ADA, { kind: "create-invite", codeHash, input: { role, email, emailDomain: null, expiresInHours: 24, maxUses: 1 } });
     h.ok(actor, { kind: "accept-invite", codeHash });
   });
 }

@@ -23,7 +23,7 @@ export function MessageAttachmentChips({ attachments = [], threadReferences = []
 
 const createStyles = (theme: Theme) => ({
   list: { flexDirection: "row" as const, flexWrap: "wrap" as const, justifyContent: "flex-end" as const, gap: spacing.xs },
-  chip: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs, maxWidth: 220, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
+  chip: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs, maxWidth: 220, paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     borderRadius: radii.md, backgroundColor: theme.colors.surface, borderWidth: hairline, borderColor: theme.colors.separator },
   label: { ...type.footnote, flexShrink: 1, color: theme.colors.text }
 });

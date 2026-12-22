@@ -43,7 +43,7 @@ const orgApproval: InboxItem = {
   expiresAt: "2026-11-21T12:00:00.000Z"
 };
 
-function harness(options: { enabled?: () => boolean; send?: PhonePushNotifierDeps["send"]; initial?: InboxItem[] } = {}) {
+function harness(options: { muted?: PhonePushNotifierDeps["muted"]; enabled?: () => boolean; send?: PhonePushNotifierDeps["send"]; initial?: InboxItem[] } = {}) {
   let snapshot: InboxSnapshot = { items: options.initial ?? [] };
   let listener: ((next: InboxSnapshot) => void) | null = null;
   const timers: Array<{ callback: () => void; cancelled: boolean }> = [];
@@ -55,6 +55,7 @@ function harness(options: { enabled?: () => boolean; send?: PhonePushNotifierDep
     enabled: options.enabled ?? (() => true),
     send: options.send ?? (async (notifications): Promise<PhonePushOutcome> => { batches.push([...notifications]); return { kind: "sent", delivered: notifications.length }; }),
     setTimeout(callback) { const timer = { callback, cancelled: false }; timers.push(timer); return { cancel() { timer.cancelled = true; } }; },
+    ...(options.muted ? { muted: options.muted } : {}),
     onError: (error) => errors.push(error)
   });
   return {
@@ -140,4 +141,13 @@ test("stopping cancels a pending batch", async () => {
   h.stop();
   assert.equal(h.pending(), 0);
   await h.fire(); assert.equal(h.batches.length, 0);
+});
+
+test("a muted bot's items are dropped while others still arrive", async () => {
+  const h = harness({ muted: (item) => item.kind === "outcome" });
+  h.push([outcome("quiet")]);
+  assert.equal(h.pending(), 0);
+  h.push([outcome("quiet"), outcome("quiet-too"), request("loud")]);
+  await h.fire();
+  assert.deepEqual(h.batches.map((batch) => batch.map((notice) => notice.id)), [["loud"]]);
 });

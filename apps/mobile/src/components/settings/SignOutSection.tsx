@@ -24,11 +24,13 @@ export function SignOutSection() {
     }
   };
   return (
+    <>
     <ListSection>
-      <ListRow title={account.status === "demo" ? "Leave Demo" : "Sign Out"} centered destructive onPress={() => setConfirming(true)} />
-      <ConfirmDialog visible={confirming} title={account.status === "demo" ? "Leave demo mode?" : "Sign out of Nora?"} confirmLabel={account.status === "demo" ? "Leave Demo" : "Sign Out"} destructive busy={busy} error={error}
+      <ListRow title={account.status === "demo" ? "Leave demo" : "Sign out"} centered destructive onPress={() => setConfirming(true)} />
+    </ListSection>
+      <ConfirmDialog visible={confirming} title={account.status === "demo" ? "Leave demo mode?" : "Sign out of Nora?"} confirmLabel={account.status === "demo" ? "Leave demo" : "Sign out"} destructive busy={busy} error={error}
         message={account.status === "demo" ? "The simulated chats and changes will be reset. Your real account is unaffected." : "This device forgets your computers and any messages that haven't been delivered. Agents keep running on your computers."}
         onConfirm={() => void signOut()} onCancel={() => setConfirming(false)} />
-    </ListSection>
+    </>
   );
 }

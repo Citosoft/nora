@@ -1,3 +1,4 @@
+import { isBotIntroPrompt } from "@shared/bots/intro";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 import type { TimelineEntry } from "@/types/conversationState.types";
 
@@ -8,6 +9,8 @@ export function buildTimelineEntries(items: readonly TimelineItem[]): TimelineEn
   const entries: TimelineEntry[] = [];
   const tools = new Map<string, Extract<TimelineItem, { kind: "tool" }>[]>();
   for (const item of items) {
+    // The prompt that has a new bot introduce itself is Nora's, not something the user said.
+    if (item.kind === "message" && item.role === "user" && isBotIntroPrompt(item.text)) continue;
     const parentId = item.kind === "tool" ? item.details?.parentId : undefined;
     if (item.kind === "tool" && parentId && subagentIds.has(parentId)) {
       children.set(parentId, [...(children.get(parentId) ?? []), item]);
@@ -43,9 +46,19 @@ export function messageText(item: Extract<TimelineItem, { kind: "message" }>): s
 /** Group keys survive streaming updates and loading older tool history. */
 export function timelineEntryKey(entry: TimelineEntry): string {
   switch (entry.kind) {
+    case "time": return `time:${entry.before}`;
     case "tools": return `tools:${entry.runId}`;
     case "reasoning": return `reasoning:${entry.items[0]?.id}`;
     case "item":
     case "subagent": return entry.item.id;
   }
+}
+
+/** Each finished turn's last assistant message: the reply worth copying or sharing, rather than every step along the way. */
+export function closingMessageIds(items: readonly TimelineItem[], activeRunIds: ReadonlySet<string>): Set<string> {
+  const closing = new Map<string, string>();
+  for (const item of items) {
+    if (item.kind === "message" && item.role === "assistant" && item.complete && item.text.trim() && !activeRunIds.has(item.runId)) closing.set(item.runId, item.id);
+  }
+  return new Set(closing.values());
 }

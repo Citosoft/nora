@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions } from "react-native";
+import { useMemo } from "react";
+import { Animated, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import type { SidebarProps } from "@/types/sidebar.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline } from "@/theme/tokens";
+import { useMountedTransition, useNativeDriver } from "@/hooks/useMountedTransition";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { SidebarContent } from "./SidebarContent";
 
-const useNativeDriver = Platform.OS !== "web";
 const maxWidth = 340;
 
 /** ChatGPT-style drawer sliding in from the left over a dimmed screen; tap outside or swipe left to close. */
@@ -15,18 +15,7 @@ export function Sidebar(props: SidebarProps) {
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(width * 0.84, maxWidth);
-  const progress = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = useState(visible);
-
-  useEffect(() => {
-    if (visible) {
-      setMounted(true);
-      Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver }).start();
-    } else {
-      Animated.timing(progress, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver })
-        .start(({ finished }) => { if (finished) setMounted(false); });
-    }
-  }, [progress, visible]);
+  const { mounted, progress } = useMountedTransition(visible, 260, 200);
 
   const swipe = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, gesture) => gesture.dx < -8 && Math.abs(gesture.dx) > Math.abs(gesture.dy),

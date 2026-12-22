@@ -1,6 +1,7 @@
 import type { ConversationCommand } from "@shared/types/conversation/contracts.types";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { NORA_CHAT } from "@shared/bots/noraChat";
 import { runtimeFixture } from "./runtimeFixture";
 import { createRuntimeApi } from "@main/remote-access/http/handler";
 import { providerOptionsResponseSchema, botsResponseSchema, commandResponseSchema, conversationDetailResponseSchema, conversationsResponseSchema, runtimeInfoSchema, runtimeApiErrorSchema } from "@shared/remote-access/runtimeApi";
@@ -114,7 +115,7 @@ test("remote clients list bots and start each bot's direct chat on the runtime's
   f.options.host.execute = async (command) => f.execution.engine.execute(command, command.kind === "create" && command.direct
     ? { direct: { botId: reviewer.id, name: reviewer.name, role: reviewer.role, avatar: reviewer.avatar, scope: reviewer.scope, workspaceId: command.direct.workspaceId, retiredAt: null } } : {});
   const before = botsResponseSchema.parse(await (await f.request("/v1/bots")).json());
-  assert.deepEqual(before.bots.map(({ id, scope, chatConversationId }) => ({ id, scope, chatConversationId })), [{ id: "reviewer", scope: { kind: "global" }, chatConversationId: null }]);
+  assert.deepEqual(before.bots.map(({ id, scope, chatConversationId }) => ({ id, scope, chatConversationId })), [{ id: "nora", scope: { kind: "global" }, chatConversationId: null }, { id: "reviewer", scope: { kind: "global" }, chatConversationId: null }]);
 
   const body = { commandId: "bot-chat", conversationId: "reviewer-chat", scope: { kind: "global" } };
   assert.equal((await f.request("/v1/bots/reviewer/chat", body)).status, 200);
@@ -122,10 +123,23 @@ test("remote clients list bots and start each bot's direct chat on the runtime's
   assert.equal(f.execution.store.summaries().length, 1);
   const chat = f.execution.store.header("reviewer-chat")?.conversation;
   assert.equal(chat?.title, "Reviewer"); assert.equal(chat?.direct?.botId, "reviewer"); assert.equal(chat?.workspace.access, "read");
-  assert.equal(botsResponseSchema.parse(await (await f.request("/v1/bots")).json()).bots[0]?.chatConversationId, "reviewer-chat");
+  assert.equal(botsResponseSchema.parse(await (await f.request("/v1/bots")).json()).bots[1]?.chatConversationId, "reviewer-chat");
+  // Older phones reject unknown fields, so previews are only sent when asked for.
+  assert.equal("lastMessage" in (await (await f.request("/v1/bots")).json()).bots[0], false);
+  assert.equal((await (await f.request("/v1/bots?include=lastMessage")).json()).bots[0].lastMessage, null);
 
   assert.equal((await f.request("/v1/bots/missing/chat", { ...body, commandId: "other", conversationId: "other" })).status, 404);
   assert.equal((await f.request("/v1/bots/reviewer/chat", { ...body, commandId: "other", conversationId: "other", workspace: { path: "/etc" } })).status, 400);
+});
+
+test("remote clients can start Nora's own chat", async (t) => {
+  const f = runtimeFixture(t);
+  f.options.host.execute = async (command) => f.execution.engine.execute(command, command.kind === "create" && command.direct
+    ? { direct: { botId: NORA_CHAT.id, name: NORA_CHAT.name, role: NORA_CHAT.role, avatar: NORA_CHAT.avatar, scope: { kind: "global" }, workspaceId: command.direct.workspaceId, retiredAt: null } } : {});
+  assert.equal((await f.request("/v1/bots/nora/chat", { commandId: "nora", conversationId: "nora-chat", scope: { kind: "global" } })).status, 200);
+  const chat = f.execution.store.header("nora-chat")?.conversation;
+  assert.equal(chat?.title, "Nora"); assert.equal(chat?.direct?.botId, "nora"); assert.equal(chat?.workspace.access, "read");
+  assert.deepEqual(botsResponseSchema.parse(await (await f.request("/v1/bots")).json()).bots.map(({ id, chatConversationId }) => [id, chatConversationId]), [["nora", "nora-chat"]]);
 });
 
 test("remote model options use the project's catalogs and accept supported permission choices", async (t) => {

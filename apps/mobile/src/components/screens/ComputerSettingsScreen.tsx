@@ -3,8 +3,8 @@ import { ComputerSettings } from "@/components/settings/ComputerSettings";
 import { routes } from "@/navigation/routes";
 
 export function ComputerSettingsScreen({ runtimeId }: { runtimeId: string }) {
-  return <RuntimeScreen runtimeId={runtimeId} title={() => "Settings & bots"} subtitle={(runtime) => runtime.name}
+  return <RuntimeScreen runtimeId={runtimeId} narrow title={() => "Computer settings"} subtitle={(runtime) => runtime.name}
     back={{ fallbackHref: routes.settings, label: "Settings" }}>
-    {(runtime) => <ComputerSettings runtime={runtime} />}
+    {(runtime) => <ComputerSettings runtime={runtime} runtimeId={runtimeId} />}
   </RuntimeScreen>;
 }

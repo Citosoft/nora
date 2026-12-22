@@ -311,6 +311,8 @@ export const conversationCommandSchema = z.discriminatedUnion("kind", [
   z.object({ ...commandBase, kind: z.literal("force-steer-queued"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("continue-queue") }).strict(),
   z.object({ ...commandBase, kind: z.literal("interrupt"), runId: id }).strict(),
+  /** Stops one running background task, or every live background task in the thread when `taskId` is omitted. */
+  z.object({ ...commandBase, kind: z.literal("stop-background-task"), taskId: id.optional() }).strict(),
   z.object({ ...commandBase, kind: z.literal("reconcile"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("respond"), requestId: id, response: requestResponseSchema }).strict(),
   z.object({ ...commandBase, kind: z.literal("archive") }).strict(),

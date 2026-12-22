@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeUsageRings, hasUsageRings, selectUsageRings, usageTone } from "@/components/app/logic/usageRings";
+import { describeUsageRings, hasUsageRings, selectUsageRings } from "@/components/app/logic/usageRings";
+import { usageTone } from "@shared/usage/tone";
 import type { ToolUsageInfo, ToolUsageWindow } from "@shared/appTypes";
 
 const window = (id: string, period: ToolUsageWindow["period"], label: string, percentLeft: number): ToolUsageWindow =>

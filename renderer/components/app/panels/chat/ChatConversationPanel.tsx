@@ -53,7 +53,7 @@ import { useDirectChatFollowsWorkspace } from "@/components/app/hooks/useDirectC
 import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
 import type { ChatTranscriptProps } from "@/components/app/types/chatPanels.types";
 import { botConversationState } from "@/components/app/logic/botConversationState";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { ChatSidebarThreads } from "@/components/app/types/chatThreadDetail.types";
 
 /**

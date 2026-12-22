@@ -14,7 +14,7 @@ import type { ComposerSuggestionOption } from "./composerInput.types";
 import type { BotAuthor, BotAvatar } from "@shared/types/bots/bots.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { MarkdownRendererLinkClickHandler } from "@/components/app/types/markdownRenderer.types";
-import type { BotAvatarState } from "./botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { ChatBranchRequest } from "@shared/ipc/types/chatBranchGateway.types";
 import type { ChatBranch, ChatBranchOrigin, ProviderBinding } from "@shared/types/conversation/contracts.types";
 

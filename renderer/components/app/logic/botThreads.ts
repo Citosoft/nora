@@ -1,7 +1,7 @@
 import type { BotBinding, BotSnapshot } from "@shared/types/bots/bots.types";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ProviderBindingSeed } from "@/components/app/types/nativePanels.types";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { ThreadNavigationStatus } from "@/components/app/types/thread-workspace/ports.types";
 
 export function botBindingSeed(binding: BotBinding): ProviderBindingSeed {

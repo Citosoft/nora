@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import type { GaugeRingValue, RingGaugeProps, UsageTone } from "@/components/app/types/toolUsage.types";
+import type { UsageTone } from "@shared/types/usage.types";
+import type { GaugeRingValue, RingGaugeProps } from "@/components/app/types/toolUsage.types";
 
 const TONE_CLASS: Record<UsageTone, string> = {
   normal: "text-primary",

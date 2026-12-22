@@ -10,6 +10,7 @@ import { Icon } from "@/components/common/Icon";
 export function ComposerAttachments({ value, disabled }: { value: Attachments; disabled: boolean }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  if (!value.files.length && !value.busy && !value.error) return null;
   return <View style={styles.container}>
     {value.files.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.files}>
       {value.files.map(({ file, uri }) => <View key={file.id} style={styles.file}>
@@ -27,7 +28,7 @@ export function ComposerAttachments({ value, disabled }: { value: Attachments; d
 }
 
 const createStyles = (theme: Theme) => ({
-  container: { gap: spacing.xs },
+  container: { gap: spacing.xs, paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
   files: { gap: spacing.sm },
   file: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm, paddingLeft: spacing.sm, borderRadius: radii.md,
     backgroundColor: theme.colors.surface, borderWidth: hairline, borderColor: theme.colors.separator },

@@ -38,6 +38,7 @@ import type { BotSnapshot, ChatBotProfile, DirectDescriptor, DirectRequest, Grou
 import { chatBotFor } from "@shared/bots/noraChat";
 import { GROUP_HOP_LIMIT_DEFAULT } from "@shared/bots/contracts";
 import { describeMessage } from "@shared/conversations/messageAttachments";
+import { boundedControl } from "./boundedControl";
 
 /** The environment owner, independent of Electron windows, views and SSH connections. */
 export class ExecutionHost {
@@ -157,6 +158,25 @@ export class ExecutionHost {
     }
     const previous = this.engine.receipt(command);
     if (previous) return previous;
+    if (command.kind === "stop-background-task") {
+      const header = this.deps.store.header(command.conversationId);
+      if (!header) throw new ExecutionCommandError("missing", "Conversation does not exist");
+      const hasTarget = command.taskId
+        ? header.backgroundTasks.some((task) => task.id === command.taskId)
+        : header.backgroundTasks.length > 0;
+      if (hasTarget) {
+        const provider = this.deps.providers.resolve(header.conversation.provider.kind, header.conversation.provider.instanceId);
+        if (provider.stopBackgroundTask) {
+          try {
+            await boundedControl(provider.stopBackgroundTask(header.conversation, command.taskId));
+          } catch {
+            throw new ExecutionCommandError("unavailable", command.taskId
+              ? "The background task could not be stopped. Try stopping all background tasks."
+              : "Background tasks could not be stopped right now. Try again.");
+          }
+        }
+      }
+    }
     if (command.kind === "steer-queued") {
       const conversation = this.deps.store.header(command.conversationId)?.conversation;
       if (!conversation) throw new ExecutionCommandError("missing", "Conversation does not exist");

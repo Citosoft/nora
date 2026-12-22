@@ -1,11 +1,9 @@
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
 import type { SaveRemoteBot } from "@shared/types/remote-access/management.types";
-import type { BotManagementIntent } from "@/types/botSettings.types";
-import { botScopeFromParam } from "./botChats";
+import type { BotDirectoryIntent } from "@/types/botSettings.types";
 
-export function parseBotManagementIntent(botId: string, create: string, workspaceId: string): BotManagementIntent {
-  if (botId) return { kind: "edit", botId, scope: botScopeFromParam(workspaceId || null) };
+export function parseBotDirectoryIntent(create: string, workspaceId: string): BotDirectoryIntent {
   return create === "1" ? { kind: "create", workspaceId: workspaceId || null } : { kind: "list" };
 }
 

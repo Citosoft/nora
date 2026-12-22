@@ -1,13 +1,13 @@
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { RuntimeClient } from "@/types/runtimeClient.types";
 import type { DemoStore } from "@/types/demo.types";
 import { RemoteRequestError } from "@/api/http/remoteRequestError";
-import { demoConversation, demoRun, demoView } from "./seed";
+import { demoBotConversation, demoConversation, demoRun, demoView } from "./seed";
 import { describeMessage } from "@shared/conversations/messageAttachments";
 
-export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]): Pick<RuntimeClient,
-  "createConversation" | "createBotChat" | "sendMessage" | "decideAction" | "cancelTask"> {
+export function createDemoCommands(store: DemoStore, bots: () => ChatBotProfile[]): Pick<RuntimeClient,
+  "createConversation" | "createBotChat" | "sendMessage" | "decideAction" | "cancelTask" | "updateConversation"> {
   const receipts = new Map<string, CommandReceipt>();
   const once = (commandId: string, conversationId: string, action: () => void): CommandReceipt => {
     const previous = receipts.get(commandId);
@@ -32,8 +32,7 @@ export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]
       const bot = bots().find(b => b.id === botId);
       if (!bot) throw new RemoteRequestError("runtime", { kind: "api", status: 404, code: "not-found", message: "This demo bot is no longer available." });
       const workspaceId = request.scope.kind === "workspace" ? request.scope.workspaceId : "demo-studio";
-      const conversation = { ...demoConversation(request.conversationId, bot.name, store.now(), workspaceId),
-        direct: { botId, name: bot.name, role: bot.role, avatar: bot.avatar, scope: request.scope, workspaceId, retiredAt: null } };
+      const conversation = demoBotConversation(request.conversationId, bot, store.now(), workspaceId);
       store.threads.set(request.conversationId, demoView(conversation));
       store.emit(request.conversationId, { kind: "conversation", conversation });
     }),
@@ -49,7 +48,7 @@ export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]
         store.emit(conversationId, { kind: "item", item: { id: `${request.runId}-reply`, runId: request.runId, createdAt: store.now(), kind: "message", role: "assistant", text: "Simulating a response…", complete: false } });
       }, 350);
       store.schedule(() => finish(conversationId, request.runId,
-        `Demo response to: “${describeMessage(request.instruction, request).slice(0, 180)}”\n\nYour message was received locally. In a connected account, your agent would carry out this request on your computer. No AI model or computer is running in this demo.\n\nTry the Inbox to approve a sample command or answer a question, or open Settings to edit a demo bot.`), 1100);
+        `Demo response to: “${describeMessage(request.instruction, request).slice(0, 180)}”\n\nYour message was received locally. In a connected account, your agent would carry out this request on your computer. No AI model or computer is running in this demo.\n\nTry the Inbox to approve a sample command or answer a question, or tap a bot's name to edit it.`), 1100);
     }),
     decideAction: async (requestId, request) => once(request.commandId, request.conversationId, () => {
       const pending = store.find(request.conversationId).header.pendingRequests.find(r => r.id === requestId);
@@ -58,6 +57,11 @@ export function createDemoCommands(store: DemoStore, bots: () => BotDefinition[]
       const text = request.response.kind === "approval" ? `Demo decision recorded: ${request.response.optionId}. No command was executed.`
         : `Demo answer recorded: ${Object.values(request.response.answers).flat().join(", ")}.`;
       finish(request.conversationId, pending.runId, text);
+    }),
+    updateConversation: async (conversationId, { commandId, change }) => once(commandId, conversationId, () => {
+      const conversation = store.find(conversationId).header.conversation;
+      const next = change.kind === "rename" ? { title: change.title } : { archivedAt: change.kind === "archive" ? store.now() : null };
+      store.emit(conversationId, { kind: "conversation", conversation: { ...conversation, ...next } });
     }),
     cancelTask: async (runId, request) => once(request.commandId, request.conversationId, () => {
       const run = store.find(request.conversationId).runHistory.runs.find(r => r.id === runId);

@@ -177,6 +177,8 @@ export function NativeConversationPanel() {
   const threadProviderKey = JSON.stringify(threadProvider);
   useEffect(() => { setBotModelRevert(0); }, [threadProviderKey]);
   const canChangeModel = !!header && !header.activeRuns.length && !header.queuedRuns.length && !header.pendingRequests.length && !header.backgroundTasks.length && !runtime.busy && !document.pending && !header.conversation.archivedAt;
+  const modelLockReason = !!header && !header.activeRuns.length && !header.queuedRuns.length && !header.pendingRequests.length && header.backgroundTasks.length > 0 && !runtime.busy && !document.pending && !header.conversation.archivedAt
+    ? "stop background tasks to change" : undefined;
   const botModelSeed = currentBot && threadProvider ? botModelRevertSeed(currentBot, threadProvider) : null;
   const { openThread } = ports;
   const resolveBot = useMemo(() => (nameOrId: string) => {
@@ -398,7 +400,8 @@ export function NativeConversationPanel() {
     {transcript.newActivity && <Button variant="secondary" size="sm" className="mx-auto mb-3 rounded-full" onClick={transcript.jumpToLatest}><ArrowDown className="size-3.5" aria-hidden="true" />Jump to latest</Button>}
     <div className="thread-composer">
     <div className="mx-auto w-full max-w-[848px] space-y-3 px-4 pb-5 sm:px-6">
-      {header && <BackgroundTasksIndicator tasks={header.backgroundTasks} />}
+      {header && <BackgroundTasksIndicator tasks={header.backgroundTasks} busy={busy}
+        onStopTask={(taskId) => execute({ kind: "stop-background-task", commandId: crypto.randomUUID(), conversationId: header.conversation.id, ...(taskId ? { taskId } : {}) })} />}
       {header && <NativeRequestStack key={header.conversation.id} requests={header.pendingRequests} busy={busy} visible={ports.visible} onRespond={(requestId, response) => execute({ kind: "respond", commandId: crypto.randomUUID(), conversationId: header.conversation.id, requestId, response })} />}
       {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
       {conversationId && <ComputerUseAuthPromptStack conversationId={conversationId} />}
@@ -493,7 +496,7 @@ export function NativeConversationPanel() {
         </div>
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0 flex-1"><NativeProviderPicker key={`${workspace.id}:${workspace.workspace.checkoutId}:${threadProviderKey}:${botModelRevert}`} state={ports.state} workspace={workspace} client={client}
-            allowChange={canChangeModel} pickerTriggers={pickerTriggers}
+            allowChange={canChangeModel} lockReason={modelLockReason} pickerTriggers={pickerTriggers}
             initial={botModelRevert && botModelSeed ? botModelSeed : document.provider} inheritedBinding={ports.inheritedBinding} locked={threadProvider} onBinding={setBinding} onCapabilities={setCapabilities} /></div>
           <ThreadContextUsage header={header ?? null} capabilities={capabilities} ready={!busy && !pending && !settled} compact={ports.compact} client={client} />
           <Button type="button" variant={sideChatOpen ? "secondary" : "ghost"} size="icon" className="size-8 shrink-0 rounded-md text-muted-foreground"

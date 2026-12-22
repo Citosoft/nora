@@ -3,7 +3,6 @@ import { pushPayloadDataSchema } from "@shared/remote-access/push";
 import type { PendingPushDecision } from "@/types/pushNotifications.types";
 import { router } from "expo-router";
 import { useAppAccount } from "@/hooks/useAppAccount";
-import { skipDefaultRuntimeOpen } from "@/hooks/useOpenDefaultRuntimeOnce";
 import { pushNotifications } from "@/platform/pushNotifications";
 import { pushTapHref } from "@/push/pushTaps";
 
@@ -28,8 +27,6 @@ export function usePushNotificationTaps() {
   useEffect(() => {
     if (pendingHref === null || account.status !== "signed-in") return;
     setPendingHref(null);
-    // The tapped thread wins over "Open at launch".
-    skipDefaultRuntimeOpen();
     router.push(pendingHref);
   }, [pendingHref, account.status]);
   return { decision: account.status === "signed-in" ? decision : null, setDecision };

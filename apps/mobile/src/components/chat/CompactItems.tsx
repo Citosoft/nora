@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import type { TimelineItemOf as ItemOf } from "@/types/conversationState.types";
 import type { IconName } from "@/types/icon.types";
 import type { Theme } from "@/types/theme.types";
-import { monospaceFont, radii, spacing, type } from "@/theme/tokens";
+import { radii, spacing, type } from "@/theme/tokens";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { Banner } from "@/components/common/Banner";
@@ -26,7 +26,7 @@ export function ReasoningItem({ items }: { items: readonly ItemOf<"reasoning">[]
   const visible = items.filter((item) => item.text.trim());
   if (!visible.length) return null;
   return (
-    <Disclosure label="Show the agent's thinking" summary={<QuietLabel icon="sparkles-outline" text={visible.every((item) => item.complete) ? "Thought it through" : "Thinking…"} />}>
+    <Disclosure label="Show the agent's thinking" summary={<QuietLabel icon="bulb-outline" text={visible.every((item) => item.complete) ? "Thought it through" : "Thinking…"} />}>
       {visible.map((item) => <Text key={item.id} style={styles.muted} selectable>{item.text}</Text>)}
     </Disclosure>
   );
@@ -61,25 +61,6 @@ export function PlanItem({ item }: { item: ItemOf<"plan"> }) {
   );
 }
 
-export function ChangesItem({ item }: { item: ItemOf<"changes"> }) {
-  const styles = useThemedStyles(createStyles);
-  const count = item.paths.length;
-  return (
-    <Disclosure label="Show changed files" summary={<QuietLabel icon="document-text-outline" text={`Changed ${count} ${count === 1 ? "file" : "files"}`} />}>
-      {item.paths.map((path) => <Text key={path} style={styles.path} selectable numberOfLines={1}>{path}</Text>)}
-      <Text style={styles.caption}>Review the full changes in Nora Desktop.</Text>
-    </Disclosure>
-  );
-}
-
-export function ReviewItem({ item }: { item: ItemOf<"review"> }) {
-  const result = item.result;
-  const text = result.status === "unavailable" ? "Changes couldn't be reviewed for this task."
-    : result.scope === "turn" ? `Review ready: ${result.changes.length} ${result.changes.length === 1 ? "file" : "files"} changed`
-    : `Review ready: ${result.paths.length} files in the workspace`;
-  return <QuietLabel icon="git-compare-outline" text={text} />;
-}
-
 export function ConnectorSignInItem({ item }: { item: ItemOf<"connector-sign-in"> }) {
   return <Banner tone="attention" title={`${item.server} needs you to sign in`} message={item.reason ?? "Finish signing in to this connector in Nora Desktop on your computer."} />;
 }
@@ -94,6 +75,5 @@ const createStyles = (theme: Theme) => ({
   planTitle: { ...type.subheadline, fontWeight: "600" as const, color: theme.colors.text, flex: 1 },
   step: { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: spacing.sm + 2 },
   stepText: { ...type.subheadline, flex: 1, color: theme.colors.text },
-  stepDone: { color: theme.colors.textMuted },
-  path: { ...type.code, fontFamily: monospaceFont, color: theme.colors.text }
+  stepDone: { color: theme.colors.textMuted }
 });

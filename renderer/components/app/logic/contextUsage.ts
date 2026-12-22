@@ -1,6 +1,6 @@
 import type { ContextUsage, ConversationCommand, ConversationRun } from "@shared/types/conversation/contracts.types";
 import type { ContextCompactionState, ContextGauge } from "@/components/app/types/contextUsage.types";
-import { usageTone } from "./usageRings";
+import { usageTone } from "@shared/usage/tone";
 
 /** Shown in the timeline in place of a user message when compaction runs. */
 export const COMPACT_CONTEXT_INSTRUCTION = "Compact context";

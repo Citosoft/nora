@@ -2,16 +2,16 @@ import { useState } from "react";
 import { View, type ViewStyle } from "react-native";
 import type { InboxEntryRowProps } from "@/types/inbox.types";
 import { inboxTier } from "@shared/inbox/projection";
-import { relativeTime } from "@/state/relativeTime";
+import { shortTime } from "@/state/relativeTime";
 import { describeInboxEntry, inboxEntryOptions } from "@/state/inbox";
 import { useTheme } from "@/hooks/useTheme";
 import { Button } from "@/components/common/Button";
 import { ActionSheet } from "@/components/common/ActionSheet";
-import { BotAvatar } from "@/components/common/BotAvatar";
+import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
 import { IconTile } from "@/components/common/IconTile";
 import { ListRow } from "@/components/common/ListRow";
 import { StatusDot } from "@/components/common/StatusDot";
-import { spacing } from "@/theme/tokens";
+import { layout, radii, spacing } from "@/theme/tokens";
 
 /** A finished conversation, a workflow run or a connector. Finished conversations open; a long press offers read, done and snooze. */
 export function InboxEntryRow({ item, now, onOpen, onCommand }: InboxEntryRowProps) {
@@ -25,17 +25,17 @@ export function InboxEntryRow({ item, now, onOpen, onCommand }: InboxEntryRowPro
   const iconColor = entry.tone === "warning" ? colors.tones.attention.solid : entry.tone === "danger" ? colors.danger : colors.accent;
   return (
     <>
-      <ListRow title={entry.title} subtitle={entry.detail} value={relativeTime(item.occurredAt, now)}
+      <ListRow title={entry.title} subtitle={entry.detail} value={shortTime(item.occurredAt, now)}
         accessibilityLabel={[entry.title, unread ? "Unread" : null, entry.detail].filter(Boolean).join(", ")}
         leading={
           <View>
-            {unread ? <View style={unreadMarker}><StatusDot tone="active" /></View> : null}
-            {bot ? <BotAvatar avatar={bot.avatar} name={bot.name} size={29} /> : <IconTile icon={entry.icon} color={iconColor} />}
+            {bot ? <SpeakerAvatar botId={bot.botId} avatar={bot.avatar} name={bot.name} size={29} /> : <IconTile icon={entry.icon} color={iconColor} />}
+            {unread ? <View style={[unreadBadge, { backgroundColor: colors.composer }]}><StatusDot tone="active" /></View> : null}
           </View>
         }
         accessory={opens ? "chevron" : "none"} onPress={opens ? () => onOpen(item) : undefined}
         onLongPress={options.length ? () => setMenu(true) : undefined} accessibilityHint={options.length ? "Long press for more actions" : undefined} />
-      {item.kind === "workflow" && item.decision && onCommand ? <View style={{ flexDirection: "row", gap: spacing.sm }}>
+      {item.kind === "workflow" && item.decision && onCommand ? <View style={decisionButtons}>
         {(["Approve", "Reject"] as const).map(label => <Button key={label} label={label} compact onPress={() => {
           if (item.decision) onCommand({ kind: "workflow-decision", requestId: item.decision.id, approved: label === "Approve" });
         }} />)}
@@ -45,5 +45,7 @@ export function InboxEntryRow({ item, now, onOpen, onCommand }: InboxEntryRowPro
   );
 }
 
-/** The unread dot sits in the row's leading gutter, left of the avatar, so read and unread rows stay aligned (as in iOS Mail). */
-const unreadMarker: ViewStyle = { position: "absolute", left: -(spacing.sm + spacing.xs), top: 0, bottom: 0, justifyContent: "center" };
+/** The unread dot sits on the icon's corner, ringed in the card's colour, so read and unread rows stay aligned. */
+const unreadBadge: ViewStyle = { position: "absolute", top: -5, right: -5, padding: 2, borderRadius: radii.pill };
+/** Under the row's title, clear of the card's edges. */
+const decisionButtons: ViewStyle = { flexDirection: "row", gap: spacing.sm, paddingLeft: layout.iconRowInset, paddingRight: layout.gutter, paddingBottom: spacing.md };

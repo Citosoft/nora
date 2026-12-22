@@ -8,6 +8,10 @@ import { runtimeDirectoryEntrySchema } from "@shared/remote-access/directory";
 export const preferencesSchema = z.object({
   theme: z.enum(["system", "light", "dark"]).catch("system"),
   defaultRuntimeId: z.string().nullable().catch(null),
+  /** The computer most recently chatted with; the app opens on it unless `defaultRuntimeId` names another. */
+  lastRuntimeId: z.string().nullable().catch(null),
+  /** The project new chats last started in, per computer. */
+  lastProjectIds: z.record(z.string(), z.string()).catch({}),
   /** Client-observed time of the last successful authenticated request, per installation ID. */
   lastConnected: z.record(z.string(), z.string().datetime()).catch({}),
   /** The last runtime list from the Worker, shown (marked as cached) when the Worker is unreachable. */

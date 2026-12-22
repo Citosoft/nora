@@ -1,5 +1,9 @@
+import { unreadThreadIds } from "@shared/inbox/projection";
+import { finishedRunId } from "@/state/chatState";
+import { viewFromDetail } from "@/state/conversationViewState";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDemoRuntime } from "@/demo/runtime";
+import { createDemoConnection } from "@/demo/connection";
 import { createDemoServices } from "@/demo/services";
 import { createMemoryStorage } from "@/demo/memoryStorage";
 import { demoRuntimeId } from "@/demo/seed";
@@ -16,13 +20,34 @@ describe("offline demo", () => {
   it("seeds valid, usable chats, approvals, questions, activity and bot avatars", async () => {
     const { client } = setup();
     const conversations = await client.conversations();
-    expect(conversationsResponseSchema.parse({ conversations }).conversations).toHaveLength(5);
+    expect(conversationsResponseSchema.parse({ conversations }).conversations).toHaveLength(11);
     for (const conversation of conversations) expect(conversationDetailResponseSchema.safeParse(await client.conversation(conversation.conversation.id)).success).toBe(true);
     expect(tasksResponseSchema.safeParse({ tasks: await client.tasks() }).success).toBe(true);
     const inbox = inboxResponseSchema.parse(await client.inbox());
     expect(inbox.items.filter(item => item.kind === "request")).toHaveLength(2);
     expect(inbox.items.some(item => item.kind === "outcome")).toBe(true);
     expect((await client.bots()).every(bot => bot.avatar.seed >= 0)).toBe(true);
+  });
+
+  it("clears a chat's unread mark once it has been opened", async () => {
+    const { client } = setup();
+    const unread = async () => unreadThreadIds((await client.inbox()).items);
+    expect(await unread()).toContain("demo-nora");
+    expect(finishedRunId(viewFromDetail(await client.conversation("demo-nora")))).toBe("demo-nora-run");
+    expect(finishedRunId(viewFromDetail(await client.conversation("demo-scout")))).toBeNull();
+    await client.updateInbox({ kind: "mark-thread-read", conversationId: "demo-nora" });
+    expect(await unread()).not.toContain("demo-nora");
+  });
+
+  it("renames, archives and restores a chat", async () => {
+    const { client } = setup();
+    const listed = async (settled: boolean) => (await client.conversations({ settled })).map(({ conversation }) => conversation.id);
+    await client.updateConversation("demo-welcome", { commandId: "u1", change: { kind: "rename", title: "Renamed" } });
+    expect((await client.conversation("demo-welcome")).header.conversation.title).toBe("Renamed");
+    await client.updateConversation("demo-welcome", { commandId: "u2", change: { kind: "archive" } });
+    expect([(await listed(false)).includes("demo-welcome"), await listed(true)]).toEqual([false, ["demo-welcome"]]);
+    await client.updateConversation("demo-welcome", { commandId: "u3", change: { kind: "unarchive" } });
+    expect(await listed(false)).toContain("demo-welcome");
   });
 
   it("streams a simulated reply through events and deduplicates command retries", async () => {
@@ -89,7 +114,7 @@ describe("offline demo", () => {
     vi.stubGlobal("WebSocket", WebSocket);
     const storage = createMemoryStorage();
     const preferences = createPreferencesStore(storage);
-    const services = createDemoServices(storage, preferences, () => "local-command-id");
+    const services = createDemoServices(storage, preferences, () => "local-command-id", createDemoConnection());
     const entry = (await services.directory.list())[0]!;
     const session = services.sessions.get(entry);
     session.start();
@@ -105,7 +130,7 @@ describe("offline demo", () => {
     expect(WebSocket).not.toHaveBeenCalled();
     const fresh = setup();
     expect((await fresh.client.settings()).automaticMemory).toBe(true);
-    expect((await fresh.client.bots())[0]?.name).toBe("Atlas");
+    expect((await fresh.client.bots()).slice(0, 2).map(({ name }) => name)).toEqual(["Nora", "Atlas"]);
   });
 
   it("does not leak mutable snapshots and clears delayed replies on exit", async () => {

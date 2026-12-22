@@ -55,5 +55,5 @@ running on the user's own computer with remote access enabled.
 
 Tap Explore demo on the welcome screen to test without signing in or connecting a computer. Try sending a message,
 starting a chat, chatting with a bot, answering the approval and question in Inbox, and stopping the running sample
-task in Activity. Open Settings to edit sample bots and thread preferences. Leave and re-enter demo mode to reset
+task from the chat list. Open Settings to edit sample bots and thread preferences. Leave and re-enter demo mode to reset
 the scenarios. With your own Nora Desktop computer, also test sign-in, live updates, reconnection and approvals.

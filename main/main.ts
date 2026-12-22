@@ -1069,6 +1069,7 @@ async function bootstrap(): Promise<void> {
     openNora: () => windowStartup.activate() });
   remoteAccess = createDesktopRemoteAccess({ directory: getStateDir(), attachmentDirectory: app.getPath("userData"), runtimeVersion: app.getVersion(), name: os.hostname(),
     management: nativeRuntime.personalization, account: accountRuntime, host: nativeRuntime.host, inbox: inbox.service, boot: () => nativeRuntime.personalization.state(),
+    providerUsage: (kind) => services.tooling.getToolUsage(kind), routines: nativeRuntime.routines,
     respondOrgApproval: async (req) => {
       if (!organizations) throw new Error("Organisations are not available.");
       const outcome = await organizations.run(req.server, { kind: "respond-approval", orgId: req.orgId, approvalId: req.approvalId, input: req.input });

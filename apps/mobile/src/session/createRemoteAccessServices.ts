@@ -8,6 +8,7 @@ import { createPushRegistration } from "@/push/pushRegistration";
 import { createDirectoryClient } from "@/api/directory/directoryClient";
 import { createRuntimeClient } from "@/api/runtime/runtimeClient";
 import { createPendingCommandStore } from "@/commands/pendingCommandStore";
+import { createDraftStore } from "@/drafts/draftStore";
 import { REQUEST_TIMEOUTS } from "@/config/timeouts";
 import { probeRuntime } from "@/reachability/probeRuntime";
 import { createRealtimeConnection } from "@/realtime/realtimeConnection";
@@ -36,7 +37,9 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
   };
   const pendingCommands = createPendingCommandStore(deps.storage);
   void pendingCommands.load();
-  const sessions = createRuntimeSessionRegistry((endpoint) => createRuntimeSession({
+  const drafts = createDraftStore(deps.storage);
+  void drafts.load();
+  const sessions = createRuntimeSessionRegistry((endpoint) => createRuntimeSession({ schedule: scheduleTimer,
     runtimeId: endpoint.installationId,
     hostname: endpoint.hostname,
     client: createRuntimeClient({ hostname: endpoint.hostname, getToken: deps.getToken, fetch: fetchImpl,
@@ -58,6 +61,7 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
     directory,
     sessions,
     pendingCommands,
+    drafts,
     commandDeps: { createId: deps.createId, now },
     probe: (hostname) => probeRuntime({ hostname, getToken: deps.getToken, fetch: fetchImpl, timeoutMs: REQUEST_TIMEOUTS.probeMs, now }),
     recordConnected,
@@ -67,7 +71,8 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
       await push.unregister();
       sessions.disposeAll();
       await pendingCommands.clear();
-      await deps.preferences.update((current) => ({ ...current, cachedRuntimes: null, lastConnected: {}, defaultRuntimeId: null }));
+      await drafts.clear();
+      await deps.preferences.update((current) => ({ ...current, cachedRuntimes: null, lastConnected: {}, defaultRuntimeId: null, lastRuntimeId: null, lastProjectIds: {} }));
     }
   };
 }

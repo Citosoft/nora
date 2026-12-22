@@ -1,8 +1,8 @@
 import { Shuffle } from "lucide-react";
 import type { CSSProperties } from "react";
-import { botShapeGeometry } from "@/components/app/logic/bot-avatar/shapes";
-import { botFaceEyes } from "@/components/app/logic/bot-avatar/face";
-import { BOT_AVATAR_PALETTE_COLORS } from "@/components/app/constants/botAvatarPalettes";
+import { botShapeGeometry } from "@shared/bots/avatar/shapes";
+import { botFaceEyes } from "@shared/bots/avatar/face";
+import { BOT_AVATAR_PALETTE_COLORS } from "@shared/bots/avatar/palettes";
 import { BotFaceEyes } from "./BotFaceEyes";
 import type { BotAvatarPartPreviewProps } from "@/components/app/types/botAvatar.types";
 

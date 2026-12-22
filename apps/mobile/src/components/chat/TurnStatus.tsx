@@ -6,6 +6,7 @@ import { spacing, type } from "@/theme/tokens";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { useTheme } from "@/hooks/useTheme";
 import { conversationTurnStatus } from "@/state/turnStatus";
+import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
 import { Icon } from "@/components/common/Icon";
 import { ThinkingOrb } from "@/components/visuals/ThinkingOrb";
 
@@ -13,9 +14,10 @@ export function TurnStatus({ view }: { view: ConversationView }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { activity, label } = conversationTurnStatus(view);
+  const bot = view.header.conversation.direct;
   if (!label) return null;
   return <View style={styles.row} accessibilityRole="status" accessibilityLiveRegion="polite">
-    {activity ? <ThinkingOrb state={TURN_ACTIVITY_ORBS[activity.kind]} /> : <Icon name="time-outline" size={16} color={colors.textMuted} />}
+    {activity && bot ? <SpeakerAvatar botId={bot.botId} avatar={bot.avatar} name={bot.name} size={30} state="working" /> : activity ? <ThinkingOrb state={TURN_ACTIVITY_ORBS[activity.kind]} /> : <Icon name="time-outline" size={16} color={colors.textMuted} />}
     <Text style={styles.text}>{label}</Text>
   </View>;
 }

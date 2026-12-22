@@ -8,13 +8,13 @@ import { Icon } from "@/components/common/Icon";
 import { sidebarTextInset } from "./SidebarHeading";
 
 /** A sidebar destination: outline icon, label, optional detail; the current one sits on a soft highlight. */
-export function SidebarRow({ label, icon, leading, selected = false, onPress, detail, trailing, accessibilityLabel }: SidebarRowProps) {
+export function SidebarRow({ label, icon, leading, selected = false, onPress, onLongPress, detail, trailing, accessibilityLabel }: SidebarRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   return (
     <View style={[styles.row, selected && styles.selected]}>
       <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
-        accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+        accessibilityState={{ selected }} onPress={onPress} onLongPress={onLongPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         {leading ?? (icon ? <Icon name={icon} size={23} color={colors.text} /> : null)}
         <Text style={styles.label} numberOfLines={1}>{label}</Text>
         {detail ? <Text style={styles.detail} numberOfLines={1}>{detail}</Text> : null}

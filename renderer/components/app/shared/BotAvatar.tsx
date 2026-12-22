@@ -1,11 +1,12 @@
 import { memo, useMemo } from "react";
 import type { CSSProperties } from "react";
-import { botShapeGeometry } from "@/components/app/logic/bot-avatar/shapes";
-import { botFaceStyle, resolveBotAvatar } from "@/components/app/logic/bot-avatar/resolve";
-import { botFaceEyes } from "@/components/app/logic/bot-avatar/face";
-import { BOT_AVATAR_PALETTE_COLORS } from "@/components/app/constants/botAvatarPalettes";
+import { botShapeGeometry } from "@shared/bots/avatar/shapes";
+import { botFaceStyle, resolveBotAvatar } from "@shared/bots/avatar/resolve";
+import { botFaceEyes } from "@shared/bots/avatar/face";
+import { BOT_AVATAR_PALETTE_COLORS } from "@shared/bots/avatar/palettes";
 import { BotFaceEyes } from "./BotFaceEyes";
-import type { BotAvatarProps, BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
+import type { BotAvatarProps } from "@/components/app/types/botAvatar.types";
 
 const STATE_LABELS: Readonly<Record<BotAvatarState, string>> = {
   idle: "idle", thinking: "thinking", working: "working", searching: "searching", speaking: "replying", waiting: "needs you", failed: "failed", settled: "settled"

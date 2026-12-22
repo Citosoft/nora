@@ -1,7 +1,7 @@
 import type { ConversationRun } from "@shared/types/conversation/contracts.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { InboxCommand, InboxLedger, InboxSnapshot } from "@shared/types/inbox/inbox.types";
-import { projectInbox } from "@shared/inbox/projection";
+import { inboxItemId, projectInbox } from "@shared/inbox/projection";
 import type { DemoStore } from "@/types/demo.types";
 
 function latestRunSummary(run: ConversationRun | undefined): ConversationSummary["latestRun"] {
@@ -12,7 +12,7 @@ export function demoSummaries(store: DemoStore): ConversationSummary[] {
     latestRun: latestRunSummary(view.runHistory.runs.at(-1)), queuedCount: view.header.queuedRuns.length, pendingRequestCount: view.header.pendingRequests.length }));
 }
 export function createDemoInbox(store: DemoStore) {
-  const ledger: InboxLedger = { version: 1, baselineAt: new Date(0).toISOString(), marks: {} };
+  const ledger: InboxLedger = { version: 1, baselineAt: new Date(0).toISOString(), marks: Object.fromEntries(["demo-mira", "demo-otis"].map(id => [inboxItemId.outcome(id, `${id}-run`), { readAt: store.now() }])) };
   const read = (): InboxSnapshot => projectInbox({ summaries: demoSummaries(store),
     requests: [...store.threads.values()].flatMap(view => view.header.pendingRequests.map(request => ({ conversation: view.header.conversation, parent: null, request }))),
     workflows: [], connectors: [], alerts: [], previews: new Map([...store.threads.values()].flatMap(view => view.items.flatMap(item =>

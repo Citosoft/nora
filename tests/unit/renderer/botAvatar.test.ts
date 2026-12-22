@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BOT_AVATAR_SHAPES } from "@shared/bots/contracts";
-import { botShapeGeometry } from "@/components/app/logic/bot-avatar/shapes";
-import { botFaceStyle, resolveBotAvatar } from "@/components/app/logic/bot-avatar/resolve";
-import { botFaceEyes } from "@/components/app/logic/bot-avatar/face";
+import { botShapeGeometry } from "@shared/bots/avatar/shapes";
+import { botFaceStyle, resolveBotAvatar } from "@shared/bots/avatar/resolve";
+import { botFaceEyes } from "@shared/bots/avatar/face";
 import { botConversationState } from "@/components/app/logic/botConversationState";
 import { botAvatarStateForStatus } from "@/components/app/logic/botThreads";
 import type { ConversationHeader } from "@shared/types/conversation/queries.types";

@@ -20,7 +20,7 @@ export function RuntimeScreen({ runtimeId, title, subtitle, trailing, children, 
   const lookup = useRuntimeSession(runtimeId);
   if (lookup.status !== "ready") {
     return (
-      <Screen title={lookup.status === "loading" ? "Connecting…" : "Computer not found"} back={frame.back} variant={frame.variant}>
+      <Screen title={lookup.status === "loading" ? "Connecting…" : "Computer not found"} back={frame.back}>
         <RuntimeLookupState lookup={lookup} />
       </Screen>
     );

@@ -25,6 +25,6 @@ describe("bot chats", () => {
     const { fetch, calls } = fakeFetch(() => json(200, { bots: [global] }));
     const runtime = createRuntimeClient({ hostname: "abc123.remote.withnora.run", fetch, timeoutMs: 50, commandTimeoutMs: 50, getToken: async () => "token" });
     expect(await runtime.bots()).toEqual([global]);
-    expect(calls[0]?.url).toBe("https://abc123.remote.withnora.run/v1/bots");
+    expect(calls[0]?.url).toBe("https://abc123.remote.withnora.run/v1/bots?include=lastMessage");
   });
 });

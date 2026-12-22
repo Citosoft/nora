@@ -54,6 +54,6 @@ const createStyles = (theme: Theme) => ({
   summary: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm },
   label: { ...type.subheadline, flexShrink: 1, color: theme.colors.textMuted },
   code: { ...type.code, fontFamily: monospaceFont, color: theme.colors.text, backgroundColor: theme.colors.codeBackground,
-    padding: spacing.md - 2, borderRadius: radii.sm },
+    padding: spacing.md, borderRadius: radii.sm },
   note: { ...type.footnote, color: theme.colors.textMuted }
 });

@@ -6,7 +6,7 @@ export type RuntimeReachability =
   | { status: "online"; apiVersion: number; compatible: boolean; checkedAt: string }
   | { status: "offline"; reason: OfflineReason; checkedAt: string };
 
-export type OfflineReason = "timeout" | "unreachable" | "unavailable" | "unexpected-reply";
+export type OfflineReason = "timeout" | "unreachable" | "unavailable" | "refused" | "unexpected-reply";
 
 export interface ProbeOptions {
   hostname: string;

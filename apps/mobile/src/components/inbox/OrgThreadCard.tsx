@@ -189,13 +189,13 @@ const createStyles = (theme: Theme) => ({
     borderRadius: radii.md,
     borderWidth: hairline,
     borderColor: theme.colors.separator,
-    padding: spacing.sm,
+    padding: spacing.md,
     gap: 4
   },
   humanMessage: {
     borderRadius: radii.md,
     backgroundColor: theme.colors.fill,
-    padding: spacing.sm,
+    padding: spacing.md,
     gap: 4
   },
   msgHeader: {

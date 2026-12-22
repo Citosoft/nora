@@ -31,7 +31,11 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
   /** Bumped for every socket and on stop; callbacks from an older generation are ignored. */
   let generation = 0;
   let socket: RealtimeSocket | null = null;
+  /** Drives the backoff; a manual retry starts it again. */
   let attempt = 0;
+  /** What the user is told; only a working stream clears these. */
+  let failures = 0;
+  let lastReason: string | null = null;
   let lastMessageAt = 0;
   let catchingUp = false;
   let buffered: ConversationEvent[] = [];
@@ -89,7 +93,9 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
     cancelRetry?.();
     const delay = backoffDelay(attempt, options.backoffBaseMs, options.backoffMaxMs, deps.random);
     attempt += 1;
-    setStatus({ kind: "waiting", attempt, retryAt: deps.now() + delay, reason });
+    failures += 1;
+    lastReason = reason;
+    setStatus({ kind: "waiting", attempt: failures, retryAt: deps.now() + delay, reason });
     cancelRetry = deps.schedule(() => {
       cancelRetry = null;
       void connect();
@@ -128,7 +134,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
       if (gen !== generation) return;
       if (deps.now() - lastMessageAt > options.silenceTimeoutMs) {
         dropSocket();
-        scheduleReconnect("The connection went quiet");
+        scheduleReconnect("The connection went quiet.");
         return;
       }
       send({ type: "ping" });
@@ -152,7 +158,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
       if (gen !== generation) return;
       if (!(error instanceof RemoteRequestError && error.code === "cursor-unavailable")) {
         dropSocket();
-        scheduleReconnect("Couldn't catch up on missed updates");
+        scheduleReconnect("Couldn't catch up on missed updates.");
         return;
       }
       try {
@@ -162,7 +168,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
       } catch {
         if (gen !== generation) return;
         dropSocket();
-        scheduleReconnect("Couldn't reload the latest state");
+        scheduleReconnect("Couldn't reload the latest state.");
         return;
       }
     }
@@ -178,6 +184,8 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
     switch (message.type) {
       case "ready":
         attempt = 0;
+        failures = 0;
+        lastReason = null;
         scheduleAuthRefresh(gen, message.authExpiresAt);
         // Anything newer than our cursor may have been missed while disconnected: fetch it over HTTP. Events the
         // runtime also streams are deduplicated by cursor.
@@ -216,11 +224,11 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
       // The socket's auth lapsed: get a fresh ticket right away rather than backing off.
       void connect();
     } else if (code === REALTIME_CLOSE_CODES.unavailable) {
-      scheduleReconnect(`${NORA_RELAY_NAME} is paused on this computer`);
+      scheduleReconnect(`${NORA_RELAY_NAME} is paused on this computer.`);
     } else if (code === REALTIME_CLOSE_CODES.overloaded) {
-      scheduleReconnect("Your computer has too many open connections");
+      scheduleReconnect("Your computer has too many open connections.");
     } else {
-      scheduleReconnect("Connection lost");
+      scheduleReconnect("Connection lost.");
     }
   };
 
@@ -230,7 +238,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
       if (error.code === "forbidden") return stopWith("forbidden", error.message);
       return scheduleReconnect(error.message);
     }
-    scheduleReconnect("Couldn't connect");
+    scheduleReconnect("Couldn't connect.");
   };
 
   const connect = async (): Promise<void> => {
@@ -239,7 +247,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
     cancelRetry = null;
     dropSocket();
     const gen = generation;
-    setStatus({ kind: "connecting", attempt });
+    setStatus({ kind: "connecting", attempt: failures, reason: lastReason });
     let ticket: string;
     try {
       ticket = (await deps.requestTicket()).ticket;
@@ -270,7 +278,7 @@ export function createRealtimeConnection(deps: RealtimeDeps, listener: RealtimeL
         }
       });
     } catch {
-      scheduleReconnect("Couldn't open a connection");
+      scheduleReconnect("Couldn't open a connection.");
     }
   };
 

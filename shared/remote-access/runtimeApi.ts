@@ -6,6 +6,7 @@ import { messageAttachmentsShape } from "@shared/conversations/messageAttachment
 import { submitConversationCommandSchema, commandReceiptSchema, conversationEventSchema, providerBindingSchema, requestResponseSchema, runSchema } from "@shared/conversations/contracts";
 import { conversationSummarySchema, eventPageSchema, headerSchema, timelinePageSchema } from "@shared/conversations/gateway";
 import { REMOTE_LIMITS } from "./constants";
+import { providerKindSchema } from "@shared/providers/providerKinds";
 import { inboxCommandSchema, inboxSnapshotSchema } from "@shared/inbox/contracts";
 import { approvalEnvelopeSchema, approvalIdSchema, respondApprovalRequestSchema } from "@shared/org-server/approvals";
 import { ORG_LIMITS } from "@shared/org-server/constants";
@@ -22,7 +23,7 @@ const id = z.string().min(1).max(512);
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const RUNTIME_CAPABILITIES = ["conversations.read", "conversations.create", "messages.send", "actions.decide",
-  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments"] as const;
+  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments", "conversations.update", "providers.usage", "bots.routines", "bots.notifications"] as const;
 /** Unknown capabilities from newer runtimes are tolerated by clients; they only act on the ones they know. */
 export const runtimeCapabilitySchema = z.string().min(1).max(64);
 
@@ -52,8 +53,11 @@ export const remoteBotSchema = z.object({
   avatar: botAvatarSchema,
   scope: remoteBotScopeSchema,
   /** The bot's existing direct chat, or null until the first message starts one. */
-  chatConversationId: id.nullable()
+  chatConversationId: id.nullable(),
+  /** The newest message in that chat, sent only to clients that ask with `include=lastMessage`: older ones reject unknown fields. */
+  lastMessage: z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(REMOTE_LIMITS.botPreviewLength), at: z.string() }).strict().nullable().optional()
 }).strict();
+export const botsQuerySchema = z.object({ include: z.literal("lastMessage").optional() }).strict();
 export const botsResponseSchema = z.object({ bots: z.array(remoteBotSchema) }).strict();
 export const conversationsResponseSchema = z.object({ conversations: z.array(conversationSummarySchema) }).strict();
 export const conversationDetailResponseSchema = z.object({ header: headerSchema, timeline: timelinePageSchema }).strict();
@@ -64,6 +68,17 @@ export const providerOptionsResponseSchema = z.object({
   providers: z.array(z.object({ label: z.string(), result: catalogResultSchema }).strict()),
   defaultBinding: providerBindingSchema.nullable()
 }).strict();
+
+/** Plan limits for one provider. The signed-in account is deliberately not part of the contract. */
+export const remoteProviderUsageSchema = z.object({
+  kind: providerKindSchema, label: z.string(), status: z.enum(["available", "unavailable", "error"]),
+  windows: z.array(z.object({ id: z.string(), period: z.enum(["session", "weekly", "monthly"]), label: z.string(),
+    percentLeft: z.number().min(0).max(100), resetsLabel: z.string().nullable() }).strict()),
+  details: z.array(z.object({ label: z.string(), value: z.string() }).strict()),
+  /** Why usage could not be read, or what is missing from it. */
+  notice: z.string().nullable(), fetchedAt: z.string()
+}).strict();
+export const providerUsageResponseSchema = z.object({ providers: z.array(remoteProviderUsageSchema) }).strict();
 
 export const createConversationRequestSchema = z.object({
   commandId: id, conversationId: id, projectId: id, title: z.string().trim().min(1).max(200),
@@ -78,6 +93,12 @@ export const sendMessageRequestSchema = z.object({ commandId: id, runId: id, ins
   providerChange: submitConversationCommandSchema.shape.providerChange }).strict()
   .refine((request) => !!request.instruction || !!request.attachments?.length, "Enter a message or attach a file.");
 export const actionDecisionRequestSchema = z.object({ commandId: id, conversationId: id, response: requestResponseSchema }).strict();
+/** Body for `POST /v1/conversations/:id/update`; sent only to runtimes that list `conversations.update`. */
+export const updateConversationRequestSchema = z.object({ commandId: id, change: z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("rename"), title: z.string().trim().min(1).max(200) }).strict(),
+  z.object({ kind: z.literal("archive") }).strict(),
+  z.object({ kind: z.literal("unarchive") }).strict()
+]) }).strict();
 export const cancelTaskRequestSchema = z.object({ commandId: id, conversationId: id }).strict();
 export const commandResponseSchema = z.object({ receipt: commandReceiptSchema }).strict();
 
@@ -155,14 +176,18 @@ export const RUNTIME_ROUTES = Object.freeze({
   info: "/v1/runtime/info",
   projects: "/v1/projects",
   providerOptions: "/v1/provider-options",
+  providerUsage: "/v1/provider-usage",
   bots: "/v1/bots",
   settings: "/v1/settings",
   botSettings: "/v1/bot-settings",
   botChat: (botId: string) => `/v1/bots/${encodeURIComponent(botId)}/chat`,
+  botRoutines: (botId: string) => `/v1/bots/${encodeURIComponent(botId)}/routines`,
+  botNotifications: (botId: string) => `/v1/bots/${encodeURIComponent(botId)}/notifications`,
   conversations: "/v1/conversations",
   conversation: (conversationId: string) => `/v1/conversations/${encodeURIComponent(conversationId)}`,
   timeline: (conversationId: string) => `/v1/conversations/${encodeURIComponent(conversationId)}/timeline`,
   messages: (conversationId: string) => `/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+  updateConversation: (conversationId: string) => `/v1/conversations/${encodeURIComponent(conversationId)}/update`,
   decision: (requestId: string) => `/v1/actions/${encodeURIComponent(requestId)}/decision`,
   cancel: (runId: string) => `/v1/tasks/${encodeURIComponent(runId)}/cancel`,
   tasks: "/v1/tasks",

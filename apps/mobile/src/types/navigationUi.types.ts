@@ -21,19 +21,16 @@ export interface BackAction {
   fallbackHref: string;
 }
 
-export type ScreenVariant = "grouped" | "plain";
-
 export interface ScreenProps {
   title: string;
   /** iOS large title that collapses into the bar as the content scrolls. */
   largeTitle?: boolean;
-  /** A custom header in place of the large title (e.g. the dashboard greeting); the bar title fades in once it scrolls away. */
-  hero?: ReactNode;
+  /** Keeps a phone-width column on desktop-sized windows, for pages of settings or text. */
+  narrow?: boolean;
   subtitle?: string | undefined;
   back?: BackAction;
   leading?: ReactNode;
   trailing?: ReactNode;
-  variant?: ScreenVariant;
   /** `false` when the screen manages its own list/scrolling (chat). */
   scroll?: boolean;
   refreshControl?: ReactElement<RefreshControlProps>;
@@ -54,4 +51,18 @@ export interface NavBarProps {
   chromeOpacity: Animated.AnimatedInterpolation<number> | number;
   /** Overlays scrolling content (frosted) instead of sitting above it. */
   floating: boolean;
+  /** Width of the page's column, which the bar's buttons line up with. */
+  maxWidth: number;
+}
+
+export interface MountedTransition {
+  mounted: boolean;
+  progress: Animated.Value;
+}
+
+export interface BottomSheetProps {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
 }

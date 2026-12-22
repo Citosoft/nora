@@ -164,9 +164,11 @@ export function removeMember(context: OrgContext, actor: Actor, userId: string):
 
 function toInvite(row: SqlRow): Invite {
   const role = orgRoleSchema.exclude(["owner"]).parse(text(row, "role"));
+  const email = nullableText(row, "email");
   return {
     id: text(row, "id"),
     role,
+    ...(email !== null ? { email } : {}),
     emailDomain: nullableText(row, "email_domain"),
     createdBy: text(row, "created_by"),
     createdAt: text(row, "created_at"),
@@ -191,6 +193,15 @@ export function listInvites(context: OrgContext, actor: Actor): Invite[] {
 /** The code itself never reaches the core: the caller generates it and passes only its hash. */
 export function createInvite(context: OrgContext, actor: Actor, input: CreateInviteRequest, codeHash: string): Invite {
   requirePermission(context, actor, "invites.manage");
+  if (input.email !== null && input.emailDomain !== null) {
+    throw new OrgFailure("invalid", "Choose either a specific email or an email domain, not both.");
+  }
+  if (input.email !== null && input.maxUses !== 1) {
+    throw new OrgFailure("invalid", "Email-locked invites are single-use.");
+  }
+  if (input.role === "admin" && input.email === null) {
+    throw new OrgFailure("invalid", "Admin invites must be locked to a specific email address.");
+  }
   if (activeInviteCount(context) >= ORG_LIMITS.activeInvitesPerOrg) {
     throw new OrgFailure("quota", "Too many active invites. Revoke some before creating more.");
   }
@@ -198,6 +209,7 @@ export function createInvite(context: OrgContext, actor: Actor, input: CreateInv
   const invite: Invite = {
     id: context.ids.next("inv"),
     role: input.role,
+    ...(input.email !== null ? { email: input.email } : {}),
     emailDomain: input.emailDomain,
     createdBy: actor.userId,
     createdAt: createdAt.toISOString(),
@@ -206,8 +218,8 @@ export function createInvite(context: OrgContext, actor: Actor, input: CreateInv
     maxUses: input.maxUses,
     revoked: false
   };
-  context.db.run(`INSERT INTO invites (id, code_hash, role, email_domain, created_by, created_at, expires_at, max_uses)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, invite.id, codeHash, invite.role, invite.emailDomain, invite.createdBy, invite.createdAt,
+  context.db.run(`INSERT INTO invites (id, code_hash, role, email, email_domain, created_by, created_at, expires_at, max_uses)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, invite.id, codeHash, invite.role, input.email, invite.emailDomain, invite.createdBy, invite.createdAt,
   invite.expiresAt, invite.maxUses);
   appendActivity(context, actor.userId, { kind: "invite.created", inviteId: invite.id, role: invite.role });
   return invite;
@@ -233,6 +245,9 @@ export function acceptInvite(context: OrgContext, actor: Actor, codeHash: string
   if (invite === null) throw new OrgFailure("not-found", "This invite is not valid.");
   const status = inviteStatus(context, invite);
   if (status !== "valid") throw new OrgFailure("forbidden", INVITE_STATUS_MESSAGES[status]);
+  if (invite.email != null && !emailMatchesAddress(actor, invite.email)) {
+    throw new OrgFailure("forbidden", "This invite is locked to a different verified email address.");
+  }
   if (invite.emailDomain !== null && !emailMatchesDomain(actor, invite.emailDomain)) {
     throw new OrgFailure("forbidden", `This invite is only for verified @${invite.emailDomain} accounts.`);
   }
@@ -270,6 +285,10 @@ export function previewInvite(context: OrgContext, codeHash: string): InvitePrev
   if (invite === null) return { status: "invalid" };
   const status = inviteStatus(context, invite);
   return status === "valid" ? { status, orgName: loadOrg(context).name, role: invite.role } : { status };
+}
+
+function emailMatchesAddress(actor: Actor, email: string): boolean {
+  return actor.emailVerified && actor.email !== null && actor.email.trim().toLowerCase() === email;
 }
 
 function emailMatchesDomain(actor: Actor, domain: string): boolean {

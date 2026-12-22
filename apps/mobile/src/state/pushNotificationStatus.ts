@@ -1,21 +1,21 @@
 import type { PushNotificationsPresentation, PushPromptInput, PushRegistrationStatus } from "@/types/pushNotifications.types";
 
-const DEFAULT_FOOTER = "Get a notification when a thread finishes or something on your computer needs you. Tap it to open that thread.";
+const DEFAULT_DETAIL = "When a chat finishes or needs you";
 
 /** What the Notifications setting shows for the current registration state. */
 export function presentPushStatus(enabled: boolean, status: PushRegistrationStatus): PushNotificationsPresentation {
   switch (status.kind) {
     case "denied":
-      return { on: false, footer: "Notifications are turned off for Nora in your phone's settings. Allow them there, then turn this on.", openSettings: true };
+      return { on: false, detail: "Blocked in your phone's settings", openSettings: true };
     case "permission-needed":
-      return { on: false, footer: DEFAULT_FOOTER, openSettings: false };
+      return { on: false, detail: DEFAULT_DETAIL, openSettings: false };
     case "failed":
-      return { on: enabled, footer: `Couldn't register this phone: ${status.message}`, openSettings: false };
+      return { on: enabled, detail: `Couldn't register this phone: ${status.message}`, openSettings: false };
     case "registered":
-      return { on: enabled, footer: DEFAULT_FOOTER, openSettings: false };
+      return { on: enabled, detail: DEFAULT_DETAIL, openSettings: false };
     case "off":
     case "unsupported":
-      return { on: false, footer: DEFAULT_FOOTER, openSettings: false };
+      return { on: false, detail: DEFAULT_DETAIL, openSettings: false };
   }
 }
 

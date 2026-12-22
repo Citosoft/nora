@@ -18,7 +18,7 @@ import { ComposerSettingPopover } from "./ComposerSettingPopover";
 import { ProviderUsageWidget } from "./ProviderUsageWidget";
 import { Button } from "@/components/ui/button";
 
-export function NativeProviderPicker({ state, workspace, client, locked: current, initial, inheritedBinding = null, onBinding, onCapabilities, allowChange, pickerTriggers }: NativeProviderPickerProps) {
+export function NativeProviderPicker({ state, workspace, client, locked: current, initial, inheritedBinding = null, onBinding, onCapabilities, allowChange, lockReason, pickerTriggers }: NativeProviderPickerProps) {
   const providerSetup = useOptionalSessionCenterPorts()?.providerSetup;
   const agentCatalog = providerSetup?.agentCatalog;
   const openProviderSettings = useOpenProviderSettings();
@@ -107,7 +107,7 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
   }, [allowChange, current]);
   return <div className="space-y-2">
     <div className="flex min-w-0 items-center gap-1">
-      <NativeModelPopover selectedConnection={connection} providers={enabledProviders} disabledProviderKinds={disabledKinds} store={store} selectedProvider={provider} selectedModel={model} selectedModelId={modelId} locked={!!locked}
+      <NativeModelPopover selectedConnection={connection} providers={enabledProviders} disabledProviderKinds={disabledKinds} store={store} selectedProvider={provider} selectedModel={model} selectedModelId={modelId} locked={!!locked} lockReason={lockReason}
         continuation={!!current} openTrigger={pickerTriggers?.model}
         settings={{ catalog: available, subagentModel: agentModel, onSubagentModel: (value) => { choose(); setSubagentModel(value); } }}
         onSelect={(nextProvider, nextModel) => {
@@ -124,10 +124,10 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
           setChoice({ providerKey: key, modelId: nextModel.id, inherited: false });
         }} />
       <ComposerSettingPopover name="Permissions" choices={policyChoices} selectedId={policyId}
-        placeholder={policyId ? "Permissions unavailable" : "Choose permissions"} disabled={!usable || !policyChoices.length} locked={!!locked} continuation={!!current} openTrigger={pickerTriggers?.policy}
+        placeholder={policyId ? "Permissions unavailable" : "Choose permissions"} disabled={!usable || !policyChoices.length} locked={!!locked} lockReason={lockReason} continuation={!!current} openTrigger={pickerTriggers?.policy}
         onSelect={(value) => { choose(); setPolicy(value); }} />
       {effortChoices.length > 0 && <ComposerSettingPopover name="Reasoning" choices={effortChoices} selectedId={effort ?? PROVIDER_REASONING}
-        placeholder={effort ?? "Reasoning"} disabled={!usable} locked={!!locked} continuation={!!current} openTrigger={pickerTriggers?.effort}
+        placeholder={effort ?? "Reasoning"} disabled={!usable} locked={!!locked} lockReason={lockReason} continuation={!!current} openTrigger={pickerTriggers?.effort}
         onSelect={(value) => { choose(); setReasoning(value === PROVIDER_REASONING ? null : value); }} />}
       <ProviderUsageWidget connection={connection} provider={provider} />
       {hasPendingChange && <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"

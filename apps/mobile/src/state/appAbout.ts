@@ -20,21 +20,19 @@ export function describeUpdateStatus(info: NativeAppAbout): string {
 }
 
 export function appAboutSections(info: AppAboutInfo): AppInfoSection[] {
-  if (info.kind === "web") return [{ title: "About Nora", rows: [{ label: "App version", value: display(info.version) },
-    { label: "App type", value: "Web app" }], footer: "This web app updates separately from the iPhone app. Native OTA details appear in the installed app." }];
+  if (info.kind === "web") return [{ title: "Version", rows: [{ label: "App version", value: display(info.version) },
+    { label: "App type", value: "Web app" }] }];
   const sources: Record<NativeAppAbout["source"], string> = { development: "Development build", embedded: "Bundled with app", ota: "Downloaded OTA update", recovery: "Bundled recovery version" };
   const sections: AppInfoSection[] = [
     { title: "Installed app", rows: [{ label: "App version", value: display(info.version) }, { label: "Build number", value: display(info.build) },
-      { label: "Bundle ID", value: display(info.applicationId) }], footer: "The app version and build number identify your TestFlight install. They stay the same when an OTA update is applied." },
+      { label: "Bundle ID", value: display(info.applicationId) }] },
     { title: "Running update", rows: [{ label: "Running from", value: sources[info.source] }, { label: "Update ID", value: display(info.updateId) },
       { label: "Published", value: date(info.publishedAt) }, { label: "Channel", value: display(info.channel) }, { label: "Runtime version", value: display(info.runtimeVersion) }],
-      footer: info.source === "recovery" ? "Nora fell back to its bundled version because an update could not start."
-        : "The Update ID identifies the code running right now. A downloaded update gets a different ID when you restart into it. Long-press a value to select and copy it." },
+      ...(info.source === "recovery" ? { footer: "Nora fell back to its bundled version because an update could not start." } : {}) },
     { title: "Update checks", rows: [{ label: "OTA updates", value: info.updatesEnabled ? "Enabled" : "Disabled" },
-      { label: "Status", value: describeUpdateStatus(info) }, { label: "Last checked", value: date(info.lastCheckedAt) }],
-      footer: "Update checks shown here are from this app session." }
+      { label: "Status", value: describeUpdateStatus(info) }, { label: "Last checked", value: date(info.lastCheckedAt) }] }
   ];
   if (info.nextUpdateId) sections.push({ title: info.pending ? "Downloaded update" : "Available update", rows: [{ label: "Update ID", value: info.nextUpdateId }],
-    footer: "This update is not running yet. Apply it and check the Running update ID again after Nora restarts." });
+    ...(info.pending ? { footer: "Starts the next time Nora restarts." } : {}) });
   return sections;
 }

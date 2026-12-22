@@ -21,7 +21,7 @@ const SAMPLES: { readonly [K in OrgActionKind]: readonly [Extract<OrgAction, { k
   "update-member": [{ kind: "update-member", orgId: ORG_ID, userId: "user_bob", input: { role: "admin" } }, "update-member"],
   "remove-member": [{ kind: "remove-member", orgId: ORG_ID, userId: "user_bob" }, "remove-member"],
   "list-invites": [{ kind: "list-invites", orgId: ORG_ID }, "list-invites"],
-  "create-invite": [{ kind: "create-invite", orgId: ORG_ID, input: { role: "member", emailDomain: null, expiresInHours: 24, maxUses: 5 } }, "create-invite"],
+  "create-invite": [{ kind: "create-invite", orgId: ORG_ID, input: { role: "member", email: "bob@acme.com", emailDomain: null, expiresInHours: 24, maxUses: 1 } }, "create-invite"],
   "revoke-invite": [{ kind: "revoke-invite", orgId: ORG_ID, inviteId: INVITE }, "revoke-invite"],
   "accept-invite": [{ kind: "accept-invite", orgId: ORG_ID, code: CODE }, "join"],
   "list-library": [{ kind: "list-library", orgId: ORG_ID }, "list-library"],

@@ -61,7 +61,7 @@
         {
           "photosPermission": "Choose photos to attach to your Nora messages.",
           "cameraPermission": "Take photos to attach to your Nora messages.",
-          "microphonePermission": false
+          "microphonePermission": "Dictate messages to Nora instead of typing."
         }
       ],
       [
@@ -69,6 +69,13 @@
         {
           "defaultChannel": "default",
           "color": "#000000"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Dictate messages to Nora instead of typing.",
+          "speechRecognitionPermission": "Turn what you say into a message to Nora."
         }
       ]
     ],

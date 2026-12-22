@@ -8,7 +8,6 @@ import type { ColorScheme, ThemeColors, TypeStyle } from "@/types/theme.types";
 export const palettes: Record<ColorScheme, ThemeColors> = {
   light: {
     background: "#FFFFFF",
-    groupedBackground: "#F2F2F7",
     surface: "#FFFFFF",
     fill: "#F0F0F0",
     pressed: "#E8E8E8",
@@ -32,7 +31,7 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     codeBackground: "#F2F2F7",
     overlay: "rgba(0, 0, 0, 0.32)",
     shadow: "rgba(0, 0, 0, 0.08)",
-    elevated: "rgba(242, 242, 247, 0.94)",
+    elevated: "#F2F2F7",
     cardBorder: "rgba(0, 0, 0, 0.06)",
     glassFill: "rgba(0, 0, 0, 0.025)",
     searchFill: "rgba(118, 118, 128, 0.12)",
@@ -46,7 +45,6 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
   },
   dark: {
     background: "#000000",
-    groupedBackground: "#000000",
     surface: "#1C1C1C",
     fill: "#262626",
     pressed: "#2E2E2E",
@@ -70,7 +68,7 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     codeBackground: "#1A1A1A",
     overlay: "rgba(0, 0, 0, 0.5)",
     shadow: "rgba(0, 0, 0, 0.4)",
-    elevated: "rgba(38, 38, 38, 0.96)",
+    elevated: "#262626",
     cardBorder: "rgba(255, 255, 255, 0.08)",
     glassFill: "rgba(255, 255, 255, 0.04)",
     searchFill: "rgba(118, 118, 128, 0.24)",
@@ -87,25 +85,25 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
 export const spacing = Object.freeze({ xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32 });
 export const radii = Object.freeze({ xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 });
 
-/** iOS text styles (default Dynamic Type size). */
+/** Text styles named after iOS ones, set a size or two smaller so more fits on screen. */
 export const type = Object.freeze({
-  /** Light, roomy headline on empty canvases (a computer's home, a new bot chat, the dashboard greeting). */
-  display: { fontSize: 28, lineHeight: 34, fontWeight: "400", letterSpacing: -0.4 },
-  largeTitle: { fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: -0.4 },
-  title2: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.26 },
-  title3: { fontSize: 20, lineHeight: 25, fontWeight: "600", letterSpacing: -0.45 },
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: "600", letterSpacing: -0.43 },
-  body: { fontSize: 17, lineHeight: 22, fontWeight: "400", letterSpacing: -0.43 },
-  /** The message field and its project menu: a size up from body, like ChatGPT's composer. */
-  composer: { fontSize: 18, lineHeight: 24, fontWeight: "400", letterSpacing: -0.43 },
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: "400", letterSpacing: -0.31 },
-  subheadline: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.23 },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: "400", letterSpacing: -0.08 },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: "400" },
-  /** Small caps label above a title (onboarding pages, dashboard cards). */
-  eyebrow: { fontSize: 13, lineHeight: 18, fontWeight: "600", letterSpacing: 0.6 },
+  /** Light, roomy headline on empty canvases (a new chat, a new bot chat). */
+  display: { fontSize: 26, lineHeight: 32, fontWeight: "400", letterSpacing: -0.4 },
+  largeTitle: { fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.4 },
+  title2: { fontSize: 20, lineHeight: 26, fontWeight: "700", letterSpacing: -0.26 },
+  title3: { fontSize: 18, lineHeight: 23, fontWeight: "600", letterSpacing: -0.45 },
+  headline: { fontSize: 16, lineHeight: 21, fontWeight: "600", letterSpacing: -0.31 },
+  body: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.23 },
+  /** Every text field. Never below 16: iPhone browsers zoom the whole page when a smaller field is focused. */
+  input: { fontSize: 16, lineHeight: 22, fontWeight: "400", letterSpacing: -0.31 },
+  callout: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.31 },
+  subheadline: { fontSize: 14, lineHeight: 19, fontWeight: "400", letterSpacing: -0.23 },
+  footnote: { fontSize: 12, lineHeight: 16, fontWeight: "400", letterSpacing: -0.08 },
+  caption: { fontSize: 11, lineHeight: 14, fontWeight: "400" },
+  /** Small caps label above a title (onboarding pages). */
+  eyebrow: { fontSize: 12, lineHeight: 16, fontWeight: "600", letterSpacing: 0.6 },
   /** Monospaced blocks: code, tool output and command details. */
-  code: { fontSize: 13, lineHeight: 19, fontWeight: "400" }
+  code: { fontSize: 12, lineHeight: 18, fontWeight: "400" }
 } satisfies Record<string, TypeStyle>);
 
 export const layout = Object.freeze({
@@ -127,6 +125,14 @@ export const layout = Object.freeze({
   iconTile: 30,
   /** Separator inset for rows that lead with an icon tile, so the hairline starts under the title. */
   iconRowInset: 58,
+  /** The plain glyph leading a settings row, and the separator inset that goes with it. */
+  rowIcon: 24,
+  rowIconInset: 52,
+  /** Leading column for a status dot, and the separator inset that goes with it. */
+  rowDot: 18,
+  rowDotInset: 34,
+  /** A bot in the bot list; fixed, so the list knows where each one is. */
+  botRowHeight: 74,
   composerMaxHeight: 180
 });
 

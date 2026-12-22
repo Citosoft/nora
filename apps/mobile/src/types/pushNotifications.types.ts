@@ -87,7 +87,8 @@ export interface PushPromptInput {
 
 export interface PushNotificationsPresentation {
   on: boolean;
-  footer: string;
+  /** One line under the setting: what it does, or why it cannot be turned on. */
+  detail: string;
   /** Permission was refused; only the phone's settings can grant it now. */
   openSettings: boolean;
 }

@@ -58,7 +58,9 @@ export function startPhonePushNotifier(deps: PhonePushNotifierDeps): () => void 
   const stopWatching = watchInboxArrivals({ inbox: deps.inbox, select: (snapshot) => phonePushItems(snapshot, deps.now()) }, (_snapshot, arrived) => {
     try {
       if (!arrived.length || !deps.enabled()) return;
-      pending.push(...arrived.map(phonePushNotification));
+      const wanted = arrived.filter((item) => !deps.muted?.(item));
+      if (!wanted.length) return;
+      pending.push(...wanted.map(phonePushNotification));
       if (pending.length >= PUSH_LIMITS.maxNotificationsPerRequest) flush();
       else timer ??= deps.setTimeout(flush, batchDelayMs);
     } catch (error) { report(error); }

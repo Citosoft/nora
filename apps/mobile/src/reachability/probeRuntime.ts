@@ -22,12 +22,15 @@ export async function probeRuntime(options: ProbeOptions): Promise<RuntimeReacha
   }
 }
 
-function offlineReason(error: unknown): OfflineReason {
+/** Why a runtime that failed to answer counts as offline. */
+export function offlineReason(error: unknown): OfflineReason {
   if (!(error instanceof RemoteRequestError)) return "unexpected-reply";
   switch (error.failure.kind) {
     case "timeout": return "timeout";
     case "network": return "unreachable";
-    case "api": return ["unavailable", "unauthenticated", "forbidden"].includes(error.failure.code) ? "unavailable" : "unexpected-reply";
+    case "api":
+      if (error.failure.code === "forbidden") return "refused";
+      return ["unavailable", "unauthenticated"].includes(error.failure.code) ? "unavailable" : "unexpected-reply";
     case "http": return error.failure.status >= 500 ? "unreachable" : "unexpected-reply";
     case "signed-out": return "unavailable";
     case "invalid-response": return "unexpected-reply";
@@ -40,10 +43,11 @@ export function describeReachability(reachability: RuntimeReachability): string 
     case "online": return reachability.compatible ? "Online" : "Online, but needs an update";
     case "offline":
       switch (reachability.reason) {
-        case "timeout": return "Offline — not answering (asleep or offline?)";
-        case "unreachable": return "Offline — computer is off, asleep or Nora isn't running";
-        case "unavailable": return `${NORA_RELAY_NAME} is paused on this computer`;
-        case "unexpected-reply": return "Offline — unexpected reply";
+        case "timeout": return "Offline · Not answering";
+        case "unreachable": return "Offline";
+        case "unavailable": return `${NORA_RELAY_NAME} is paused`;
+        case "refused": return "No access";
+        case "unexpected-reply": return "Offline · Unexpected reply";
       }
   }
 }
