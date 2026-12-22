@@ -48,6 +48,7 @@ export interface ModelPopoverProps {
   selectedModel: ProviderModel | null;
   selectedModelId: string | null;
   locked: boolean;
+  lockReason?: string;
   settings: ModelSettingsInput;
   openTrigger?: number;
   onSelect(provider: NativeProvider, model: ProviderModel): void;
@@ -72,6 +73,7 @@ export interface ComposerSettingPopoverProps {
   disabled: boolean;
   /** True when the session binding is locked while a turn is active. */
   locked: boolean;
+  lockReason?: string;
   continuation: boolean;
   openTrigger?: number;
   onSelect(id: string): void;

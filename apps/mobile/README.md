@@ -91,7 +91,7 @@ the build independent of Clerk configuration and avoids rendering Clerk on the s
   traffic is never cached. `scripts/stampServiceWorker.mjs` writes a content hash build ID and the shell list after
   export; on activation older `nora-shell-*` caches are deleted and the new worker takes over immediately.
   It is registered only on web in production builds.
-- Settings → "Add to home screen" and a dismissible hint on the home screen explain installation per browser.
+- Settings → "Add to Home Screen" (a page in `src/state/helpPages.ts`, with the privacy and setup pages) and a dismissible hint on the new-chat screen explain installation per browser.
 
 ## Native (iOS/Android)
 
@@ -124,7 +124,7 @@ registered on the account (see `apps/remote-worker/README.md`, contract in `shar
 - **Opt-in.** Settings → Notifications (`pushNotificationsEnabled`, off by default). Turning it on asks for the OS
   permission and registers only if it is granted; when it was refused, Settings explains and offers **Open Settings**
   (`Linking.openSettings`).
-- **One-time offer.** Once a computer is linked, the home screen shows a card ("Get notified when a thread finishes or
+- **One-time offer.** Once a computer is linked, the new-chat screen shows a card ("Get notified when a thread finishes or
   needs you") with **Turn on** (same as the Settings switch) and **Not now**. Either answer sets `pushPromptDismissed`
   and the card never returns; it is skipped when notifications are already on, refused at the OS level or unsupported.
 - **Registration** (`push/pushRegistration.ts`): `POST /v1/push/devices` with a random device ID kept in
@@ -187,7 +187,7 @@ src/api/            HTTP: requestJson (timeouts, bearer, zod), directory client 
 src/commands/       Pending-command store and executor (idempotent retries with saved IDs)
 src/realtime/       Realtime connection (tickets, subscribe, auth refresh, backoff, catch-up, dedupe)
 src/session/        Per-runtime session (capability handshake + realtime fan-out), registry, service composition
-src/state/          Pure helpers: view wiring, execution state, activity, compatibility, chat and question state
+src/state/          Pure helpers: view wiring, execution state, chat list sections, compatibility, chat and question state
 src/reachability/   Direct anonymous probe of a runtime
 src/preferences/    Device preferences (zod-validated)
 src/platform/       Platform adapters (*.ts native, *.web.ts web)

@@ -11,7 +11,7 @@ import { routes } from "@/navigation/routes";
 export function AboutScreen() {
   const { info, check } = useAppUpdateStatus();
   const sections = appAboutSections(info);
-  return <Screen title="About Nora" back={{ label: "Settings", fallbackHref: routes.settings }}>
+  return <Screen title="About Nora" narrow back={{ label: "Settings", fallbackHref: routes.settings }}>
     {sections.map((section) => <ListSection key={section.title} header={section.title} footer={section.footer}>
       {section.rows.map((row) => <AboutInfoRow key={row.label} row={row} />)}
     </ListSection>)}

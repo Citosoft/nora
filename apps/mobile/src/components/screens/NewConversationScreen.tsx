@@ -1,61 +1,89 @@
 import { useComposerAttachments } from "@/hooks/useComposerAttachments";
 import { useProviderPicker } from "@/hooks/useProviderPicker";
+import { LoadFailure } from "@/components/runtimes/LoadFailure";
 import { ProviderPicker } from "@/components/chat/ProviderPicker";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import type { RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
+import type { LoadState } from "@/types/loadState.types";
 import type { ConnectedRuntime } from "@/types/runtimeSession.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, spacing, type } from "@/theme/tokens";
+import { draftKeys } from "@/drafts/draftStore";
+import { isReconnecting } from "@/state/connectionHealth";
 import { capabilityGate } from "@/state/runtimeCompatibility";
 import { titleFromInstruction } from "@/state/conversationTitle";
 import { useCommandRunner } from "@/hooks/useCommandRunner";
+import { useDraft } from "@/hooks/useDraft";
+import { useIsWideLayout } from "@/hooks/useIsWideLayout";
+import { usePreferences } from "@/hooks/usePreferences";
 import { useProjects } from "@/hooks/useProjects";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
 import { useStartConversation } from "@/hooks/useStartConversation";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { Banner } from "@/components/common/Banner";
 import { KeyboardAvoidingArea } from "@/components/common/KeyboardAvoidingArea";
-import { Button } from "@/components/common/Button";
 import { Inset } from "@/components/common/Inset";
-import { ProjectMenu } from "@/components/conversations/ProjectPicker";
+import { ResumeChats } from "@/components/conversations/ResumeChats";
 import { UnsentConversationRow } from "@/components/conversations/UnsentConversationRow";
+import { AskBot } from "@/components/bots/AskBot";
 import { Composer } from "@/components/chat/Composer";
 import { ComputerPill } from "@/components/shell/ComputerPill";
 import { ConversationShell } from "@/components/shell/ConversationShell";
+import { StartNotices } from "@/components/shell/StartNotices";
 import type { OutgoingMessage } from "@/types/composer.types";
 import { describeMessage } from "@shared/conversations/messageAttachments";
 
-/** A computer's home, like ChatGPT's: an empty canvas with a prompt and the full composer; chats live in the sidebar. */
+/** Where the app opens: an empty chat with a prompt, the chats to pick up again and the composer. */
 export function NewConversationScreen({ runtimeId, initialProjectId }: { runtimeId: string; initialProjectId: string | null }) {
   const lookup = useRuntimeSession(runtimeId);
+  const { state, refresh } = useProjects(lookup.status === "ready" ? lookup.session : null);
+  const { preferences, update } = usePreferences();
+  const [choice, setChoice] = useState<string | null>(initialProjectId);
+  const projects = state.status === "ready" ? state.value : state.status === "error" ? state.stale ?? [] : [];
+  const find = (id: string | null | undefined) => projects.find((project) => project.id === id);
+  const selected = find(choice) ?? find(preferences.lastProjectIds[runtimeId]) ?? projects[0] ?? null;
+  const select = (projectId: string): void => {
+    setChoice(projectId);
+    void update((current) => ({ ...current, lastProjectIds: { ...current.lastProjectIds, [runtimeId]: projectId } }));
+  };
   return (
-    <ConversationShell runtimeId={runtimeId} activeConversationId={null} center={<ComputerPill runtimeId={runtimeId} />}>
+    <ConversationShell runtimeId={runtimeId} activeConversationId={null}
+      center={<ComputerPill runtimeId={runtimeId} workspace={{ workspaces: projects, selected, onSelect: select }} />}>
       {lookup.status === "ready" ? (
         <NewConversationForm key={runtimeId} runtime={{ session: lookup.session, snapshot: lookup.snapshot, name: lookup.name }} runtimeId={runtimeId}
-          initialProjectId={initialProjectId} />
+          projects={projects} projectsState={state} selectedProject={selected} onRetryProjects={refresh} />
       ) : null}
     </ConversationShell>
   );
 }
 
-function NewConversationForm({ runtime, runtimeId, initialProjectId }: { runtime: ConnectedRuntime; runtimeId: string; initialProjectId: string | null }) {
+interface NewConversationFormProps {
+  runtime: ConnectedRuntime;
+  runtimeId: string;
+  projects: readonly RemoteProject[];
+  projectsState: LoadState<RemoteProject[]>;
+  selectedProject: RemoteProject | null;
+  onRetryProjects: () => void;
+}
+
+function NewConversationForm({ runtime, runtimeId, projects, projectsState, selectedProject, onRetryProjects }: NewConversationFormProps) {
   const styles = useThemedStyles(createStyles);
-  const projects = useProjects(runtime.session);
+  const wide = useIsWideLayout();
   const runner = useCommandRunner(runtime.session);
   const { start, retry, unsent, error } = useStartConversation(runner, runtimeId);
-  const [projectChoice, setProjectChoice] = useState<string | null>(initialProjectId);
-  const [instruction, setInstruction] = useState("");
+  const [instruction, setInstruction] = useDraft(draftKeys.newChat(runtimeId));
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const createGate = capabilityGate(info, "conversations.create");
   const sendGate = capabilityGate(info, "messages.send");
   const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "messages.attachments"));
-  const projectList = projects.state.status === "ready" ? projects.state.value : [];
-  const selectedProject = projectList.find((project) => project.id === projectChoice) ?? projectList[0] ?? null;
   const pickerEnabled = capabilityGate(info, "providers.configure").enabled;
   const picker = useProviderPicker(runtime.session, selectedProject?.id ?? null, pickerEnabled);
   const disabledReason = !createGate.enabled || !sendGate.enabled ? createGate.reason ?? sendGate.reason
-    : projects.state.status === "loading" ? "Loading projects…"
-    : !selectedProject ? "Add a project in Nora Desktop to start chatting here." : picker.problem;
+    : !selectedProject && isReconnecting(runtime.snapshot) ? `Waiting for ${runtime.name} to reconnect.`
+    : projectsState.status === "loading" ? "Loading workspaces…"
+    : projectsState.status === "error" && !selectedProject ? "Workspaces couldn't be loaded from this computer."
+    : !selectedProject ? "Add a workspace in Nora Desktop to start chatting here." : picker.problem;
 
   const submit = async (message: OutgoingMessage): Promise<void> => {
     if (disabledReason || !selectedProject) return;
@@ -64,33 +92,34 @@ function NewConversationForm({ runtime, runtimeId, initialProjectId }: { runtime
   return (
     <KeyboardAvoidingArea>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.notices}><StartNotices /></View>
         <View style={styles.hero}>
           <Text style={styles.heading} accessibilityRole="header">What shall we work on?</Text>
         </View>
+        {/* On wide windows the same bots and chats are already listed beside this screen. */}
+        {wide ? null : <>
+          {capabilityGate(info, "bots.chat").enabled ? <AskBot session={runtime.session} runtimeId={runtimeId} /> : null}
+          <ResumeChats session={runtime.session} runtimeId={runtimeId} projects={projects} />
+        </>}
         <View style={styles.notices}>
-          {projects.state.status === "error" ? (
-            <Inset>
-              <Banner tone="danger" title="Couldn't load projects" message={projects.state.message} action={<Button label="Retry" compact onPress={projects.refresh} />} />
-            </Inset>
-          ) : null}
+          {projectsState.status === "error"
+            ? <LoadFailure snapshot={runtime.snapshot} title="Couldn't load workspaces" message={projectsState.message} onRetry={onRetryProjects} /> : null}
           {error ? <Inset><Banner tone="danger" title="Chat hasn't started" message={error} /></Inset> : null}
           {unsent.map((command) => <UnsentConversationRow key={command.key} command={command} sending={runner.inFlight.has(command.key)}
             onRetry={() => void retry(command)} onDiscard={() => void runner.discard(command.key)} />)}
         </View>
       </ScrollView>
       <Composer attachments={attachments} draft={instruction} onDraftChange={setInstruction} onSend={submit} disabledReason={disabledReason} placeholder="Ask Nora"
-        context={<View>
-          <ProjectMenu projects={projectList} selected={selectedProject} onSelect={setProjectChoice} />
-          {pickerEnabled ? <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange} /> : null}
-          {picker.problem && projects.state.status === "ready" ? <Button label="Refresh models" compact variant="ghost" onPress={picker.refresh} /> : null}
-        </View>} />
+        context={pickerEnabled ? <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange}
+          problem={projectsState.status === "ready" ? picker.problem : null} onRefresh={picker.refresh}
+            usage={capabilityGate(info, "providers.usage").enabled ? { session: runtime.session, runtimeId } : undefined} /> : undefined} />
     </KeyboardAvoidingArea>
   );
 }
 
 const createStyles = (theme: Theme) => ({
-  content: { flexGrow: 1, width: "100%" as const, maxWidth: layout.chatColumnWidth, alignSelf: "center" as const, paddingBottom: spacing.md },
-  hero: { flexGrow: 1, alignItems: "center" as const, justifyContent: "center" as const, paddingHorizontal: spacing.xxl, paddingBottom: spacing.xxl },
+  content: { flexGrow: 1, width: "100%" as const, maxWidth: layout.chatColumnWidth, alignSelf: "center" as const, paddingVertical: spacing.md },
+  hero: { flexGrow: 1, alignItems: "center" as const, justifyContent: "center" as const, padding: spacing.xxl },
   heading: { ...type.display, color: theme.colors.text, textAlign: "center" as const },
   notices: { gap: spacing.sm }
 });

@@ -4,6 +4,7 @@ import type { ConversationSummary } from "@shared/types/conversation/queries.typ
 import type { InboxCommand, InboxItem, InboxRequestSource } from "@shared/types/inbox/inbox.types";
 import type { InboxEntryDescription, MobileInboxSection } from "@/types/inbox.types";
 import type { ActionSheetOption } from "@/types/listUi.types";
+import { plainPreview } from "./botCards";
 
 /** Conversations whose headers an older computer's inbox needs, since it cannot build the inbox itself. */
 export const legacyInboxConversations = conversationsWithRequests;
@@ -33,7 +34,7 @@ export function describeInboxEntry(item: Exclude<InboxItem, { kind: "request" | 
   switch (item.kind) {
     case "outcome": {
       const failed = item.run.state === "failed", stopped = item.run.state === "interrupted";
-      return { title: item.conversation.title, detail: item.preview ?? (failed ? item.run.failure?.message ?? "Failed" : stopped ? "Stopped" : "Finished"),
+      return { title: item.conversation.title, detail: (item.preview && plainPreview(item.preview)) || (failed ? item.run.failure?.message ?? "Failed" : stopped ? "Stopped" : "Finished"),
         icon: failed ? "alert-circle-outline" : "checkmark-circle-outline", tone: failed ? "danger" : stopped ? "warning" : "default" };
     }
     case "workflow": return item.decision

@@ -1,29 +1,36 @@
 import { useComposerAttachments } from "@/hooks/useComposerAttachments";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { FlatList, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import type { SendMessageRequest } from "@shared/types/remote-access/runtimeApi.types";
 import type { ComposerStop } from "@/types/composer.types";
 import type { ConversationHandle } from "@/types/conversationHook.types";
-import type { TimelineEntry } from "@/types/conversationState.types";
 import type { CommandRunner } from "@/types/pendingCommand.types";
 import type { ConnectedRuntime } from "@/types/runtimeSession.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, spacing, type } from "@/theme/tokens";
 import { deliveredSends, latestFailure, pendingSendsFor } from "@/state/chatState";
 import { capabilityGate } from "@/state/runtimeCompatibility";
-import { buildTimelineEntries, timelineEntryKey } from "@/state/timelineEntries";
+import { buildTimelineEntries, closingMessageIds, timelineEntryKey } from "@/state/timelineEntries";
+import { speakerBubble } from "@/state/botAppearance";
+import { withTimeDividers } from "@/state/timeDividers";
+import { useTheme } from "@/hooks/useTheme";
+import { draftKeys } from "@/drafts/draftStore";
+import { useChatScroll } from "@/hooks/useChatScroll";
+import { useDraft } from "@/hooks/useDraft";
 import { useProviderPicker } from "@/hooks/useProviderPicker";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { ProviderPicker } from "./ProviderPicker";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
-import { RequestCard } from "@/components/approvals/RequestCard";
+import { RequestDock } from "@/components/approvals/RequestDock";
 import { Banner } from "@/components/common/Banner";
 import { KeyboardAvoidingArea } from "@/components/common/KeyboardAvoidingArea";
 import { Button } from "@/components/common/Button";
 import { BackgroundTasksStatus } from "./BackgroundTasksStatus";
 import { TurnStatus } from "./TurnStatus";
 import { Composer } from "./Composer";
+import { JumpToLatest } from "./JumpToLatest";
 import { PendingSendRow } from "./PendingSendRow";
 import { TimelineEntryView } from "./TimelineEntryView";
 import type { OutgoingMessage } from "@/types/composer.types";
@@ -38,14 +45,12 @@ interface ChatViewProps {
   stop: ComposerStop | null;
 }
 
-const nearBottomPx = 120;
-
 export function ChatView({ runtime, runtimeId, conversation, view, runner, onSend, stop }: ChatViewProps) {
   const styles = useThemedStyles(createStyles);
-  const [draft, setDraft] = useState("");
-  const list = useRef<FlatList<TimelineEntry>>(null);
-  const atBottom = useRef(true);
+  const insets = useSafeAreaInsets();
   const conversationId = view.header.conversation.id;
+  const [draft, setDraft] = useDraft(draftKeys.chat(runtimeId, conversationId));
+  const [foldedRequestId, setFoldedRequestId] = useState<string | null>(null);
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const sendGate = capabilityGate(info, "messages.send");
   const attachments = useComposerAttachments(runtime.session.client, capabilityGate(info, "messages.attachments"));
@@ -54,73 +59,89 @@ export function ChatView({ runtime, runtimeId, conversation, view, runner, onSen
   const pickerEnabled = capabilityGate(info, "providers.configure").enabled && !thread.direct && !thread.group;
   const picker = useProviderPicker(runtime.session, thread.workspace.projectId, pickerEnabled, thread.provider);
   const reachable = runtime.snapshot.info.status !== "error";
-  const entries = useMemo(() => buildTimelineEntries(view.items), [view.items]);
+  const bot = thread.direct;
+  const { scheme } = useTheme();
+  const bubble = useMemo(() => bot ? speakerBubble(bot.botId, bot.avatar, scheme) : null, [bot, scheme]);
+  const isBotChat = Boolean(bot);
+  const entries = useMemo(() => isBotChat ? withTimeDividers(buildTimelineEntries(view.items)) : buildTimelineEntries(view.items), [isBotChat, view.items]);
   const sends = pendingSendsFor(runner.pending, conversationId);
   const failure = latestFailure(view);
   const requests = view.header.pendingRequests;
+  // An answered request stays listed until the agent takes the answer; the next one can be asked meanwhile.
+  const waiting = requests.filter((request) => request.status !== "responding");
+  const request = waiting[0] ?? requests[0];
+  const folded = request?.id === foldedRequestId;
+  const activeRuns = view.header.activeRuns;
+  const closing = useMemo(() => closingMessageIds(view.items, new Set(activeRuns.map(({ id }) => id))), [activeRuns, view.items]);
+  const { olderHistory, loadOlder } = conversation;
+  const scroll = useChatScroll(view.nextBefore === null || olderHistory.loading || olderHistory.error ? null : loadOlder);
+  const { olderSettled } = scroll;
+  useEffect(() => {
+    if (olderHistory.loading) return undefined;
+    // Rows from the new page are measured over the next frames; until then their height still counts as added above.
+    const timer = setTimeout(olderSettled, 300);
+    return () => clearTimeout(timer);
+  }, [olderHistory.loading, olderSettled]);
 
   useEffect(() => {
     for (const delivered of deliveredSends(view, sends)) void runner.discard(delivered.key);
   }, [runner, sends, view]);
 
-  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    atBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < nearBottomPx;
-  }, []);
-  const followNewContent = useCallback(() => {
-    if (atBottom.current) list.current?.scrollToEnd({ animated: false });
-  }, []);
-
   const send = async (message: OutgoingMessage): Promise<void> => {
-    atBottom.current = true;
+    scroll.toLatest(false);
     const next = picker.value;
     const providerChange = pickerEnabled && next && !sameProviderBinding(thread.provider, next) ? { expected: thread.provider, next } : undefined;
     const pendingSend = onSend(message, providerChange);
     // Show the user's own message (pending row or echoed item) even if content-size events were coalesced.
-    setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
+    setTimeout(() => scroll.toLatest(true), 50);
     await pendingSend;
   };
 
   return (
     <KeyboardAvoidingArea>
-      <FlatList ref={list} data={entries} keyExtractor={timelineEntryKey} renderItem={({ item }) => <TimelineEntryView entry={item} />}
-        contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={64} onContentSizeChange={followNewContent} onLayout={followNewContent}
-        accessibilityLabel="Conversation" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        ListHeaderComponent={view.nextBefore !== null ? (
-          <View style={styles.older}>
-            <Button label="Load earlier messages" variant="ghost" compact busy={conversation.olderHistory.loading} onPress={conversation.loadOlder} />
-            {conversation.olderHistory.error ? <Text style={styles.muted}>{conversation.olderHistory.error}</Text> : null}
-          </View>
-        ) : entries.length === 0 ? <Text style={styles.muted}>No messages yet.</Text> : undefined}
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {failure?.failure ? <Banner tone="danger" title="The last task failed" message={failure.failure.message} /> : null}
-            {requests.map((request) => (
-              <RequestCard key={request.id} runtimeId={runtimeId} conversationId={conversationId} request={request} runner={runner} gate={decideGate} />
-            ))}
-            {sends.map((command) => (
-              <PendingSendRow key={command.key} command={command} sending={runner.inFlight.has(command.key)}
-                onRetry={() => void runner.retry(command.key)}
-                onDiscard={() => {
-                  setDraft((current) => current || command.instruction);
-                  void runner.discard(command.key);
-                }} />
-            ))}
-            <TurnStatus view={view} />
-            <BackgroundTasksStatus tasks={view.header.backgroundTasks} />
-          </View>
-        } />
-      <Composer attachments={attachments} draft={draft} onDraftChange={setDraft} onSend={send} stop={stop} placeholder="Reply to Nora"
-        disabledReason={!reachable ? "Your computer is offline" : !sendGate.enabled ? sendGate.reason : picker.problem}
-        context={pickerEnabled ? <View>
-          <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange} disabled={Boolean(stop)} />
-          {picker.problem ? <Button label="Refresh models" compact variant="ghost" onPress={picker.refresh} /> : null}
-        </View> : undefined} />
+      <View style={styles.timeline}>
+        <FlatList ref={scroll.list} data={entries} keyExtractor={timelineEntryKey} renderItem={({ item }) => <TimelineEntryView entry={item} bubble={bubble} closing={item.kind === "item" && closing.has(item.item.id)} />}
+          contentContainerStyle={styles.content} {...scroll.listProps}
+          accessibilityLabel="Conversation" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+          ListHeaderComponent={view.nextBefore !== null ? (
+            <View style={styles.older}>
+              <Button label="Load earlier messages" variant="ghost" compact busy={olderHistory.loading} onPress={loadOlder} />
+              {olderHistory.error ? <Text style={styles.muted}>{olderHistory.error}</Text> : null}
+            </View>
+          ) : entries.length === 0 ? <Text style={styles.muted}>No messages yet.</Text> : undefined}
+          ListFooterComponent={
+            <View style={styles.footer}>
+              {failure?.failure ? <Banner tone="danger" title="The last task failed" message={failure.failure.message} /> : null}
+              {sends.map((command) => (
+                <PendingSendRow key={command.key} colors={bubble} command={command} sending={runner.inFlight.has(command.key)}
+                  onRetry={() => void runner.retry(command.key)}
+                  onDiscard={() => {
+                    if (!draft) setDraft(command.instruction);
+                    void runner.discard(command.key);
+                  }} />
+              ))}
+              <TurnStatus view={view} />
+              <BackgroundTasksStatus tasks={view.header.backgroundTasks} />
+            </View>
+          } />
+        <JumpToLatest visible={scroll.away} onPress={() => scroll.toLatest(true)} />
+      </View>
+      {request ? <RequestDock runtimeId={runtimeId} conversationId={conversationId} request={request} count={waiting.length} runner={runner} gate={decideGate}
+        folded={folded} onToggle={() => setFoldedRequestId(folded ? null : request.id)} /> : null}
+      {/* A question takes the message field's place, so there is one obvious thing to answer; folding it brings the field and Stop back. */}
+      {request?.kind === "question" && !folded ? <View style={{ height: insets.bottom }} /> : (
+        <Composer attachments={attachments} draft={draft} onDraftChange={setDraft} onSend={send} stop={stop} placeholder={bot ? `Message ${bot.name}` : "Reply to Nora"}
+          disabledReason={!reachable ? "Your computer is offline" : thread.archivedAt ? "Unarchive this chat to reply" : !sendGate.enabled ? sendGate.reason : picker.problem}
+          context={pickerEnabled ? <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange} disabled={Boolean(stop)}
+            problem={picker.problem} onRefresh={picker.refresh}
+            usage={capabilityGate(info, "providers.usage").enabled ? { session: runtime.session, runtimeId } : undefined} /> : undefined} />
+      )}
     </KeyboardAvoidingArea>
   );
 }
 
 const createStyles = (theme: Theme) => ({
+  timeline: { flex: 1, minHeight: 0 },
   content: { width: "100%" as const, maxWidth: layout.chatColumnWidth, alignSelf: "center" as const, paddingHorizontal: layout.gutter + 2, paddingTop: spacing.md, paddingBottom: spacing.lg, gap: spacing.lg },
   older: { alignItems: "center" as const, gap: spacing.xs },
   footer: { gap: spacing.md },

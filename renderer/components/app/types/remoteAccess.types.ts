@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { BotAvatar } from "@shared/types/bots/bots.types";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { RemoteAccessViewRequest } from "@shared/ipc/types/remoteAccessGateway.types";
 import type { RemoteAccessView, RemoteAuditEntry, RemoteDevice } from "@shared/types/remote-access/remoteAccess.types";
 

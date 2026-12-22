@@ -50,6 +50,8 @@ export interface ClaudeSession {
   /** Starts another turn once the current one has ended. */
   send(input: ClaudeTurnInput): ClaudeTurn;
   interrupt(): Promise<void>;
+  /** Stops one running background task by ID. */
+  stopTask(taskId: string): Promise<void>;
   /** Ends the process, stopping any background work. */
   close(): Promise<void>;
   /** False once the process has closed or is closing. */
@@ -62,6 +64,7 @@ export interface ClaudeSession {
 /** The SDK query a live session drives; narrowed so the session can be tested without the SDK. */
 export interface ClaudeNativeQuery extends AsyncIterable<SDKMessage> {
   interrupt(): Promise<unknown>;
+  stopTask(taskId: string): Promise<void>;
   close(): void;
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;

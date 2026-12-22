@@ -35,7 +35,7 @@ describe("pending commands", () => {
 
     const first = await executePendingCommand(client, store, command);
     expect(first.status).toBe("uncertain");
-    expect(store.get(command.key)?.lastError).toMatch(/couldn't reach your computer/i);
+    expect(store.get(command.key)?.lastError).toMatch(/isn't answering/);
 
     const saved = store.get(command.key);
     if (!saved) throw new Error("command was not kept");

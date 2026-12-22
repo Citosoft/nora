@@ -1,7 +1,7 @@
 import type { ConversationEvent } from "@shared/types/conversation/contracts.types";
 import type { RuntimeInfo } from "@shared/types/remote-access/runtimeApi.types";
 import type { LoadState } from "./loadState.types";
-import type { RealtimeConnection, RealtimeDeps, RealtimeListener, RealtimeStatus } from "./realtime.types";
+import type { RealtimeConnection, RealtimeDeps, RealtimeListener, RealtimeStatus, ScheduleTimer } from "./realtime.types";
 import type { RuntimeClient } from "./runtimeClient.types";
 
 export type RuntimeCompatibility = { compatible: true; message: null } | { compatible: false; message: string };
@@ -13,6 +13,8 @@ export interface RuntimeSessionSnapshot {
   info: LoadState<RuntimeInfo>;
   compatibility: RuntimeCompatibility | null;
   connection: RealtimeStatus;
+  /** What is happening about info that failed to load: `none` when only the user can fix it (or nothing failed). */
+  infoRetry: "none" | "scheduled" | "running";
   /** False when the runtime lacks the `realtime` capability: screens refresh on demand instead. */
   liveUpdates: boolean;
 }
@@ -45,6 +47,8 @@ export interface RuntimeSessionDeps {
   /** Called whenever an authenticated request to the runtime succeeded, to remember "last connected". */
   onConnected: (at: Date) => void;
   now: () => Date;
+  /** Times the automatic retries while the computer can't be reached. */
+  schedule: ScheduleTimer;
 }
 
 export interface RuntimeEndpoint {

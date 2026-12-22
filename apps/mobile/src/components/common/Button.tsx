@@ -31,8 +31,8 @@ export function Button({ label, onPress, variant = "secondary", icon, disabled =
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }} disabled={inactive} onPress={onPress}
       style={({ pressed }) => [styles.base, compact ? styles.compact : styles.regular, styles[variant], inactive && styles.inactive, pressed && styles.pressed]}>
-      {busy ? <ActivityIndicator size="small" color={foreground} /> : icon ? <Icon name={icon} size={compact ? 16 : 19} color={foreground} /> : null}
-      <Text style={[compact ? styles.compactLabel : styles.label, { color: foreground }]} numberOfLines={1}>{label}</Text>
+      {busy ? <ActivityIndicator size="small" color={foreground} style={compact && styles.overlay} /> : icon ? <Icon name={icon} size={compact ? 16 : 19} color={foreground} /> : null}
+      <Text style={[compact ? styles.compactLabel : styles.label, { color: foreground }, compact && busy && styles.hidden]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -45,6 +45,9 @@ const createStyles = (theme: Theme) => ({
   secondary: { backgroundColor: theme.colors.fill },
   ghost: { backgroundColor: "transparent" },
   danger: { backgroundColor: theme.colors.dangerFill },
+  // A small button keeps its width while busy, so nothing beside it moves.
+  overlay: { position: "absolute" as const },
+  hidden: { opacity: 0 },
   inactive: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
   label: { ...type.headline },

@@ -1,4 +1,4 @@
-import { actionDecisionRequestSchema, cancelTaskRequestSchema, createBotChatRequestSchema, createConversationRequestSchema, sendMessageRequestSchema, commandResponseSchema } from "@shared/remote-access/runtimeApi";
+import { actionDecisionRequestSchema, cancelTaskRequestSchema, createBotChatRequestSchema, createConversationRequestSchema, sendMessageRequestSchema, updateConversationRequestSchema, commandResponseSchema } from "@shared/remote-access/runtimeApi";
 import type { RemoteIdentity } from "@main/types/remote-access/auth.types";
 import type { RuntimeApiOptions } from "@main/types/remote-access/http/runtime.types";
 import type { RuntimeRoute } from "@main/types/remote-access/http/routes.types";
@@ -51,6 +51,13 @@ export async function executeRemoteCommand(options: RuntimeApiOptions, route: Ru
           await remoteProviderBinding(options, header.conversation.workspace, input.providerChange.next);
         }
         command = { ...input, kind: "submit", conversationId: route.id };
+        break;
+      }
+      case "update-conversation": {
+        action = "update-conversation"; conversationId = route.id;
+        const { commandId, change } = updateConversationRequestSchema.parse(body);
+        requireRemoteConversation(options, route.id);
+        command = { ...change, commandId, conversationId: route.id };
         break;
       }
       case "decision": {

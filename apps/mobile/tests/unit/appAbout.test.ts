@@ -58,6 +58,5 @@ describe("About app diagnostics", () => {
     const sections = appAboutSections(web);
     expect(sections).toHaveLength(1);
     expect(sections[0]?.rows).toContainEqual({ label: "App type", value: "Web app" });
-    expect(sections[0]?.footer).toMatch(/updates separately/);
   });
 });

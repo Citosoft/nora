@@ -197,7 +197,7 @@ describe("notification setting presentation", () => {
     expect(presentPushStatus(true, { kind: "registered" })).toMatchObject({ on: true, openSettings: false });
     expect(presentPushStatus(true, { kind: "denied" })).toMatchObject({ on: false, openSettings: true });
     expect(presentPushStatus(false, { kind: "off" }).on).toBe(false);
-    expect(presentPushStatus(true, { kind: "failed", message: "Offline" }).footer).toContain("Offline");
+    expect(presentPushStatus(true, { kind: "failed", message: "Offline" }).detail).toContain("Offline");
   });
 });
 

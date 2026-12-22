@@ -2,17 +2,26 @@ import type { RuntimeInfo } from "@shared/types/remote-access/runtimeApi.types";
 import type { RealtimeConnection } from "@/types/realtime.types";
 import type { RuntimeSession, RuntimeSessionDeps, RuntimeSessionSnapshot, SessionEventsListener, SessionResetListener } from "@/types/runtimeSession.types";
 import { RemoteRequestError, errorMessage } from "@/api/http/remoteRequestError";
+import { backoffDelay } from "@/realtime/backoff";
 import { capabilityGate, evaluateCompatibility } from "@/state/runtimeCompatibility";
 
 const replayUnavailable = (): RemoteRequestError =>
   new RemoteRequestError("runtime", { kind: "api", status: 410, code: "cursor-unavailable", message: "Event replay is not supported by this runtime." });
+
+const retryBaseMs = 2_000;
+const retryMaxMs = 30_000;
+
+/** Failures that trying again can't fix: the account was refused, or nobody is signed in. */
+function needsUser(error: unknown): boolean {
+  return error instanceof RemoteRequestError && (error.failure.kind === "signed-out" || error.code === "forbidden");
+}
 
 /**
  * Owns the connection to one runtime: loads `/v1/runtime/info` (the capability handshake), then keeps a realtime stream
  * open when the runtime supports it and fans events out to the screens that show this runtime.
  */
 export function createRuntimeSession(deps: RuntimeSessionDeps): RuntimeSession {
-  let snapshot: RuntimeSessionSnapshot = { info: { status: "loading" }, compatibility: null, connection: { kind: "idle" }, liveUpdates: false };
+  let snapshot: RuntimeSessionSnapshot = { info: { status: "loading" }, compatibility: null, connection: { kind: "idle" }, infoRetry: "none", liveUpdates: false };
   const listeners = new Set<() => void>();
   const eventListeners = new Set<SessionEventsListener>();
   const resetListeners = new Set<SessionResetListener>();
@@ -20,6 +29,8 @@ export function createRuntimeSession(deps: RuntimeSessionDeps): RuntimeSession {
   let started = false;
   let disposed = false;
   let loadToken = 0;
+  let failures = 0;
+  let cancelRetry: (() => void) | null = null;
 
   const update = (patch: Partial<RuntimeSessionSnapshot>): void => {
     snapshot = { ...snapshot, ...patch };
@@ -41,20 +52,27 @@ export function createRuntimeSession(deps: RuntimeSessionDeps): RuntimeSession {
 
   const connect = async (): Promise<void> => {
     const token = ++loadToken;
+    cancelRetry?.();
+    cancelRetry = null;
     const previous = snapshot.info;
     const stale = previous.status === "ready" ? previous.value : previous.status === "error" ? previous.stale : null;
-    update({ info: stale ? { status: "ready", value: stale, refreshing: true } : { status: "loading" } });
+    // A known failure stays on screen while it is retried, so the notice doesn't blink away and back.
+    update({ infoRetry: "running", info: previous.status === "error" ? previous : stale ? { status: "ready", value: stale, refreshing: true } : { status: "loading" } });
     let info: RuntimeInfo;
     try {
       info = await loadInfo();
     } catch (error) {
-      if (token === loadToken && !disposed) update({ info: { status: "error", message: errorMessage(error), stale } });
+      if (token !== loadToken || disposed) return;
+      const retries = !needsUser(error);
+      update({ infoRetry: retries ? "scheduled" : "none", info: { status: "error", message: errorMessage(error), stale } });
+      if (retries) cancelRetry = deps.schedule(() => void connect(), backoffDelay(failures++, retryBaseMs, retryMaxMs, Math.random));
       return;
     }
     if (token !== loadToken || disposed) return;
+    failures = 0;
     const compatibility = evaluateCompatibility(info);
     const liveUpdates = compatibility.compatible && capabilityGate(info, "realtime").enabled;
-    update({ info: { status: "ready", value: info, refreshing: false }, compatibility, liveUpdates });
+    update({ info: { status: "ready", value: info, refreshing: false }, infoRetry: "none", compatibility, liveUpdates });
     connection?.stop();
     connection = null;
     if (!liveUpdates) return;
@@ -117,6 +135,7 @@ export function createRuntimeSession(deps: RuntimeSessionDeps): RuntimeSession {
     dispose() {
       disposed = true;
       loadToken += 1;
+      cancelRetry?.();
       connection?.stop();
       connection = null;
       listeners.clear();

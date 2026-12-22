@@ -123,7 +123,9 @@ describe("org server HTTP", () => {
   it("serves a join page that opens Nora for a valid invite", async () => {
     const h = createHttpHarness();
     const created = createOrgResponseSchema.parse((await h.send(ADA, "POST", "/v1/orgs", { name: "Acme <Sales>" })).json);
-    const invite = createInviteResponseSchema.parse((await h.send(ADA, "POST", `/v1/orgs/${created.org.id}/invites`, { role: "member" })).json);
+    const openRes = await h.send(ADA, "POST", `/v1/orgs/${created.org.id}/invites`, { role: "member" });
+    expect("email" in (openRes.json as { invite: Record<string, unknown> }).invite).toBe(false);
+    const invite = createInviteResponseSchema.parse(openRes.json);
     const page = await h.handle(new Request(`${SERVER_ORIGIN}/join/${created.org.id}/${invite.code}`, { headers: { Origin: "https://x.example" } }));
     const html = await page.text();
     expect(page.status).toBe(200);
@@ -160,7 +162,8 @@ describe("org server HTTP", () => {
     expect(created.status).toBe(201);
     const orgId = createOrgResponseSchema.parse(created.json).org.id;
 
-    const invite = createInviteResponseSchema.parse((await h.send(ADA, "POST", `/v1/orgs/${orgId}/invites`, { role: "admin" })).json);
+    expect(code((await h.send(ADA, "POST", `/v1/orgs/${orgId}/invites`, { role: "admin" })).json)).toBe("invalid");
+    const invite = createInviteResponseSchema.parse((await h.send(ADA, "POST", `/v1/orgs/${orgId}/invites`, { role: "admin", email: BOB.email })).json);
     expect((await h.send(BOB, "POST", `/v1/orgs/${orgId}/join`, { code: invite.code })).status).toBe(200);
 
     // Non-owner admin cannot delete.

@@ -16,7 +16,7 @@ import { DialogDismissProvider } from "@/components/app/context/dialogDismissCon
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { botEditorDraft, botFromEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
 import { guardrailsFromDraft } from "@/components/app/logic/botGuardrailsDraft";
-import { randomBotAvatarSeed } from "@/components/app/logic/bot-avatar/resolve";
+import { randomBotAvatarSeed } from "@shared/bots/avatar/resolve";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

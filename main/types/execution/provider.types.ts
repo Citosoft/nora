@@ -28,6 +28,8 @@ export interface ExecutionProvider {
   readonly followUps?: ProviderFollowUpSource;
   /** Live background work still running between turns; the host mirrors each list onto the conversation header. */
   readonly backgroundTasks?: ProviderBackgroundTasksSource;
+  /** Stops one running background task on this conversation, or every live background task when `taskId` is omitted. */
+  stopBackgroundTask?(conversation: Conversation, taskId?: string): Promise<void>;
   mcp?(workspace: WorkspaceRef | null, action: McpAction): Promise<McpResult>;
   /** Serves MCP Apps widgets: reads a tool's `ui://` resource or runs a widget's own tool call on the conversation's native session. */
   mcpApp?(conversation: Conversation, action: ProviderMcpAppAction): Promise<ProviderMcpAppResult>;

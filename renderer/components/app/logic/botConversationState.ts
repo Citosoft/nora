@@ -1,7 +1,7 @@
 import { turnActivity } from "@shared/conversations/turnActivity";
 import type { ConversationHeader } from "@shared/types/conversation/queries.types";
 import type { ExecutionFailure, TimelineItem } from "@shared/types/conversation/contracts.types";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 
 /** What an open bot thread's avatar shows: maps the live turn action to a distinct motion state. */
 export function botConversationState(header: ConversationHeader, items: readonly TimelineItem[], failure: ExecutionFailure | null): BotAvatarState {

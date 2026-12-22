@@ -1,5 +1,5 @@
 import type { IslandCounts, IslandIdentity, IslandPhase } from "@shared/types/island/island.types";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 
 const PHASE_LABELS: Readonly<Record<IslandPhase, string>> = { waiting: "needs you", running: "running", queued: "queued" };
 const SUMMARY_ORDER: readonly IslandPhase[] = ["waiting", "running", "queued"];

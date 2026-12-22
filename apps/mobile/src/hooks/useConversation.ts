@@ -6,6 +6,7 @@ import type { LoadState } from "@/types/loadState.types";
 import type { RuntimeSession } from "@/types/runtimeSession.types";
 import { errorMessage } from "@/api/http/remoteRequestError";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
+import { onReconnected, stateAfterFailure } from "@/state/connectionHealth";
 import { applyEvents, prependOlder, viewFromDetail } from "@/state/conversationViewState";
 
 const pollIntervalMs = 5_000;
@@ -20,6 +21,7 @@ export function useConversation(session: RuntimeSession | null, conversationId: 
   const pending = useRef<ConversationEvent[]>([]);
   const loaded = useRef(false);
   const generation = useRef(0);
+  const failed = useRef(false);
 
   const refresh = useCallback(() => {
     if (!session) return;
@@ -29,11 +31,12 @@ export function useConversation(session: RuntimeSession | null, conversationId: 
       const view = applyEvents(viewFromDetail(detail), pending.current);
       pending.current = [];
       loaded.current = true;
+      failed.current = false;
       setState({ status: "ready", value: view, refreshing: false });
     }, (error: unknown) => {
       if (current !== generation.current) return;
-      setState((previous) => ({ status: "error", message: errorMessage(error),
-        stale: previous.status === "ready" ? previous.value : previous.status === "error" ? previous.stale : null }));
+      failed.current = true;
+      setState((previous) => stateAfterFailure(previous, session.getSnapshot(), errorMessage(error)));
     });
   }, [conversationId, session]);
 
@@ -57,10 +60,12 @@ export function useConversation(session: RuntimeSession | null, conversationId: 
     });
     const offReset = session.onReset(async () => refresh());
     const offForeground = subscribeToForeground(refresh);
+    const offReconnected = onReconnected(session, () => { if (failed.current) refresh(); });
     return () => {
       offEvents();
       offReset();
       offForeground();
+      offReconnected();
     };
   }, [conversationId, refresh, session]);
 

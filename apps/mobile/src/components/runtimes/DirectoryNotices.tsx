@@ -5,7 +5,7 @@ import { Button } from "@/components/common/Button";
 import { Inset } from "@/components/common/Inset";
 import { StateView } from "@/components/common/StateView";
 
-/** The computer list's loading, error and "saved copy" states, shared by the dashboard and the computer list. */
+/** The computer list's loading, error and "saved copy" states, shared by the launch screen and the computer list. */
 export function DirectoryNotices({ directory, now }: { directory: RuntimeDirectoryApi; now: Date }) {
   const state = directory.state;
   const retry = (): void => void directory.refresh();

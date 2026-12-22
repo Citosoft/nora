@@ -46,9 +46,9 @@ export const ConversationRow = memo(function ConversationRow({ summary, projectN
 });
 
 const createStyles = (theme: Theme) => ({
-  row: { flexDirection: "row" as const, paddingVertical: spacing.md - 2, paddingRight: layout.gutter, paddingLeft: spacing.xs },
+  row: { flexDirection: "row" as const, paddingHorizontal: layout.gutter, paddingVertical: spacing.md },
   pressed: { backgroundColor: theme.colors.pressed },
-  marker: { width: 24, alignItems: "center" as const, paddingTop: 7 },
+  marker: { width: layout.rowDot, paddingTop: 7 },
   texts: { flex: 1, minWidth: 0, gap: 2 },
   top: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs + 2 },
   title: { ...type.headline, flex: 1, color: theme.colors.text },

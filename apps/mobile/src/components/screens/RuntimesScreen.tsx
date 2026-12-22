@@ -32,7 +32,7 @@ export function RuntimesScreen() {
   const refreshing = state.status === "ready" && state.refreshing;
 
   return (
-    <Screen title="Computers" largeTitle subtitle="Pick a computer to chat with its agents" back={{ label: "Home", fallbackHref: routes.home }}
+    <Screen title="Computers" largeTitle subtitle="Pick a computer to chat with its agents" back={{ label: "Chat", fallbackHref: routes.home }}
       trailing={<NavButton icon="refresh" label="Refresh" busy={refreshing} onPress={() => void directory.refresh()} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void directory.refresh()} />}>
       <DirectoryNotices directory={directory} now={now} />

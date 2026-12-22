@@ -5,7 +5,7 @@ import type { ChatWorkThread } from "./chatPanels.types";
 import type { McpAppHost } from "./mcpApp.types";
 import type { OutputHost } from "./toolImage.types";
 import type { ThreadOutputTarget } from "./threadOutputs.types";
-import type { BotAvatarState } from "./botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { BotAvatar, BotSnapshot } from "@shared/types/bots/bots.types";
 import type { ComposerAttachment } from "@shared/types/agentInput.types";
 import type { ConversationRun, TimelineItem, RuntimeRequest, RequestResponse, ProviderBinding, ConversationCommand, ExecutionFailure } from "@shared/types/conversation/contracts.types";
@@ -149,6 +149,8 @@ export interface NativeMilestoneProps {
 }
 export interface NativeProviderPickerProps {
   allowChange?: boolean;
+  /** Explains why the binding is locked when `allowChange` is false. */
+  lockReason?: string;
   state: NativeBoot;
   workspace: NativeWorkspace;
   client: ConversationClient;

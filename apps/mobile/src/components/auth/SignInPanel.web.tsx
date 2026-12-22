@@ -26,7 +26,7 @@ export function SignInPanel() {
           footerItem: { padding: "8px 0" },
           main: { gap: "16px" },
           socialButtonsBlockButton: { height: "40px" },
-          formButtonPrimary: { borderRadius: `${radii.pill}px`, height: "44px", fontSize: "17px", fontWeight: 600, textTransform: "none" },
+          formButtonPrimary: { borderRadius: `${radii.pill}px`, height: "44px", fontSize: "16px", fontWeight: 600, textTransform: "none" },
           // The welcome page already titles this step.
           header: { display: "none" }
         }

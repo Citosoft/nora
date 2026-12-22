@@ -1,10 +1,14 @@
 import { botDefinitionSchema } from "@shared/bots/contracts";
 import { botsResponseSchema, projectsResponseSchema, conversationsResponseSchema, conversationDetailResponseSchema, timelineResponseSchema, tasksResponseSchema, eventsResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
+import { REMOTE_LIMITS } from "@shared/remote-access/constants";
 import { RUNTIME_CAPABILITIES } from "@shared/remote-access/runtimeApi";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import { NORA_CHAT } from "@shared/bots/noraChat";
+import type { BotDefinition, ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { RemoteSettings } from "@shared/types/remote-access/management.types";
 import type { DemoRuntime } from "@/types/demo.types";
 import { demoProviderOptions } from "./providerOptions";
+import { demoBotProfiles } from "./botProfiles";
+import { demoProviderUsage } from "./providerUsage";
 import { createDemoStore } from "./store";
 import { demoBots, demoProjects } from "./seed";
 import { createDemoCommands } from "./commands";
@@ -14,6 +18,7 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
   const { store, subscribe, dispose } = createDemoStore(now);
   const inbox = createDemoInbox(store);
   let bots: BotDefinition[] = botDefinitionSchema.array().parse(demoBots);
+  const chatBots = (): ChatBotProfile[] => [NORA_CHAT, ...bots];
   let settings: RemoteSettings = { automaticTitles: true, automaticMemory: true, followUp: "queue", toolOutputBudget: "compact" };
   const client: DemoRuntime["client"] = {
     origin: "https://nora-demo.invalid",
@@ -21,10 +26,16 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
       path: `/demo/attachments/${request.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`, size: Math.floor(request.data.length * 3 / 4) - (request.data.endsWith("==") ? 2 : request.data.endsWith("=") ? 1 : 0) }),
     info: async () => ({ apiVersion: 1, runtimeVersion: "demo", name: "Demo Mac", environment: "desktop", environmentId: "demo-desktop", capabilities: [...RUNTIME_CAPABILITIES], cursor: store.events.at(-1)?.cursor ?? 0 }),
     providerOptions: async () => structuredClone(demoProviderOptions),
+    providerUsage: async () => demoProviderUsage(now()),
     projects: async () => projectsResponseSchema.parse({ projects: demoProjects }).projects,
-    bots: async () => botsResponseSchema.parse({ bots: bots.map(bot => ({ id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar,
-      scope: bot.scope.kind === "global" ? { kind: "global" } : { kind: "workspace", workspaceId: bot.scope.workspaceId },
-      chatConversationId: [...store.threads.values()].find(v => v.header.conversation.direct?.botId === bot.id && !v.header.conversation.direct.retiredAt)?.header.conversation.id ?? null })) }).bots,
+    bots: async () => botsResponseSchema.parse({ bots: chatBots().map(bot => {
+      const chat = [...store.threads.values()].find(v => v.header.conversation.direct?.botId === bot.id && !v.header.conversation.direct.retiredAt);
+      const last = chat?.items.findLast(item => item.kind === "message");
+      return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar,
+        scope: bot.scope.kind === "global" ? { kind: "global" } : { kind: "workspace", workspaceId: bot.scope.workspaceId },
+        chatConversationId: chat?.header.conversation.id ?? null,
+        lastMessage: last?.kind === "message" ? { role: last.role, text: last.text.slice(0, REMOTE_LIMITS.botPreviewLength), at: last.createdAt } : null };
+    }) }).bots,
     settings: async () => ({ ...settings }),
     updateSettings: async patch => { settings = { ...settings, ...patch }; return { ...settings }; },
     botSettings: async () => botDefinitionSchema.array().parse(bots),
@@ -34,6 +45,7 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
       bots = [...bots.filter(entry => entry.id !== bot.id), bot];
       return botDefinitionSchema.array().parse(bots);
     },
+    ...demoBotProfiles(now),
     conversations: async (query = {}) => conversationsResponseSchema.parse({ conversations: demoSummaries(store).filter(summary => (!query.projectId || summary.conversation.workspace.projectId === query.projectId)
       && (query.settled === undefined || Boolean(summary.conversation.archivedAt) === query.settled)) }).conversations,
     conversation: async id => { const view = store.find(id); return conversationDetailResponseSchema.parse({ header: view.header, timeline: { schemaVersion: 1, conversationId: id,
@@ -48,7 +60,7 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
     },
     realtimeTicket: async () => ({ ticket: "offline-demo-does-not-issue-authentication-tokens", expiresAt: new Date(Date.parse(now()) + 60_000).toISOString() }),
     realtimeUrl: () => "wss://nora-demo.invalid",
-    ...createDemoCommands(store, () => bots),
+    ...createDemoCommands(store, chatBots),
     inbox: async () => inboxResponseSchema.parse(inbox.read()),
     updateInbox: async command => inboxResponseSchema.parse(inbox.update(command)),
     respondOrgApproval: async () => { throw new Error("Organisation approvals are unavailable in demo mode."); },

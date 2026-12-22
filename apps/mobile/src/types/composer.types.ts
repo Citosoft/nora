@@ -22,7 +22,7 @@ export interface ComposerProps {
   onDraftChange: (text: string) => void;
   onSend: (message: OutgoingMessage) => Promise<void>;
   placeholder?: string;
-  /** Shown below the input (e.g. the project chip). */
+  /** Controls on the card's bottom row (the model chip). */
   context?: ReactNode;
   attachments?: ComposerAttachments;
   stop?: ComposerStop | null;
@@ -36,4 +36,8 @@ export interface ComposerActionProps {
   disabled: boolean;
   onPress: () => void;
   filled?: boolean;
+  /** Sits on its own beside the field, so it gets the field's soft background. */
+  standalone?: boolean;
+  /** Drawn in the status colour while something is live, e.g. the microphone. */
+  active?: boolean;
 }

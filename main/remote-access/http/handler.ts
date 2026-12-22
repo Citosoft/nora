@@ -1,5 +1,6 @@
 import { runtimeBodyLimit } from "@shared/remote-access/attachments";
 import { uploadRemoteAttachment } from "./attachments";
+import { applyBotRoutineAction, updateBotNotifications } from "./botProfile";
 import { updateRemoteManagement } from "./management";
 import { NORA_RELAY_NAME, REMOTE_CLIENT_HEADER } from "@shared/remote-access/constants";
 import { realtimeTicketResponseSchema } from "@shared/remote-access/runtimeApi";
@@ -70,6 +71,8 @@ export function createRuntimeApi(options: RuntimeApiOptions): RuntimeApi {
           : route.kind === "inbox-org-approval" ? await respondRemoteOrgApproval(options, body)
           : route.kind === "inbox-org-thread-reply" ? await replyRemoteOrgThread(options, body)
           : route.kind === "settings-update" || route.kind === "bot-save" ? await updateRemoteManagement(options, route.kind, body)
+          : route.kind === "bot-routine-action" ? applyBotRoutineAction(options, route.id, body, identity)
+          : route.kind === "bot-notifications-update" ? updateBotNotifications(options, route.id, body)
           : await executeRemoteCommand(options, route, body, identity);
       }
     } catch (error) {

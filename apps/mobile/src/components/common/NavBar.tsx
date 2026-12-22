@@ -5,15 +5,13 @@ import type { NavBarProps } from "@/types/navigationUi.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, layout, spacing, type } from "@/theme/tokens";
 import { glassStyle } from "@/platform/glassStyle";
-import { useContentWidth } from "@/hooks/useContentWidth";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { NavButton } from "./NavButton";
 
 /** iOS navigation bar: glass buttons at the edges, a centred inline title, and a frosted background that fades in on scroll. */
-export function NavBar({ title, subtitle, back, leading, trailing, titleOpacity, chromeOpacity, floating }: NavBarProps) {
+export function NavBar({ title, subtitle, back, leading, trailing, titleOpacity, chromeOpacity, floating, maxWidth }: NavBarProps) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const maxWidth = useContentWidth();
   const goBack = (): void => {
     if (!back) return;
     if (router.canGoBack()) router.back();
@@ -24,7 +22,7 @@ export function NavBar({ title, subtitle, back, leading, trailing, titleOpacity,
       <Animated.View pointerEvents="none" style={[styles.chrome, glassStyle, { opacity: chromeOpacity }]} />
       <View style={[styles.row, { maxWidth }]}>
         <Animated.View pointerEvents="none" style={[styles.titles, { opacity: titleOpacity }]}>
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>{title}</Text>
+          {title ? <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>{title}</Text> : null}
           {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
         </Animated.View>
         <View style={styles.side}>

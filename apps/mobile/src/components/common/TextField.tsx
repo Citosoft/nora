@@ -27,12 +27,12 @@ export function TextField({ label, hint, error, multiline, hideLabel = false, ..
 
 const createStyles = (theme: Theme) => ({
   field: { gap: spacing.xs + 2 },
-  label: { ...type.footnote, fontWeight: "600" as const, color: theme.colors.textMuted },
-  input: { ...type.body, minHeight: 40, borderRadius: radii.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+  label: { ...type.subheadline, color: theme.colors.textMuted, paddingHorizontal: spacing.sm },
+  input: { ...type.input, minHeight: 48, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
     color: theme.colors.text, backgroundColor: theme.scheme === "dark" ? theme.colors.fill : theme.colors.surface,
     borderWidth: 1, borderColor: theme.scheme === "dark" ? "transparent" : theme.colors.separator },
-  multiline: { minHeight: 88, textAlignVertical: "top" as const },
+  multiline: { minHeight: 112, textAlignVertical: "top" as const },
   invalid: { borderColor: theme.colors.danger },
-  hint: { ...type.footnote, color: theme.colors.textMuted },
-  error: { ...type.footnote, color: theme.colors.danger }
+  hint: { ...type.footnote, color: theme.colors.textMuted, paddingHorizontal: spacing.sm },
+  error: { ...type.footnote, color: theme.colors.danger, paddingHorizontal: spacing.sm }
 });

@@ -18,6 +18,7 @@ export function singleTurnOpener(open: (input: ClaudeOpenInput) => ScriptedClaud
       opening: { close() {}, [Symbol.asyncIterator]: () => turn[Symbol.asyncIterator]() },
       send() { throw new Error("A single-turn test session takes no further turns"); },
       interrupt: () => turn.interrupt(),
+      async stopTask() {},
       async close() { if (!closed) { closed = true; await turn.close(); } },
       isLive: () => false,
       hasBackgroundWork: () => false,

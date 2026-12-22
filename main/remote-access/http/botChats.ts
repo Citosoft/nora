@@ -1,8 +1,9 @@
 import { DIRECT_BINDING } from "@shared/bots/chats";
 import { effectiveBots } from "@shared/bots/catalog";
+import { NORA_CHAT } from "@shared/bots/noraChat";
 import { directChatHome, findDirectChat } from "@shared/bots/directChats";
 import type { NativeBoot } from "@shared/ipc/types/personalizationGateway.types";
-import type { BotDefinition } from "@shared/types/bots/bots.types";
+import type { ChatBotProfile } from "@shared/types/bots/bots.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { ConversationCommand } from "@shared/types/conversation/contracts.types";
 import type { CreateBotChatRequest, RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
@@ -10,17 +11,17 @@ import { RuntimeFailure } from "./failure";
 
 type RemoteBotScope = RemoteBot["scope"];
 
-const scopeOf = (bot: BotDefinition): RemoteBotScope => bot.scope.kind === "workspace" ? { kind: "workspace", workspaceId: bot.scope.workspaceId } : { kind: "global" };
+const scopeOf = (bot: ChatBotProfile): RemoteBotScope => bot.scope.kind === "workspace" ? { kind: "workspace", workspaceId: bot.scope.workspaceId } : { kind: "global" };
 
-/** The bots that can start a chat on this runtime: global bots once, plus each workspace's own bots; hidden ones are left out. */
-function chattableBots(boot: NativeBoot): BotDefinition[] {
+/** Who can be messaged on this runtime: Nora, then global bots once, plus each workspace's own bots; hidden ones are left out. */
+function chattableBots(boot: NativeBoot): ChatBotProfile[] {
   const settings = boot.personalization.bots;
   const hostWorkspaces = boot.workspaces.filter((entry) => entry.workspace.environmentId === boot.environmentId);
   const scopes: (string | null)[] = [null, ...hostWorkspaces.map((entry) => entry.id)];
-  return scopes.flatMap((workspaceId) => effectiveBots(settings, workspaceId, boot.sharedBots)
+  const bots = scopes.flatMap((workspaceId) => effectiveBots(settings, workspaceId, boot.sharedBots)
     .map(({ bot }) => bot)
-    .filter((bot) => workspaceId === null ? bot.scope.kind === "global" : bot.scope.kind === "workspace" && bot.scope.workspaceId === workspaceId))
-    .filter((bot) => !!directChatHome(boot, bot, boot.workspaces[0]?.id ?? ""));
+    .filter((bot) => workspaceId === null ? bot.scope.kind === "global" : bot.scope.kind === "workspace" && bot.scope.workspaceId === workspaceId));
+  return [NORA_CHAT, ...bots].filter((bot) => !!directChatHome(boot, bot, boot.workspaces[0]?.id ?? ""));
 }
 
 /** Each bot with its existing direct chat, for the remote client's Bots section. */

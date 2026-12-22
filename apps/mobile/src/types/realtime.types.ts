@@ -5,10 +5,11 @@ import type { RealtimeTicketResponse } from "@shared/types/remote-access/runtime
 /** Connection state as the UI shows it. */
 export type RealtimeStatus =
   | { kind: "idle" }
-  | { kind: "connecting"; attempt: number }
+  /** `attempt` counts the failures since the stream last worked; `reason` is the latest one, null on the first try. */
+  | { kind: "connecting"; attempt: number; reason: string | null }
   | { kind: "live" }
   | { kind: "catching-up" }
-  /** Disconnected; the next attempt is scheduled for `retryAt` (epoch ms). */
+  /** Disconnected; after `attempt` failures; the next try is scheduled for `retryAt` (epoch ms). */
   | { kind: "waiting"; attempt: number; retryAt: number; reason: string }
   /** Stopped for good until restarted: the runtime refused this account or the session, or the client stopped it. */
   | { kind: "stopped"; reason: "forbidden" | "signed-out" | "stopped"; message: string };

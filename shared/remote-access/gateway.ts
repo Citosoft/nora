@@ -42,7 +42,7 @@ export const remoteAccessViewSchema = z.object({
 }).strict();
 export const remoteAuditEntrySchema = z.object({
   at: z.string().datetime(),
-  action: z.enum(["create-conversation", "send-message", "decide-action", "cancel-task"]),
+  action: z.enum(["create-conversation", "send-message", "decide-action", "cancel-task", "update-conversation", "run-routine", "update-routine"]),
   conversationId: z.string().min(1).nullable(),
   targetId: z.string().min(1).nullable(),
   outcome: z.enum(["accepted", "rejected"]),

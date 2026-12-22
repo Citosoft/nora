@@ -14,12 +14,13 @@ import type { OrgMembersPanelProps } from "@/components/app/types/organizations.
 import { isAccountAdmin } from "@shared/account/roles";
 import { ORG_LIMITS } from "@shared/org-server/constants";
 import { buildInviteLink } from "@shared/org-server/inviteLinks";
-import { emailDomainSchema } from "@shared/org-server/organizations";
+import { emailDomainSchema, inviteEmailSchema } from "@shared/org-server/organizations";
 import { canChangeMemberRole, ORG_ROLES, roleAllows } from "@shared/org-server/roles";
 import type { OrgRole } from "@shared/types/org-server/roles.types";
 import { OrgModalFrame } from "./OrgModalFrame";
 
-const INVITE_ROLES: readonly Exclude<OrgRole, "owner">[] = ["member", "builder", "admin"];
+const EMAIL_INVITE_ROLES: readonly Exclude<OrgRole, "owner">[] = ["member", "builder", "admin"];
+const REUSABLE_LINK_ROLES: readonly Exclude<OrgRole, "owner" | "admin">[] = ["member", "builder"];
 const EXPIRY_OPTIONS: readonly { hours: number; label: string }[] = [
   { hours: 24, label: "24 hours" },
   { hours: 24 * 7, label: "7 days" },
@@ -49,12 +50,22 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
   const [copiedOrgId, setCopiedOrgId] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [inviteMode, setInviteMode] = useState<"email" | "link">("email");
   const [inviteRole, setInviteRole] = useState<Exclude<OrgRole, "owner">>("member");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [inviteDomain, setInviteDomain] = useState("");
   const [inviteExpiryHours, setInviteExpiryHours] = useState(24 * 7);
-  const [inviteMaxUses, setInviteMaxUses] = useState("25");
+  const [inviteMaxUses, setInviteMaxUses] = useState("10");
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const selectInviteMode = (mode: "email" | "link"): void => {
+    setInviteMode(mode);
+    setError(null);
+    if (mode === "link" && inviteRole === "admin") {
+      setInviteRole("member");
+    }
+  };
 
   const canManageOrg = roleAllows(you.role, "org.manage");
   const canManageInvites = roleAllows(you.role, "invites.manage");
@@ -146,25 +157,42 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
   const createInvite = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setError(null);
+    let email: string | null = null;
     let emailDomain: string | null = null;
-    if (inviteDomain.trim()) {
-      const parsed = emailDomainSchema.safeParse(inviteDomain.trim());
+    let maxUsesNum = 1;
+    let role: Exclude<OrgRole, "owner"> = inviteRole;
+
+    if (inviteMode === "email") {
+      const parsed = inviteEmailSchema.safeParse(inviteEmail.trim());
       if (!parsed.success) {
-        setError("Enter a valid email domain such as acme.com, or leave it blank.");
+        setError("Enter a valid email address such as alex@acme.com.");
         return;
       }
-      emailDomain = parsed.data;
-    }
-    const maxUsesNum = Number.parseInt(inviteMaxUses, 10);
-    if (!Number.isFinite(maxUsesNum) || maxUsesNum < 1 || maxUsesNum > ORG_LIMITS.inviteMaxUses) {
-      setError(`Max uses must be between 1 and ${ORG_LIMITS.inviteMaxUses}.`);
-      return;
+      email = parsed.data;
+    } else {
+      if (role === "admin") {
+        setError("Admin invites must be locked to a specific email address.");
+        return;
+      }
+      if (inviteDomain.trim()) {
+        const parsed = emailDomainSchema.safeParse(inviteDomain.trim());
+        if (!parsed.success) {
+          setError("Enter a valid email domain such as acme.com, or leave it blank.");
+          return;
+        }
+        emailDomain = parsed.data;
+      }
+      maxUsesNum = Number.parseInt(inviteMaxUses, 10);
+      if (!Number.isFinite(maxUsesNum) || maxUsesNum < 1 || maxUsesNum > ORG_LIMITS.inviteMaxUses) {
+        setError(`Max uses must be between 1 and ${ORG_LIMITS.inviteMaxUses}.`);
+        return;
+      }
     }
     setBusyKey("create-invite");
     const outcome = await run(selected.server, {
       kind: "create-invite",
       orgId: org.id,
-      input: { role: inviteRole, emailDomain, expiresInHours: inviteExpiryHours, maxUses: maxUsesNum }
+      input: { role, email, emailDomain, expiresInHours: inviteExpiryHours, maxUses: maxUsesNum }
     });
     setBusyKey(null);
     if (!outcome.ok) {
@@ -174,6 +202,7 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
     const url = buildInviteLink({ server: selected.server, orgId: org.id, code: outcome.value.code });
     setCreatedInviteUrl(url);
     setCopiedUrl(false);
+    setInviteEmail("");
     setInviteDomain("");
     await onChanged();
   };
@@ -378,12 +407,62 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
           <div>
             <h3 id="org-invites-heading" className="text-sm font-medium text-foreground">Invite links</h3>
             <p className="text-xs text-muted-foreground">
-              Share an invite link with teammates. You can optionally restrict it to your company's email domain.
+              {inviteMode === "email"
+                ? "Create a single-use invite link locked to a teammate's verified email address."
+                : "Create a reusable link for multiple teammates. Restrict it to your email domain if possible; admin invites require a specific email."}
             </p>
           </div>
           <SettingsCard label="Invite links">
             <div className="space-y-3 px-5 py-4">
+              <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5" role="group" aria-label="Invite type">
+                <button
+                  type="button"
+                  aria-pressed={inviteMode === "email"}
+                  className={inviteMode === "email"
+                    ? "rounded px-2.5 py-1 text-xs font-medium bg-background text-foreground shadow-xs"
+                    : "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"}
+                  onClick={() => selectInviteMode("email")}
+                >
+                  Specific email
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={inviteMode === "link"}
+                  className={inviteMode === "link"
+                    ? "rounded px-2.5 py-1 text-xs font-medium bg-background text-foreground shadow-xs"
+                    : "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"}
+                  onClick={() => selectInviteMode("link")}
+                >
+                  Reusable link
+                </button>
+              </div>
+
               <form className="grid gap-3 sm:grid-cols-4" onSubmit={(event) => void createInvite(event)}>
+                {inviteMode === "email" ? (
+                  <label className="space-y-1 text-xs sm:col-span-2">
+                    <span className="font-medium text-muted-foreground">Email address</span>
+                    <Input
+                      type="email"
+                      required
+                      value={inviteEmail}
+                      disabled={busyKey === "create-invite"}
+                      placeholder="alex@acme.com"
+                      className="h-9 text-xs"
+                      onChange={(event) => setInviteEmail(event.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <label className="space-y-1 text-xs">
+                    <span className="font-medium text-muted-foreground">Email domain (optional)</span>
+                    <Input
+                      value={inviteDomain}
+                      disabled={busyKey === "create-invite"}
+                      placeholder="acme.com"
+                      className="h-9 text-xs"
+                      onChange={(event) => setInviteDomain(event.target.value)}
+                    />
+                  </label>
+                )}
                 <label className="space-y-1 text-xs">
                   <span className="font-medium text-muted-foreground">Role</span>
                   <Select
@@ -393,20 +472,10 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
                     className="h-9 text-xs"
                     onChange={(event) => setInviteRole(event.target.value as Exclude<OrgRole, "owner">)}
                   >
-                    {INVITE_ROLES.map((role) => (
+                    {(inviteMode === "email" ? EMAIL_INVITE_ROLES : REUSABLE_LINK_ROLES).map((role) => (
                       <option key={role} value={role}>{roleLabel(role)}</option>
                     ))}
                   </Select>
-                </label>
-                <label className="space-y-1 text-xs">
-                  <span className="font-medium text-muted-foreground">Email domain (optional)</span>
-                  <Input
-                    value={inviteDomain}
-                    disabled={busyKey === "create-invite"}
-                    placeholder="acme.com"
-                    className="h-9 text-xs"
-                    onChange={(event) => setInviteDomain(event.target.value)}
-                  />
                 </label>
                 <label className="space-y-1 text-xs">
                   <span className="font-medium text-muted-foreground">Expires in</span>
@@ -422,24 +491,33 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
                     ))}
                   </Select>
                 </label>
-                <div className="flex items-end gap-2">
-                  <label className="w-20 space-y-1 text-xs">
-                    <span className="font-medium text-muted-foreground">Max uses</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={ORG_LIMITS.inviteMaxUses}
-                      value={inviteMaxUses}
-                      disabled={busyKey === "create-invite"}
-                      className="h-9 text-xs"
-                      onChange={(event) => setInviteMaxUses(event.target.value)}
-                    />
-                  </label>
-                  <Button type="submit" size="sm" className="h-9 flex-1 gap-1" disabled={busyKey === "create-invite"}>
-                    <Plus className="size-3.5" aria-hidden="true" />
-                    Create link
-                  </Button>
-                </div>
+                {inviteMode === "link" ? (
+                  <div className="flex items-end gap-2">
+                    <label className="w-20 space-y-1 text-xs">
+                      <span className="font-medium text-muted-foreground">Max uses</span>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={ORG_LIMITS.inviteMaxUses}
+                        value={inviteMaxUses}
+                        disabled={busyKey === "create-invite"}
+                        className="h-9 text-xs"
+                        onChange={(event) => setInviteMaxUses(event.target.value)}
+                      />
+                    </label>
+                    <Button type="submit" size="sm" className="h-9 flex-1 gap-1" disabled={busyKey === "create-invite"}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      Create link
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-end sm:col-span-4">
+                    <Button type="submit" size="sm" className="h-9 gap-1" disabled={busyKey === "create-invite" || !inviteEmail.trim()}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      Create invite link
+                    </Button>
+                  </div>
+                )}
               </form>
 
               {createdInviteUrl ? (
@@ -471,7 +549,9 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
                       <span className="flex flex-wrap items-center gap-2 text-sm">
                         <Link2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
                         <span>{roleLabel(invite.role)} invite</span>
+                        {invite.email ? <Badge variant="outline" className="text-[11px]">{invite.email}</Badge> : null}
                         {invite.emailDomain ? <Badge variant="outline" className="text-[11px]">@{invite.emailDomain}</Badge> : null}
+                        {!invite.email && !invite.emailDomain ? <Badge variant="outline" className="text-[11px]">Anyone with link</Badge> : null}
                         {expired ? <Badge variant="secondary" className="text-[11px]">Expired</Badge> : null}
                         {!expired && exhausted ? <Badge variant="secondary" className="text-[11px]">Used up</Badge> : null}
                       </span>

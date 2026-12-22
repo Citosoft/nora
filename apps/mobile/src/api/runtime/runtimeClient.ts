@@ -1,7 +1,8 @@
 import { remoteAttachmentResponseSchema } from "@shared/remote-access/attachments";
+import { botNotificationsResponseSchema, botRoutinesResponseSchema } from "@shared/remote-access/botProfile";
 import { remoteSettingsSchema, botSettingsResponseSchema } from "@shared/remote-access/management";
 import type { z } from "zod";
-import { providerOptionsResponseSchema, RUNTIME_ROUTES, botsResponseSchema, commandResponseSchema, conversationDetailResponseSchema, conversationsResponseSchema, eventsResponseSchema,
+import { providerOptionsResponseSchema, providerUsageResponseSchema, RUNTIME_ROUTES, botsResponseSchema, commandResponseSchema, conversationDetailResponseSchema, conversationsResponseSchema, eventsResponseSchema,
   projectsResponseSchema, readOrgThreadRemoteResponseSchema, realtimeTicketResponseSchema, replyOrgThreadRemoteResponseSchema, respondOrgApprovalRemoteResponseSchema, runtimeApiErrorSchema, runtimeInfoSchema, tasksResponseSchema,
   timelineResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
@@ -29,12 +30,17 @@ export function createRuntimeClient(config: RuntimeClientConfig): RuntimeClient 
     uploadAttachment: async (request) => (await call("POST", RUNTIME_ROUTES.attachments, remoteAttachmentResponseSchema, request, 120_000)).attachment,
     info: () => call("GET", RUNTIME_ROUTES.info, runtimeInfoSchema),
     providerOptions: (projectId) => call("GET", withQuery(RUNTIME_ROUTES.providerOptions, { projectId }), providerOptionsResponseSchema),
+    providerUsage: () => call("GET", RUNTIME_ROUTES.providerUsage, providerUsageResponseSchema),
     projects: async () => (await call("GET", RUNTIME_ROUTES.projects, projectsResponseSchema)).projects,
-    bots: async () => (await call("GET", RUNTIME_ROUTES.bots, botsResponseSchema)).bots,
+    bots: async () => (await call("GET", withQuery(RUNTIME_ROUTES.bots, { include: "lastMessage" }), botsResponseSchema)).bots,
     settings: () => call("GET", RUNTIME_ROUTES.settings, remoteSettingsSchema),
     updateSettings: (patch) => call("POST", RUNTIME_ROUTES.settings, remoteSettingsSchema, patch),
     botSettings: async () => (await call("GET", RUNTIME_ROUTES.botSettings, botSettingsResponseSchema)).bots,
     saveBot: async (input) => (await call("POST", RUNTIME_ROUTES.botSettings, botSettingsResponseSchema, input)).bots,
+    botRoutines: async (botId) => (await call("GET", RUNTIME_ROUTES.botRoutines(botId), botRoutinesResponseSchema)).routines,
+    updateBotRoutine: async (botId, request) => (await call("POST", RUNTIME_ROUTES.botRoutines(botId), botRoutinesResponseSchema, request)).routines,
+    botNotifications: (botId) => call("GET", RUNTIME_ROUTES.botNotifications(botId), botNotificationsResponseSchema),
+    setBotNotifications: (botId, enabled) => call("POST", RUNTIME_ROUTES.botNotifications(botId), botNotificationsResponseSchema, { enabled }),
     conversations: async (query = {}) => {
       const settled = query.settled === undefined ? undefined : String(query.settled);
       const path = withQuery(RUNTIME_ROUTES.conversations, { projectId: query.projectId, settled });
@@ -53,6 +59,7 @@ export function createRuntimeClient(config: RuntimeClientConfig): RuntimeClient 
     sendMessage: (conversationId, request) => command(RUNTIME_ROUTES.messages(conversationId), request),
     decideAction: (requestId, request) => command(RUNTIME_ROUTES.decision(requestId), request),
     cancelTask: (runId, request) => command(RUNTIME_ROUTES.cancel(runId), request),
+    updateConversation: (conversationId, request) => command(RUNTIME_ROUTES.updateConversation(conversationId), request),
     inbox: () => call("GET", RUNTIME_ROUTES.inbox, inboxResponseSchema),
     updateInbox: (change) => call("POST", RUNTIME_ROUTES.inbox, inboxResponseSchema, { command: change }),
     respondOrgApproval: async (request) => (await call("POST", RUNTIME_ROUTES.inboxOrgApproval, respondOrgApprovalRemoteResponseSchema, request)).approval,

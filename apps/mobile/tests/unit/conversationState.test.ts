@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildActivityList } from "@/state/activityList";
 import { deriveExecutionState } from "@/state/executionState";
 import { capabilityGate, evaluateCompatibility } from "@/state/runtimeCompatibility";
-import { buildTimelineEntries, timelineEntryKey } from "@/state/timelineEntries";
-import { at, conversation, run, summary } from "./fixtures/conversationFixtures";
+import { buildTimelineEntries, closingMessageIds, timelineEntryKey } from "@/state/timelineEntries";
+import { at, message, run, summary } from "./fixtures/conversationFixtures";
 
 const info = { apiVersion: 1, runtimeVersion: "3.0.0", name: "Mac", environment: "desktop" as const, environmentId: "env", capabilities: ["realtime"], cursor: 1 };
 
@@ -24,14 +23,10 @@ describe("conversation state helpers", () => {
     expect(capabilityGate(null, "realtime").enabled).toBe(false);
   });
 
-  it("merges tasks with latest runs into active and recent activity", () => {
-    const later = "2026-11-16T11:00:00.000Z";
-    const tasks = [{ conversationId: "conv-2", conversationTitle: "Report", projectId: "proj-1", run: { ...run("r2", "running"), updatedAt: later },
-      label: "Write it", pendingRequestCount: 1 }];
-    const summaries = [summary({ latestRun: run("r1", "completed") }), summary({ conversation: conversation("conv-2", "Report"), latestRun: run("r2", "queued") })];
-    const list = buildActivityList(tasks, summaries);
-    expect(list.active.map((entry) => [entry.run.id, entry.label])).toEqual([["r2", "Write it"]]);
-    expect(list.recent.map((entry) => entry.run.id)).toEqual(["r1"]);
+  it("offers copy and share only on a finished turn's last reply", () => {
+    const done = (id: string, runId: string) => ({ ...message(id, id, runId), complete: true });
+    const items = [done("a1", "a"), done("a2", "a"), done("b1", "b"), message("c1", "still writing", "c")];
+    expect([...closingMessageIds(items, new Set(["b"]))]).toEqual(["a2"]);
   });
 
   it("nests subagent tool calls under their subagent", () => {

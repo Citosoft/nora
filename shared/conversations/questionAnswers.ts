@@ -15,7 +15,7 @@ export function normalizeQuestionAnswers(questions: readonly RequestQuestion[], 
   const normalized: QuestionAnswers = {};
   for (const question of questions) {
     if (!Object.hasOwn(answers, question.id)) continue;
-    const nonEmpty = answers[question.id].filter((value) => value.trim().length > 0);
+    const nonEmpty = (answers[question.id] ?? []).filter((value) => value.trim().length > 0);
     if (nonEmpty.length > 0) normalized[question.id] = nonEmpty;
   }
   return normalized;
@@ -24,7 +24,7 @@ export function normalizeQuestionAnswers(questions: readonly RequestQuestion[], 
 /** The widget and command boundary must agree on which answers can be submitted. */
 export function areQuestionAnswersComplete(questions: readonly RequestQuestion[], answers: QuestionAnswers): boolean {
   return questions.every((question) => {
-    const values = Object.hasOwn(answers, question.id) ? answers[question.id] : [];
+    const values = Object.hasOwn(answers, question.id) ? answers[question.id] ?? [] : [];
     if (values.length === 0) return !isQuestionRequired(question);
     const predefinedOnly = question.options.length > 0 && !questionOffersOther(question);
     return (question.multiple || values.length === 1)

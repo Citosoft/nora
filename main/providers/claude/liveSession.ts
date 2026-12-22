@@ -71,6 +71,8 @@ export function createClaudeLiveSession(deps: ClaudeLiveSessionDeps): ClaudeSess
   /** Session messages (such as init) that arrive before a turn Claude starts by itself. */
   let preamble: SDKMessage[] = [];
   let backgroundTaskList: BackgroundTask[] = [];
+  /** Tasks the user already asked to stop; filtered out until Claude drops them from `background_tasks_changed`. */
+  const stoppedTaskIds = new Set<string>();
   const taskNames = new Map<string, string>();
   let finishedWork: { name: string; status: "completed" | "failed" | "stopped" }[] = [];
   let pendingSends = 0;
@@ -123,7 +125,12 @@ export function createClaudeLiveSession(deps: ClaudeLiveSessionDeps): ClaudeSess
       case "task_started": taskNames.set(message.task_id, message.description); break;
       case "background_tasks_changed": {
         const wasBusy = backgroundTaskList.length > 0;
-        const next = normalizeClaudeBackgroundTasks(message);
+        const normalized = normalizeClaudeBackgroundTasks(message);
+        const reportedIds = new Set(normalized.map((task) => task.id));
+        for (const id of stoppedTaskIds) {
+          if (!reportedIds.has(id)) stoppedTaskIds.delete(id);
+        }
+        const next = normalized.filter((task) => !stoppedTaskIds.has(task.id));
         for (const task of next) taskNames.set(task.id, task.description);
         publishBackgroundTasks(next);
         if (next.length) cancelIdle();
@@ -194,6 +201,16 @@ export function createClaudeLiveSession(deps: ClaudeLiveSessionDeps): ClaudeSess
       return turnOf(channel);
     },
     async interrupt() { await deps.native.interrupt(); },
+    async stopTask(taskId) {
+      if (closing) return;
+      await deps.native.stopTask(taskId);
+      if (backgroundTaskList.some((task) => task.id === taskId)) {
+        stoppedTaskIds.add(taskId);
+        const remaining = backgroundTaskList.filter((task) => task.id !== taskId);
+        publishBackgroundTasks(remaining);
+        if (!remaining.length && !current) armIdle(idleCloseMs);
+      }
+    },
     close() {
       closing ??= (async () => {
         cancelIdle();

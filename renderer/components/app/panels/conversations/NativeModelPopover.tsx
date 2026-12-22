@@ -21,7 +21,7 @@ import { NativeSubagentModelOption } from "./NativeSubagentModelOption";
 /** Browsing key for the Favourites tab; provider keys are JSON arrays, so it can never collide with one. */
 const FAVORITES_VIEW = "favorites";
 
-export function NativeModelPopover({ providers, disabledProviderKinds, store, selectedConnection, selectedProvider, selectedModel, selectedModelId, locked, settings, openTrigger, onSelect, continuation }: ModelPopoverProps) {
+export function NativeModelPopover({ providers, disabledProviderKinds, store, selectedConnection, selectedProvider, selectedModel, selectedModelId, locked, lockReason, settings, openTrigger, onSelect, continuation }: ModelPopoverProps) {
   const [open, setOpen] = useState(false);
   const [browsingKey, setBrowsingKey] = useState<string | null>(null);
   const [browsingProfileId, setBrowsingProfileId] = useState<string>(() => selectedProvider?.instanceId ?? PERSONAL_PROFILE_ID);
@@ -80,10 +80,11 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
   };
   const selectedProfileBadge = hasMultipleProfiles && selectedProvider && selectedProvider.instanceId !== PERSONAL_PROFILE_ID
     ? formatProfileLabel(selectedProvider.instanceId) : null;
+  const lockedHint = lockReason ?? "available once the current turn finishes";
   return <Popover open={isOpen} onOpenChange={(value) => { if (locked) { setOpen(false); return; } if (value) { setBrowsingProfileId(selectedProvider?.instanceId ?? PERSONAL_PROFILE_ID); setBrowsingKey(selectedIsFavorite ? FAVORITES_VIEW : selectedKey); } setOpen(value); }}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={locked}
-      aria-label={`Choose provider and model: ${modelLabel}${selectedProfileBadge ? ` (${selectedProfileBadge})` : ""}${subagentLabel ? `; Subagents: ${subagentLabel}` : ""}${locked ? " (available once the current turn finishes)" : ""}`}
-      title={locked ? `${modelLabel} — available once the current turn finishes` : selectedProfileBadge ? `${modelLabel} · ${selectedProfileBadge}` : modelLabel}
+      aria-label={`Choose provider and model: ${modelLabel}${selectedProfileBadge ? ` (${selectedProfileBadge})` : ""}${subagentLabel ? `; Subagents: ${subagentLabel}` : ""}${locked ? ` (${lockedHint})` : ""}`}
+      title={locked ? `${modelLabel} — ${lockedHint}` : selectedProfileBadge ? `${modelLabel} · ${selectedProfileBadge}` : modelLabel}
       className="h-auto min-h-8 max-w-full gap-2 px-2 py-1 font-normal disabled:cursor-default disabled:opacity-75">
       {selectedProvider && <AgentToolIcon connection={selectedConnection} toolId={selectedProvider.kind} label="" className="size-4" />}
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">

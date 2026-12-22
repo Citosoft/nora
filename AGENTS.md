@@ -312,3 +312,12 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 ### Development builds
 
 - `scripts/dev.mjs` forks `scripts/watchMain.mjs` to stage TypeScript output before alias resolution and atomic publication. Concurrent `tsc --watch` and `tsc-alias -w` writes to live `dist` previously left unresolved imports or truncated modules when multiple dev sessions shared a checkout.
+
+### Mobile and web app (`apps/mobile`)
+
+- Demo mode (sign-in screen → "explore the demo") exercises every screen offline from `src/demo/`; it returns no older history, so paging needs a patched `timeline`. A page reload leaves demo mode. The strip's connection picker breaks the demo computer: `src/demo/transport.ts` fakes only requests and the socket, so the real session, reconnect and error code runs. What screens show while disconnected is decided in `src/state/connectionHealth.ts`. `CI=1 expo start` disables file watching and silently serves old code.
+- `hooks/useChatScroll.ts`: web and native keep the reading position differently when older messages load. Virtualisation is off on web because estimated row heights make the correction drift, and `FlatList.scrollToEnd` stops short of the content's padding and gaps.
+- Bot faces on phones use the desktop's geometry (`shared/bots/avatar/`) through `react-native-svg`. The remote API's response schemas are strict, so an already-shipped phone rejects any new field: add fields only behind a request the new client makes (as `GET /v1/bots?include=lastMessage` does) or a new capability and route.
+- Nora is not in the bot settings: `main/remote-access/http/botChats.ts` puts `NORA_CHAT` at the head of the phone's bot list. On phones draw any chat partner with `SpeakerAvatar` (Nora wears the app's mark), and keep `BotAvatar` for the bot editor.
+- A bot profile's routines and notification switch use `shared/remote-access/botProfile.ts`. Muted bots live in `phone-muted-bots.json` in the state directory, not in app settings; `main/inbox/phoneMutedBots.ts` finds an item's bot through its parent chats, because a bot's work threads need not carry the bot themselves.
+- Diffs already reach phones inside `changes` and `review` timeline items; no separate endpoint is needed. The desktop's "Settle" is "Archive" on phones (`conversations.update`), and it refuses while work is running.

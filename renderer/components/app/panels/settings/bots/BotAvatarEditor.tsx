@@ -2,12 +2,12 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "@shared/bots/contracts";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
-import { randomBotAvatarSeed } from "@/components/app/logic/bot-avatar/resolve";
+import { randomBotAvatarSeed } from "@shared/bots/avatar/resolve";
 import { BotAvatarPartPreview } from "@/components/app/shared/BotAvatarPartPreview";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { BotAvatarState } from "@/components/app/types/botAvatar.types";
+import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { BotAvatarEditorProps, BotAvatarOptionLabelProps } from "@/components/app/types/botEditor.types";
 import type { BotAvatar as BotAvatarValue } from "@shared/types/bots/bots.types";
 

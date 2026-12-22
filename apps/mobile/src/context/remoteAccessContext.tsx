@@ -23,7 +23,7 @@ export function RemoteAccessProvider({ children }: { children: ReactNode }) {
   getTokenRef.current = getToken;
   const activeUserId = status === "signed-in" && userId ? userId : null;
 
-  const services = useMemo(() => demo.active ? createDemoServices(demo.storage, preferences, createId) : activeUserId ? createRemoteAccessServices({
+  const services = useMemo(() => demo.active ? createDemoServices(demo.storage, preferences, createId, demo.connection) : activeUserId ? createRemoteAccessServices({
     userId: activeUserId,
     getToken: () => getTokenRef.current(),
     controlPlaneUrl: appConfig.controlPlaneUrl,
@@ -31,7 +31,7 @@ export function RemoteAccessProvider({ children }: { children: ReactNode }) {
     preferences,
     createId,
     pushNotifications
-  }) : null, [activeUserId, demo.active, demo.storage, preferences]);
+  }) : null, [activeUserId, demo.active, demo.connection, demo.storage, preferences]);
 
   useEffect(() => {
     if (!services) return undefined;

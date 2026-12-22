@@ -16,10 +16,10 @@ describe("probeRuntime", () => {
     expect(calls[0]?.headers.Authorization).toBe("Bearer session-token");
   });
 
-  it("shows revoked or paused access as unavailable", async () => {
+  it("tells refused access apart from a paused relay", async () => {
     for (const status of [401, 403]) {
       expect(await probe(fakeFetch(() => json(status, { error: { code: status === 401 ? "unauthenticated" : "forbidden", message: "Sign in" } })).fetch))
-        .toMatchObject({ status: "offline", reason: "unavailable" });
+        .toMatchObject({ status: "offline", reason: status === 401 ? "unavailable" : "refused" });
     }
   });
 

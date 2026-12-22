@@ -53,7 +53,7 @@ describe("organisations and members", () => {
     const h = createCoreHarness();
     orgWith(h);
     const invite = inviteSchema.parse(h.ok(ADA, { kind: "create-invite", codeHash: "h1",
-      input: { role: "builder", emailDomain: null, expiresInHours: 24, maxUses: 1 } }));
+      input: { role: "builder", email: null, emailDomain: null, expiresInHours: 24, maxUses: 1 } }));
     h.ok(BOB, { kind: "accept-invite", codeHash: "h1" });
     h.ok(BOB, { kind: "accept-invite", codeHash: "h1" });
     expect(failure(h, CY, { kind: "accept-invite", codeHash: "h1" })).toBe("forbidden");
@@ -64,7 +64,7 @@ describe("organisations and members", () => {
   it("rejects expired, revoked, unknown and wrong-domain invites", () => {
     const h = createCoreHarness();
     orgWith(h);
-    const input = { role: "member" as const, emailDomain: "acme.com", expiresInHours: 1, maxUses: 10 };
+    const input = { role: "member" as const, email: null, emailDomain: "acme.com", expiresInHours: 1, maxUses: 10 };
     const invite = inviteSchema.parse(h.ok(ADA, { kind: "create-invite", codeHash: "domain", input }));
     expect(failure(h, CY, { kind: "accept-invite", codeHash: "domain" })).toBe("forbidden");
     expect(failure(h, EVE, { kind: "accept-invite", codeHash: "domain" })).toBe("forbidden");
@@ -76,10 +76,42 @@ describe("organisations and members", () => {
     expect(failure(h, BOB, { kind: "accept-invite", codeHash: "later" })).toBe("forbidden");
   });
 
+  it("locks email-specific invites to that verified address and requires an email for admin invites", () => {
+    const h = createCoreHarness();
+    orgWith(h);
+    expect(failure(h, ADA, { kind: "create-invite", codeHash: "admin-open",
+      input: { role: "admin", email: null, emailDomain: null, expiresInHours: 24, maxUses: 1 } })).toBe("invalid");
+    expect(failure(h, ADA, { kind: "create-invite", codeHash: "admin-domain",
+      input: { role: "admin", email: null, emailDomain: "acme.com", expiresInHours: 24, maxUses: 1 } })).toBe("invalid");
+    expect(failure(h, ADA, { kind: "create-invite", codeHash: "multi-email",
+      input: { role: "member", email: "bob@acme.com", emailDomain: null, expiresInHours: 24, maxUses: 2 } })).toBe("invalid");
+    expect(failure(h, ADA, { kind: "create-invite", codeHash: "both",
+      input: { role: "member", email: "bob@acme.com", emailDomain: "acme.com", expiresInHours: 24, maxUses: 1 } })).toBe("invalid");
+
+    const invite = inviteSchema.parse(h.ok(ADA, { kind: "create-invite", codeHash: "bob-admin",
+      input: { role: "admin", email: "bob@acme.com", emailDomain: null, expiresInHours: 24, maxUses: 1 } }));
+    expect(invite.email).toBe("bob@acme.com");
+
+    // Different email and unverified matching email are both rejected without leaking the target email.
+    const wrongEmail = h.call(CY, { kind: "accept-invite", codeHash: "bob-admin" });
+    expect(wrongEmail.ok).toBe(false);
+    if (!wrongEmail.ok) {
+      expect(wrongEmail.code).toBe("forbidden");
+      expect(wrongEmail.message).not.toContain("bob@acme.com");
+    }
+    const unverifiedBob = { ...BOB, userId: "user_bob_unverified", emailVerified: false };
+    expect(failure(h, unverifiedBob, { kind: "accept-invite", codeHash: "bob-admin" })).toBe("forbidden");
+
+    // Matching verified email joins as admin and uses up the single-use invite.
+    h.ok(BOB, { kind: "accept-invite", codeHash: "bob-admin" });
+    expect(detail(h).members.find((member) => member.userId === BOB.userId)?.role).toBe("admin");
+    expect(failure(h, CY, { kind: "accept-invite", codeHash: "bob-admin" })).toBe("forbidden");
+  });
+
   it("enforces role rules and keeps at least one owner", () => {
     const h = createCoreHarness();
     orgWith(h, [[BOB, "admin"], [CY, "member"]]);
-    expect(failure(h, CY, { kind: "create-invite", codeHash: "x", input: { role: "member", emailDomain: null, expiresInHours: 1, maxUses: 1 } }))
+    expect(failure(h, CY, { kind: "create-invite", codeHash: "x", input: { role: "member", email: null, emailDomain: null, expiresInHours: 1, maxUses: 1 } }))
       .toBe("forbidden");
     expect(failure(h, BOB, { kind: "update-member", userId: ADA.userId, role: "member" })).toBe("forbidden");
     expect(failure(h, BOB, { kind: "update-member", userId: CY.userId, role: "owner" })).toBe("forbidden");

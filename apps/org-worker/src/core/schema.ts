@@ -151,7 +151,8 @@ const MIGRATIONS: readonly string[] = [
      created_at TEXT NOT NULL,
      PRIMARY KEY (thread_id, seq),
      UNIQUE (thread_id, client_msg_id)
-   );`
+   );`,
+  `ALTER TABLE invites ADD COLUMN email TEXT;`
 ];
 
 export function migrate(db: SqlDatabase): void {

@@ -14,7 +14,8 @@ export function AboutInfoRow({ row }: AboutInfoRowProps) {
 }
 
 const createStyles = (theme: Theme) => ({
-  row: { paddingHorizontal: layout.gutter, paddingVertical: spacing.md, gap: spacing.xs },
-  label: { ...type.footnote, color: theme.colors.textMuted },
-  value: { ...type.body, color: theme.colors.text }
+  row: { minHeight: layout.rowHeight, flexDirection: "row" as const, flexWrap: "wrap" as const, alignItems: "center" as const, justifyContent: "space-between" as const,
+    paddingHorizontal: layout.gutter, paddingVertical: spacing.sm + 2, columnGap: spacing.md, rowGap: spacing.xxs },
+  label: { ...type.body, color: theme.colors.text },
+  value: { ...type.callout, color: theme.colors.textMuted }
 });

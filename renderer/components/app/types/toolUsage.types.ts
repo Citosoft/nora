@@ -1,3 +1,4 @@
+import type { UsageTone } from "@shared/types/usage.types";
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
 import type { ToolUsageInfo, ToolUsageWindow } from "@shared/appTypes";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
@@ -30,8 +31,6 @@ export interface ToolUsageStoreDeps {
   /** Loads within this age are reused so several surfaces never multiply provider requests. */
   maxAgeMs: number;
 }
-
-export type UsageTone = "normal" | "warning" | "critical";
 
 export interface UsageRing {
   window: ToolUsageWindow;

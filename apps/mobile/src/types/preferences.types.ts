@@ -8,6 +8,8 @@ export type CachedRuntimeDirectory = NonNullable<Preferences["cachedRuntimes"]>;
 export interface PreferencesStore {
   load(): Promise<void>;
   get(): Preferences;
+  /** Whether the saved values were read yet; until then `get` returns the defaults. */
+  loaded(): boolean;
   update(change: (current: Preferences) => Preferences): Promise<void>;
   subscribe(listener: () => void): () => void;
 }

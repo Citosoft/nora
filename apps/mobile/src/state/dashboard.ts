@@ -1,48 +1,31 @@
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
-import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import type { ComputerReport, ComputerReports, DashboardHeadline } from "@/types/dashboard.types";
+import type { ComputerReport, ComputerReports } from "@/types/dashboard.types";
+import { isUnfinished, waitingRequestCount } from "./chatSections";
+import { deriveExecutionState } from "./executionState";
 
-/** "Good morning, Sam" by the hour of the device's clock, using the first name only. */
-export function greeting(now: Date, fullName: string | null): string {
-  const hour = now.getHours();
-  const part = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const firstName = fullName?.trim().split(/\s+/)[0];
-  return firstName ? `${part}, ${firstName}` : part;
+export function reportChats(summaries: readonly ConversationSummary[]): Extract<ComputerReport, { status: "online" }> {
+  const running = summaries.filter((summary) => isUnfinished(summary) && deriveExecutionState(summary).tone !== "attention").length;
+  return { status: "online", needsYou: waitingRequestCount(summaries), running };
 }
 
-/** The computer quick actions target: the chosen default, else the first listed. */
-export function primaryRuntime(runtimes: readonly RuntimeDirectoryEntry[], defaultRuntimeId: string | null): RuntimeDirectoryEntry | null {
-  return runtimes.find((runtime) => runtime.installationId === defaultRuntimeId) ?? runtimes[0] ?? null;
+export const needsYouLabel = (count: number): string => `${count} ${count === 1 ? "needs" : "need"} you`;
+
+/** One line for every linked computer; `runtimeIds` is null while the list is loading. Reports from removed computers are ignored. */
+export function dashboardHeadline(reports: ComputerReports, runtimeIds: readonly string[] | null): string {
+  if (!runtimeIds) return "Finding your computers…";
+  if (!runtimeIds.length) return "Connect a computer to get started";
+  const current = runtimeIds.map((id): ComputerReport => reports[id] ?? { status: "checking" });
+  const online = current.flatMap((report) => report.status === "online" ? [report] : []);
+  const needsYou = online.reduce((sum, report) => sum + report.needsYou, 0);
+  const running = online.reduce((sum, report) => sum + report.running, 0);
+  if (needsYou || running) return [needsYou ? needsYouLabel(needsYou) : null, running ? `${running} running` : null].filter(Boolean).join(" · ");
+  if (current.some((report) => report.status === "checking")) return "Checking your computers…";
+  if (!online.length) return current.length === 1 ? "Your computer is offline" : "Your computers are offline";
+  return "Nothing needs you right now";
 }
 
-/** Sums every computer's report into the line under the greeting; `computerCount` is null while the list is loading. */
-export function dashboardHeadline(reports: ComputerReports, computerCount: number | null): DashboardHeadline {
-  if (computerCount === null) return { text: "Finding your computers…", tone: "neutral" };
-  if (computerCount === 0) return { text: "Connect a computer to get started", tone: "neutral" };
-  const values = Object.values(reports);
-  let needsYou = 0, working = 0, online = 0;
-  for (const report of values) {
-    if (report.status !== "online") continue;
-    online += 1;
-    needsYou += report.needsYou;
-    working += report.working;
-  }
-  if (needsYou || working) {
-    const parts = [needsYou ? `${needsYou} ${needsYou === 1 ? "needs" : "need"} you` : null, working ? `${working} running` : null];
-    return { text: parts.filter(Boolean).join(" · "), tone: needsYou ? "attention" : "active" };
-  }
-  if (values.some((report) => report.status === "checking")) return { text: "Checking your computers…", tone: "neutral" };
-  if (!online) return { text: computerCount === 1 ? "Your computer is offline" : "Your computers are offline", tone: "danger" };
-  return { text: "All quiet. Nothing needs you right now.", tone: "neutral" };
-}
-
-/** The latest work chats for a computer card; a bot's direct chat lives under Bots instead. */
-export function recentChats(summaries: readonly ConversationSummary[], limit: number): ConversationSummary[] {
-  return summaries.filter(({ conversation }) => !conversation.direct).slice(0, limit);
-}
-
-/** Whether a card's new report changes anything, so unchanged reports don't re-render the dashboard. */
+/** Whether a report changes nothing, so cards updating don't re-render the whole dashboard. */
 export function sameReport(left: ComputerReport | undefined, right: ComputerReport): boolean {
   if (!left || left.status !== right.status) return false;
-  return left.status !== "online" || right.status !== "online" || (left.needsYou === right.needsYou && left.working === right.working);
+  return left.status !== "online" || right.status !== "online" || (left.needsYou === right.needsYou && left.running === right.running);
 }

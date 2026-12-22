@@ -373,6 +373,30 @@ export class ClaudeAdapter implements ExecutionProvider {
     if (live) await this.retire(conversationId, live);
     else await this.active.get(execution.run.attemptId)?.session.close();
   }
+  async stopBackgroundTask(conversation: Conversation, taskId?: string): Promise<void> {
+    const live = this.live.get(conversation.id);
+    if (!live || !live.session.isLive()) {
+      this.announceBackgroundTasks(conversation.id, []);
+      return;
+    }
+    const attached = this.attached.get(conversation.id);
+    const activeTurn = (!!attached && !attached.settled) || live.followUps.size > 0;
+    const remaining = taskId ? live.session.backgroundTasks().filter((task) => task.id !== taskId) : [];
+    // When idle and stopping the last (or all) background tasks, close the subprocess directly so it cannot
+    // wake into a follow-up turn (for example right after hitting a usage limit) and everything exits cleanly.
+    if (!activeTurn && remaining.length === 0) {
+      await this.retire(conversation.id, live);
+      return;
+    }
+    const ids = taskId ? [taskId] : live.session.backgroundTasks().map((task) => task.id);
+    if (!ids.length) {
+      this.announceBackgroundTasks(conversation.id, []);
+      return;
+    }
+    const results = await Promise.allSettled(ids.map((id) => live.session.stopTask(id)));
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (failure) throw failure.reason;
+  }
   async reconcile(execution: ProviderExecution, emit: EmitProviderUpdate): Promise<void> {
     // SDK history is not an authoritative live-turn/approval lookup. Never resume by resending.
     emit({ kind: "disconnected", eventId: `reconcile:${this.options.nextId()}`, conversationId: execution.snapshot.conversation.id,

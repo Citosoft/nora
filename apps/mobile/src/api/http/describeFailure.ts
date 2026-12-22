@@ -6,6 +6,14 @@ const subject: Record<RemoteService, string> = {
   directory: "Nora's account service"
 };
 
+const unreachable: Record<RemoteService, string> = {
+  runtime: "Your computer isn't answering. Check it's on, awake and running Nora.",
+  directory: "Couldn't reach Nora's account service. Check your connection and try again."
+};
+
+/** The tunnel's own error pages, served when the computer behind it is off or Nora isn't running. */
+const tunnelErrors: ReadonlySet<number> = new Set([502, 504, 520, 521, 522, 523, 524, 530]);
+
 /** Turns a typed request failure into a sentence a non-developer can act on. */
 export function describeFailure<TCode extends string>(service: RemoteService, failure: RequestFailure<TCode>): string {
   switch (failure.kind) {
@@ -16,12 +24,11 @@ export function describeFailure<TCode extends string>(service: RemoteService, fa
         ? "Your computer took too long to answer. It may be asleep, offline or busy."
         : "Nora's account service took too long to answer. Try again in a moment.";
     case "network":
-      return service === "runtime"
-        ? "Couldn't reach your computer. Check that it's on, awake and online with Nora running."
-        : "Couldn't reach Nora's account service. Check your connection and try again.";
+      return unreachable[service];
     case "invalid-response":
       return `Got an unexpected reply from ${subject[service]}. Updating Nora on both devices usually fixes this.`;
     case "http":
+      if (service === "runtime" && tunnelErrors.has(failure.status)) return unreachable.runtime;
       return failure.status >= 500
         ? `${capitalize(subject[service])} had a problem (error ${failure.status}). Try again in a moment.`
         : `The request was refused (error ${failure.status}).`;
