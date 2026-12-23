@@ -17,7 +17,7 @@ test("Home review includes deadlines and upcoming events, excludes completed tas
   const task = { title: "Renew contract", source: null, path: "local-path", dueDate: "2026-12-15", updatedAt: at, completed: false };
   const data = reviewSources([], { work: { tasks: [task, { ...task, path: "done", completed: true }], isLoading: false, errorMessage: null } },
     [{ kind: "event", key: "event:one", at, inProgress: false, event: { id: "one", start: at, end: at, allDay: false, title: "Renewal meeting" } }], new Map());
-  const inputs = homeRequestSchema.parse(data.inputs);
+  const inputs = homeRequestSchema.parse({ items: data.inputs, forge: {} }).items;
   assert.deepEqual(inputs.map((item) => item.kind), ["event", "task"]);
   assert.match(inputs[1].detail, /2026-12-15/);
   const action = { kind: "home" as const, key: "k1", bucket: "top" as const, title: "Review the renewal", summary: "Discuss terms before signing.", id: "a", ref: inputs[1].ref };

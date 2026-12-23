@@ -5,6 +5,7 @@ import type {
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
   ForgeCreateIssuePayload,
+  ForgeCredentials,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -17,6 +18,7 @@ import type {
   ForgeWorkItemSummary,
   ProjectSummary
 } from "@shared/appTypes";
+import type { ForgeAttentionItem, ForgeTriage } from "./forgeTriage.types";
 import type { WorkspaceTarget } from "./internal.types";
 import type { GitBranchChanges } from "./gitBranchChanges.types";
 
@@ -28,6 +30,7 @@ export interface ForgeHelperDeps {
     options?: { gitlabHost?: string | null }
   ) => Promise<ForgeRepoSummary | null>;
   fetchForgeOverviewForRepo: (repo: ForgeRepoSummary, options: ForgeRequestOptions) => Promise<ForgeOverview>;
+  fetchForgeAttentionForRepo: (repo: ForgeRepoSummary, options: ForgeRequestOptions) => Promise<ForgeAttentionItem[]>;
   fetchGitlabUserMergeRequests: (
     host: string,
     options: ForgeRequestOptions
@@ -92,6 +95,7 @@ export interface ForgeHelperDeps {
 
 export interface ForgeHelpers {
   getForgeOverview: (projectId: string, options: ForgeRequestOptions) => Promise<ForgeOverview>;
+  getForgeTriage: (projectId: string, credentials: ForgeCredentials) => Promise<ForgeTriage>;
   getForgeBranchPullRequestStatus: (
     projectId: string,
     branch: string,

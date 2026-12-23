@@ -25,7 +25,9 @@
     "CLOUDFLARE_ZONE_ID": "2b780fc07b259dd9cf87577e3a17950c",
     "RUNTIME_HOSTNAME_SUFFIX": "withnora.run",
     "MAX_RUNTIMES_PER_USER": "3",
-    "ALLOWED_ORIGINS": "https://app.withnora.run"
+    "ALLOWED_ORIGINS": "https://app.withnora.run",
+    // Org web admin pages. They may only request a token for their own server; never list one in ALLOWED_ORIGINS.
+    "SERVER_SIGN_IN_ORIGINS": "https://teams.withnora.run"
   },
 
   // Workers Rate Limiting bindings, keyed by verified Clerk user ID. `namespace_id` must be a positive integer
@@ -54,6 +56,7 @@
         "RUNTIME_HOSTNAME_SUFFIX": "withnora.run",
         "MAX_RUNTIMES_PER_USER": "3",
         "ALLOWED_ORIGINS": "https://app.withnora.run,http://localhost:8081",
+        "SERVER_SIGN_IN_ORIGINS": "https://teams-dev.withnora.run,http://localhost:8787",
         "SERVER_TOKEN_ISSUER": "https://remote-api-dev.withnora.run"
       },
       "ratelimits": [

@@ -21,8 +21,11 @@ export function registerAppTools(server: McpServer, context: NoraToolContext, de
       }
       return JSON.stringify(await deps.settings.update(patch), null, 2);
     }));
+}
+
+export function registerWorkspaceListTool(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
   server.registerTool("list_workspaces", { ...NORA_TOOLS.list_workspaces, annotations: { readOnlyHint: true, openWorldHint: false } }, () => runTool(() =>
-    deps.app.workspaces(context).map((workspace) => `- ${workspace.name}${workspace.current ? " (this thread)" : ""}: ${workspace.kind}, ${workspace.path}`
+    deps.app.workspaces(context).map((workspace) => `- ${workspace.name}${workspace.current ? " (this thread)" : ""} (id ${workspace.id}): ${workspace.kind}, ${workspace.path}`
       + `${workspace.branch ? `, branch ${workspace.branch}` : ""}`).join("\n") || "No workspaces are open."));
 }
 

@@ -9,6 +9,7 @@ import type {
   deleteOrgResponseSchema,
   inviteLinkSchema,
   inviteSchema,
+  invitePreviewSchema,
   listInvitesResponseSchema,
   listOrgsResponseSchema,
   orgDetailSchema,
@@ -37,6 +38,7 @@ export type CreateInviteRequest = z.infer<typeof createInviteRequestSchema>;
 export type CreateInviteResponse = z.infer<typeof createInviteResponseSchema>;
 export type AcceptInviteRequest = z.infer<typeof acceptInviteRequestSchema>;
 export type AcceptInviteResponse = z.infer<typeof acceptInviteResponseSchema>;
+export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 export type InviteLink = z.infer<typeof inviteLinkSchema>;
 export type CreateOrgResponse = z.infer<typeof createOrgResponseSchema>;
 export type RenameOrgResponse = z.infer<typeof renameOrgResponseSchema>;

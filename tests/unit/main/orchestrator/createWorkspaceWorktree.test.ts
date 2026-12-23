@@ -15,6 +15,7 @@ function fixture() {
   const created: WorktreeRecord[] = [];
   const validated: string[] = [];
   let persisted = 0;
+  const persistedInBackground: string[] = [];
   const deps: CreateWorkspaceWorktreeDeps = {
     getSnapshot: () => state,
     validateBranch: async (_project, branch) => { validated.push(branch); },
@@ -32,10 +33,11 @@ function fixture() {
       upsertWorkspaceSummary: (items, next) => [next, ...items.filter((entry) => entry.project.id !== next.project.id)]
     },
     updateState: (update) => { state = update(state); },
+    persistBackgroundWorktree: async (worktree) => { persistedInBackground.push(worktree.id); },
     persistWorkspaceState: async () => { persisted++; },
     refreshProjectState: async () => state
   };
-  return { deps, project, session, created, validated, state: () => state, persisted: () => persisted };
+  return { deps, project, session, created, validated, state: () => state, persisted: () => persisted, persistedInBackground };
 }
 
 test("standalone worktree creation keeps the exact requested branch without opening an agent or terminal", async () => {
@@ -50,6 +52,7 @@ test("standalone worktree creation keeps the exact requested branch without open
   assert.equal(next.currentSessionId, "session");
   assert.equal(next.workspaces[0].worktrees[0].id, "created");
   assert.equal(f.persisted(), 1);
+  assert.deepEqual(f.persistedInBackground, []);
 });
 
 test("invalid branch validation stops creation before checkout or state changes", async () => {
@@ -102,4 +105,6 @@ test("workers can create a worktree in another registered project without switch
   assert.equal(background?.worktrees[0].branch, "worker/new");
   assert.equal(background?.worktrees[0].projectId, project.id);
   assert.equal(background?.sessions[0].id, session.id);
+  assert.deepEqual(f.persistedInBackground, ["created"], "the worktree is saved, so it survives a restart");
+  assert.equal(f.persisted(), 0);
 });

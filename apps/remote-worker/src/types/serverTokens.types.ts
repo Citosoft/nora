@@ -19,7 +19,7 @@ export interface ServerTokenServiceDeps {
 }
 
 export interface ServerTokenService {
-  issue(userId: string, audience: string): Promise<IssueServerTokenResponse>;
+  issue(userId: string, audience: string, lifetimeSeconds: number): Promise<IssueServerTokenResponse>;
   /** Null when no signing key is configured; the rest of the Worker keeps serving. */
   jwks(): ServerTokenJwks | null;
 }

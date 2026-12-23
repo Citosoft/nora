@@ -8,6 +8,7 @@ export type WorkspaceSidebarPorts = {
   sidebarBuild: WorkspaceSidebarBuildDeps;
   utilities: WorkspaceUtilitiesInput;
   threadForge: ThreadForgeClient;
+  forgeCredentials: import("@shared/appTypes").ForgeCredentials;
   recentWorkspaces: import("@shared/appTypes").RecentProject[];
   onOpenRecentWorkspace(rootPath: string, name: string): void;
   onOpenConnectionsSettings(): void;

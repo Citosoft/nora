@@ -17,6 +17,8 @@ Members run installed items locally with their own provider and connector accoun
 
 If you enable approval webhooks, the configured destination receives the organisation name, approval title, requester identity (which can be an email address) and review link. Use a restricted channel and keep sensitive details out of titles. The webhook omits the review documents.
 
+The self-hosted configuration below leaves the Nora Cloud directory and billing integrations disabled. On Nora Cloud, Citosoft records organisation names, owner names and email addresses, member and library counts, AI usage counts and last activity in its directory.
+
 ## How authentication works
 
 The org Worker verifies signatures using public keys. You do not need to configure a Clerk secret or a signing key on it.
@@ -41,6 +43,7 @@ Because tokens are audience-bound, a token issued for one server cannot be repla
 git clone https://github.com/Citosoft/nora.git
 cd nora/apps/org-worker
 npm install
+npm --prefix ../org-web install  # npm run dev builds the web admin before starting Wrangler
 ```
 
 Run the built-in tests to verify your environment:

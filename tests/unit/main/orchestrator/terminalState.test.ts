@@ -98,6 +98,29 @@ test("single-keystroke echo does not mark an idle terminal busy", () => {
   assert.equal(harness.getTerminal().isBusy, false);
 });
 
+test("fast typing at a shell prompt neither marks the terminal busy nor broadcasts state", (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const harness = createHarness(createTerminal(), { getForegroundProcess: () => "zsh" });
+  harness.helpers.appendTerminalOutput("term-1", "user@host project % ");
+  const afterPrompt = harness.getUpdateCount();
+  assert.equal(harness.getTerminal().lastTerminalLine, "user@host project %");
+  for (const key of "npm run dev".repeat(5)) {
+    context.mock.timers.tick(60);
+    harness.helpers.appendTerminalOutput("term-1", key);
+  }
+  assert.equal(harness.getTerminal().isBusy, false);
+  assert.equal(harness.getUpdateCount(), afterPrompt);
+
+  harness.helpers.appendTerminalOutput("term-1", "\r\nstarting\r\n");
+  assert.ok(harness.getUpdateCount() > afterPrompt);
+});
+
+test("a running command without newlines still counts as busy", () => {
+  const harness = createHarness(createTerminal(), { getForegroundProcess: () => "curl" });
+  for (const chunk of ["#", "#", "#"]) harness.helpers.appendTerminalOutput("term-1", chunk);
+  assert.equal(harness.getTerminal().isBusy, true);
+});
+
 test("multi-line output marks a running terminal busy and clears after idle timeout", async () => {
   const harness = createHarness(createTerminal());
   harness.helpers.appendTerminalOutput("term-1", "building project...\r\ncompiling files\r\n");

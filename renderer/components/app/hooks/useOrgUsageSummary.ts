@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { usageRange } from "@/components/app/logic/organizations/usageInsights";
-import type { FlattenedOrg, OrgUsageSummaryState, UsageRangeDays } from "@/components/app/types/organizations.types";
+import { usageRange } from "@shared/org-server/usageInsights";
+import type { FlattenedOrg, OrgUsageSummaryState } from "@/components/app/types/organizations.types";
+import type { UsageRangeDays } from "@shared/types/org-server/usageInsights.types";
 
 /** Loads the org's AI usage summary for the last `days` days; the server decides whether it covers everyone or only you. */
 export function useOrgUsageSummary(selected: FlattenedOrg, days: UsageRangeDays): { state: OrgUsageSummaryState; reload(): void } {

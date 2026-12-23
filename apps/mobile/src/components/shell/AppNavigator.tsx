@@ -3,6 +3,7 @@ import { PushDecision } from "./PushDecision";
 import { Stack } from "expo-router";
 import { useAppAccount } from "@/hooks/useAppAccount";
 import { DemoFrame } from "@/components/demo/DemoFrame";
+import { IosAppFrame } from "./IosAppFrame";
 import { RemoteAccessProvider } from "@/context/remoteAccessContext";
 import { PushNotificationsProvider } from "@/context/pushNotificationsContext";
 import { usePushNotificationTaps } from "@/hooks/usePushNotificationTaps";
@@ -26,14 +27,16 @@ export function AppNavigator() {
       <SignedInData signedIn={signedIn}>
         {decision ? <PushDecision request={decision} clear={setDecision} /> : null}
         <DemoFrame>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-            <Stack.Protected guard={!signedIn}>
-              <Stack.Screen name="sign-in" />
-            </Stack.Protected>
-            <Stack.Protected guard={signedIn}>
-              {signedInScreens.map((name) => <Stack.Screen key={name} name={name} />)}
-            </Stack.Protected>
-          </Stack>
+          <IosAppFrame>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+              <Stack.Protected guard={!signedIn}>
+                <Stack.Screen name="sign-in" />
+              </Stack.Protected>
+              <Stack.Protected guard={signedIn}>
+                {signedInScreens.map((name) => <Stack.Screen key={name} name={name} />)}
+              </Stack.Protected>
+            </Stack>
+          </IosAppFrame>
         </DemoFrame>
       </SignedInData>
       </PushNotificationsProvider>

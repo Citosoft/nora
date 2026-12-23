@@ -46,6 +46,15 @@ describe("org server HTTP", () => {
     expect(orgDiscoverySchema.parse(await response.json())).toMatchObject({ service: "nora-org-server", name: "Acme Nora" });
   });
 
+  it("announces the web admin only while it is turned on", async () => {
+    const capabilities = async (webAdmin: boolean) => {
+      const response = await createHttpHarness({ webAdmin }).handle(new Request(`${SERVER_ORIGIN}${ORG_SERVER_DISCOVERY_PATH}`));
+      return orgDiscoverySchema.parse(await response.json()).capabilities;
+    };
+    expect(await capabilities(true)).toContain("web-admin");
+    expect(await capabilities(false)).not.toContain("web-admin");
+  });
+
   it("refuses missing tokens, tokens for other servers and browsers", async () => {
     const h = createHttpHarness();
     expect((await h.handle(new Request(`${SERVER_ORIGIN}/v1/orgs`))).status).toBe(401);
@@ -98,6 +107,9 @@ describe("org server HTTP", () => {
     expect(approvalEnvelopeSchema.parse(answered.json).approval.status).toBe("approved");
     const activity = listActivityResponseSchema.parse((await h.send(BOB, "GET", `/v1/orgs/${orgId}/activity?limit=1`)).json);
     expect(activity.events[0]?.payload).toMatchObject({ kind: "approval.responded", decision: "approved" });
+    const members = listActivityResponseSchema.parse((await h.send(BOB, "GET", `/v1/orgs/${orgId}/activity?category=member`)).json);
+    expect(new Set(members.events.map((event) => event.payload.kind))).toEqual(new Set(["member.joined"]));
+    expect((await h.send(BOB, "GET", `/v1/orgs/${orgId}/activity?category=nonsense`)).status).toBe(400);
   });
 
   it("drops a removed member's access and org list entry", async () => {
@@ -132,7 +144,30 @@ describe("org server HTTP", () => {
     expect(page.headers.get("Referrer-Policy")).toBe("no-referrer");
     expect(html).toContain("Join <strong>Acme &lt;Sales&gt;</strong> on Nora");
     expect(html).toContain(`href="nora://join/${created.org.id}/${invite.code}?server=https%3A%2F%2Fnora.acme.com"`);
+    expect(html).toContain(`href="/admin/join/${created.org.id}/${invite.code}"`);
     expect(html).not.toContain("<script");
+  });
+
+  it("previews an invite for someone signed in without joining them", async () => {
+    const h = createHttpHarness();
+    const { org } = createOrgResponseSchema.parse((await h.send(ADA, "POST", "/v1/orgs", { name: "Acme" })).json);
+    const invite = createInviteResponseSchema.parse((await h.send(ADA, "POST", `/v1/orgs/${org.id}/invites`, { role: "builder" })).json);
+    const preview = async (orgId: string, inviteCode: string) => (await h.send(BOB, "POST", `/v1/orgs/${orgId}/join/preview`, { code: inviteCode })).json;
+    expect(await preview(org.id, invite.code)).toEqual({ preview: { status: "valid", orgName: "Acme", role: "builder" } });
+    expect(await preview(org.id, "x".repeat(32))).toEqual({ preview: { status: "invalid" } });
+    expect(await preview("org_zzzzzzzzzzzzzzzzzzzz", invite.code)).toEqual({ preview: { status: "invalid" } });
+    expect((await h.send(BOB, "GET", `/v1/orgs/${org.id}`)).status).not.toBe(200);
+  });
+
+  it("offers the browser only while the web admin is turned on", async () => {
+    const h = createHttpHarness({ webAdmin: false });
+    const { org } = createOrgResponseSchema.parse((await h.send(ADA, "POST", "/v1/orgs", { name: "Acme" })).json);
+    const invite = createInviteResponseSchema.parse((await h.send(ADA, "POST", `/v1/orgs/${org.id}/invites`, { role: "member" })).json);
+    for (const path of [`/join/${org.id}/${invite.code}`, `/approve/${org.id}/apr_cccccccccccccccccccc`]) {
+      const page = await h.handle(new Request(`${SERVER_ORIGIN}${path}`));
+      expect(page.status).toBe(200);
+      expect(await page.text()).not.toContain("/admin");
+    }
   });
 
   it("reveals nothing about an org for unknown or revoked invites", async () => {
@@ -259,6 +294,7 @@ describe("org server HTTP", () => {
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain(`nora://approve/${orgId}/${id}`);
+    expect(html).toContain(`href="/admin/orgs/${orgId}/approvals/${id}"`);
     expect(html).not.toContain("Release notes sign-off");
     expect(html).not.toContain("CHANGELOG.md");
   });

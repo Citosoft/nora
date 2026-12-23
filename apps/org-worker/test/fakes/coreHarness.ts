@@ -1,6 +1,6 @@
 import { createOrgHubCore } from "../../src/core/orgHubCore";
 import { createSqliteDatabase } from "./sqliteDatabase";
-import type { Actor } from "../../src/types/core.types";
+import type { Actor, SqlDatabase } from "../../src/types/core.types";
 import type { CoreHarness } from "../types/coreHarness.types";
 
 export const ORG_ID = "org_aaaaaaaaaaaaaaaaaaaa";
@@ -9,13 +9,14 @@ export const BOB: Actor = { userId: "user_bob", email: "bob@acme.com", emailVeri
 export const CY: Actor = { userId: "user_cy", email: "cy@other.com", emailVerified: true, name: "Cy" };
 export const EVE: Actor = { userId: "user_eve", email: "eve@acme.com", emailVerified: false, name: "Eve" };
 
-export function createCoreHarness(): CoreHarness {
+export function createCoreHarness(db: SqlDatabase = createSqliteDatabase()): CoreHarness {
   let now = Date.parse("2026-12-01T09:00:00.000Z");
   let counter = 0;
   const core = createOrgHubCore({
-    db: createSqliteDatabase(),
+    db,
     clock: { now: () => new Date(now) },
     ids: { next: (prefix) => `${prefix}_${String(++counter).padStart(20, "0")}` },
+    charges: true,
     onInternalError: (error) => { throw error; }
   });
   return {

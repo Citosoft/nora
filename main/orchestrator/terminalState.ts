@@ -379,6 +379,8 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
     }
     const foregroundIsShell = isInteractiveShell && isInteractiveShellProcessName(foregroundProcess);
     const returnedToInteractiveShell = chunkReturnedToPrompt || foregroundIsShell;
+    // The shell echoing what is typed at its prompt, as opposed to a command producing output.
+    const isPromptEcho = foregroundIsShell && !chunk.includes("\n");
     if (returnedToInteractiveShell) {
       terminalPortScanBuffers.delete(terminalId);
     } else if (isRunning) {
@@ -434,9 +436,10 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
         deps.setTerminalActivity(terminalId, recentTimestamps);
         // Avoid flashing the activity spinner on single-keystroke shell echo while typing at a prompt.
         const looksLikeActiveOutput =
-          chunk.includes("\n") ||
-          chunk.length >= TERMINAL_ACTIVITY_MIN_CHUNK_CHARS ||
-          recentTimestamps.length >= 3;
+          !isPromptEcho &&
+          (chunk.includes("\n") ||
+            chunk.length >= TERMINAL_ACTIVITY_MIN_CHUNK_CHARS ||
+            recentTimestamps.length >= 3);
         nextIsBusy = looksLikeActiveOutput;
       }
     }
@@ -458,7 +461,9 @@ export function createTerminalStateHelpers(deps: TerminalStateHelperDeps): Termi
       (currentTerminal?.detectedLocalPort ?? null) !== nextDetectedLocalPort ||
       (currentTerminal?.activeCommand ?? null) !== nextActiveCommand ||
       (currentTerminal?.currentWorkingDirectory ?? currentTerminal?.workspace ?? null) !== nextCurrentWorkingDirectory;
-    if (shouldPublishThrottledTerminalStateUpdate({
+    // Prompt echo has nothing worth broadcasting once the prompt itself was recorded; every broadcast re-renders the app.
+    const isUnremarkableEcho = isPromptEcho && !hasCriticalChange && lastUpdatedAt > 0;
+    if (!isUnremarkableEcho && shouldPublishThrottledTerminalStateUpdate({
       now,
       lastUpdatedAt,
       intervalMs: TERMINAL_STATE_UPDATE_INTERVAL_MS,

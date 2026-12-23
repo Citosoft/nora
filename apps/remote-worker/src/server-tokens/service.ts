@@ -1,4 +1,4 @@
-import { SERVER_TOKEN_LIMITS, SERVER_TOKEN_TYPE } from "@shared/org-server/constants";
+import { SERVER_TOKEN_TYPE } from "@shared/org-server/constants";
 import { publicJwkFromPrivate, signServerToken } from "@shared/org-server/serverTokenCodec";
 import { DirectoryFailure } from "../errors/directoryFailure";
 import type { ServerTokenService, ServerTokenServiceDeps } from "../types/serverTokens.types";
@@ -10,11 +10,11 @@ import type { ServerTokenService, ServerTokenServiceDeps } from "../types/server
 export function createServerTokenService(deps: ServerTokenServiceDeps): ServerTokenService {
   const { issuer, signingKey } = deps;
   return {
-    async issue(userId, audience) {
+    async issue(userId, audience, lifetimeSeconds) {
       if (signingKey === null) throw new DirectoryFailure("internal", "Server sign-in is not configured.");
       const profile = await deps.profiles.get(userId);
       const issuedAt = Math.floor(deps.clock.now().getTime() / 1000);
-      const expiresAt = issuedAt + SERVER_TOKEN_LIMITS.lifetimeSeconds;
+      const expiresAt = issuedAt + lifetimeSeconds;
       const token = await signServerToken(signingKey, {
         iss: issuer,
         sub: userId,

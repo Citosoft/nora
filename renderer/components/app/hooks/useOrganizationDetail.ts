@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { mergeActivityEvents } from "@/components/app/logic/organizations/activityPresentation";
+import { mergeActivityEvents } from "@shared/org-server/activityPresentation";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
 import type { FlattenedOrg, OrganizationDetailState } from "@/components/app/types/organizations.types";
 import { roleAllows } from "@shared/org-server/roles";

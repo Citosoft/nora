@@ -1,32 +1,18 @@
+import { createDraftBuffer } from "@/components/app/logic/draftBuffer";
 import type { ComposerDraftBuffer, ComposerDraftBufferDeps } from "@/components/app/types/composerInput.types";
 
-/** Keep storage and shell subscribers out of the native input event's critical path. */
+/** The composer's draft: shown immediately, saved once typing pauses. */
 export function createComposerDraftBuffer({ value, publish, display }: ComposerDraftBufferDeps): ComposerDraftBuffer {
   let draft = value;
-  let published = value;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const cancel = (): void => { if (timer !== null) clearTimeout(timer); timer = null; };
-  const flush = (): void => {
-    cancel();
-    if (draft === published) return;
-    published = draft;
-    publish(draft);
-  };
+  const show = (text: string): void => { draft = text; display(text); };
+  const buffer = createDraftBuffer({ value, read: () => draft, publish, replace: show });
   return {
     edit(text) {
-      draft = text;
-      display(text);
-      cancel();
-      timer = setTimeout(flush, 200);
+      show(text);
+      buffer.changed();
     },
-    receive(text) {
-      // An acknowledgement of our last publish must not overwrite newer local keystrokes.
-      if (text === published) return;
-      cancel();
-      draft = published = text;
-      display(text);
-    },
-    flush,
-    dispose: flush
+    receive: buffer.receive,
+    flush: buffer.flush,
+    dispose: buffer.flush
   };
 }

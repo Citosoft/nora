@@ -12,6 +12,7 @@ import type { SessionCenterPorts } from "@/components/app/types/sessionCenterPor
 import type { WorkspaceSidebarPorts } from "@/components/app/types/workspaceSidebarPorts.types";
 import type { AppChromeShellComposeSlice } from "@/components/app/types/appChromeShellComposeSlice.types";
 import type { AppModalDialogsBuildDeps } from "@/components/app/types/appModalDialogsBuild.types";
+import type { ForgeCredentials } from "@shared/appTypes";
 import type { ThreadForgeClient } from "@/components/app/types/threadForge.types";
 import type { CenterDiffPorts } from "@/components/app/types/centerDiff.types";
 import { availableThreadBackdrop } from "@shared/thread-backdrop/settings";
@@ -124,7 +125,7 @@ export const buildModalClusterPorts = (modalDialogs: AppModalDialogsBuildDeps): 
   modalDialogs
 });
 
-export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemblySources, chrome: AppChromeShellComposeSlice, threadForge: ThreadForgeClient): WorkspaceSidebarPorts => {
+export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemblySources, chrome: AppChromeShellComposeSlice, threadForge: ThreadForgeClient, forgeCredentials: ForgeCredentials): WorkspaceSidebarPorts => {
   const onOpenConnectionsSettings = () => a.core.openSettingsPage("connections");
   return {
     onError: a.core.captureError,
@@ -137,6 +138,7 @@ export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemb
       }
     },
     threadForge,
+    forgeCredentials,
     recentWorkspaces: chrome.titleBar.recentWorkspaces,
     onOpenRecentWorkspace: chrome.titleBar.handleOpenRecentWorkspace,
     onOpenConnectionsSettings,

@@ -72,7 +72,3 @@ export type OrgResult<T> =
   }
   | { readonly ok: false; readonly code: OrgServerErrorCode; readonly message: string };
 
-/** What the public join page may show about an invite. Only someone holding the code can ask. */
-export type InvitePreview =
-  | { readonly status: "valid"; readonly orgName: string; readonly role: OrgRole }
-  | { readonly status: "expired" | "revoked" | "used-up" | "invalid" };

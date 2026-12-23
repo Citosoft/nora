@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { orgRestrictionSchema } from "./billing";
 import { ORG_LIMITS, ORG_SERVER_PROTOCOL_VERSION } from "./constants";
 import { ORG_PERMISSIONS, orgRoleSchema } from "./roles";
 import { noraUserIdSchema, serverOriginSchema } from "./serverTokens";
@@ -28,11 +29,13 @@ export const orgDiscoverySchema = z.object({
   capabilities: z.array(z.string().min(1).max(64)).max(32)
 }).strict();
 export const ORG_SERVER_CAPABILITIES = ["orgs", "invites", "library", "approvals", "activity", "events"] as const;
-export const currentOrgDiscovery = (name: string) => ({
+/** Announced only by servers whose web admin is turned on. */
+export const WEB_ADMIN_CAPABILITY = "web-admin";
+export const currentOrgDiscovery = (name: string, options: { readonly webAdmin: boolean }) => ({
   service: "nora-org-server" as const,
   protocolVersion: ORG_SERVER_PROTOCOL_VERSION,
   name,
-  capabilities: [...ORG_SERVER_CAPABILITIES]
+  capabilities: [...ORG_SERVER_CAPABILITIES, ...(options.webAdmin ? [WEB_ADMIN_CAPABILITY] : [])]
 });
 
 export const orgSummarySchema = z.object({
@@ -61,7 +64,9 @@ export const orgSchema = z.object({
 export const orgDetailSchema = z.object({
   org: orgSchema,
   you: z.object({ userId: noraUserIdSchema, role: orgRoleSchema, permissions: z.array(z.enum(ORG_PERMISSIONS)) }),
-  members: z.array(orgMemberSchema).max(ORG_LIMITS.membersPerOrg)
+  members: z.array(orgMemberSchema).max(ORG_LIMITS.membersPerOrg),
+  /** Only on servers that charge, and only while it applies. */
+  restriction: orgRestrictionSchema.optional()
 });
 
 export const createOrgRequestSchema = z.object({ name: orgNameSchema }).strict();
@@ -111,6 +116,13 @@ export const revokeInviteResponseSchema = z.object({ revoked: z.literal(true), i
 
 export const acceptInviteRequestSchema = z.object({ code: inviteCodeSchema }).strict();
 export const acceptInviteResponseSchema = z.object({ org: orgSummarySchema });
+
+/** What someone holding an invite's code may learn before joining: the organisation and role while it works, else why not. */
+export const invitePreviewSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("valid"), orgName: orgNameSchema, role: orgRoleSchema }).strict(),
+  z.object({ status: z.enum(["expired", "revoked", "used-up", "invalid"]) }).strict()
+]);
+export const previewInviteResponseSchema = z.object({ preview: invitePreviewSchema }).strict();
 
 /** What an invite link carries. Built and parsed by `inviteLinks.ts`; `server` is Nora Cloud unless the link names one. */
 export const inviteLinkSchema = z.object({ server: serverOriginSchema, orgId: orgIdSchema, code: inviteCodeSchema }).strict();

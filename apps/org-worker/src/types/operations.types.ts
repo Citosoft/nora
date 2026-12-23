@@ -1,6 +1,7 @@
+import type { ActivityFilter } from "@shared/types/org-server/activity.types";
 import type { ApprovalListScope, CreateApprovalRequest, RespondApprovalRequest } from "@shared/types/org-server/approvals.types";
 import type { PublishLibraryItemRequest } from "@shared/types/org-server/library.types";
-import type { CreateInviteRequest, OrgSummary } from "@shared/types/org-server/organizations.types";
+import type { CreateInviteRequest, InvitePreview, OrgSummary } from "@shared/types/org-server/organizations.types";
 import type { UpdateOrgPolicyRequest } from "@shared/types/org-server/policies.types";
 import type { OrgRole } from "@shared/types/org-server/roles.types";
 import type {
@@ -9,7 +10,7 @@ import type {
   PostSharedThreadMessagesRequestParsed
 } from "@shared/types/org-server/threads.types";
 import type { IngestUsageRequest, UsageSummaryQuery } from "@shared/types/org-server/usage.types";
-import type { Actor, InvitePreview, MembershipIndexUpdate, OrgEffects, OrgResult } from "./core.types";
+import type { Actor, MembershipIndexUpdate, OrgEffects, OrgResult } from "./core.types";
 
 /** Publish input after the HTTP layer has canonicalised the definition (`body`) and hashed it. */
 export type PublishInput = Omit<PublishLibraryItemRequest, "definition"> & { readonly body: string; readonly contentHash: string };
@@ -23,6 +24,10 @@ export type OrgOperation =
   | { readonly kind: "detail" }
   | { readonly kind: "rename"; readonly name: string }
   | { readonly kind: "delete" }
+  /** Who to bill and for how many people. Refused unless the caller may manage billing. */
+  | { readonly kind: "billed-org" }
+  /** Records what billing just said, for the same people. */
+  | { readonly kind: "save-standing"; readonly readOnlyFrom: string | null }
   | { readonly kind: "update-member"; readonly userId: string; readonly role: OrgRole }
   | { readonly kind: "remove-member"; readonly userId: string }
   | { readonly kind: "list-invites" }
@@ -42,7 +47,7 @@ export type OrgOperation =
   | { readonly kind: "cancel-approval"; readonly approvalId: string }
   | { readonly kind: "get-policy" }
   | { readonly kind: "update-policy"; readonly input: UpdateOrgPolicyRequest }
-  | { readonly kind: "list-activity"; readonly before: number | null; readonly limit: number }
+  | { readonly kind: "list-activity"; readonly before: number | null; readonly limit: number; readonly filter?: ActivityFilter }
   | { readonly kind: "ingest-usage"; readonly input: IngestUsageRequest }
   | { readonly kind: "usage-summary"; readonly query: UsageSummaryQuery }
   | { readonly kind: "list-threads" }

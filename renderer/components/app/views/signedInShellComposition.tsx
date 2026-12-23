@@ -42,11 +42,12 @@ export const SignedInShellComposition = ({
   const { signedInAssemblySources, modalDialogsBuild, settingsRuntimeBuild, chromeShellCompose, shellLayout } = signedIn;
   const a = signedInAssemblySources;
   const memoryWorkspace = useMemoryWorkspace(a.core.snapshot.project?.id ?? null);
-  const threadForge = useMemo(() => createThreadForgeClient({
+  const forgeCredentials = useMemo(() => ({
     githubToken: a.workspaceSidebarRest.githubToken,
     gitlabToken: a.workspaceSidebarRest.gitlabToken,
     gitlabHost: a.workspaceSidebarRest.gitlabHost
   }), [a.workspaceSidebarRest.githubToken, a.workspaceSidebarRest.gitlabToken, a.workspaceSidebarRest.gitlabHost]);
+  const threadForge = useMemo(() => createThreadForgeClient(forgeCredentials), [forgeCredentials]);
 
   const [createIssueOpen, setCreateIssueOpen] = useState(false);
   const openCreateIssue = useCallback(() => setCreateIssueOpen(true), []);
@@ -85,8 +86,8 @@ export const SignedInShellComposition = ({
   );
   const modalClusterPorts = useMemo(() => buildModalClusterPorts(modalDialogsBuild), [modalDialogsBuild]);
   const workspaceSidebarPorts = useMemo(
-    () => buildWorkspaceSidebarPortsFromAssembly(a, chromeShellCompose, threadForge),
-    [a.core, a.workspaceCatalog, a.workspaceContent, a.workspaceSidebarRest, a.chromeShell, a.sessionSurface, chromeShellCompose, threadForge]
+    () => buildWorkspaceSidebarPortsFromAssembly(a, chromeShellCompose, threadForge, forgeCredentials),
+    [a.core, a.workspaceCatalog, a.workspaceContent, a.workspaceSidebarRest, a.chromeShell, a.sessionSurface, chromeShellCompose, threadForge, forgeCredentials]
   );
   const chromeShellPorts = useMemo(
     () => buildChromeShellPorts(chromeShellCompose, a.chromeShell),

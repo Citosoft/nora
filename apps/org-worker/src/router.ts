@@ -1,4 +1,5 @@
 import { ORG_SERVER_APPROVE_PATH, ORG_SERVER_DISCOVERY_PATH, ORG_SERVER_JOIN_PATH, ORG_SERVER_THREAD_PATH } from "@shared/org-server/constants";
+import { WEB_ADMIN_PATH } from "@shared/org-server/webAdmin";
 import type { OrgRoute, RouteMatch } from "./types/router.types";
 
 type Params = readonly string[];
@@ -15,6 +16,9 @@ const PATTERNS: ReadonlyArray<readonly [string, RouteTable]> = [
     PATCH: ([o]) => ({ kind: "rename-org", rawOrgId: at(o) }),
     DELETE: ([o]) => ({ kind: "delete-org", rawOrgId: at(o) })
   }],
+  ["*/billing", { GET: ([o]) => ({ kind: "get-billing", rawOrgId: at(o) }) }],
+  ["*/billing/checkout", { POST: ([o]) => ({ kind: "open-checkout", rawOrgId: at(o) }) }],
+  ["*/billing/portal", { POST: ([o]) => ({ kind: "open-billing-portal", rawOrgId: at(o) }) }],
   ["*/members/*", {
     PATCH: ([o, u]) => ({ kind: "update-member", rawOrgId: at(o), rawUserId: at(u) }),
     DELETE: ([o, u]) => ({ kind: "remove-member", rawOrgId: at(o), rawUserId: at(u) })
@@ -22,6 +26,7 @@ const PATTERNS: ReadonlyArray<readonly [string, RouteTable]> = [
   ["*/invites", { GET: ([o]) => ({ kind: "list-invites", rawOrgId: at(o) }), POST: ([o]) => ({ kind: "create-invite", rawOrgId: at(o) }) }],
   ["*/invites/*", { DELETE: ([o, i]) => ({ kind: "revoke-invite", rawOrgId: at(o), rawInviteId: at(i) }) }],
   ["*/join", { POST: ([o]) => ({ kind: "join", rawOrgId: at(o) }) }],
+  ["*/join/preview", { POST: ([o]) => ({ kind: "preview-invite", rawOrgId: at(o) }) }],
   ["*/library", { GET: ([o]) => ({ kind: "list-library", rawOrgId: at(o) }), POST: ([o]) => ({ kind: "publish", rawOrgId: at(o) }) }],
   ["*/library/*", {
     GET: ([o, i]) => ({ kind: "library-item", rawOrgId: at(o), rawItemId: at(i) }),
@@ -54,6 +59,9 @@ const ORGS_PREFIX = "/v1/orgs";
 export function matchRoute(method: string, pathname: string): RouteMatch {
   if (pathname === ORG_SERVER_DISCOVERY_PATH) {
     return method === "GET" ? { kind: "matched", route: { kind: "discovery" } } : { kind: "method-not-allowed", allow: ["GET"] };
+  }
+  if (pathname === WEB_ADMIN_PATH || pathname.startsWith(`${WEB_ADMIN_PATH}/`)) {
+    return method === "GET" ? { kind: "matched", route: { kind: "web-admin", pathname } } : { kind: "method-not-allowed", allow: ["GET"] };
   }
   if (pathname.startsWith(`${ORG_SERVER_JOIN_PATH}/`)) {
     const [rawOrgId, rawCode, ...rest] = pathname.slice(ORG_SERVER_JOIN_PATH.length + 1).split("/");

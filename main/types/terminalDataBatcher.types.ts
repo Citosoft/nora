@@ -9,3 +9,10 @@ export interface TerminalDataBatcher {
   flushAll: () => void;
   dispose: () => void;
 }
+
+/** One session's pacing window: output held until the timer ends. */
+export interface TerminalDataWindow {
+  chunks: string[];
+  length: number;
+  timer: ReturnType<typeof setTimeout>;
+}

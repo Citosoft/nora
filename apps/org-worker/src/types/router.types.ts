@@ -6,17 +6,23 @@ export type OrgRoute =
   | { readonly kind: "approve-page"; readonly rawOrgId: string; readonly rawApprovalId: string }
   /** Public HTML handoff page a shared thread link opens in a browser. */
   | { readonly kind: "thread-page"; readonly rawOrgId: string; readonly rawThreadId: string }
+  /** The web admin site: its files, its settings and every page inside it. */
+  | { readonly kind: "web-admin"; readonly pathname: string }
   | { readonly kind: "list-orgs" }
   | { readonly kind: "create-org" }
   | { readonly kind: "org-detail"; readonly rawOrgId: string }
   | { readonly kind: "rename-org"; readonly rawOrgId: string }
   | { readonly kind: "delete-org"; readonly rawOrgId: string }
+  | { readonly kind: "get-billing"; readonly rawOrgId: string }
+  | { readonly kind: "open-checkout"; readonly rawOrgId: string }
+  | { readonly kind: "open-billing-portal"; readonly rawOrgId: string }
   | { readonly kind: "update-member"; readonly rawOrgId: string; readonly rawUserId: string }
   | { readonly kind: "remove-member"; readonly rawOrgId: string; readonly rawUserId: string }
   | { readonly kind: "list-invites"; readonly rawOrgId: string }
   | { readonly kind: "create-invite"; readonly rawOrgId: string }
   | { readonly kind: "revoke-invite"; readonly rawOrgId: string; readonly rawInviteId: string }
   | { readonly kind: "join"; readonly rawOrgId: string }
+  | { readonly kind: "preview-invite"; readonly rawOrgId: string }
   | { readonly kind: "list-library"; readonly rawOrgId: string }
   | { readonly kind: "publish"; readonly rawOrgId: string }
   | { readonly kind: "library-item"; readonly rawOrgId: string; readonly rawItemId: string }

@@ -4,6 +4,7 @@ import type {
   ForgeBranchChanges,
   ForgeBranchPullRequestStatus,
   ForgeCreateIssuePayload,
+  ForgeCredentials,
   ForgeCreatePullRequestPayload,
   ForgeOverview,
   ForgeRepoSummary,
@@ -16,6 +17,7 @@ import type {
 import { createEmptyForgeOverview } from "@shared/forgeOverview";
 import { isGitProject } from "@shared/projectVersionControl";
 import { ForgeRequestError } from "./forge-remote/responseError";
+import type { ForgeTriage } from "../types/forgeTriage.types";
 import type { ForgeHelperDeps, ForgeHelpers } from "../types/orchestratorForge.types";
 
 const NO_REPO_ERROR = "No supported GitHub or GitLab origin remote was found for this workspace.";
@@ -33,6 +35,13 @@ function normalizeGitlabHost(candidate: string | null | undefined): string | nul
     const host = trimmed.replace(/^https?:\/\//i, "").split("/")[0]?.trim();
     return host || null;
   }
+}
+
+function describeTriageFailure(error: unknown, repo: ForgeRepoSummary, tokenWithheld: boolean): string {
+  if (tokenWithheld) return `Set your GitLab host to ${repo.host} in Settings → Connections if your account is on that server.`;
+  if (error instanceof ForgeRequestError) return error.message;
+  console.warn("Failed to read repository for Home triage", error);
+  return "Couldn't load repository activity. Try again later.";
 }
 
 export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
@@ -116,6 +125,37 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
         reconnectProvider: error instanceof ForgeRequestError ? error.provider : null
       });
     }
+  }
+
+  /**
+   * Triage reads every repository unprompted, and any host containing "gitlab" is treated as GitLab. Only send the
+   * saved token to the host it belongs to, so cloning from an unknown server cannot expose it.
+   */
+  function scopeCredentials(repo: ForgeRepoSummary, credentials: ForgeCredentials): ForgeCredentials {
+    const tokenHost = normalizeGitlabHost(credentials.gitlabHost)?.toLowerCase() ?? "gitlab.com";
+    return repo.provider === "gitlab" && repo.host !== tokenHost ? { ...credentials, gitlabToken: null } : credentials;
+  }
+
+  async function getForgeTriage(projectId: string, credentials: ForgeCredentials): Promise<ForgeTriage> {
+    const repo = await readProjectForgeRepo(await deps.resolveProjectSummaryById(projectId), credentials);
+    if (!repo) {
+      return { repo, attention: [], pullRequests: [], issues: [], workflowRuns: [], errorMessage: null };
+    }
+    const scoped = scopeCredentials(repo, credentials);
+    const [overview, attention] = await Promise.allSettled([
+      deps.fetchForgeOverviewForRepo(repo, scoped),
+      deps.fetchForgeAttentionForRepo(repo, scoped)
+    ]);
+    const { pullRequests, issues, workflowRuns } = overview.status === "fulfilled" ? overview.value : createEmptyForgeOverview({});
+    const failure = [overview, attention].find((result) => result.status === "rejected");
+    return {
+      repo,
+      attention: attention.status === "fulfilled" ? attention.value : [],
+      pullRequests,
+      issues,
+      workflowRuns,
+      errorMessage: failure ? describeTriageFailure(failure.reason, repo, scoped !== credentials && !!credentials.gitlabToken?.trim()) : null
+    };
   }
 
   async function getForgeBranchPullRequestStatus(
@@ -279,6 +319,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
 
   return {
     getForgeOverview,
+    getForgeTriage,
     getForgeBranchPullRequestStatus,
     getForgeBranchChanges,
     getForgeBranchDiff,

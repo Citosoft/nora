@@ -114,6 +114,7 @@ Set these values in the `vars` section of your Wrangler configuration.
 | `RUNTIME_HOSTNAME_SUFFIX` | `example.com` | Verify TLS coverage before provisioning. |
 | `MAX_RUNTIMES_PER_USER` | `3` | Allowed range 1–10. |
 | `ALLOWED_ORIGINS` | `https://app.example.com` | Comma-separated exact origins for CORS and authorized parties. |
+| `SERVER_SIGN_IN_ORIGINS` | empty | Comma-separated exact origins of org web admin pages. They may only request a server token for themselves. |
 
 ### Cloudflare API token
 
@@ -155,8 +156,11 @@ echo tokens) are dropped. Only Expo push tickets are checked; delivery receipts 
 `POST /v1/server-tokens { audience }` exchanges the caller's Clerk session for a short-lived (6 hour) ES256 token
 that proves their Nora account to one org server (`apps/org-worker`, Nora Cloud or self-hosted). The token's `aud` is
 the server's exact origin (https, or loopback http for development), so a server cannot replay it elsewhere. Claims:
-`sub` (Clerk user ID), `email` (only when verified), `emailVerified`, `name`. Requests with an `Origin` header are
-refused, as for push sends. Audiences are not logged, so Nora does not build a list of self-hosted servers.
+`sub` (Clerk user ID), `email` (only when verified), `emailVerified`, `name`. Audiences are not logged, so Nora does not build a list of self-hosted servers.
+
+Browsers are refused except on `SERVER_SIGN_IN_ORIGINS`, the org web admin pages. Such a page gets a 10 minute token
+for its own origin only, and neither it nor a Clerk session created on it (`azp`) can use any other route. An origin
+cannot be in both this list and `ALLOWED_ORIGINS`; the Worker refuses to start with that configuration.
 
 Org servers verify tokens with the public keys at `GET /.well-known/jwks.json` (unauthenticated, cached 5 minutes).
 Create the key once and keep it: rotating it signs everyone out of org servers until their desktops fetch new tokens.

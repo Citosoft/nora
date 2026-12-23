@@ -447,7 +447,6 @@ export type WorkspaceSessionPanelProps = {
   onFocusFileEditorTab: (path: string) => void;
   onCloseFileEditorTab: (path: string) => void;
   onSetActiveWorkspaceContentTab: Dispatch<SetStateAction<"file" | "diff" | null>>;
-  onChangeActiveFileEditorContent: (value: string) => void;
   onChangeFileEditorTabContent: (path: string, value: string) => void;
   onSaveActiveFileEditor: () => void;
   onSaveFileEditorTab: (path: string) => void;

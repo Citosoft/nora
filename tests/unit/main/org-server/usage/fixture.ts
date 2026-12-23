@@ -32,5 +32,5 @@ export function event(payload: ConversationEvent["payload"]): ConversationEvent 
 export function orgView(withOrg = true): OrganizationView {
   const orgs = withOrg ? [{ id: ORG_ID, name: "Acme Corp", role: "member" as const, joinedAt: "2026-12-01T00:00:00.000Z" }] : [];
   return { signedIn: true, pendingInvite: null, activeOrg: withOrg ? { server: SERVER, orgId: ORG_ID } : null,
-    servers: [{ origin: SERVER, name: "Nora Cloud", isNoraCloud: true, status: "ready", error: null, orgs }] };
+    servers: [{ origin: SERVER, name: "Nora Cloud", isNoraCloud: true, hasWebAdmin: true, status: "ready", error: null, orgs }] };
 }

@@ -1,6 +1,7 @@
 import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import {
   buildMonacoModelPath,
+  configureMonacoTypeScript,
   normalizeMonacoCompilerBaseUrl,
   resolveFileEditorMonacoTheme,
   resolveMonacoLanguageId,
@@ -60,4 +61,23 @@ test("resolveFileEditorMonacoTheme uses the app color theme by default and Monac
   assert.equal(resolveFileEditorMonacoTheme("default", "dark"), APP_MONACO_THEME);
   assert.equal(resolveFileEditorMonacoTheme("high-contrast", "light"), "hc-light");
   assert.equal(resolveFileEditorMonacoTheme("high-contrast", "dark"), "hc-black");
+});
+
+test("TypeScript problem checks, which the editor never shows, are off for both languages", () => {
+  const applied: unknown[] = [];
+  const defaults = {
+    setEagerModelSync: () => undefined,
+    setCompilerOptions: () => undefined,
+    setDiagnosticsOptions: (options: unknown) => { applied.push(options); }
+  };
+  configureMonacoTypeScript({
+    languages: {
+      typescript: {
+        JsxEmit: { ReactJSX: 4 }, ModuleKind: { ESNext: 99 }, ModuleResolutionKind: { NodeJs: 2 }, ScriptTarget: { ES2022: 9 },
+        typescriptDefaults: defaults, javascriptDefaults: defaults
+      }
+    }
+  }, "/repo");
+  const off = { noSemanticValidation: true, noSyntaxValidation: true, noSuggestionDiagnostics: true };
+  assert.deepEqual(applied, [off, off]);
 });

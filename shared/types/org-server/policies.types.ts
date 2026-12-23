@@ -17,6 +17,9 @@ export type OrgPolicyConfig = z.infer<typeof orgPolicyConfigSchema>;
 export type UpdateOrgPolicyRequest = z.infer<typeof updateOrgPolicyRequestSchema>;
 export type OrgPolicyEnvelope = z.infer<typeof orgPolicyEnvelopeSchema>;
 
+/** Turns the latest saved policy into the one to save; a string refuses the change with that message. */
+export type PolicyChange = (latest: OrgPolicyConfig) => UpdateOrgPolicyRequest | string;
+
 export interface ConnectorPolicyTarget {
   readonly connectorGalleryId?: string | null;
   readonly connectorName: string;

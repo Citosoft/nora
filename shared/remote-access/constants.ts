@@ -12,6 +12,8 @@ export const RELAY_RETENTION = Object.freeze({
 export const REMOTE_API_VERSION = 1;
 export const DEFAULT_CONTROL_PLANE_URL = "https://remote-api.withnora.run";
 export const REMOTE_WEB_APP_ORIGIN = "https://app.withnora.run";
+/** Where to get the iPhone app: a TestFlight public beta until it lists on the App Store. */
+export const NORA_IOS_APP_URL = "https://testflight.apple.com/join/8DAPe4Jc";
 export const RUNTIME_HOSTNAME_SUFFIX = "remote.withnora.run";
 
 /**

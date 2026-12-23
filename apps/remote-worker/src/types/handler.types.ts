@@ -6,6 +6,8 @@ import type { ServerTokenService } from "./serverTokens.types";
 
 export interface DirectoryHandlerDeps {
   readonly allowedOrigins: readonly string[];
+  /** Org web admin origins: they may request a server token for themselves and nothing else. */
+  readonly serverSignInOrigins: readonly string[];
   readonly verifier: SessionTokenVerifier;
   readonly rateLimiter: RateLimiter;
   readonly service: ProvisioningService;

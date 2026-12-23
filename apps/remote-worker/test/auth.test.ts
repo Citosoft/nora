@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { authenticate, extractBearerToken, issuerFromPublishableKey } from "../src/auth";
+import { authenticate, extractBearerToken } from "../src/auth";
+import { clerkFrontendOrigin } from "@shared/clerk/publishableKey";
 import { createFakeVerifier, TOKENS, USER_A } from "./fakes/harness";
 
 function withAuthorization(value: string | null): Request {
@@ -23,7 +24,7 @@ describe("extractBearerToken", () => {
 
 describe("authenticate", () => {
   it("returns the verified user ID", async () => {
-    expect(await authenticate(withAuthorization(`Bearer ${TOKENS.userA}`), createFakeVerifier())).toBe(USER_A);
+    expect(await authenticate(withAuthorization(`Bearer ${TOKENS.userA}`), createFakeVerifier())).toEqual({ userId: USER_A, authorizedParty: null });
   });
 
   it("returns null when the verifier throws", async () => {
@@ -48,13 +49,13 @@ describe("authenticate", () => {
   });
 });
 
-describe("issuerFromPublishableKey", () => {
+describe("clerkFrontendOrigin", () => {
   it("decodes the Frontend API host", () => {
     const key = `pk_live_${btoa("clerk.withnora.run$")}`;
-    expect(issuerFromPublishableKey(key)).toBe("https://clerk.withnora.run");
+    expect(clerkFrontendOrigin(key)).toBe("https://clerk.withnora.run");
   });
 
   it.each(["pk_live_", "sk_live_abc", `pk_test_${btoa("no-dollar.example")}`, `pk_test_${btoa("bad host/$")}`])("rejects %j", (key) => {
-    expect(() => issuerFromPublishableKey(key)).toThrow();
+    expect(() => clerkFrontendOrigin(key)).toThrow();
   });
 });
