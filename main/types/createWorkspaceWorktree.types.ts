@@ -1,4 +1,4 @@
-import type { AppState, ProjectSummary } from "@shared/appTypes";
+import type { AppState, ProjectSummary, WorktreeRecord } from "@shared/appTypes";
 import type { createWorktreeHelpers } from "@main/orchestrator/worktrees";
 
 export interface CreateWorkspaceWorktreeDeps {
@@ -6,6 +6,8 @@ export interface CreateWorkspaceWorktreeDeps {
   getSnapshot(): AppState;
   validateBranch(project: ProjectSummary, branch: string): Promise<void>;
   updateState(update: (state: AppState) => AppState): void;
+  /** Saves one worktree of a project that is not open, whose summary lacks the UI selections a session save needs. */
+  persistBackgroundWorktree(worktree: WorktreeRecord): Promise<void>;
   persistWorkspaceState(state: AppState): Promise<void>;
   refreshProjectState(): Promise<AppState>;
 }

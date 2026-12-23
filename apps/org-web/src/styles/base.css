@@ -1,0 +1,57 @@
+@font-face {
+  font-family: "Geist";
+  src: url("../../../../renderer/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* The desktop's Nora palette (renderer/styles.css). Blue is kept for data and never used on controls. */
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#ffffff, #0e0e0e);
+  --rail: light-dark(#f6f7f7, #080808);
+  --raised: light-dark(#ffffff, #171717);
+  --hover: light-dark(#f1f2f3, #1c1d1e);
+  --selected: light-dark(#e8eaec, #242628);
+  --ink: light-dark(#1a202e, #edf0f3);
+  --muted: light-dark(#5b6473, #9aa1ab);
+  --line: light-dark(#e1e4e8, #262728);
+  --control-line: light-dark(#c9ced5, #3a3c3f);
+  --action: light-dark(#1f2633, #edf0f3);
+  --action-hover: light-dark(#343d4e, #ffffff);
+  --action-ink: light-dark(#ffffff, #14171d);
+  --danger: light-dark(#c02637, #d13c4c);
+  --danger-ink: light-dark(#ad1f2f, #ff8c97);
+  --data: light-dark(#257de0, #338ced);
+  --data-track: light-dark(#eaf1fa, #1b2430);
+  --focus: light-dark(#4a5568, #b8c0cc);
+  --shadow: 0 8px 24px light-dark(rgb(20 26 38 / 0.14), rgb(0 0 0 / 0.6));
+  font: 400 0.875rem/1.5 "Geist", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; }
+h1 { font-size: 1.375rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+h2 { font-size: 0.9375rem; font-weight: 600; }
+h3 { font-size: 0.875rem; font-weight: 600; }
+strong { font-weight: 500; }
+small { font-size: 0.8125rem; color: var(--muted); }
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stack { display: grid; gap: 1rem; }
+.error { color: var(--danger-ink); }
+.two-lines { display: grid; min-width: 0; text-align: left; line-height: 1.35; }
+.two-lines > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.empty { display: grid; justify-items: center; gap: 0.25rem; padding: 3.5rem 1.5rem; text-align: center; }
+.empty p { max-width: 26rem; color: var(--muted); }
+.empty .button { margin-top: 0.875rem; }
+
+.splash { display: grid; place-content: center; min-height: 100dvh; padding: 1.5rem; color: var(--muted); }
+.splash .empty { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

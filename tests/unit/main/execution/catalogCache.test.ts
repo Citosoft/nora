@@ -73,8 +73,7 @@ test("ProviderCatalogCache persists to disk and hydrates stale-while-revalidate 
     const first = new ProviderCatalogCache({ cachePath });
     const saved = makeCatalog({ connection: "subscription" });
     await first.get("claude", "local", async () => ({ status: "available", catalog: saved }));
-    // Allow async disk write to flush.
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await first.flush();
 
     const restarted = new ProviderCatalogCache({ cachePath });
     let refreshed = false;
@@ -91,6 +90,8 @@ test("ProviderCatalogCache persists to disk and hydrates stale-while-revalidate 
     const afterRefresh = await restarted.get("claude", "local", async () => ({ status: "available", catalog: saved }));
     assert.equal(afterRefresh.status, "available");
     if (afterRefresh.status === "available") assert.equal(afterRefresh.catalog.connection, "api");
+    // The refresh writes too; let it finish before its folder is removed.
+    await restarted.flush();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -21,10 +21,17 @@ export type ComputerUseGatewayReply =
   | { ok: true; status: ComputerUseStatus }
   | { ok: false; message: string };
 
+/** Page layout size in CSS pixels, independent of how large the page is drawn on screen. */
+export interface BrowserViewport {
+  width: number;
+  height: number;
+}
+
 export interface OpenBrowserTabEvent {
   projectId: string | null;
   url: string;
   agentTabId: string;
+  viewport: BrowserViewport;
 }
 
 export interface CloseBrowserTabEvent {

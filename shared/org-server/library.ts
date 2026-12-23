@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { ORG_LIMITS } from "./constants";
+import { roleAllows } from "./roles";
 import { noraUserIdSchema } from "./serverTokens";
+import type { LibraryItem } from "@shared/types/org-server/library.types";
+import type { OrgMember } from "@shared/types/org-server/organizations.types";
 
 /**
  * The org library: definitions members publish for teammates. An installed item runs with the installer's own
@@ -67,3 +70,8 @@ export const libraryVersionBodyResponseSchema = z.object({
 export const recordInstallRequestSchema = z.object({ version: versionNumberSchema }).strict();
 export const recordInstallResponseSchema = z.object({ item: libraryItemSchema }).strict();
 export const removeLibraryItemResponseSchema = z.object({ removed: z.literal(true), itemId: libraryItemIdSchema }).strict();
+
+/** Publishers update and remove their own items; owners and admins can do so for anyone’s. */
+export function canManageLibraryItem(member: Pick<OrgMember, "userId" | "role">, item: Pick<LibraryItem, "publisherId">): boolean {
+  return item.publisherId === member.userId || roleAllows(member.role, "library.moderate");
+}

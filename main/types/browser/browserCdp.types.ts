@@ -1,5 +1,5 @@
 import type { WebContents } from "electron";
-import type { BrowserAutomationActivityEvent, BrowserPauseMode, BrowserPausePrompt } from "@shared/ipc/types/computerUseGateway.types";
+import type { BrowserAutomationActivityEvent, BrowserPauseMode, BrowserPausePrompt, BrowserViewport, OpenBrowserTabEvent } from "@shared/ipc/types/computerUseGateway.types";
 
 export type BrowserPageKind = "tab" | "offscreen";
 
@@ -77,9 +77,7 @@ export interface BrowserTargetInput {
   y?: number;
 }
 
-export interface BrowserOpenOptions {
-  width?: number;
-  height?: number;
+export interface BrowserOpenOptions extends Partial<BrowserViewport> {
   /** Workspace shell project id so `browser_open` can open a visible tab inside Nora's Browser section. */
   projectId?: string | null;
   /** When true, always open a background offscreen BrowserWindow instead of a visible tab. */
@@ -108,7 +106,7 @@ export interface BrowserPauseResult {
 }
 export interface BrowserCdpServiceOptions {
   /** Requests the renderer to mount a live floating `<webview>` for `url`; returns true if the window accepted. */
-  openVisibleTab?: (request: { projectId: string | null; url: string; agentTabId: string }) => boolean;
+  openVisibleTab?: (request: OpenBrowserTabEvent) => boolean;
   /** Requests the renderer to unmount an agent-opened `<webview>` by its `agentTabId`. */
   closeVisibleTab?: (request: { agentTabId: string }) => boolean;
   /** Emitted whenever an agent starts or finishes controlling a browser page. */

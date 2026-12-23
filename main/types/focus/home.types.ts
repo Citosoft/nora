@@ -3,7 +3,8 @@ import type { AiSettings } from "@shared/appTypes";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { ConversationInvocation } from "@main/types/execution/gateway.types";
 import type { ConnectorToolAccess, ConnectorToolCallResult } from "@main/types/connectors/connectors.types";
-import type { ExternalSignalKind, FocusInput, HomeFocus, HomeFocusCommand } from "@shared/types/focus/home.types";
+import type { ForgeCredentials } from "@shared/types/integrations.types";
+import type { ExternalSignalKind, FocusInput, HomeFocus, HomeFocusCommand, UnreadRepository } from "@shared/types/focus/home.types";
 import type { SecretCodec } from "@main/types/secretEncryption.types";
 import type { TextGenerators } from "@main/types/ai/textGeneration.types";
 import type { decisionSchema, ledgerSchema } from "@main/focus/ledger";
@@ -29,6 +30,10 @@ export interface ExternalCandidate {
     url: string | null;
     workspaceId?: string;
   };
+}
+export interface ExtraSignals {
+  candidates: ExternalCandidate[];
+  unreadRepositories: UnreadRepository[];
 }
 export type FocusCandidate = MailCandidate | ExternalCandidate | { key: string; item: FocusInput };
 export interface MailSearch {
@@ -56,7 +61,7 @@ export interface HomeFocusDeps {
   connectors: ConnectorToolAccess;
   workspaces(): readonly FocusWorkspace[];
   triage: HomeTriage;
-  extraSources?: () => Promise<ExternalCandidate[]>;
+  extraSources?: (credentials: ForgeCredentials) => Promise<ExtraSignals>;
 }
 export interface HomeFocusIpcDeps extends HomeFocusDeps {
   ipc: { handle(channel: string, handler: (event: ConversationInvocation, input: unknown) => Promise<unknown>): void; removeHandler(channel: string): void };

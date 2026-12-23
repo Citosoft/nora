@@ -4,9 +4,10 @@ import { appendActivity } from "./activity";
 import { nowIso, type OrgContext } from "./context";
 import { OrgFailure } from "./orgFailure";
 import { integer, nullableText, text } from "./rows";
-import type { CreateInviteRequest, Invite, Org, OrgDetail, OrgMember, OrgSummary } from "@shared/types/org-server/organizations.types";
+import { eraseOrgData } from "./schema";
+import type { CreateInviteRequest, Invite, InvitePreview, Org, OrgDetail, OrgMember, OrgSummary } from "@shared/types/org-server/organizations.types";
 import type { OrgPermission, OrgRole } from "@shared/types/org-server/roles.types";
-import type { Actor, InvitePreview, SqlRow } from "../types/core.types";
+import type { Actor, SqlRow } from "../types/core.types";
 
 /** The calling member, resolved once per operation. */
 export interface Membership {
@@ -115,9 +116,7 @@ export function renameOrg(context: OrgContext, actor: Actor, name: string): Org 
 export function deleteOrg(context: OrgContext, actor: Actor): { deleted: true; orgId: string } {
   const { org } = requirePermission(context, actor, "org.manage");
   const memberIds = context.db.all("SELECT user_id FROM members").map((row) => text(row, "user_id"));
-  for (const table of ["installs", "library_versions", "library_items", "blobs", "invites", "approvals", "activity", "usage_records", "members", "org"]) {
-    context.db.run(`DELETE FROM ${table}`);
-  }
+  eraseOrgData(context.db);
   for (const userId of memberIds) {
     context.effects.indexUpdates.push({ kind: "remove", userId, orgId: org.id });
     context.effects.removedUserIds.push(userId);

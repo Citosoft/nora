@@ -273,7 +273,9 @@ export interface NoraWorkflowOperations {
 }
 
 /** A worker runs as a saved bot (`bot`) or on a provider and model from list_models; both default to the calling thread's. */
-export interface StartWorkerToolInput extends BotModelInput { title: string; prompt: string; done?: string; bot?: string; access?: "read" | "write"; isolation?: "worktree" | "shared"; }
+export interface StartWorkerToolInput extends BotModelInput { title: string; prompt: string; done?: string; bot?: string;
+  /** Id or name of the open workspace to work in; the caller's own when omitted. */
+  workspace?: string; access?: "read" | "write"; isolation?: "worktree" | "shared"; }
 export interface NoraWorkerStart { workspace: WorkspaceRef; id: string; title: string; runsAs: string; access: "read" | "write"; }
 /** Where a worker stands: still working, stopped on the user, paused, or finished its latest turn (or never started one: ready). */
 export type NoraWorkerStatus = "running" | "needs-approval" | "needs-input" | "paused" | "completed" | "failed" | "interrupted" | "ready";

@@ -28,7 +28,8 @@ export function registerWorkerTools(server: McpServer, context: NoraToolContext,
       provider: z.string().min(1).optional().describe("Provider kind or instance from list_models, e.g. claude or codex; defaults to this thread's"),
       model: z.string().min(1).optional().describe("Model id from list_models for that provider"),
       bot: z.string().trim().min(1).max(100).optional().describe("Run the worker as this saved bot (id or name from list_bots), on the bot's own model and instructions, instead of provider and model"),
-      isolation: z.enum(["worktree", "shared"]).optional().describe("worktree creates a separate Git checkout (default for write access in Git); shared uses this thread’s checkout (default for read access and non-Git folders)"),
+      workspace: z.string().trim().min(1).max(512).optional().describe("Workspace to work in (id or name from list_workspaces); defaults to this thread's"),
+      isolation: z.enum(["worktree", "shared"]).optional().describe("worktree creates a separate Git checkout (default for write access in Git); shared uses this thread’s checkout, or the main checkout of another workspace (default for read access and non-Git folders)"),
       access: z.enum(["write", "read"]).optional().describe("write (default) lets the worker change the workspace; read only lets it inspect")
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }

@@ -18,12 +18,16 @@ const SAMPLES: { readonly [K in OrgActionKind]: readonly [Extract<OrgAction, { k
   "org-detail": [{ kind: "org-detail", orgId: ORG_ID }, "org-detail"],
   "rename-org": [{ kind: "rename-org", orgId: ORG_ID, input: { name: "Acme" } }, "rename-org"],
   "delete-org": [{ kind: "delete-org", orgId: ORG_ID }, "delete-org"],
+  "get-billing": [{ kind: "get-billing", orgId: ORG_ID }, "get-billing"],
+  "open-checkout": [{ kind: "open-checkout", orgId: ORG_ID }, "open-checkout"],
+  "open-billing-portal": [{ kind: "open-billing-portal", orgId: ORG_ID }, "open-billing-portal"],
   "update-member": [{ kind: "update-member", orgId: ORG_ID, userId: "user_bob", input: { role: "admin" } }, "update-member"],
   "remove-member": [{ kind: "remove-member", orgId: ORG_ID, userId: "user_bob" }, "remove-member"],
   "list-invites": [{ kind: "list-invites", orgId: ORG_ID }, "list-invites"],
   "create-invite": [{ kind: "create-invite", orgId: ORG_ID, input: { role: "member", email: "bob@acme.com", emailDomain: null, expiresInHours: 24, maxUses: 1 } }, "create-invite"],
   "revoke-invite": [{ kind: "revoke-invite", orgId: ORG_ID, inviteId: INVITE }, "revoke-invite"],
   "accept-invite": [{ kind: "accept-invite", orgId: ORG_ID, code: CODE }, "join"],
+  "preview-invite": [{ kind: "preview-invite", orgId: ORG_ID, code: CODE }, "preview-invite"],
   "list-library": [{ kind: "list-library", orgId: ORG_ID }, "list-library"],
   "library-item": [{ kind: "library-item", orgId: ORG_ID, itemId: ITEM }, "library-item"],
   "library-version": [{ kind: "library-version", orgId: ORG_ID, itemId: ITEM, version: 3 }, "library-version"],
@@ -72,6 +76,8 @@ describe("desktop org actions", () => {
   it("sends list query parameters the server reads", () => {
     expect(orgActionHttp(SAMPLES["list-activity"][0]).path).toBe(`/v1/orgs/${ORG_ID}/activity?limit=20&before=40`);
     expect(orgActionHttp({ kind: "list-activity", orgId: ORG_ID, before: null, limit: 50 }).path).toBe(`/v1/orgs/${ORG_ID}/activity?limit=50`);
+    expect(orgActionHttp({ kind: "list-activity", orgId: ORG_ID, before: null, limit: 50, filter: { category: "member", memberId: "user_bob" } }).path)
+      .toBe(`/v1/orgs/${ORG_ID}/activity?limit=50&category=member&memberId=user_bob`);
     expect(orgActionHttp(SAMPLES["list-approvals"][0]).path).toBe(`/v1/orgs/${ORG_ID}/approvals?scope=mine`);
     expect(orgActionHttp(SAMPLES["usage-summary"][0]).path).toBe(`/v1/orgs/${ORG_ID}/usage/summary?from=2026-11-01&to=2026-11-30`);
   });

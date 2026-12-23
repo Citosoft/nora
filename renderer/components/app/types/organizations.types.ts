@@ -1,9 +1,9 @@
 import type { OrgActionInputOf, OrgActionKind } from "@shared/types/org-server/actions.types";
-import type { ActivityEvent } from "@shared/types/org-server/activity.types";
+import type { ActivityEvent, PresentedActivityEvent } from "@shared/types/org-server/activity.types";
 import type { OrganizationEvent, OrganizationView, OrganizationViewRequest, OrgRunOutcome, OrgServerView } from "@shared/types/org-server/gateway.types";
 import type { LibraryItem, LibraryKind } from "@shared/types/org-server/library.types";
 import type { Invite, OrgDetail, OrgMember, OrgSummary } from "@shared/types/org-server/organizations.types";
-import type { OrgRole } from "@shared/types/org-server/roles.types";
+import type { OrgPolicyConfig, PolicyChange } from "@shared/types/org-server/policies.types";
 import type { UsageSummary } from "@shared/types/org-server/usage.types";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -17,6 +17,7 @@ export interface FlattenedOrg {
   server: string;
   serverName: string;
   isNoraCloud: boolean;
+  hasWebAdmin: boolean;
   org: OrgSummary;
 }
 
@@ -81,16 +82,6 @@ export interface OrganizationDetailState {
   refreshLibrary: () => Promise<void>;
   refreshInvites: () => Promise<void>;
   loadMoreActivity: () => Promise<void>;
-}
-
-export type ActivityCategory = "org" | "member" | "invite" | "library" | "approval";
-
-export interface PresentedActivityEvent {
-  seq: number;
-  at: string;
-  category: ActivityCategory;
-  summary: string;
-  detail: string | null;
 }
 
 export interface OrgModalFrameProps {
@@ -173,6 +164,16 @@ export interface OrgServersPanelProps {
   onRefresh: () => Promise<void>;
 }
 
+export interface OrgGovernanceState {
+  /** Null until first loaded. */
+  policy: OrgPolicyConfig | null;
+  saving: boolean;
+  error: string | null;
+  setError: (message: string | null) => void;
+  /** Saves one change on top of the latest policy; resolves true when saved. */
+  change: (build: PolicyChange) => Promise<boolean>;
+}
+
 export interface OrgGovernancePanelProps {
   selected: FlattenedOrg;
   detail: OrgDetail;
@@ -180,21 +181,6 @@ export interface OrgGovernancePanelProps {
 
 export type OrgSettingsTab = "library" | "members" | "insights" | "governance" | "activity" | "servers";
 export type OrgLibraryFilter = "all" | LibraryKind;
-
-export interface RoleOptionMeta {
-  value: OrgRole;
-  label: string;
-  description: string;
-}
-
-export type UsageRangeDays = 7 | 30 | 90;
-
-export interface UsageDayPoint {
-  day: string;
-  runs: number;
-  failedRuns: number;
-  activeMembers: number;
-}
 
 export type OrgUsageSummaryState =
   | { status: "loading" }

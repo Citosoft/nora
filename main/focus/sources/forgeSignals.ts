@@ -1,12 +1,23 @@
 import { createHash } from "node:crypto";
-import { externalUrlSchema } from "@shared/focus/home";
+import { externalUrlSchema, UNREAD_REPOSITORY_LIMIT } from "@shared/focus/home";
+import type { ForgeCredentials, ForgeWorkItemKind, ForgeWorkItemSummary } from "@shared/types/integrations.types";
 import type { ExternalCandidate, FocusWorkspace } from "@main/types/focus/home.types";
-import type { ForgeSignalsDeps } from "@main/types/focus/sources.types";
+import type { ForgeAttentionItem, ForgeAttentionReason, ForgeTriage } from "@main/types/forgeTriage.types";
+import type { ForgeSignals, ForgeSignalsDeps, RepositorySignals } from "@main/types/focus/sources.types";
+import { withTimeout } from "./withTimeout";
 
-const MAX_REPOS = 6;
-const MAX_PRS_PER_REPO = 4;
-const MAX_ISSUES_PER_REPO = 3;
+const MAX_REPOS = UNREAD_REPOSITORY_LIMIT;
 const MAX_RUNS_PER_REPO = 2;
+/** Minimum activity shown per repository; items waiting on the user count towards it and are never cut by it. */
+const ACTIVITY_LIMIT: Record<ForgeWorkItemKind, number> = { pull_request: 4, issue: 3 };
+const UNREADABLE = "Repository activity couldn’t be loaded. Try again later.";
+
+const REASON_TEXT: Record<ForgeAttentionReason, string> = {
+  "review-requested": "The user’s review is requested.",
+  "changes-requested": "A reviewer requested changes on the user’s own pull request.",
+  "ci-failed": "CI is failing on the user’s own pull request.",
+  assigned: "This issue is assigned to the user."
+};
 
 function safeUrl(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -14,56 +25,62 @@ function safeUrl(value: string | null | undefined): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-export async function collectForgeSignals(
-  workspaces: readonly FocusWorkspace[],
-  deps: ForgeSignalsDeps
-): Promise<ExternalCandidate[]> {
-  const repos = workspaces.filter((ws) => ws.kind === "repository").slice(0, MAX_REPOS);
-  if (!repos.length) return [];
-  const results = await Promise.allSettled(repos.map(async (workspace): Promise<ExternalCandidate[]> => {
-    const overview = await deps.getForgeOverview(workspace.id, {});
-    const out: ExternalCandidate[] = [];
-    const repoName = overview.repo?.fullName ?? workspace.name;
+const hashKey = (...parts: Array<string | number>) => createHash("sha256").update(parts.join(":")).digest("hex");
 
-    for (const pr of overview.pullRequests.slice(0, MAX_PRS_PER_REPO)) {
-      const key = createHash("sha256").update(`pr:${workspace.id}:${pr.number}:${pr.updatedAt}`).digest("hex");
-      out.push({
-        key,
-        external: {
-          category: "pr",
-          title: `PR #${pr.number}: ${pr.title}`.slice(0, 180),
-          source: `${repoName}${pr.author ? ` · ${pr.author}` : ""}`.slice(0, 120),
-          detail: `${pr.draft ? "Draft pull request" : "Open pull request"} (${pr.state})${pr.author ? ` by ${pr.author}` : ""}`.slice(0, 600),
-          at: pr.updatedAt,
-          url: safeUrl(pr.webUrl),
-          workspaceId: workspace.id
-        }
-      });
+function workItemCandidate(
+  workspace: FocusWorkspace,
+  repoName: string,
+  kind: ForgeWorkItemKind,
+  item: ForgeWorkItemSummary,
+  reasons: readonly ForgeAttentionReason[]
+): ExternalCandidate {
+  const category = kind === "issue" ? "issue" : "pr";
+  const label = kind === "issue" ? "Open issue" : item.draft ? "Draft pull request" : "Open pull request";
+  return {
+    // Reasons are part of the key because failing checks do not change a pull request's updated time.
+    key: hashKey(category, workspace.id, item.number, item.updatedAt, ...reasons),
+    external: {
+      category,
+      title: `${kind === "issue" ? "Issue" : "PR"} #${item.number}: ${item.title}`.slice(0, 180),
+      source: `${repoName}${item.author ? ` · ${item.author}` : ""}`.slice(0, 120),
+      detail: [...reasons.map((reason) => REASON_TEXT[reason]), `${label} (${item.state})${item.author ? ` by ${item.author}` : ""}`].join(" ").slice(0, 600),
+      at: item.updatedAt,
+      url: safeUrl(item.webUrl),
+      workspaceId: workspace.id
     }
+  };
+}
 
-    for (const issue of overview.issues.slice(0, MAX_ISSUES_PER_REPO)) {
-      const key = createHash("sha256").update(`issue:${workspace.id}:${issue.number}:${issue.updatedAt}`).digest("hex");
-      out.push({
-        key,
-        external: {
-          category: "issue",
-          title: `Issue #${issue.number}: ${issue.title}`.slice(0, 180),
-          source: `${repoName}${issue.author ? ` · ${issue.author}` : ""}`.slice(0, 120),
-          detail: `Open issue (${issue.state})${issue.author ? ` by ${issue.author}` : ""}`.slice(0, 600),
-          at: issue.updatedAt,
-          url: safeUrl(issue.webUrl),
-          workspaceId: workspace.id
-        }
-      });
-    }
+function activityCandidates(
+  workspace: FocusWorkspace,
+  repoName: string,
+  kind: ForgeWorkItemKind,
+  items: readonly ForgeWorkItemSummary[],
+  attention: readonly ForgeAttentionItem[]
+): ExternalCandidate[] {
+  const listed = new Set(attention.filter((entry) => entry.kind === kind).map((entry) => entry.item.number));
+  return items
+    .filter((item) => !listed.has(item.number))
+    .slice(0, Math.max(0, ACTIVITY_LIMIT[kind] - listed.size))
+    .map((item) => workItemCandidate(workspace, repoName, kind, item, []));
+}
 
-    const failedRuns = overview.workflowRuns
-      .filter((run) => run.conclusion === "failure" || run.conclusion === "timed_out")
-      .slice(0, MAX_RUNS_PER_REPO);
-    for (const run of failedRuns) {
-      const key = createHash("sha256").update(`ci:${workspace.id}:${run.id}:${run.updatedAt}`).digest("hex");
-      out.push({
-        key,
+function repositorySignals(workspace: FocusWorkspace, triage: ForgeTriage): RepositorySignals {
+  const repoName = triage.repo?.fullName ?? workspace.name;
+  const { attention } = triage;
+  const ownFailingBranches = new Set(attention.filter(({ reasons }) => reasons.includes("ci-failed")).map(({ item }) => item.sourceBranch));
+  const failedRuns = triage.workflowRuns
+    // GitLab reports the outcome in `status` and leaves `conclusion` empty.
+    .filter((run) => run.conclusion === "failure" || run.conclusion === "timed_out" || (!run.conclusion && run.status === "failed"))
+    .filter((run) => !run.branch || !ownFailingBranches.has(run.branch))
+    .slice(0, MAX_RUNS_PER_REPO);
+  return {
+    attention: attention.map(({ kind, item, reasons }) => workItemCandidate(workspace, repoName, kind, item, reasons)),
+    activity: [
+      ...activityCandidates(workspace, repoName, "pull_request", triage.pullRequests, attention),
+      ...activityCandidates(workspace, repoName, "issue", triage.issues, attention),
+      ...failedRuns.map((run): ExternalCandidate => ({
+        key: hashKey("ci", workspace.id, run.id, run.updatedAt),
         external: {
           category: "deploy",
           title: `CI failed: ${run.name}`.slice(0, 180),
@@ -73,10 +90,26 @@ export async function collectForgeSignals(
           url: safeUrl(run.webUrl),
           workspaceId: workspace.id
         }
-      });
-    }
+      }))
+    ],
+    unread: triage.errorMessage ? { name: repoName.slice(0, 120), reason: triage.errorMessage.slice(0, 240) } : null
+  };
+}
 
-    return out;
-  }));
-  return results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+export async function collectForgeSignals(
+  workspaces: readonly FocusWorkspace[],
+  deps: ForgeSignalsDeps,
+  credentials: ForgeCredentials
+): Promise<ForgeSignals> {
+  const repos = workspaces.filter((workspace) => workspace.kind === "repository").slice(0, MAX_REPOS);
+  const results = await Promise.all(repos.map((workspace) => withTimeout<RepositorySignals>(
+    deps.getForgeTriage(workspace.id, credentials).then((triage) => repositorySignals(workspace, triage)),
+    { attention: [], activity: [], unread: { name: workspace.name.slice(0, 120), reason: UNREADABLE } },
+    deps.timeoutMs
+  )));
+  return {
+    // Triage reviews a limited batch in order, so work waiting on the user comes first across every repository.
+    candidates: [...results.flatMap((result) => result.attention), ...results.flatMap((result) => result.activity)],
+    unread: results.flatMap((result) => result.unread ?? [])
+  };
 }

@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Building2, Check, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
+import { Building2, Check, ExternalLink, Link2, MoreHorizontal, Plus, RefreshCw } from "lucide-react";
 import { accountClient } from "@/components/app/clients/accountClient";
+import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useAccount } from "@/components/app/hooks/useAccount";
 import { useOrganizationDetail } from "@/components/app/hooks/useOrganizationDetail";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
-import { isOrgAdminRole, orgRefKey, roleDescription, roleLabel, serverDisplayHost } from "@/components/app/logic/organizations/orgSelection";
+import { isOrgAdminRole, orgRefKey, roleDescription, serverDisplayHost } from "@/components/app/logic/organizations/orgSelection";
+import { orgWebAdminUrl } from "@/components/app/logic/organizations/orgWebAdmin";
+import { roleLabel } from "@shared/org-server/memberPresentation";
 import { SettingsCard, SettingsCardRow, SettingsSectionHeader } from "./settingsUi";
 import { OrgActivityPanel } from "./organizations/OrgActivityPanel";
 import { OrgCreateDialog } from "./organizations/OrgCreateDialog";
@@ -43,6 +46,15 @@ export function OrganizationsSettingsSection() {
   const activeTab: OrgSettingsTab = !showAdminUi && tab === "servers" ? "library" : tab;
   const hasMultipleServersWithOrgs = new Set(orgs.map((entry) => entry.server)).size > 1;
   const canManageInvites = detailState.detail ? roleAllows(detailState.detail.you.role, "invites.manage") : false;
+
+  const webAdminUrl = selected ? orgWebAdminUrl(selected, activeTab) : null;
+
+  const openWebAdmin = (url: string): void => {
+    setLocalError(null);
+    void noraSystemClient.openExternalUrl(url).catch((cause: unknown) => {
+      setLocalError(readIpcErrorMessage(cause, "Could not open your browser."));
+    });
+  };
 
   const openSignIn = (): void => {
     setLocalError(null);
@@ -201,12 +213,20 @@ export function OrganizationsSettingsSection() {
                 <span>{roleDescription(selected.org.role)}</span>
               </div>
             </div>
-            {detailState.detail ? (
-              <div className="shrink-0 text-xs text-muted-foreground">
-                {detailState.detail.members.length} {detailState.detail.members.length === 1 ? "member" : "members"} ·{" "}
-                {detailState.library.length} {detailState.library.length === 1 ? "shared item" : "shared items"}
-              </div>
-            ) : null}
+            <div className="flex shrink-0 flex-col items-end gap-2">
+              {webAdminUrl ? (
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => openWebAdmin(webAdminUrl)}>
+                  Manage in browser
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                </Button>
+              ) : null}
+              {detailState.detail ? (
+                <div className="text-xs text-muted-foreground">
+                  {detailState.detail.members.length} {detailState.detail.members.length === 1 ? "member" : "members"} ·{" "}
+                  {detailState.library.length} {detailState.library.length === 1 ? "shared item" : "shared items"}
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <Tabs value={activeTab} onValueChange={(next) => setTab(next as OrgSettingsTab)} className="space-y-4">

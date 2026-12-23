@@ -5,7 +5,7 @@ import { createPushDeviceStore } from "../../src/clerk/pushDeviceStore";
 import { createDirectoryHandler } from "../../src/handler";
 import { createProvisioningService } from "../../src/provisioning/service";
 import { createPushService } from "../../src/push/service";
-import type { SessionTokenVerifier } from "../../src/types/auth.types";
+import type { SessionTokenVerifier, VerifiedSessionClaims } from "../../src/types/auth.types";
 import type { RateLimiter, RateLimitScope } from "../../src/types/rateLimit.types";
 import { FakeClerkMetadata } from "./fakeClerkMetadata";
 import { FakeExpoPushClient } from "./fakeExpoPushClient";
@@ -18,6 +18,8 @@ import type { Harness } from "../types/harness.types";
 export const HOSTNAME_SECRET = "test-hostname-secret-0123456789abcdef";
 export const SUFFIX = "remote.withnora.run";
 export const WEB_ORIGIN = "https://app.withnora.run";
+/** An org web admin, allowed only to sign in to itself. */
+export const ADMIN_ORIGIN = "https://teams.withnora.run";
 export const USER_A = "user_aaaaaaaaaaaaaaaaaaaaaaaaaaa";
 export const USER_B = "user_bbbbbbbbbbbbbbbbbbbbbbbbbbb";
 /** Profiles the fake Clerk returns: A has a verified email, B an unverified one. */
@@ -34,6 +36,8 @@ export const INSTALL_4 = "install-4444444444444444";
 export const TOKENS = Object.freeze({
   userA: "aaa.bbb.ccc",
   userB: "ddd.eee.fff",
+  /** User A, signed in on the org web admin. */
+  userAOnAdmin: "jjj.kkk.lll",
   throws: "ggg.hhh.iii"
 });
 
@@ -48,15 +52,16 @@ export class FakeRateLimiter implements RateLimiter {
 }
 
 export function createFakeVerifier(): SessionTokenVerifier {
-  const users = new Map<string, string>([
-    [TOKENS.userA, USER_A],
-    [TOKENS.userB, USER_B]
+  const sessions = new Map<string, VerifiedSessionClaims>([
+    [TOKENS.userA, { userId: USER_A, authorizedParty: null }],
+    [TOKENS.userB, { userId: USER_B, authorizedParty: null }],
+    [TOKENS.userAOnAdmin, { userId: USER_A, authorizedParty: ADMIN_ORIGIN }]
   ]);
   return {
     async verify(token) {
-      const userId = users.get(token);
-      if (userId === undefined) throw new Error("invalid token");
-      return { userId, authorizedParty: null };
+      const session = sessions.get(token);
+      if (session === undefined) throw new Error("invalid token");
+      return session;
     }
   };
 }
@@ -88,6 +93,7 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
   });
   const handle = createDirectoryHandler({
     allowedOrigins: [WEB_ORIGIN],
+    serverSignInOrigins: [ADMIN_ORIGIN],
     verifier: createFakeVerifier(),
     rateLimiter: limiter,
     service,

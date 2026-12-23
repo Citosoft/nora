@@ -1,4 +1,4 @@
-import { formatUsageDay, usageDayPoints } from "@/components/app/logic/organizations/usageInsights";
+import { formatUsageDay, usageDayPoints } from "@shared/org-server/usageInsights";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { UsageSummary } from "@shared/types/org-server/usage.types";
 

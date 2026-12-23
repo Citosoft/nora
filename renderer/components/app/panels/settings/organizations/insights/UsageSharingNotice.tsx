@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from "lucide-react";
-import { USAGE_PRIVATE_FIELDS, USAGE_SHARED_FIELDS } from "@/components/app/logic/organizations/usageInsights";
+import { USAGE_PRIVATE_FIELDS, USAGE_SHARED_FIELDS } from "@shared/org-server/usageInsights";
 import type { UsageMemberView } from "@shared/types/org-server/policies.types";
 
 /** Tells every member exactly what their Nora sends to the org, what it never sends, and who can see it by name. */

@@ -136,17 +136,6 @@ export const createWorkspaceSessionPanelValue = (d: WorkspaceSessionPanelBuildDe
     });
   },
   onSetActiveWorkspaceContentTab: d.setActiveWorkspaceContentTab,
-  onChangeActiveFileEditorContent: (value) =>
-    d.setFileEditorState((current) =>
-      current
-        ? {
-            ...current,
-            tabs: current.tabs.map((tab) =>
-              tab.path === current.activePath ? { ...tab, content: value } : tab
-            )
-          }
-        : current
-    ),
   onChangeFileEditorTabContent: (pathName, value) =>
     d.setFileEditorState((current) =>
       current
@@ -429,7 +418,6 @@ export function WorkspaceSessionPanelProvider({
     onFocusFileEditorTab: value.onFocusFileEditorTab,
     onCloseFileEditorTab: value.onCloseFileEditorTab,
     onSetActiveWorkspaceContentTab: value.onSetActiveWorkspaceContentTab,
-    onChangeActiveFileEditorContent: value.onChangeActiveFileEditorContent,
     onChangeFileEditorTabContent: value.onChangeFileEditorTabContent,
     onSaveActiveFileEditor: value.onSaveActiveFileEditor,
     onSaveFileEditorTab: value.onSaveFileEditorTab,

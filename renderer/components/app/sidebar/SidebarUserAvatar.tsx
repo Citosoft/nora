@@ -3,7 +3,7 @@ import { useUserDisplayName } from "@/components/app/hooks/useUserDisplayName";
 import { useAccount } from "@/components/app/hooks/useAccount";
 import { useOptionalOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
 import { accountClient } from "@/components/app/clients/accountClient";
-import { roleLabel } from "@/components/app/logic/organizations/orgSelection";
+import { roleLabel } from "@shared/org-server/memberPresentation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

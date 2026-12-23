@@ -3,7 +3,7 @@ import { useId } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Trash2 } from "lucide-react";
 import type { WorkflowStageEditorProps } from "@/components/app/types/workflowSurface.types";
 import { useActiveOrgMembers } from "@/components/app/hooks/useActiveOrgMembers";
-import { memberDisplayName, roleLabel } from "@/components/app/logic/organizations/orgSelection";
+import { memberDisplayName, roleLabel } from "@shared/org-server/memberPresentation";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Field } from "@/components/app/shared/Field";
 import { Button } from "@/components/ui/button";

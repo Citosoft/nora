@@ -13,6 +13,7 @@ import type {
   ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail
 } from "@shared/appTypes";
+import type { ForgeAttentionItem } from "./forgeTriage.types";
 
 export type CountDiffLinesFn = (diff: string, prefix: string) => number;
 
@@ -26,6 +27,8 @@ export interface NormalizedInlineCommentTarget {
 
 export interface ForgeProviderRemoteAdapter {
   fetchOverviewForRepo: (repo: ForgeRepoSummary, options: ForgeRequestOptions) => Promise<ForgeOverview>;
+  /** Open work waiting on the signed-in user; empty when the request is signed out. */
+  fetchAttentionForRepo: (repo: ForgeRepoSummary, options: ForgeRequestOptions) => Promise<ForgeAttentionItem[]>;
   fetchUserMergeRequests: (host: string, options: ForgeRequestOptions) => Promise<ForgeWorkItemSummary[]>;
   fetchBranchPullRequestStatusForRepo: (
     repo: ForgeRepoSummary,

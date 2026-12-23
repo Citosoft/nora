@@ -1,7 +1,9 @@
 import type { ConnectorToolAccess } from "@main/types/connectors/connectors.types";
 import type { ExternalCandidate, FocusWorkspace } from "@main/types/focus/home.types";
+import type { ForgeTriage } from "@main/types/forgeTriage.types";
 import type { ObsidianVaultService } from "@main/types/obsidian/obsidian.types";
-import type { ForgeOverview, ForgeRequestOptions } from "@shared/types/integrations.types";
+import type { UnreadRepository } from "@shared/types/focus/home.types";
+import type { ForgeCredentials } from "@shared/types/integrations.types";
 
 export interface GitDirtyDeps {
   status?(cwd: string): Promise<string>;
@@ -9,7 +11,19 @@ export interface GitDirtyDeps {
 }
 
 export interface ForgeSignalsDeps {
-  getForgeOverview(projectId: string, options: ForgeRequestOptions): Promise<ForgeOverview>;
+  getForgeTriage(projectId: string, credentials: ForgeCredentials): Promise<ForgeTriage>;
+  timeoutMs?: number;
+}
+
+export interface RepositorySignals {
+  attention: ExternalCandidate[];
+  activity: ExternalCandidate[];
+  unread: UnreadRepository | null;
+}
+
+export interface ForgeSignals {
+  candidates: ExternalCandidate[];
+  unread: UnreadRepository[];
 }
 
 export interface ObsidianSignalsDeps {

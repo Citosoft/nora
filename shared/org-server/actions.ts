@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listActivityResponseSchema } from "./activity";
+import { activityFilterSchema, listActivityResponseSchema } from "./activity";
 import {
   approvalEnvelopeSchema,
   approvalIdSchema,
@@ -8,6 +8,7 @@ import {
   listApprovalsResponseSchema,
   respondApprovalRequestSchema
 } from "./approvals";
+import { billingRedirectSchema, orgBillingSchema } from "./billing";
 import { ORG_LIMITS } from "./constants";
 import {
   libraryItemIdSchema,
@@ -33,6 +34,7 @@ import {
   listOrgsResponseSchema,
   orgDetailSchema,
   orgIdSchema,
+  previewInviteResponseSchema,
   removeMemberResponseSchema,
   renameOrgRequestSchema,
   renameOrgResponseSchema,
@@ -76,6 +78,10 @@ export const orgActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("org-detail"), orgId }).strict(),
   z.object({ kind: z.literal("rename-org"), orgId, input: renameOrgRequestSchema }).strict(),
   z.object({ kind: z.literal("delete-org"), orgId }).strict(),
+  z.object({ kind: z.literal("get-billing"), orgId }).strict(),
+  /** Both open a page on the payment provider's site. */
+  z.object({ kind: z.literal("open-checkout"), orgId }).strict(),
+  z.object({ kind: z.literal("open-billing-portal"), orgId }).strict(),
   z.object({ kind: z.literal("update-member"), orgId, userId: noraUserIdSchema, input: updateMemberRequestSchema }).strict(),
   /** Removing yourself is how a member leaves. */
   z.object({ kind: z.literal("remove-member"), orgId, userId: noraUserIdSchema }).strict(),
@@ -83,6 +89,7 @@ export const orgActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("create-invite"), orgId, input: createInviteRequestSchema }).strict(),
   z.object({ kind: z.literal("revoke-invite"), orgId, inviteId: inviteIdSchema }).strict(),
   z.object({ kind: z.literal("accept-invite"), orgId, code: inviteCodeSchema }).strict(),
+  z.object({ kind: z.literal("preview-invite"), orgId, code: inviteCodeSchema }).strict(),
   z.object({ kind: z.literal("list-library"), orgId }).strict(),
   z.object({ kind: z.literal("library-item"), orgId, itemId }).strict(),
   z.object({ kind: z.literal("library-version"), orgId, itemId, version: z.number().int().positive() }).strict(),
@@ -103,7 +110,8 @@ export const orgActionSchema = z.discriminatedUnion("kind", [
     orgId,
     /** Sequence to page back from; null for the newest events. */
     before: z.number().int().positive().nullable(),
-    limit: z.number().int().min(1).max(ORG_LIMITS.activityPageMaxSize)
+    limit: z.number().int().min(1).max(ORG_LIMITS.activityPageMaxSize),
+    filter: activityFilterSchema.optional()
   }).strict(),
   z.object({ kind: z.literal("list-threads"), orgId }).strict(),
   z.object({ kind: z.literal("create-thread"), orgId, input: createSharedThreadRequestSchema }).strict(),
@@ -126,12 +134,16 @@ export const ORG_ACTION_RESULT_SCHEMAS = {
   "org-detail": orgDetailSchema,
   "rename-org": renameOrgResponseSchema,
   "delete-org": deleteOrgResponseSchema,
+  "get-billing": orgBillingSchema,
+  "open-checkout": billingRedirectSchema,
+  "open-billing-portal": billingRedirectSchema,
   "update-member": updateMemberResponseSchema,
   "remove-member": removeMemberResponseSchema,
   "list-invites": listInvitesResponseSchema,
   "create-invite": createInviteResponseSchema,
   "revoke-invite": revokeInviteResponseSchema,
   "accept-invite": acceptInviteResponseSchema,
+  "preview-invite": previewInviteResponseSchema,
   "list-library": listLibraryResponseSchema,
   "library-item": libraryItemResponseSchema,
   "library-version": libraryVersionBodyResponseSchema,
@@ -179,12 +191,16 @@ export function orgActionHttp(action: OrgAction): OrgHttpRequest {
     case "org-detail": return { method: "GET", path: orgPath(action.orgId), body: null };
     case "rename-org": return { method: "PATCH", path: orgPath(action.orgId), body: action.input };
     case "delete-org": return { method: "DELETE", path: orgPath(action.orgId), body: null };
+    case "get-billing": return { method: "GET", path: orgPath(action.orgId, "billing"), body: null };
+    case "open-checkout": return { method: "POST", path: orgPath(action.orgId, "billing", "checkout"), body: null };
+    case "open-billing-portal": return { method: "POST", path: orgPath(action.orgId, "billing", "portal"), body: null };
     case "update-member": return { method: "PATCH", path: orgPath(action.orgId, "members", action.userId), body: action.input };
     case "remove-member": return { method: "DELETE", path: orgPath(action.orgId, "members", action.userId), body: null };
     case "list-invites": return { method: "GET", path: orgPath(action.orgId, "invites"), body: null };
     case "create-invite": return { method: "POST", path: orgPath(action.orgId, "invites"), body: action.input };
     case "revoke-invite": return { method: "DELETE", path: orgPath(action.orgId, "invites", action.inviteId), body: null };
     case "accept-invite": return { method: "POST", path: orgPath(action.orgId, "join"), body: { code: action.code } };
+    case "preview-invite": return { method: "POST", path: orgPath(action.orgId, "join", "preview"), body: { code: action.code } };
     case "list-library": return { method: "GET", path: orgPath(action.orgId, "library"), body: null };
     case "library-item": return { method: "GET", path: orgPath(action.orgId, "library", action.itemId), body: null };
     case "library-version":
@@ -206,6 +222,8 @@ export function orgActionHttp(action: OrgAction): OrgHttpRequest {
       return { method: "GET", path: `${orgPath(action.orgId, "usage", "summary")}?${new URLSearchParams(action.query)}`, body: null };
     case "list-activity": {
       const query = new URLSearchParams({ limit: String(action.limit) });
+      if (action.filter?.category !== undefined) query.set("category", action.filter.category);
+      if (action.filter?.memberId !== undefined) query.set("memberId", action.filter.memberId);
       if (action.before !== null) query.set("before", String(action.before));
       return { method: "GET", path: `${orgPath(action.orgId, "activity")}?${query}`, body: null };
     }

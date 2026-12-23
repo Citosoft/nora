@@ -6,7 +6,8 @@ export function registerHomeFocusIpc(deps: HomeFocusIpcDeps): () => void {
   const read = createHomeFocus(deps);
   deps.ipc.handle(homeFocusChannel, async (event, input) => {
     if (!deps.isAllowedSender(event)) throw new Error("This window cannot review Home");
-    return homeFocusSchema.parse(await read(homeRequestSchema.parse(input)));
+    const { items, forge } = homeRequestSchema.parse(input);
+    return homeFocusSchema.parse(await read(items, forge));
   });
   deps.ipc.handle(homeFocusCommandChannel, async (event, input) => {
     if (!deps.isAllowedSender(event)) throw new Error("This window cannot update Home triage");

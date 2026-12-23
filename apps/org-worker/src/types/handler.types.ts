@@ -1,5 +1,7 @@
 import type { TokenVerifier } from "./auth.types";
+import type { BillingService } from "./billing.types";
 import type { ApprovalWebhookNotification, IdSource } from "./core.types";
+import type { WebAdminDeps } from "./webAdmin.types";
 import type { OrgHubPort, UserHubPort } from "./operations.types";
 
 /** Returns true when the caller may proceed. Self-hosted servers without a limiter allow everything. */
@@ -11,6 +13,10 @@ export interface OrgHandlerDeps {
   readonly serverName: string;
   /** This server's own origin, used to build the app link on join pages. */
   readonly publicOrigin: string;
+  /** Null when this server has no web admin; `/admin` is then not found. */
+  readonly webAdmin: WebAdminDeps | null;
+  /** Null on every server that does not charge, which is all of them except Nora Cloud. */
+  readonly billing: BillingService | null;
   readonly verifier: TokenVerifier;
   readonly rateLimiter: RateLimiter;
   readonly orgs: (orgId: string) => OrgHubPort;

@@ -2,7 +2,8 @@ import type { AccountSession } from "@main/types/account/session.types";
 import type { JsonFileStore } from "@main/types/jsonFileStore.types";
 import type { OrgAction, OrgActionKind, OrgActionResult } from "@shared/types/org-server/actions.types";
 import type { OrganizationEvent, OrganizationView, OrgRef } from "@shared/types/org-server/gateway.types";
-import type { OrgEventStream, OrgEventStreamOptions, OrgServerClient, OrgServerFailure, ServerTokenCache } from "./orgServer.types";
+import type { OrgServerClient, OrgServerFailure, ServerTokenCache } from "@shared/types/org-server/client.types";
+import type { OrgEventStream, OrgEventStreamOptions } from "./orgServer.types";
 
 /** A self-hosted server the user added; Nora Cloud is always present and never stored. */
 export interface StoredOrgServer {

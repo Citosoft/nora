@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useOrgUsageSummary } from "@/components/app/hooks/useOrgUsageSummary";
-import { formatUsageCount, USAGE_RANGE_OPTIONS } from "@/components/app/logic/organizations/usageInsights";
+import { formatUsageCount, USAGE_RANGE_OPTIONS } from "@shared/org-server/usageInsights";
 import { categoryRows, memberRows, modelRows, originLabel, toolRows } from "@/components/app/logic/organizations/usageRows";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import type { OrgInsightsPanelProps, UsageRangeDays, UsageRankedRow } from "@/components/app/types/organizations.types";
+import type { OrgInsightsPanelProps, UsageRankedRow } from "@/components/app/types/organizations.types";
+import type { UsageRangeDays } from "@shared/types/org-server/usageInsights.types";
 import type { UsageSummary } from "@shared/types/org-server/usage.types";
 import { UsageDayChart } from "./insights/UsageDayChart";
 import { UsageRankedList } from "./insights/UsageRankedList";

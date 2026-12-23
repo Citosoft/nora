@@ -239,6 +239,7 @@ export interface ToolingService {
 }
 
 export interface ForgeService {
+  getForgeTriage: import("./orchestratorForge.types").ForgeHelpers["getForgeTriage"];
   getForgeOverview: (
     projectId: string,
     options: ForgeRequestOptions

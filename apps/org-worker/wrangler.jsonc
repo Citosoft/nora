@@ -14,6 +14,10 @@
     "zod": "./node_modules/zod/index.js"
   },
 
+  // The web admin (`apps/org-web`), built by `npm run build:web`. The Worker sees every request first and serves these
+  // files itself under /admin, so an unknown API path still answers with a JSON 404.
+  "assets": { "directory": "../org-web/dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+
   "vars": {
     // The origin members' desktops use to reach this server. Server tokens must name exactly this audience.
     "PUBLIC_ORIGIN": "http://localhost:8787",
@@ -37,7 +41,8 @@
       "routes": [{ "pattern": "teams.withnora.run", "custom_domain": true }],
       "vars": {
         "PUBLIC_ORIGIN": "https://teams.withnora.run",
-        "SERVER_NAME": "Nora Cloud"
+        "SERVER_NAME": "Nora Cloud",
+        "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsud2l0aG5vcmEucnVuJA"
       },
       "durable_objects": {
         "bindings": [
@@ -45,8 +50,12 @@
           { "name": "USER_HUB", "class_name": "UserHub" }
         ]
       },
+      // The operator's list of organisations, created with `wrangler d1 migrations apply DIRECTORY --env cloud --remote`.
+      "d1_databases": [{ "binding": "DIRECTORY", "database_name": "nora-org-directory", "database_id": "9c329810-5f36-47ed-a31d-110310350bf9", "migrations_dir": "directory/migrations" }],
       // Keyed by verified Nora user ID; abuse protection, not exact accounting.
-      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }]
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }],
+      // Nora's private billing service, reachable only over this binding.
+      "services": [{ "binding": "BILLING", "service": "nora-billing", "entrypoint": "BillingService" }]
     },
     "dev": {
       "name": "nora-org-api-dev",
@@ -54,6 +63,7 @@
       "vars": {
         "PUBLIC_ORIGIN": "https://teams-dev.withnora.run",
         "SERVER_NAME": "Nora Cloud (Dev)",
+        "CLERK_PUBLISHABLE_KEY": "pk_test_Y2xvc2Utc2hlZXAtOTk3Ni5jbGVyay5hY2NvdW50cy5kZXYk",
         "TOKEN_ISSUER": "https://remote-api-dev.withnora.run",
         "JWKS_URL": "https://remote-api-dev.withnora.run/.well-known/jwks.json"
       },
@@ -63,7 +73,11 @@
           { "name": "USER_HUB", "class_name": "UserHub" }
         ]
       },
-      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } }]
+      // The operator's list of organisations, created with `wrangler d1 migrations apply DIRECTORY --env dev --remote`.
+      "d1_databases": [{ "binding": "DIRECTORY", "database_name": "nora-org-directory-dev", "database_id": "113148f1-2e61-4d7e-9fe7-6936ec98b2c1", "migrations_dir": "directory/migrations" }],
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } }],
+      // Nora's private billing service, reachable only over this binding.
+      "services": [{ "binding": "BILLING", "service": "nora-billing-dev", "entrypoint": "BillingService" }]
     }
   }
 }

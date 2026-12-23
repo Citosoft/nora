@@ -9,6 +9,7 @@ import { ADA, BOB, createCoreHarness, CY, EVE, ORG_ID, orgWith } from "./fakes/c
 import type { CoreHarness } from "./types/coreHarness.types";
 import type { OrgOperation } from "../src/types/operations.types";
 import type { Actor } from "../src/types/core.types";
+import type { ActivityFilter } from "@shared/types/org-server/activity.types";
 import type { Approver } from "@shared/types/org-server/approvals.types";
 import type { UpdateOrgPolicyRequest } from "@shared/types/org-server/policies.types";
 
@@ -207,6 +208,20 @@ describe("activity", () => {
     const rest = listActivityResponseSchema.parse(h.ok(ADA, { kind: "list-activity", before: first.nextBefore, limit: 50 }));
     expect(rest.events.at(-1)?.payload.kind).toBe("org.created");
     expect(rest.nextBefore).toBeNull();
+  });
+
+  it("filters by kind of event and by person, and still pages", () => {
+    const h = createCoreHarness();
+    orgWith(h, [[BOB, "member"], [CY, "member"]]);
+    h.ok(ADA, { kind: "remove-member", userId: BOB.userId });
+    const list = (before: number | null, limit: number, filter: ActivityFilter) =>
+      listActivityResponseSchema.parse(h.ok(ADA, { kind: "list-activity", before, limit, filter }));
+    const kinds = (filter: ActivityFilter) => list(null, 50, filter).events.map((event) => event.payload.kind);
+    expect(kinds({ category: "org" })).toEqual(["org.created"]);
+    expect(kinds({ memberId: BOB.userId })).toEqual(["member.removed", "member.joined"]);
+    expect(kinds({ category: "invite", memberId: BOB.userId })).toEqual([]);
+    const first = list(null, 1, { memberId: BOB.userId });
+    expect(list(first.nextBefore, 1, { memberId: BOB.userId })).toMatchObject({ events: [{ payload: { kind: "member.joined" } }], nextBefore: null });
   });
 });
 

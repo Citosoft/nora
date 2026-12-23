@@ -163,9 +163,9 @@ export const NORA_TOOLS = {
       + "Hardware acceleration requires an app restart; thread defaults apply to subsequent runs or new threads as appropriate. Returns the same safe preferences as get_settings. Example: {appearance: {themeMode: 'dark'}}."
   },
   list_workspaces: {
-    audience: ["nora"],
+    audience: ["nora", "bot"],
     title: "List Nora workspaces",
-    description: "List the workspaces open in Nora, with their kind, folder and Git branch, and mark the one this thread belongs to."
+    description: "List the workspaces open in Nora, with their id, kind, folder and Git branch, and mark the one this thread belongs to."
   },
   list_terminals: {
     audience: ["nora"],
@@ -202,8 +202,9 @@ export const NORA_TOOLS = {
     audience: ["nora", "bot"],
     title: "Start a worker thread",
     description: "Start a background worker with a self-contained prompt and done criteria; returns its id immediately. "
+      + "Works in this thread's workspace unless you pass another workspace from list_workspaces. "
       + "Defaults to your bot/model; or pass provider/model or a bot from list_bots. "
-      + "Write workers in Git get an isolated worktree by default (isolation shared uses the caller's checkout). "
+      + "Write workers in Git get an isolated worktree by default (isolation shared uses the existing checkout). "
       + "Read workers share the checkout under the provider's read-only sandbox. Collect reports with wait_for_threads."
   },
   message_thread: {

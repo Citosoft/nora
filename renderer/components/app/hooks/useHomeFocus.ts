@@ -3,6 +3,7 @@ import { useAppMainCenterContent } from "@/components/app/context/appMainCenterC
 import { homeFocusClient } from "@/components/app/clients/homeFocusClient";
 import { buildFocusList } from "@/components/app/logic/workspace-home/focus";
 import { reviewSources, suggestedItems } from "@/components/app/logic/workspace-home/review";
+import { useWorkspaceSidebarPorts } from "./useWorkspaceSidebarPorts";
 import { useInbox } from "./useInbox";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeFocus, HomeFocusCommand } from "@shared/types/focus/home.types";
@@ -11,6 +12,7 @@ import type { HomeFocusInput, HomeFocusState } from "@/components/app/types/work
 export function useHomeFocus({ rows, names, now, agenda }: HomeFocusInput): HomeFocusState {
   const { homeMailSources, homeTriageEnabled: enabled, homeTriageLimits: limits } = useWorkspaceSessionPanelData().appSettings.ai;
   const { onCreateWorkspaceTaskFromSelection } = useWorkspaceSessionPanelActions();
+  const { forgeCredentials } = useWorkspaceSidebarPorts();
   const { taskCenterProps: { workspaceTasks, onOpenTask } } = useAppMainCenterContent();
   const { state } = useInbox();
   const local = useMemo(() => buildFocusList({ rows, names, now }, state.snapshot.items, enabled), [rows, names, now, state.snapshot.items, enabled]);
@@ -26,10 +28,10 @@ export function useHomeFocus({ rows, names, now, agenda }: HomeFocusInput): Home
     if (!latest.current) return;
     const current = ++generation.current;
     setLoading(true);
-    void homeFocusClient.read(latest.current.inputs).catch((): HomeFocus => ({ status: "failed", actions: [] })).then((result) => {
+    void homeFocusClient.read({ items: latest.current.inputs, forge: forgeCredentials }).catch((): HomeFocus => ({ status: "failed", actions: [] })).then((result) => {
       if (generation.current === current) { setReview(result); setLoading(false); }
     });
-  }, []);
+  }, [forgeCredentials]);
   const sendCommand = useCallback(async (cmd: HomeFocusCommand) => {
     await homeFocusClient.command(cmd);
     if (cmd.kind === "done" || cmd.kind === "snooze" || cmd.kind === "mute") {

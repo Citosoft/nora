@@ -741,7 +741,7 @@ function registerIpc(): void {
     extraSources: createExtraSignalCollector({
       workspaces: focusWorkspaces,
       connectors: nativeRuntime.connectors.tools,
-      forge: { getForgeOverview: (projectId, options) => services.forge.getForgeOverview(projectId, options) },
+      forge: { getForgeTriage: (projectId, credentials) => services.forge.getForgeTriage(projectId, credentials) },
       obsidian: nativeRuntime.obsidian
     })
   });

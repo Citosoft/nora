@@ -1,6 +1,8 @@
 import { listActivity, latestActivitySeq } from "./activity";
 import { cancelApproval, createApproval, expireDueApprovals, getApproval, listApprovals, nextApprovalExpiry, respondToApproval } from "./approvals";
+import { billedOrg, requireBilledOrg } from "./billing";
 import { createEffects, type OrgContext } from "./context";
+import { directoryEntry, directoryReportedAt, setDirectoryReportedAt } from "./directory";
 import { libraryItem, libraryVersionBody, listLibrary, publishLibraryItem, recordInstall, removeLibraryItem } from "./library";
 import {
   acceptInvite,
@@ -20,6 +22,7 @@ import {
 import { OrgFailure } from "./orgFailure";
 import { getOrgPolicy, updateOrgPolicy } from "./policies";
 import { migrate } from "./schema";
+import { isReadOnly, loadStanding, readOnlyFailure, restrictionFor, saveStanding, stoppedWhenReadOnly } from "./standing";
 import {
   addSharedThreadParticipants,
   createSharedThread,
@@ -32,14 +35,19 @@ import {
 } from "./threads";
 import { ingestUsage } from "./usage/ingest";
 import { usageSummary } from "./usage/summary";
+import type { InvitePreview, OrgDetail } from "@shared/types/org-server/organizations.types";
 import type { OrgRole } from "@shared/types/org-server/roles.types";
-import type { Actor, Clock, IdSource, InvitePreview, OrgEffects, SqlDatabase } from "../types/core.types";
+import type { BilledOrg, OrgStanding } from "../types/billing.types";
+import type { Actor, Clock, IdSource, OrgEffects, SqlDatabase } from "../types/core.types";
+import type { DirectoryEntry } from "../types/directory.types";
 import type { OrgOperation, OrgOperationOutcome } from "../types/operations.types";
 
 export interface OrgHubCoreDeps {
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly ids: IdSource;
+  /** Whether this server charges. Without it nothing stored about billing has any effect. */
+  readonly charges?: boolean;
   /** Reports unexpected errors without exposing them to callers. */
   readonly onInternalError?: (error: unknown) => void;
 }
@@ -54,10 +62,23 @@ export function createOrgHubCore(deps: OrgHubCoreDeps) {
     return { value, effects };
   }
 
+  const now = (): number => deps.clock.now().getTime();
+  const readOnly = (): boolean => deps.charges === true && isReadOnly(loadStanding(deps.db), now());
+
+  function withRestriction(detail: OrgDetail): OrgDetail {
+    const restriction = deps.charges === true ? restrictionFor(detail.you.role, loadStanding(deps.db), now()) : null;
+    return restriction === null ? detail : { ...detail, restriction };
+  }
+
   return {
     execute(actor: Actor, operation: OrgOperation): OrgOperationOutcome {
       try {
-        const { value, effects } = run((context) => executeOperation(context, actor, operation));
+        const { value, effects } = run((context) => {
+          const done = operation.kind === "detail" ? withRestriction(orgDetail(context, actor)) : executeOperation(context, actor, operation);
+          // Thrown last, so it undoes the change but never hides a reason that would have refused it anyway.
+          if (stoppedWhenReadOnly(operation) && readOnly()) throw readOnlyFailure();
+          return done;
+        });
         return {
           result: {
             ok: true,
@@ -81,6 +102,24 @@ export function createOrgHubCore(deps: OrgHubCoreDeps) {
     previewInvite(codeHash: string): InvitePreview {
       return run((context) => previewInvite(context, codeHash)).value;
     },
+    directoryEntry(): DirectoryEntry | null {
+      return run((context) => directoryEntry(context)).value;
+    },
+    directoryReportedAt(): number {
+      return directoryReportedAt(deps.db);
+    },
+    setDirectoryReportedAt(at: number): void {
+      setDirectoryReportedAt(deps.db, at);
+    },
+    billedOrg(): BilledOrg | null {
+      return run((context) => billedOrg(context)).value;
+    },
+    standing(): OrgStanding {
+      return loadStanding(deps.db);
+    },
+    saveStanding(standing: OrgStanding): void {
+      saveStanding(deps.db, standing);
+    },
     latestSeq(): number {
       return run((context) => latestActivitySeq(context)).value;
     },
@@ -95,12 +134,16 @@ export function createOrgHubCore(deps: OrgHubCoreDeps) {
 
 export type OrgHubCore = ReturnType<typeof createOrgHubCore>;
 
-function executeOperation(context: OrgContext, actor: Actor, operation: OrgOperation): unknown {
+function executeOperation(context: OrgContext, actor: Actor, operation: Exclude<OrgOperation, { kind: "detail" }>): unknown {
   switch (operation.kind) {
     case "create": return createOrg(context, actor, operation.orgId, operation.name);
-    case "detail": return orgDetail(context, actor);
     case "rename": return renameOrg(context, actor, operation.name);
     case "delete": return deleteOrg(context, actor);
+    case "billed-org": return requireBilledOrg(context, actor);
+    case "save-standing": {
+      const { people } = requireBilledOrg(context, actor);
+      return saveStanding(context.db, { people, checkedAt: context.clock.now().getTime(), readOnlyFrom: operation.readOnlyFrom === null ? null : Date.parse(operation.readOnlyFrom) });
+    }
     case "update-member": return updateMemberRole(context, actor, operation.userId, operation.role);
     case "remove-member": return removeMember(context, actor, operation.userId);
     case "list-invites": return listInvites(context, actor);
@@ -124,7 +167,7 @@ function executeOperation(context: OrgContext, actor: Actor, operation: OrgOpera
     case "usage-summary": return usageSummary(context, actor, operation.query);
     case "list-activity":
       requireMember(context, actor);
-      return listActivity(context, operation.before, operation.limit);
+      return listActivity(context, operation.before, operation.limit, operation.filter);
     case "list-threads": return listSharedThreads(context, actor);
     case "create-thread": return createSharedThread(context, actor, operation.input);
     case "get-thread": return getSharedThread(context, actor, operation.threadId, operation.afterSeq);

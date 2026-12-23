@@ -3,7 +3,8 @@ import { AlertTriangle, Check, Copy, Link2, LogOut, Pencil, Plus, Trash2, UserMi
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useAccount } from "@/components/app/hooks/useAccount";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { isOrgAdminRole, memberDisplayName, ORG_ROLE_META, roleLabel } from "@/components/app/logic/organizations/orgSelection";
+import { isOrgAdminRole } from "@/components/app/logic/organizations/orgSelection";
+import { memberDisplayName, ORG_ROLE_META, roleLabel } from "@shared/org-server/memberPresentation";
 import { SettingsCard, SettingsCardRow } from "@/components/app/panels/settings/settingsUi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,19 +14,11 @@ import { Select } from "@/components/ui/select";
 import type { OrgMembersPanelProps } from "@/components/app/types/organizations.types";
 import { isAccountAdmin } from "@shared/account/roles";
 import { ORG_LIMITS } from "@shared/org-server/constants";
+import { INVITE_EXPIRY_OPTIONS, INVITE_ROLES, inviteRequestFromDraft } from "@shared/org-server/inviteDraft";
 import { buildInviteLink } from "@shared/org-server/inviteLinks";
-import { emailDomainSchema, inviteEmailSchema } from "@shared/org-server/organizations";
 import { canChangeMemberRole, ORG_ROLES, roleAllows } from "@shared/org-server/roles";
 import type { OrgRole } from "@shared/types/org-server/roles.types";
 import { OrgModalFrame } from "./OrgModalFrame";
-
-const EMAIL_INVITE_ROLES: readonly Exclude<OrgRole, "owner">[] = ["member", "builder", "admin"];
-const REUSABLE_LINK_ROLES: readonly Exclude<OrgRole, "owner" | "admin">[] = ["member", "builder"];
-const EXPIRY_OPTIONS: readonly { hours: number; label: string }[] = [
-  { hours: 24, label: "24 hours" },
-  { hours: 24 * 7, label: "7 days" },
-  { hours: 24 * 30, label: "30 days" }
-];
 
 function formatShortDate(iso: string): string {
   const date = new Date(iso);
@@ -157,43 +150,15 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
   const createInvite = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setError(null);
-    let email: string | null = null;
-    let emailDomain: string | null = null;
-    let maxUsesNum = 1;
-    let role: Exclude<OrgRole, "owner"> = inviteRole;
-
-    if (inviteMode === "email") {
-      const parsed = inviteEmailSchema.safeParse(inviteEmail.trim());
-      if (!parsed.success) {
-        setError("Enter a valid email address such as alex@acme.com.");
-        return;
-      }
-      email = parsed.data;
-    } else {
-      if (role === "admin") {
-        setError("Admin invites must be locked to a specific email address.");
-        return;
-      }
-      if (inviteDomain.trim()) {
-        const parsed = emailDomainSchema.safeParse(inviteDomain.trim());
-        if (!parsed.success) {
-          setError("Enter a valid email domain such as acme.com, or leave it blank.");
-          return;
-        }
-        emailDomain = parsed.data;
-      }
-      maxUsesNum = Number.parseInt(inviteMaxUses, 10);
-      if (!Number.isFinite(maxUsesNum) || maxUsesNum < 1 || maxUsesNum > ORG_LIMITS.inviteMaxUses) {
-        setError(`Max uses must be between 1 and ${ORG_LIMITS.inviteMaxUses}.`);
-        return;
-      }
+    const draft = inviteRequestFromDraft(inviteMode === "email"
+      ? { mode: "email", role: inviteRole, expiresInHours: inviteExpiryHours, email: inviteEmail }
+      : { mode: "link", role: inviteRole, expiresInHours: inviteExpiryHours, emailDomain: inviteDomain, maxUses: inviteMaxUses });
+    if (!draft.ok) {
+      setError(draft.message);
+      return;
     }
     setBusyKey("create-invite");
-    const outcome = await run(selected.server, {
-      kind: "create-invite",
-      orgId: org.id,
-      input: { role, email, emailDomain, expiresInHours: inviteExpiryHours, maxUses: maxUsesNum }
-    });
+    const outcome = await run(selected.server, { kind: "create-invite", orgId: org.id, input: draft.input });
     setBusyKey(null);
     if (!outcome.ok) {
       setError(outcome.message);
@@ -472,7 +437,7 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
                     className="h-9 text-xs"
                     onChange={(event) => setInviteRole(event.target.value as Exclude<OrgRole, "owner">)}
                   >
-                    {(inviteMode === "email" ? EMAIL_INVITE_ROLES : REUSABLE_LINK_ROLES).map((role) => (
+                    {INVITE_ROLES[inviteMode].map((role) => (
                       <option key={role} value={role}>{roleLabel(role)}</option>
                     ))}
                   </Select>
@@ -486,7 +451,7 @@ export function OrgMembersPanel({ selected, detail, invites, onChanged, onLeft }
                     className="h-9 text-xs"
                     onChange={(event) => setInviteExpiryHours(Number(event.target.value))}
                   >
-                    {EXPIRY_OPTIONS.map((option) => (
+                    {INVITE_EXPIRY_OPTIONS.map((option) => (
                       <option key={option.hours} value={String(option.hours)}>{option.label}</option>
                     ))}
                   </Select>

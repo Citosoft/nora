@@ -14,6 +14,7 @@ import type {
   ForgeWorkflowRunDetail
 } from "@shared/appTypes";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../types/forgeRemote.types";
+import type { ForgeAttentionItem } from "../types/forgeTriage.types";
 import { createGithubForgeRemoteAdapter } from "./forge-remote/githubAdapter";
 import { createGitlabForgeRemoteAdapter } from "./forge-remote/gitlabAdapter";
 
@@ -32,6 +33,10 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
     options: ForgeRequestOptions
   ): Promise<ForgeOverview> {
     return getAdapterForRepo(repo).fetchOverviewForRepo(repo, options);
+  }
+
+  async function fetchForgeAttentionForRepo(repo: ForgeRepoSummary, options: ForgeRequestOptions): Promise<ForgeAttentionItem[]> {
+    return getAdapterForRepo(repo).fetchAttentionForRepo(repo, options);
   }
 
   async function fetchGitlabUserMergeRequests(
@@ -113,6 +118,7 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
 
   return {
     fetchForgeOverviewForRepo,
+    fetchForgeAttentionForRepo,
     fetchGitlabUserMergeRequests,
     fetchForgeBranchPullRequestStatusForRepo,
     fetchForgeWorkItemDetail,
