@@ -74,10 +74,11 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
 
   const handler = createDirectoryHandler({
     allowedOrigins: config.allowedOrigins,
+    serverSignInOrigins: config.serverSignInOrigins,
     verifier: createClerkVerifier({
       secretKey: config.clerkSecretKey,
       publishableKey: config.clerkPublishableKey,
-      authorizedParties: config.allowedOrigins
+      authorizedParties: [...config.allowedOrigins, ...config.serverSignInOrigins]
     }),
     rateLimiter: createBindingRateLimiter({
       general: config.generalRateLimiter,

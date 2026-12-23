@@ -1,6 +1,7 @@
 import { serverTokenJwksSchema } from "@shared/org-server/serverTokens";
 import { createServerTokenVerifier } from "./auth/serverTokenVerifier";
 import { bindingRateLimiter, cloudflareOrgHub, cloudflareUserHub } from "./cloudflare/ports";
+import { cloudflareWebAdmin } from "./cloudflare/webAdmin";
 import { parseOrgWorkerConfig } from "./config";
 import { randomIds, randomInviteCode } from "./core/randomIds";
 import { createOrgHandler } from "./handler";
@@ -9,6 +10,7 @@ import { dispatchApprovalWebhook } from "./http/webhookDispatch";
 import type { TokenVerifier } from "./types/auth.types";
 import type { OrgWorkerBindings } from "./types/env.types";
 
+export { DirectoryCatchUp } from "./cloudflare/directoryCatchUp";
 export { OrgHub } from "./cloudflare/orgHub";
 export { UserHub } from "./cloudflare/userHub";
 
@@ -40,6 +42,8 @@ export default {
     const handle = createOrgHandler({
       serverName: config.serverName,
       publicOrigin: config.publicOrigin,
+      webAdmin: cloudflareWebAdmin(env, config),
+      billing: env.BILLING ?? null,
       verifier: verifierFor(config.tokenIssuer, config.publicOrigin, config.jwksUrl),
       rateLimiter: bindingRateLimiter(env.RATE_LIMITER),
       orgs: (orgId) => cloudflareOrgHub(env, orgId),

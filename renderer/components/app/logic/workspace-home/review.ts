@@ -1,5 +1,5 @@
 import { FOCUS_SOURCE_LIMIT } from "@shared/focus/home";
-import type { FocusInput, HomeFocus } from "@shared/types/focus/home.types";
+import type { FocusInput, HomeFocus, UnreadRepository } from "@shared/types/focus/home.types";
 import type { WorkspaceTasksState } from "@/components/app/types";
 import type { FocusItem, FocusSnoozePreset, ReviewItem } from "@/components/app/types/workspace-home/focus.types";
 import type { TodayAgendaRow } from "@/components/app/types/work-home/todayAgenda.types";
@@ -56,6 +56,12 @@ export function suggestedItems(review: HomeFocus | null, sources: ReadonlyMap<st
     }
   }
   return items;
+}
+
+export function unreadRepositoriesMessage(repositories: readonly UnreadRepository[]): string {
+  const names = repositories.map(({ name }) => name).join(", ");
+  const reasons = [...new Set(repositories.map(({ reason }) => reason))];
+  return `Couldn’t fully check ${names}. ${reasons.join(" ")}`;
 }
 
 export function groupFocusBuckets(items: readonly FocusItem[]) {

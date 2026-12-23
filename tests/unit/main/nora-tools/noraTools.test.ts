@@ -305,6 +305,7 @@ test("worker threads are not served the orchestration tools, so delegation never
   const botTools = await names("bot");
   const botWorker = await names("bot-worker");
   for (const name of orchestration) { assert.ok(plain.includes(name)); assert.ok(botTools.includes(name)); assert.ok(!worker.includes(name)); assert.ok(!botWorker.includes(name)); }
+  assert.ok(plain.includes("list_workspaces") && botTools.includes("list_workspaces") && !worker.includes("list_workspaces"));
   assert.ok(worker.includes("list_threads"));
   assert.ok(worker.includes("remember") && worker.includes("list_tasks"));
   // Plain workers stay off Nora admin catalogues (apps, workflows, settings, terminals, bot CRUD).

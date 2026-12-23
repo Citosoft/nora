@@ -1,14 +1,13 @@
 import { ORG_LIMITS } from "@shared/org-server/constants";
-import { approvalAttachmentSchema, approvalResponseSchema, approvalSourceSchema, approvalStatusSchema, approverSchema } from "@shared/org-server/approvals";
+import { approvalAttachmentSchema, approvalResponseSchema, approvalSourceSchema, approvalStatusSchema, approverSchema, canAnswerApproval } from "@shared/org-server/approvals";
 import { z } from "zod";
-import { orgRoleRank } from "@shared/org-server/roles";
 import { appendActivity } from "./activity";
 import { nowIso, type OrgContext } from "./context";
 import { requireMember, requirePermission } from "./members";
 import { OrgFailure } from "./orgFailure";
 import { readEnabledApprovalWebhook } from "./policies";
 import { integer, jsonColumn, text } from "./rows";
-import type { Approval, ApprovalListScope, Approver, CreateApprovalRequest, RespondApprovalRequest } from "@shared/types/org-server/approvals.types";
+import type { Approval, ApprovalListScope, CreateApprovalRequest, RespondApprovalRequest } from "@shared/types/org-server/approvals.types";
 import type { OrgMember } from "@shared/types/org-server/organizations.types";
 import type { Actor, SqlRow } from "../types/core.types";
 
@@ -38,14 +37,9 @@ function findApproval(context: OrgContext, approvalId: string): Approval {
   return toApproval(row);
 }
 
-/** A role approver can be answered by anyone holding that role or a more senior one. */
-export function canAnswer(member: Pick<OrgMember, "userId" | "role">, approver: Approver): boolean {
-  return approver.kind === "user" ? member.userId === approver.userId : orgRoleRank(member.role) <= orgRoleRank(approver.role);
-}
-
 /** Only the requester or an eligible approver may inspect an approval and its message/comments. */
 export function canViewApproval(member: Pick<OrgMember, "userId" | "role">, approval: Pick<Approval, "requestedBy" | "approver">): boolean {
-  return approval.requestedBy === member.userId || canAnswer(member, approval.approver);
+  return approval.requestedBy === member.userId || canAnswerApproval(member, approval.approver);
 }
 
 function publish(context: OrgContext, approval: Approval): Approval {
@@ -115,14 +109,14 @@ export function listApprovals(context: OrgContext, actor: Actor, scope: Approval
     return context.db.all("SELECT * FROM approvals WHERE requested_by = ? ORDER BY created_at DESC LIMIT 200", actor.userId).map(toApproval);
   }
   return context.db.all("SELECT * FROM approvals WHERE status = 'pending' AND expires_at > ? ORDER BY created_at DESC LIMIT 200",
-    nowIso(context)).map(toApproval).filter((approval) => canAnswer(member, approval.approver));
+    nowIso(context)).map(toApproval).filter((approval) => canAnswerApproval(member, approval.approver));
 }
 
 /** First valid answer wins; later answers fail with `conflict`. */
 export function respondToApproval(context: OrgContext, actor: Actor, approvalId: string, input: RespondApprovalRequest): Approval {
   const { member } = requireMember(context, actor);
   const approval = findApproval(context, approvalId);
-  if (!canAnswer(member, approval.approver)) throw new OrgFailure("forbidden", "This approval is not addressed to you.");
+  if (!canAnswerApproval(member, approval.approver)) throw new OrgFailure("forbidden", "This approval is not addressed to you.");
   if (approval.status !== "pending") throw new OrgFailure("conflict", `This approval is already ${approval.status}.`);
   if (approval.expiresAt <= nowIso(context)) throw new OrgFailure("conflict", "This approval has expired.");
   const response = {

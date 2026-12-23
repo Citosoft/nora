@@ -9,6 +9,13 @@ const MONACO_TS_PATH_ALIASES = {
   "@main/*": ["main/*"]
 } as const;
 
+/** The editor hides problem markers, so checking the whole file after every edit would be wasted CPU. */
+const MONACO_DIAGNOSTICS_OPTIONS = {
+  noSemanticValidation: true,
+  noSyntaxValidation: true,
+  noSuggestionDiagnostics: true
+} as const;
+
 const MONACO_LANGUAGE_ID_BY_FILE_NAME = new Map<string, string>([
   [".editorconfig", "ini"],
   [".gitattributes", "ini"],
@@ -117,6 +124,7 @@ const FILE_EDITOR_MONACO_THEME_MAP: Record<FileEditorThemeId, Record<ResolvedThe
 type MonacoCompilerDefaults = {
   setEagerModelSync: (value: boolean) => void;
   setCompilerOptions: (value: Record<string, unknown>) => void;
+  setDiagnosticsOptions: (value: typeof MONACO_DIAGNOSTICS_OPTIONS) => void;
 };
 
 type MonacoTypeScriptApi = {
@@ -256,8 +264,9 @@ export function configureMonacoTypeScript(monaco: unknown, rootPath: string | nu
     paths: MONACO_TS_PATH_ALIASES
   };
 
-  typeScriptApi.typescriptDefaults.setEagerModelSync(true);
-  typeScriptApi.javascriptDefaults.setEagerModelSync(true);
-  typeScriptApi.typescriptDefaults.setCompilerOptions(compilerOptions);
-  typeScriptApi.javascriptDefaults.setCompilerOptions(compilerOptions);
+  for (const defaults of [typeScriptApi.typescriptDefaults, typeScriptApi.javascriptDefaults]) {
+    defaults.setEagerModelSync(true);
+    defaults.setCompilerOptions(compilerOptions);
+    defaults.setDiagnosticsOptions(MONACO_DIAGNOSTICS_OPTIONS);
+  }
 }

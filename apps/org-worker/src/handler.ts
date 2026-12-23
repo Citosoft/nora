@@ -1,10 +1,11 @@
 import { approvalEnvelopeSchema, approvalIdSchema, approvalListScopeSchema, createApprovalRequestSchema, listApprovalsResponseSchema,
   respondApprovalRequestSchema } from "@shared/org-server/approvals";
-import { listActivityResponseSchema } from "@shared/org-server/activity";
+import { listActivityQuerySchema, listActivityResponseSchema } from "@shared/org-server/activity";
 import { buildApprovalAppLink } from "@shared/org-server/approvalLinks";
 import { buildThreadAppLink } from "@shared/org-server/threadLinks";
 import { NORA_DOWNLOAD_URL, ORG_LIMITS } from "@shared/org-server/constants";
 import { buildInviteAppLink } from "@shared/org-server/inviteLinks";
+import { orgBillingSchema } from "@shared/org-server/billing";
 import { orgPolicyEnvelopeSchema, updateOrgPolicyRequestSchema } from "@shared/org-server/policies";
 import {
   libraryDefinitionSchema,
@@ -35,6 +36,7 @@ import {
   orgDetailSchema,
   orgDiscoverySchema,
   orgIdSchema,
+  previewInviteResponseSchema,
   createOrgResponseSchema,
   removeMemberResponseSchema,
   renameOrgRequestSchema,
@@ -62,12 +64,16 @@ import { z } from "zod";
 import { extractBearerToken } from "./auth/serverTokenVerifier";
 import { OrgFailure } from "./core/orgFailure";
 import { readJsonBody, readQuery, pathId } from "./http/body";
+import { billingCheckoutResponse, billingPortalResponse, closeBilling, loadBilling, requireBilling } from "./http/billing";
 import { canonicalJson, sha256Hex } from "./http/canonicalJson";
 import { approvePageResponse } from "./http/approvePage";
 import { joinPageResponse } from "./http/joinPage";
 import { threadPageResponse } from "./http/threadPage";
 import { contractResponse, errorResponse } from "./http/responses";
+import { webAdminJoinPath, webAdminOrgPath } from "@shared/org-server/webAdmin";
+import { webAdminResponse } from "./http/webAdmin";
 import { matchRoute } from "./router";
+import type { BilledOrg } from "./types/billing.types";
 import type { Actor, MembershipIndexUpdate } from "./types/core.types";
 import type { OrgHandlerDeps } from "./types/handler.types";
 import type { OrgOperation } from "./types/operations.types";
@@ -75,6 +81,9 @@ import type { OrgRoute } from "./types/router.types";
 
 /** What `get-library-version` returns from the org, before the body is parsed for the response. */
 const versionBodyValueSchema = z.object({ item: libraryItemSchema, version: libraryVersionSchema, body: z.string() });
+
+/** What `billed-org` returns from the org. */
+const billedOrgSchema = z.object({ orgId: orgIdSchema, name: z.string(), people: z.number().int().positive(), createdAt: z.string() });
 
 export function createOrgHandler(deps: OrgHandlerDeps): (request: Request) => Promise<Response> {
   return async (request) => {
@@ -94,13 +103,20 @@ async function handleRequest(request: Request, deps: OrgHandlerDeps): Promise<Re
     return errorResponse("invalid", "Method not allowed.", { status: 405, headers: { Allow: match.allow.join(", ") } });
   }
   const { route } = match;
-  if (route.kind === "discovery") return contractResponse(orgDiscoverySchema, currentOrgDiscovery(deps.serverName));
+  if (route.kind === "discovery") return contractResponse(orgDiscoverySchema, currentOrgDiscovery(deps.serverName, { webAdmin: deps.webAdmin !== null }));
+  if (route.kind === "web-admin") {
+    return deps.webAdmin === null ? errorResponse("not-found", "Not found.")
+      : webAdminResponse(route.pathname, { ...deps.webAdmin, serverName: deps.serverName, billing: deps.billing !== null });
+  }
   if (route.kind === "join-page") return joinPage(route, request, deps);
   if (route.kind === "approve-page") return approvePage(route, request, deps);
   if (route.kind === "thread-page") return threadPage(route, request, deps);
 
-  // Org servers are called by the Nora desktop, never by web pages, so browsers are refused before anything else.
-  if (request.headers.get("Origin") !== null) return errorResponse("forbidden", "Browsers cannot call this server.");
+  // The only web page that may call this server is its own admin site; every other site is refused before anything else.
+  const origin = request.headers.get("Origin");
+  if (origin !== null && (deps.webAdmin === null || origin !== deps.publicOrigin)) {
+    return errorResponse("forbidden", "Other websites cannot call this server.");
+  }
 
   const token = extractBearerToken(request.headers.get("Authorization"));
   const actor = token === null ? null : await deps.verifier.verify(token);
@@ -117,10 +133,10 @@ async function joinPage(route: Extract<OrgRoute, { kind: "join-page" }>, request
   const page = { serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL };
   const orgId = orgIdSchema.safeParse(route.rawOrgId);
   const code = inviteCodeSchema.safeParse(route.rawCode);
-  if (!orgId.success || !code.success) return joinPageResponse({ ...page, preview: { status: "invalid" }, appLink: "" });
+  if (!orgId.success || !code.success) return joinPageResponse({ ...page, preview: { status: "invalid" }, appLink: "", browserPath: null });
   const preview = await deps.orgs(orgId.data).previewInvite(await sha256Hex(code.data));
   const appLink = buildInviteAppLink({ server: deps.publicOrigin, orgId: orgId.data, code: code.data });
-  return joinPageResponse({ ...page, preview, appLink });
+  return joinPageResponse({ ...page, preview, appLink, browserPath: deps.webAdmin === null ? null : webAdminJoinPath(orgId.data, code.data) });
 }
 
 async function approvePage(route: Extract<OrgRoute, { kind: "approve-page" }>, request: Request, deps: OrgHandlerDeps): Promise<Response> {
@@ -129,10 +145,11 @@ async function approvePage(route: Extract<OrgRoute, { kind: "approve-page" }>, r
   const orgId = orgIdSchema.safeParse(route.rawOrgId);
   const approvalId = approvalIdSchema.safeParse(route.rawApprovalId);
   if (!orgId.success || !approvalId.success) {
-    return approvePageResponse({ serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL, appLink: "", valid: false });
+    return approvePageResponse({ serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL, appLink: "", browserPath: null, valid: false });
   }
   const appLink = buildApprovalAppLink({ server: deps.publicOrigin, orgId: orgId.data, approvalId: approvalId.data });
-  return approvePageResponse({ serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL, appLink, valid: true });
+  const browserPath = deps.webAdmin === null ? null : webAdminOrgPath(orgId.data, "approvals", approvalId.data);
+  return approvePageResponse({ serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL, appLink, browserPath, valid: true });
 }
 
 async function threadPage(route: Extract<OrgRoute, { kind: "thread-page" }>, request: Request, deps: OrgHandlerDeps): Promise<Response> {
@@ -147,9 +164,11 @@ async function threadPage(route: Extract<OrgRoute, { kind: "thread-page" }>, req
   return threadPageResponse({ serverName: deps.serverName, downloadUrl: NORA_DOWNLOAD_URL, appLink, valid: true });
 }
 
-async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-page" | "approve-page" | "thread-page" }>, request: Request, actor: Actor, deps: OrgHandlerDeps): Promise<Response> {
+async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-page" | "approve-page" | "thread-page" | "web-admin" }>, request: Request, actor: Actor, deps: OrgHandlerDeps): Promise<Response> {
   const org = (raw: string) => pathId(raw, orgIdSchema, "Invalid organisation ID.");
   const call = (rawOrgId: string, operation: OrgOperation) => callOrg(deps, actor, org(rawOrgId), operation);
+  /** Fails unless the caller is an owner, so it comes before every billing call. */
+  const billedOrg = async (rawOrgId: string): Promise<BilledOrg> => billedOrgSchema.parse(await call(rawOrgId, { kind: "billed-org" }));
 
   switch (route.kind) {
     case "list-orgs":
@@ -170,7 +189,18 @@ async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-pag
       return contractResponse(renameOrgResponseSchema, { org: await call(route.rawOrgId, { kind: "rename", name: body.name }) });
     }
     case "delete-org":
+      if (deps.billing !== null) await closeBilling(deps.billing, await billedOrg(route.rawOrgId));
       return contractResponse(deleteOrgResponseSchema, await call(route.rawOrgId, { kind: "delete" }));
+    case "get-billing": {
+      const billing = await loadBilling(requireBilling(deps.billing), await billedOrg(route.rawOrgId));
+      // An owner coming back from paying lands here, so this is where a read-only organisation is released.
+      await call(route.rawOrgId, { kind: "save-standing", readOnlyFrom: billing.readOnlyFrom });
+      return contractResponse(orgBillingSchema, billing);
+    }
+    case "open-checkout":
+      return billingCheckoutResponse(requireBilling(deps.billing), await billedOrg(route.rawOrgId), actor, deps.publicOrigin);
+    case "open-billing-portal":
+      return billingPortalResponse(requireBilling(deps.billing), await billedOrg(route.rawOrgId), deps.publicOrigin);
     case "update-member": {
       const userId = pathId(route.rawUserId, noraUserIdSchema, "Invalid user ID.");
       const body = await readJsonBody(request, updateMemberRequestSchema);
@@ -204,6 +234,11 @@ async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-pag
       }
       const summary = await callOrg(deps, actor, orgId, { kind: "accept-invite", codeHash: await sha256Hex(body.code) });
       return contractResponse(acceptInviteResponseSchema, { org: summary });
+    }
+    case "preview-invite": {
+      const body = await readJsonBody(request, acceptInviteRequestSchema);
+      const preview = await deps.orgs(org(route.rawOrgId)).previewInvite(await sha256Hex(body.code));
+      return contractResponse(previewInviteResponseSchema, { preview });
     }
     case "list-library":
       return contractResponse(listLibraryResponseSchema, { items: await call(route.rawOrgId, { kind: "list-library" }) });
@@ -267,10 +302,8 @@ async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-pag
       return contractResponse(orgPolicyEnvelopeSchema, { policy: await call(route.rawOrgId, { kind: "update-policy", input }) });
     }
     case "list-activity": {
-      const params = new URL(request.url).searchParams;
-      const before = z.coerce.number().int().positive().nullable().catch(null).parse(params.get("before"));
-      const limit = z.coerce.number().int().min(1).max(ORG_LIMITS.activityPageMaxSize).catch(50).parse(params.get("limit") ?? 50);
-      return contractResponse(listActivityResponseSchema, await call(route.rawOrgId, { kind: "list-activity", before, limit }));
+      const { before, limit, ...filter } = readQuery(request, listActivityQuerySchema, "Choose a valid activity filter.");
+      return contractResponse(listActivityResponseSchema, await call(route.rawOrgId, { kind: "list-activity", before: before ?? null, limit, filter }));
     }
     case "ingest-usage": {
       const input = await readJsonBody(request, ingestUsageRequestSchema);

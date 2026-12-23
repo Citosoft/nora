@@ -3,6 +3,7 @@ import { BrowserWindow, type WebContents } from "electron";
 import { isAllowedBrowserGuestUrl } from "@main/helpers/webviewSecurity";
 import { formatCdpAxTree } from "./axTreeFormatter";
 import { createBrowserPausePrompts } from "./browserPausePrompts";
+import { resolveBrowserViewport } from "./browserViewport";
 import type {
   BrowserCdpServiceOptions,
   BrowserConsoleEntry,
@@ -19,8 +20,6 @@ import type {
 } from "@main/types/browser/browserCdp.types";
 
 const MAX_CONSOLE_ENTRIES = 100;
-const DEFAULT_VIEWPORT_WIDTH = 1280;
-const DEFAULT_VIEWPORT_HEIGHT = 800;
 const MAX_EVAL_OUTPUT_CHARS = 12_000;
 const NAVIGATION_TIMEOUT_MS = 15_000;
 
@@ -284,6 +283,7 @@ export function createBrowserCdpService(serviceOptions: BrowserCdpServiceOptions
 
     async openPage(rawUrl, options: BrowserOpenOptions = {}) {
       const url = assertAllowedUrl(rawUrl);
+      const viewport = resolveBrowserViewport(options);
 
       // Mount a real live `<webview>` inside the floating AgentBrowserPeekCard (never yanking the user
       // out of their thread, while giving instant native 60fps rendering + real interaction on Expand/Pause).
@@ -302,7 +302,7 @@ export function createBrowserCdpService(serviceOptions: BrowserCdpServiceOptions
           webviewWaiters.push(onRegistered);
         });
 
-        const accepted = serviceOptions.openVisibleTab({ projectId: options.projectId ?? null, url, agentTabId });
+        const accepted = serviceOptions.openVisibleTab({ projectId: options.projectId ?? null, url, agentTabId, viewport });
         if (accepted) {
           const mountedTab = await mountedTabPromise;
           if (mountedTab && !mountedTab.contents.isDestroyed()) {
@@ -316,12 +316,9 @@ export function createBrowserCdpService(serviceOptions: BrowserCdpServiceOptions
         }
       }
 
-      const width = Math.max(320, Math.min(options.width ?? DEFAULT_VIEWPORT_WIDTH, 2560));
-      const height = Math.max(240, Math.min(options.height ?? DEFAULT_VIEWPORT_HEIGHT, 1600));
       nextOffscreenSeq += 1;
       const win = new BrowserWindow({
-        width,
-        height,
+        ...viewport,
         show: false,
         webPreferences: {
           partition: "persist:nora-browser",
@@ -547,8 +544,7 @@ export function createBrowserCdpService(serviceOptions: BrowserCdpServiceOptions
           captureBeyondViewport: fullPage
         });
         if (!response.data) throw new Error("Failed to capture browser screenshot.");
-        let width = DEFAULT_VIEWPORT_WIDTH;
-        let height = DEFAULT_VIEWPORT_HEIGHT;
+        let { width, height } = resolveBrowserViewport();
         if (page.window && !page.window.isDestroyed()) {
           const bounds = page.window.getBounds();
           width = bounds.width;

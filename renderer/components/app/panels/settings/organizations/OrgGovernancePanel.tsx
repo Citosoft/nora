@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { BarChart3, Bell, Plus, Shield, Trash2 } from "lucide-react";
-import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { roleLabel } from "@/components/app/logic/organizations/orgSelection";
+import { useOrgGovernance } from "@/components/app/hooks/useOrgGovernance";
+import { approverLabel, connectorDisplayName, newPolicyRuleId, POLICY_ACTION_LABELS, POLICY_RULE_PRESETS, roleApproverLabel, samePolicyRule } from "@shared/org-server/policyPresentation";
 import { SettingsCard, SettingsCardRow, SettingsSwitch } from "../settingsUi";
 import type { OrgGovernancePanelProps } from "@/components/app/types/organizations.types";
 import { Badge } from "@/components/ui/badge";
@@ -9,53 +9,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CONNECTOR_GALLERY } from "@shared/connectors/gallery";
-import { DEFAULT_USAGE_MEMBER_VIEW, isSafeWebhookUrl } from "@shared/org-server/policies";
+import { isSafeWebhookUrl } from "@shared/org-server/policies";
+import { policyUpdate, withoutRule, withRule } from "@shared/org-server/policyChanges";
 import { ORG_ROLES, roleAllows } from "@shared/org-server/roles";
-import type { OrgPolicyAction, OrgPolicyConfig, OrgPolicyRule, UsageMemberView } from "@shared/types/org-server/policies.types";
+import type { OrgPolicyAction, OrgPolicyRule, PolicyChange } from "@shared/types/org-server/policies.types";
 import type { OrgRole } from "@shared/types/org-server/roles.types";
 
-const ACTION_LABELS: Readonly<Record<OrgPolicyAction, string>> = {
-  "require-approval": "Require approval",
-  block: "Block",
-  allow: "Allow"
-};
-
-const PRESETS: readonly { readonly label: string; readonly rule: Omit<OrgPolicyRule, "id"> }[] = [
-  {
-    label: "Approve outgoing emails",
-    rule: { connector: "gmail", toolPattern: "*send*", action: "require-approval", approver: { kind: "role", role: "admin" }, reason: "External emails require admin sign-off." }
-  },
-  {
-    label: "Approve destructive deletes",
-    rule: { connector: "*", toolPattern: "*delete*", action: "require-approval", approver: { kind: "role", role: "admin" }, reason: "Deleting records requires admin sign-off." }
-  },
-  {
-    label: "Approve Slack posts",
-    rule: { connector: "slack", toolPattern: "*post*", action: "require-approval", approver: { kind: "role", role: "admin" }, reason: "Posting to Slack requires approval." }
-  }
-];
-
-function connectorDisplayName(id: string): string {
-  if (id === "*") return "Any connector";
-  return CONNECTOR_GALLERY.find((entry) => entry.id === id)?.name ?? id;
-}
-
-function makeRuleId(): string {
-  return `rule_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-}
-
 export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps) {
-  const { run, subscribeEvents } = useOrganizationPorts();
   const canManage = roleAllows(detail.you.role, "policy.manage");
-
-  const [rules, setRules] = useState<OrgPolicyRule[]>([]);
-  const [webhookUrl, setWebhookUrl] = useState("");
-  const [webhookEnabled, setWebhookEnabled] = useState(false);
-  const [usageMemberView, setUsageMemberView] = useState<UsageMemberView>(DEFAULT_USAGE_MEMBER_VIEW);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { policy, saving, error, setError, change } = useOrgGovernance(selected);
+  /** Null shows the saved address. */
+  const [webhookDraft, setWebhookDraft] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [newConnector, setNewConnector] = useState("*");
@@ -64,99 +28,48 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
   const [newRole, setNewRole] = useState<OrgRole>("admin");
   const [newReason, setNewReason] = useState("");
 
-  const applyPolicy = useCallback((policy: OrgPolicyConfig): void => {
-    setRules([...policy.rules]);
-    setWebhookUrl(policy.approvalWebhook?.url ?? "");
-    setWebhookEnabled(policy.approvalWebhook?.enabled ?? false);
-    setUsageMemberView(policy.usageMemberView);
-    setDirty(false);
-  }, []);
+  const save = async (build: PolicyChange, notice: string): Promise<boolean> => {
+    setSavedNotice(null);
+    const saved = await change(build);
+    if (saved) setSavedNotice(notice);
+    return saved;
+  };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const outcome = await run(selected.server, { kind: "get-policy", orgId: selected.org.id });
-    if (!outcome.ok) {
-      setError(outcome.message);
-      setLoading(false);
-      return;
-    }
-    applyPolicy(outcome.value.policy);
-    setLoading(false);
-  }, [run, selected.server, selected.org.id, applyPolicy]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  useEffect(() => subscribeEvents((event) => {
-    if (event.server === selected.server && event.orgId === selected.org.id && event.event.type === "policy-changed") {
-      void load();
-    }
-  }), [subscribeEvents, selected.server, selected.org.id, load]);
-
-  const addRule = (): void => {
-    const pattern = newToolPattern.trim();
-    if (!pattern) return;
+  const addRule = async (): Promise<void> => {
+    const toolPattern = newToolPattern.trim();
+    if (!toolPattern) return;
     const rule: OrgPolicyRule = {
-      id: makeRuleId(),
+      id: newPolicyRuleId(),
       connector: newConnector,
-      toolPattern: pattern,
+      toolPattern,
       action: newAction,
       ...(newAction === "require-approval" ? { approver: { kind: "role", role: newRole } } : {}),
       ...(newReason.trim() ? { reason: newReason.trim() } : {})
     };
-    setRules((current) => [...current, rule]);
+    if (!await save((latest) => withRule(latest, rule), "Rule added.")) return;
     setNewToolPattern("");
     setNewReason("");
-    setDirty(true);
-    setSavedNotice(null);
   };
 
-  const applyPreset = (preset: Omit<OrgPolicyRule, "id">): void => {
-    if (rules.some((entry) => entry.connector === preset.connector && entry.toolPattern === preset.toolPattern && entry.action === preset.action)) {
-      return;
-    }
-    setRules((current) => [...current, { id: makeRuleId(), ...preset }]);
-    setDirty(true);
-    setSavedNotice(null);
-  };
+  if (policy === null) {
+    return error
+      ? <p role="alert" className="py-6 text-sm text-destructive">{error}</p>
+      : <div className="py-6 text-sm text-muted-foreground">Loading governance policies…</div>;
+  }
 
-  const removeRule = (id: string): void => {
-    setRules((current) => current.filter((entry) => entry.id !== id));
-    setDirty(true);
-    setSavedNotice(null);
-  };
-
-  const save = async (): Promise<void> => {
-    if (!canManage || saving) return;
-    const trimmedUrl = webhookUrl.trim();
-    if (trimmedUrl && !isSafeWebhookUrl(trimmedUrl)) {
+  const { rules, approvalWebhook, usageMemberView } = policy;
+  const webhookUrl = webhookDraft ?? approvalWebhook?.url ?? "";
+  const saveWebhook = async (): Promise<void> => {
+    const url = webhookUrl.trim();
+    if (url && !isSafeWebhookUrl(url)) {
+      setSavedNotice(null);
       setError("Webhook URL must be a public https:// URL (for example a Slack or Microsoft Teams incoming webhook).");
       return;
     }
-    setSaving(true);
-    setError(null);
-    setSavedNotice(null);
-    const outcome = await run(selected.server, {
-      kind: "update-policy",
-      orgId: selected.org.id,
-      input: {
-        rules,
-        approvalWebhook: trimmedUrl ? { url: trimmedUrl, enabled: webhookEnabled } : null,
-        usageMemberView
-      }
-    });
-    setSaving(false);
-    if (!outcome.ok) {
-      setError(outcome.message);
-      return;
-    }
-    applyPolicy(outcome.value.policy);
-    setSavedNotice("Governance settings saved and pushed to connected team members.");
+    // A first address turns notifications on; changing it later keeps the switch as it was.
+    const saved = await save((latest) => ({ ...policyUpdate(latest), approvalWebhook: url ? { url, enabled: latest.approvalWebhook?.enabled ?? true } : null }), url ? "Webhook saved." : "Webhook removed.");
+    if (saved) setWebhookDraft(null);
   };
-
-  if (loading) {
-    return <div className="py-6 text-sm text-muted-foreground">Loading governance policies…</div>;
-  }
 
   return (
     <div className="space-y-6">
@@ -184,11 +97,11 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
                     <Badge variant="outline" className="text-[11px] font-normal">{connectorDisplayName(rule.connector)}</Badge>
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{rule.toolPattern}</code>
                     <Badge variant={rule.action === "block" ? "destructive" : rule.action === "require-approval" ? "warning" : "secondary"} className="text-[11px]">
-                      {ACTION_LABELS[rule.action]}
+                      {POLICY_ACTION_LABELS[rule.action]}
                     </Badge>
                     {rule.action === "require-approval" ? (
                       <span className="text-xs font-normal text-muted-foreground">
-                        by {rule.approver?.kind === "role" ? `${roleLabel(rule.approver.role)}+` : "Admin+"}
+                        {approverLabel(rule.approver, detail.members)}
                       </span>
                     ) : null}
                   </span>
@@ -201,7 +114,8 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
                     size="icon"
                     className="size-8 text-muted-foreground hover:text-destructive"
                     aria-label={`Remove rule for ${rule.connector} ${rule.toolPattern}`}
-                    onClick={() => removeRule(rule.id)}
+                    disabled={saving}
+                    onClick={() => void save((latest) => withoutRule(latest, rule.id), "Rule removed.")}
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -215,8 +129,8 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
           <div className="space-y-3 rounded-xl border border-border/70 bg-card p-4">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs text-muted-foreground">Quick presets:</span>
-              {PRESETS.map((preset) => (
-                <Button key={preset.label} type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => applyPreset(preset.rule)}>
+              {POLICY_RULE_PRESETS.map((preset) => (
+                <Button key={preset.label} type="button" variant="outline" size="sm" className="h-7 text-xs" disabled={saving || rules.some((entry) => samePolicyRule(entry, preset.rule))} onClick={() => void save((latest) => withRule(latest, { id: newPolicyRuleId(), ...preset.rule }), "Rule added.")}>
                   <Plus className="size-3" aria-hidden="true" />
                   {preset.label}
                 </Button>
@@ -252,7 +166,7 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
                   onChange={(event) => setNewRole(event.target.value as OrgRole)}
                 >
                   {ORG_ROLES.map((role) => (
-                    <option key={role} value={role}>Any {roleLabel(role).toLowerCase()} or above</option>
+                    <option key={role} value={role}>{roleApproverLabel(role)}</option>
                   ))}
                 </Select>
               ) : (
@@ -267,7 +181,7 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
                 placeholder="Optional reason shown to teammates and approvers"
                 className="flex-1"
               />
-              <Button type="button" variant="outline" size="sm" disabled={!newToolPattern.trim()} onClick={addRule}>
+              <Button type="button" variant="outline" size="sm" disabled={saving || !newToolPattern.trim()} onClick={() => void addRule()}>
                 <Plus className="size-3.5" aria-hidden="true" />
                 Add rule
               </Button>
@@ -289,19 +203,22 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
               control={
                 <SettingsSwitch
                   accessibleName="Enable approval webhook notifications"
-                  checked={webhookEnabled}
-                  onChange={(next) => { setWebhookEnabled(next); setDirty(true); setSavedNotice(null); }}
+                  checked={approvalWebhook?.enabled ?? false}
+                  disabled={saving || approvalWebhook === null}
+                  onChange={(enabled) => void save((latest) => ({ ...policyUpdate(latest), approvalWebhook: latest.approvalWebhook && { ...latest.approvalWebhook, enabled } }), enabled ? "Notifications turned on." : "Notifications turned off.")}
                 />
               }
             />
-            <div className="border-t border-border/60 px-5 py-3.5">
+            <div className="flex items-center gap-2 border-t border-border/60 px-5 py-3.5">
               <Input
                 type="url"
                 aria-label="Incoming webhook URL"
                 value={webhookUrl}
-                onChange={(event) => { setWebhookUrl(event.target.value); setDirty(true); setSavedNotice(null); }}
+                className="flex-1"
+                onChange={(event) => setWebhookDraft(event.target.value)}
                 placeholder="https://hooks.slack.com/services/… or Microsoft Teams webhook URL"
               />
+              <Button type="button" variant="outline" size="sm" disabled={saving || webhookUrl.trim() === (approvalWebhook?.url ?? "")} onClick={() => void saveWebhook()}>Save address</Button>
             </div>
           </SettingsCard>
         </div>
@@ -322,8 +239,8 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
               <SettingsSwitch
                 accessibleName="Show each member's AI usage by name"
                 checked={usageMemberView === "named"}
-                disabled={!canManage}
-                onChange={(next) => { setUsageMemberView(next ? "named" : "anonymous"); setDirty(true); setSavedNotice(null); }}
+                disabled={!canManage || saving}
+                onChange={(named) => void save((latest) => ({ ...policyUpdate(latest), usageMemberView: named ? "named" : "anonymous" }), "Usage setting saved.")}
               />
             }
           />
@@ -332,14 +249,6 @@ export function OrgGovernancePanel({ selected, detail }: OrgGovernancePanelProps
 
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       {savedNotice ? <p role="status" className="text-sm text-muted-foreground">{savedNotice}</p> : null}
-
-      {canManage ? (
-        <div className="flex justify-end">
-          <Button type="button" size="sm" disabled={saving || !dirty} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save governance settings"}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }

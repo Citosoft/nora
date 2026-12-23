@@ -4,7 +4,9 @@ import type {
   focusBucketSchema,
   focusInputSchema,
   homeFocusCommandSchema,
-  homeFocusSchema
+  homeFocusSchema,
+  homeRequestSchema,
+  unreadRepositorySchema
 } from "@shared/focus/home";
 import type { triageLimitsSchema } from "@shared/focus/limits";
 
@@ -13,9 +15,11 @@ export type ReviewPause = Pick<Extract<HomeFocus, { status: "limited" }>, "reaso
 export type FocusBucket = z.infer<typeof focusBucketSchema>;
 export type ExternalSignalKind = z.infer<typeof externalSignalKindSchema>;
 export type FocusInput = z.infer<typeof focusInputSchema>;
+export type HomeFocusRequest = z.infer<typeof homeRequestSchema>;
+export type UnreadRepository = z.infer<typeof unreadRepositorySchema>;
 export type HomeFocus = z.infer<typeof homeFocusSchema>;
 export type HomeFocusCommand = z.infer<typeof homeFocusCommandSchema>;
 export interface HomeFocusBridge {
-  read(items: readonly FocusInput[]): Promise<HomeFocus>;
+  read(request: HomeFocusRequest): Promise<HomeFocus>;
   command(cmd: HomeFocusCommand): Promise<void>;
 }

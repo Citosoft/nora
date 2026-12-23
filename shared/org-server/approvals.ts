@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { ORG_LIMITS } from "./constants";
-import { orgRoleSchema } from "./roles";
+import { orgRoleRank, orgRoleSchema } from "./roles";
 import { noraUserIdSchema } from "./serverTokens";
+import type { Approver } from "@shared/types/org-server/approvals.types";
+import type { OrgMember } from "@shared/types/org-server/organizations.types";
 
 /**
  * Shared approvals: a member's workflow pauses and asks a teammate (or anyone holding a role). The first valid
@@ -114,3 +116,8 @@ export const respondApprovalRequestSchema = z.object({
 export const approvalListScopeSchema = z.enum(["for-me", "mine"]);
 export const approvalEnvelopeSchema = z.object({ approval: approvalSchema }).strict();
 export const listApprovalsResponseSchema = z.object({ approvals: z.array(approvalSchema).max(200) }).strict();
+
+/** A role approver can be answered by anyone holding that role or a more senior one. */
+export function canAnswerApproval(member: Pick<OrgMember, "userId" | "role">, approver: Approver): boolean {
+  return approver.kind === "user" ? member.userId === approver.userId : orgRoleRank(member.role) <= orgRoleRank(approver.role);
+}

@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { Bot, Check, Download, LayoutGrid, MoreHorizontal, Repeat2, Search, Trash2, Upload } from "lucide-react";
 import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { libraryKindLabel } from "@/components/app/logic/organizations/activityPresentation";
-import { resolveMemberName } from "@/components/app/logic/organizations/orgSelection";
+import { libraryKindLabel } from "@shared/org-server/activityPresentation";
+import { canManageLibraryItem } from "@shared/org-server/library";
+import { resolveMemberName } from "@shared/org-server/memberPresentation";
 import { SettingsCard } from "@/components/app/panels/settings/settingsUi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,6 @@ export function OrgLibraryPanel({ selected, detail, items, onRefresh }: OrgLibra
   const [error, setError] = useState<string | null>(null);
 
   const canPublish = roleAllows(detail.you.role, "library.publish");
-  const canModerate = roleAllows(detail.you.role, "library.moderate");
 
   const connectedGalleryIds = useMemo(() => {
     const ids = new Set<string>();
@@ -138,7 +138,7 @@ export function OrgLibraryPanel({ selected, detail, items, onRefresh }: OrgLibra
             {filtered.map((item) => {
               const Icon = kindIcon(item.kind);
               const publisherName = resolveMemberName(item.publisherId, detail.members);
-              const canRemove = canModerate || item.publisherId === detail.you.userId;
+              const canRemove = canManageLibraryItem(detail.you, item);
               const isUpToDate = item.installedVersion !== null && item.installedVersion >= item.latestVersion;
               const hasUpdate = item.installedVersion !== null && item.installedVersion < item.latestVersion;
 

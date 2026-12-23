@@ -1,25 +1,30 @@
 import { NORA_CLOUD_ORG_SERVER_URL } from "@shared/org-server/constants";
 import { parseInviteLink } from "@shared/org-server/inviteLinks";
 import { parseServerAddress } from "@shared/org-server/serverTokens";
+import { WEB_ADMIN_CAPABILITY } from "@shared/org-server/organizations";
 import type { OrgAction } from "@shared/types/org-server/actions.types";
 import type { OrgRef, OrgServerView, OrganizationView } from "@shared/types/org-server/gateway.types";
 import type { InviteLink, OrgSummary } from "@shared/types/org-server/organizations.types";
-import type { OrgEventStream, OrgServerClient } from "@main/types/org-server/orgServer.types";
+import type { OrgEventStream } from "@main/types/org-server/orgServer.types";
+import type { OrgServerClient } from "@shared/types/org-server/client.types";
 import type { OrganizationService, OrganizationServiceOptions, OrgServerState, StoredOrgServer } from "@main/types/org-server/service.types";
 import { resolveActiveOrgRef } from "./activeOrg";
-import { OrgServerError, orgServerFailure } from "./errors";
+import { OrgServerError, orgServerFailure } from "@shared/org-server/clientErrors";
 
 export const NORA_CLOUD_SERVER_NAME = "Nora Cloud";
 
 interface ServerEntry {
   origin: string;
   name: string;
+  hasWebAdmin: boolean;
   status: OrgServerView["status"];
   error: string | null;
   orgs: OrgSummary[];
   /** Increments per refresh so a slow, older answer cannot overwrite a newer one. */
   generation: number;
 }
+
+const DISCOVERY_REFRESH_TIMEOUT_MS = 10_000;
 
 /** Actions after which the server's org list (names, roles, membership) may have changed. */
 const LIST_CHANGING_ACTIONS: ReadonlySet<OrgAction["kind"]> = new Set(["create-org", "rename-org", "delete-org", "update-member", "remove-member", "accept-invite"]);
@@ -43,7 +48,7 @@ export function createOrganizationService(options: OrganizationServiceOptions): 
   const cloudName = options.cloudServer?.name ?? NORA_CLOUD_SERVER_NAME;
   const report = (error: unknown): void => { try { options.onError?.(error); } catch { /* Reporting must not throw. */ } };
   const entry = (origin: string, name: string): ServerEntry =>
-    ({ origin, name, status: options.session() ? "loading" : "signed-out", error: null, orgs: [], generation: 0 });
+    ({ origin, name, hasWebAdmin: false, status: options.session() ? "loading" : "signed-out", error: null, orgs: [], generation: 0 });
   servers.set(cloudOrigin, entry(cloudOrigin, cloudName));
 
   const clientFor = (origin: string): OrgServerClient => {
@@ -54,7 +59,7 @@ export function createOrganizationService(options: OrganizationServiceOptions): 
 
   const view = (): OrganizationView => {
     const serverViews = [...servers.values()].map((server) => ({ origin: server.origin, name: server.name,
-      isNoraCloud: server.origin === cloudOrigin, status: server.status, error: server.error, orgs: server.orgs }));
+      isNoraCloud: server.origin === cloudOrigin, hasWebAdmin: server.hasWebAdmin, status: server.status, error: server.error, orgs: server.orgs }));
     return {
       signedIn: options.session() !== null,
       servers: serverViews,
@@ -118,8 +123,20 @@ export function createOrganizationService(options: OrganizationServiceOptions): 
     syncStreams(); changed();
   };
 
+  /** Learns what a server supports. An unreachable server keeps what was last known; its org list reports the failure. */
+  const refreshCapabilities = async (origin: string): Promise<void> => {
+    if (!options.session()) return;
+    const discovery = await clientFor(origin).discover(AbortSignal.timeout(DISCOVERY_REFRESH_TIMEOUT_MS)).catch(() => null);
+    const server = servers.get(origin);
+    if (discovery === null || !server || stopped) return;
+    const hasWebAdmin = discovery.capabilities.includes(WEB_ADMIN_CAPABILITY);
+    if (server.hasWebAdmin === hasWebAdmin) return;
+    server.hasWebAdmin = hasWebAdmin;
+    changed();
+  };
+
   const refreshAll = async (): Promise<OrganizationView> => {
-    await Promise.all([...servers.keys()].map(refreshServer));
+    await Promise.all([...servers.keys()].flatMap((origin) => [refreshServer(origin), refreshCapabilities(origin)]));
     return view();
   };
 
@@ -129,7 +146,7 @@ export function createOrganizationService(options: OrganizationServiceOptions): 
     if (servers.has(origin)) return origin;
     const discovery = await clientFor(origin).discover(AbortSignal.timeout(30_000));
     if (servers.has(origin)) return origin;
-    servers.set(origin, entry(origin, discovery.name));
+    servers.set(origin, { ...entry(origin, discovery.name), hasWebAdmin: discovery.capabilities.includes(WEB_ADMIN_CAPABILITY) });
     await persist();
     void refreshServer(origin);
     return origin;

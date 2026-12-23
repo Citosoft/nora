@@ -2,24 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Maximize2, Minimize2, PauseCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { computerUseClient } from "@/components/app/clients/computerUseClient";
+import { AgentBrowserViewport } from "./AgentBrowserViewport";
+import type { AgentBrowserPeekCardProps, FloatingAgentWebview, WebviewWithId } from "@/components/app/types/agentBrowser.types";
 import type {
   BrowserAutomationActivityEvent,
   BrowserPausePrompt
 } from "@shared/ipc/types/computerUseGateway.types";
-
-export interface AgentBrowserPeekCardProps {
-  onExpand: (projectId: string | null, url: string) => void;
-}
-
-interface FloatingAgentWebview {
-  agentTabId: string;
-  projectId: string | null;
-  initialUrl: string;
-}
-
-type WebviewWithId = HTMLWebViewElement & {
-  getWebContentsId?: () => number;
-};
 
 /**
  * Floating live `<webview>` hosted directly in the workspace so agents never yank the user out of their thread.
@@ -36,8 +24,8 @@ export function AgentBrowserPeekCard({ onExpand }: AgentBrowserPeekCardProps) {
   const webviewRef = useRef<HTMLWebViewElement | null>(null);
 
   useEffect(() => {
-    const unsubOpen = computerUseClient.onOpenBrowserTab(({ projectId, url, agentTabId }) => {
-      setSession({ agentTabId, projectId, initialUrl: url });
+    const unsubOpen = computerUseClient.onOpenBrowserTab(({ projectId, url, agentTabId, viewport }) => {
+      setSession({ agentTabId, projectId, initialUrl: url, viewport });
       setHidden(false);
     });
     const unsubClose = computerUseClient.onCloseBrowserTab(({ agentTabId }) => {
@@ -110,15 +98,17 @@ export function AgentBrowserPeekCard({ onExpand }: AgentBrowserPeekCardProps) {
         />
       )}
 
-      {/* Keep the <webview> at a stable tree position so expanding/minimizing or hiding never reloads the page. */}
+      {/* Keep the <webview> at a stable tree position so expanding/minimizing or hiding never reloads the page.
+          While hidden it must keep its size, stay on screen and not be fully transparent: Chromium stops drawing it otherwise, and the
+          agent's screenshots hang. */}
       <aside
         aria-label="Agent browser live view"
         className={
           hidden
-            ? "pointer-events-none fixed right-5 bottom-5 z-40 h-px w-px overflow-hidden opacity-0"
+            ? "pointer-events-none fixed right-5 bottom-5 z-40 flex h-[300px] w-[360px] flex-col overflow-hidden opacity-[0.01]"
             : expanded
               ? "fixed inset-6 z-50 flex flex-col overflow-hidden rounded-2xl border-2 border-sky-500 bg-slate-950 text-white shadow-2xl shadow-sky-500/35"
-              : "fixed right-5 bottom-5 z-40 flex h-[270px] w-[360px] flex-col overflow-hidden rounded-xl border-2 border-sky-500 bg-slate-950/95 text-white shadow-2xl shadow-sky-500/30 backdrop-blur-md"
+              : "fixed right-5 bottom-5 z-40 flex h-[300px] w-[360px] flex-col overflow-hidden rounded-xl border-2 border-sky-500 bg-slate-950/95 text-white shadow-2xl shadow-sky-500/30 backdrop-blur-md"
         }
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sky-500/35 bg-sky-500/15 px-3 py-2">
@@ -214,16 +204,7 @@ export function AgentBrowserPeekCard({ onExpand }: AgentBrowserPeekCardProps) {
           </div>
         )}
 
-        <div className="relative min-h-0 flex-1 bg-white">
-          <webview
-            key={session.agentTabId}
-            ref={(node) => {
-              webviewRef.current = node;
-            }}
-            src={session.initialUrl}
-            partition="persist:nora-browser"
-            className={`h-full w-full border-0 bg-white ${expanded ? "pointer-events-auto" : "pointer-events-none"}`}
-          />
+        <AgentBrowserViewport session={session} webviewRef={webviewRef} interactive={expanded}>
           {isLive && (
             <div
               aria-hidden="true"
@@ -243,7 +224,7 @@ export function AgentBrowserPeekCard({ onExpand }: AgentBrowserPeekCardProps) {
               </span>
             </button>
           )}
-        </div>
+        </AgentBrowserViewport>
 
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-slate-950 px-3 py-1.5 text-[11px] text-slate-400">
           <span className="truncate" title={currentUrl}>

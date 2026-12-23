@@ -17,6 +17,8 @@ Nora Cloud (`https://teams.withnora.run`) and self-hosted organisation servers r
 - Local workspace files, terminals, or raw tool-call payloads
 - Private threads that have not been shared
 
+**Never sent to Citosoft:** a self-hosted server reports nothing about your organisations. On Nora Cloud, Citosoft keeps a list of organisations as the operator: name, owners' names and emails, counts of members, library items and AI usage, and when each was last used.
+
 The org server never executes AI models or connector tools. Members install shared items locally and run them with their own accounts and connections.
 
 ## How authentication works

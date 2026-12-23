@@ -169,6 +169,7 @@ import {
   execGit,
   fetchForgeBranchPullRequestStatusForRepo,
   fetchForgeOverviewForRepo,
+  fetchForgeAttentionForRepo,
   fetchForgeWorkItemDetail,
   fetchForgeWorkflowRunDetailForRepo,
   fetchForgeWorkflowJobLogForRepo,
@@ -662,6 +663,7 @@ export class Orchestrator implements OrchestratorFacade {
       getProjectTarget: (project) => this.getProjectTarget(project),
       getWorkspaceForgeRepo,
       fetchForgeOverviewForRepo,
+      fetchForgeAttentionForRepo,
       fetchGitlabUserMergeRequests,
       fetchForgeBranchPullRequestStatusForRepo,
       fetchForgeWorkItemDetail,
@@ -921,6 +923,7 @@ export class Orchestrator implements OrchestratorFacade {
           catch { throw new Error("Enter a valid new Git branch name, such as feature/my-worktree."); }
         },
         updateState: (update) => { this.stateGateway.updateState(update); },
+        persistBackgroundWorktree: (worktree) => this.sessionIndexStore.saveWorktree(worktree),
         persistWorkspaceState: (state) => this.persistenceHelpers.persistWorkspaceState(state),
         refreshProjectState: () => this.refreshProjectState()
       }),

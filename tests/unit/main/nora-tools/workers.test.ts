@@ -34,14 +34,15 @@ function setup(workerWorkspaces?: NoraWorkerWorkspaces) {
     isolated.push(checkout);
     return checkout;
   } };
-  const options = { workerWorkspaces: workspaces, host, nextId: () => `id${++sequence}`, boot: () => boot, saveBot: async () => {},
+  let currentBoot = boot;
+  const options = { workerWorkspaces: workspaces, host, nextId: () => `id${++sequence}`, boot: () => currentBoot, saveBot: async () => {},
     memory: {} as never, secrets: {} as never, apps: {} as never, connectorTools: {} as never, connectors: {} as never };
   const workers = createWorkerOperations(options);
   const threads = createThreadOperations(options);
   const parent = conversation("nora", { title: "Release", provider: { kind: "claude", instanceId: "claude", model: "claude-opus-5-5", reasoning: "high", permissionPolicy: "full-access" } });
   fake.add(parent);
   const context: NoraToolContext = { conversation: parent, audience: "nora" };
-  return { fake, workers, threads, parent, context, isolated, host };
+  return { fake, workers, threads, parent, context, isolated, host, useBoot: (next: NativeBoot): void => { currentBoot = next; } };
 }
 const signal = new AbortController().signal;
 const wait = { mode: "all", timeoutMs: 5_000 } as const;
@@ -207,4 +208,57 @@ test("read-only capability is checked before creating a worker, regardless of it
   await assert.rejects(f.workers.start({ title: "Inspect", prompt: "Inspect", access: "read" }, f.context), /cannot enforce read-only command execution/);
   assert.equal(f.fake.commands.length, 0);
   assert.equal(f.isolated.length, 0);
+});
+
+/** Opens two more workspaces beside the caller's: a Git project and a plain folder, plus a second project sharing the first one's name. */
+function setupWorkspaces() {
+  const f = setup();
+  const ref = (projectId: string, versionControl: "git" | "none"): WorkspaceRef =>
+    ({ ...f.parent.workspace, projectId, checkoutId: `${projectId}-root`, path: `/${projectId}`, branch: versionControl === "git" ? "main" : "", versionControl });
+  const workspaces: NativeBoot["workspaces"] = [
+    { id: f.parent.workspace.projectId, name: "Home", kind: "repository", workspace: f.parent.workspace },
+    { id: "api", name: "API", kind: "repository", workspace: ref("api", "git") },
+    { id: "notes", name: "Notes", kind: "folder", workspace: ref("notes", "none") },
+    { id: "docs-1", name: "Docs", kind: "folder", workspace: ref("docs-1", "none") },
+    { id: "docs-2", name: "Docs", kind: "folder", workspace: ref("docs-2", "none") }
+  ];
+  f.useBoot({ ...boot, workspaces });
+  return f;
+}
+
+test("start_thread works in another workspace named by id or name, and the caller still collects its report", async () => {
+  const { fake, workers, context, isolated } = setupWorkspaces();
+  const write = await workers.start({ title: "Endpoint", prompt: "Add the endpoint", workspace: "api" }, context);
+  assert.deepEqual([write.workspace.projectId, write.workspace.path, isolated.length], ["api", "/api-worker-1", 1], "a Git writer is isolated in the target");
+  assert.equal(fake.conversations.get(write.id)?.parentId, "nora");
+  const shared = await workers.start({ title: "Look", prompt: "Inspect", workspace: " Api ", access: "read" }, context);
+  assert.deepEqual([shared.workspace.path, shared.workspace.access], ["/api", "read"]);
+  const folder = await workers.start({ title: "Note", prompt: "Write it up", workspace: "notes" }, context);
+  assert.deepEqual([folder.workspace.path, isolated.length], ["/notes", 1]);
+  assert.deepEqual((await workers.wait(wait, context, signal)).map((entry) => entry.status), ["completed", "completed", "completed"]);
+});
+
+test("naming the caller's own workspace keeps its checkout", async () => {
+  const { workers, context, parent } = setupWorkspaces();
+  const caller = { ...context, conversation: { ...parent, workspace: { ...parent.workspace, checkoutId: "feature", path: "/feature" } } };
+  const started = await workers.start({ title: "Look", prompt: "Inspect", workspace: "Home", access: "read" }, caller);
+  assert.equal(started.workspace.path, "/feature");
+});
+
+test("unknown or ambiguous workspaces and writes from a read-only caller start nothing", async () => {
+  const { fake, workers, context, parent } = setupWorkspaces();
+  await assert.rejects(workers.start({ title: "x", prompt: "y", workspace: "nope" }, context), /No open workspace matches "nope".*API \(id api\)/);
+  await assert.rejects(workers.start({ title: "x", prompt: "y", workspace: "docs" }, context), /Several workspaces.*docs-1.*docs-2/);
+  const read = { ...context, conversation: { ...parent, workspace: { ...parent.workspace, access: "read" as const } } };
+  await assert.rejects(workers.start({ title: "x", prompt: "y", workspace: "api" }, read), /only read/);
+  assert.equal(fake.commands.length, 0);
+});
+
+test("a bot kept to one workspace cannot start threads in another, even on a plain model", async () => {
+  const { fake, workers, parent } = setupWorkspaces();
+  const caller = (id: string): NoraToolContext => ({ conversation: { ...parent, bot: snapshotBot(bot(id)) }, audience: "bot" });
+  await assert.rejects(workers.start({ title: "x", prompt: "y", workspace: "api", model: "claude-haiku-5-5" }, caller("local-only")), /not available in API/);
+  assert.equal(fake.commands.length, 0);
+  const started = await workers.start({ title: "x", prompt: "y", workspace: "api" }, caller("ada"));
+  assert.equal(fake.conversations.get(started.id)?.bot?.botId, "ada");
 });

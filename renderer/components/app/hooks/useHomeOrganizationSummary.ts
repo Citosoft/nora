@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { mergeActivityEvents, presentActivityEvent } from "@/components/app/logic/organizations/activityPresentation";
+import { mergeActivityEvents, presentActivityEvent } from "@shared/org-server/activityPresentation";
 import { countOrgLibraryItems } from "@/components/app/logic/organizations/homeSummary";
 import type { HomeOrganizationLibraryCounts, HomeOrganizationSummary } from "@/components/app/types/organizations.types";
 import type { ActivityEvent } from "@shared/types/org-server/activity.types";

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
 import { threadToolScope } from "@main/execution/toolScope";
-import { registerAppTools, registerModelListTool } from "./app";
+import { registerAppTools, registerModelListTool, registerWorkspaceListTool } from "./app";
 import { registerAppBuilderTools } from "./apps";
 import { registerBrowserTools } from "./browser";
 import { registerComputerUseTools } from "./computerUse";
@@ -47,6 +47,7 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
   registerAskBotTool(server, context, deps, requestSignal);
   registerBotListTool(server, context, deps);
   registerModelListTool(server, context, deps);
+  registerWorkspaceListTool(server, context, deps);
   registerTaskTools(server, context, deps);
   registerMemoryTools(server, context, deps);
   registerObsidianTools(server, context, deps);

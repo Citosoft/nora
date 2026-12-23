@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { Building2, CheckCircle2, Link2, Package, Users } from "lucide-react";
-import { presentActivityEvent } from "@/components/app/logic/organizations/activityPresentation";
+import { presentActivityEvent } from "@shared/org-server/activityPresentation";
 import { SettingsCard } from "@/components/app/panels/settings/settingsUi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ActivityCategory, OrgActivityPanelProps } from "@/components/app/types/organizations.types";
+import type { ActivityCategory } from "@shared/types/org-server/activity.types";
+import type { OrgActivityPanelProps } from "@/components/app/types/organizations.types";
 
 function categoryIcon(category: ActivityCategory) {
   switch (category) {

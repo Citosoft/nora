@@ -1,4 +1,5 @@
 import { verifyToken } from "@clerk/backend";
+import { clerkFrontendOrigin } from "@shared/clerk/publishableKey";
 import { z } from "zod";
 import type { ClerkVerifierOptions, SessionTokenVerifier, VerifiedSessionClaims } from "./types/auth.types";
 
@@ -18,32 +19,18 @@ export function extractBearerToken(header: string | null): string | null {
 }
 
 /**
- * Resolves the Clerk user ID from a request, or null. Every failure (missing header, malformed token, verifier
+ * Resolves the verified session claims from a request, or null. Every failure (missing header, malformed token, verifier
  * error) collapses to null so the caller answers a uniform 401 without revealing why.
  */
-export async function authenticate(request: Request, verifier: SessionTokenVerifier): Promise<string | null> {
+export async function authenticate(request: Request, verifier: SessionTokenVerifier): Promise<VerifiedSessionClaims | null> {
   const token = extractBearerToken(request.headers.get("Authorization"));
   if (token === null) return null;
   try {
     const claims = await verifier.verify(token);
-    return claims.userId.length > 0 ? claims.userId : null;
+    return claims.userId.length > 0 ? claims : null;
   } catch {
     return null;
   }
-}
-
-/**
- * The session token's `iss` is the instance's Frontend API URL, which the publishable key encodes as
- * base64("<frontend-api-host>$").
- */
-export function issuerFromPublishableKey(publishableKey: string): string {
-  const match = /^pk_(?:test|live)_(.+)$/.exec(publishableKey);
-  if (match?.[1] === undefined) throw new Error("Invalid Clerk publishable key");
-  const decoded = atob(match[1].replace(/-/g, "+").replace(/_/g, "/"));
-  if (!decoded.endsWith("$")) throw new Error("Invalid Clerk publishable key");
-  const host = decoded.slice(0, -1);
-  if (!/^[a-z0-9.-]+$/i.test(host)) throw new Error("Invalid Clerk publishable key");
-  return `https://${host}`;
 }
 
 /**
@@ -53,7 +40,7 @@ export function issuerFromPublishableKey(publishableKey: string): string {
  * instead: enforced against the allowlist only when present.
  */
 export function createClerkVerifier(options: ClerkVerifierOptions): SessionTokenVerifier {
-  const issuer = issuerFromPublishableKey(options.publishableKey);
+  const issuer = clerkFrontendOrigin(options.publishableKey);
   return {
     async verify(token): Promise<VerifiedSessionClaims> {
       const payload: unknown = await verifyToken(token, { secretKey: options.secretKey, issuer });

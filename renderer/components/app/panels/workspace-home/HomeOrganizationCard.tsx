@@ -1,7 +1,8 @@
+import { organizationInitials, roleLabel } from "@shared/org-server/memberPresentation";
 import { ArrowUpRight, Building2, Check, ChevronDown, Library, Users } from "lucide-react";
 import { useHomeOrganizationSummary } from "@/components/app/hooks/useHomeOrganizationSummary";
 import { formatLibraryBreakdown } from "@/components/app/logic/organizations/homeSummary";
-import { organizationInitials, orgRefKey, roleLabel, serverDisplayHost } from "@/components/app/logic/organizations/orgSelection";
+import { orgRefKey, serverDisplayHost } from "@/components/app/logic/organizations/orgSelection";
 import type { HomeOrganizationCardProps } from "@/components/app/types/workspace-home/home.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

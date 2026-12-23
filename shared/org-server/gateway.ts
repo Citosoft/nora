@@ -20,6 +20,8 @@ export const orgServerViewSchema = z.object({
   /** The name the server reports in discovery; the origin's host until it has been reached. */
   name: z.string().min(1).max(120),
   isNoraCloud: z.boolean(),
+  /** Whether the server says its organisations can be managed in a browser; false until it has been reached. */
+  hasWebAdmin: z.boolean(),
   status: z.enum(["loading", "ready", "error", "signed-out"]),
   error: z.string().max(SERVER_ERROR_MAX_LENGTH).nullable(),
   orgs: z.array(orgSummarySchema)

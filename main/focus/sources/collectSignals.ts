@@ -1,36 +1,26 @@
-import type { ExternalCandidate } from "@main/types/focus/home.types";
-import type { CollectSignalsDeps } from "@main/types/focus/sources.types";
+import type { ExternalCandidate, ExtraSignals } from "@main/types/focus/home.types";
+import type { CollectSignalsDeps, ForgeSignals } from "@main/types/focus/sources.types";
+import type { ForgeCredentials } from "@shared/types/integrations.types";
 import { collectConnectorSignals } from "./connectorSignals";
 import { collectForgeSignals } from "./forgeSignals";
 import { collectGitDirtySignals } from "./gitDirty";
 import { collectObsidianNoteSignals } from "./obsidianNotes";
+import { withTimeout } from "./withTimeout";
 
-const COLLECTION_TIMEOUT_MS = 5000;
+const NO_FORGE_SIGNALS: ForgeSignals = { candidates: [], unread: [] };
 
-function withTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), COLLECTION_TIMEOUT_MS);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      () => { clearTimeout(timer); resolve(fallback); }
-    );
-  });
-}
-
-export function createExtraSignalCollector(deps: CollectSignalsDeps): () => Promise<ExternalCandidate[]> {
-  return async () => {
+export function createExtraSignalCollector(deps: CollectSignalsDeps): (credentials: ForgeCredentials) => Promise<ExtraSignals> {
+  return async (credentials) => {
     const workspaces = deps.workspaces();
-    const tasks: Array<Promise<ExternalCandidate[]>> = [
-      withTimeout(collectGitDirtySignals(workspaces, { ...deps.git, now: deps.now }), []),
-      withTimeout(collectConnectorSignals(workspaces, { connectors: deps.connectors }), [])
-    ];
-    if (deps.forge) {
-      tasks.push(withTimeout(collectForgeSignals(workspaces, deps.forge), []));
-    }
-    if (deps.obsidian) {
-      tasks.push(withTimeout(collectObsidianNoteSignals(workspaces, { obsidian: deps.obsidian, now: deps.now }), []));
-    }
-    const settled = await Promise.all(tasks);
-    return settled.flat();
+    const { obsidian } = deps;
+    const none: ExternalCandidate[] = [];
+    const [git, connectors, notes, forge] = await Promise.all([
+      withTimeout(collectGitDirtySignals(workspaces, { ...deps.git, now: deps.now }), none),
+      withTimeout(collectConnectorSignals(workspaces, { connectors: deps.connectors }), none),
+      obsidian ? withTimeout(collectObsidianNoteSignals(workspaces, { obsidian, now: deps.now }), none) : none,
+      // Times out per repository instead, so a slow one is reported rather than dropping the rest.
+      deps.forge ? collectForgeSignals(workspaces, deps.forge, credentials) : NO_FORGE_SIGNALS
+    ]);
+    return { candidates: [...git, ...connectors, ...forge.candidates, ...notes], unreadRepositories: forge.unread };
   };
 }

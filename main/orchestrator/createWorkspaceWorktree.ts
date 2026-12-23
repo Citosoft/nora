@@ -34,6 +34,8 @@ export async function createWorkspaceWorktree(payload: CreateWorktreePayload, de
         agents: current ? state.agents.filter((entry) => entry.projectId === projectId) : workspace?.agents ?? [],
         terminals: current ? state.terminals.filter((entry) => entry.projectId === projectId) : workspace?.terminals ?? [] }) };
   });
-  await deps.persistWorkspaceState(deps.getSnapshot());
+  const latest = deps.getSnapshot();
+  if (latest.project?.id === projectId) await deps.persistWorkspaceState(latest);
+  else await deps.persistBackgroundWorktree(worktree);
   return deps.refreshProjectState();
 }

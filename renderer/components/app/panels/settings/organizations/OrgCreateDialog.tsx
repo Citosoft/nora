@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, Building2, Cloud, Server, ShieldCheck } from "lucide-react";
 import { useAccount } from "@/components/app/hooks/useAccount";
 import { useOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
-import { organizationInitials } from "@/components/app/logic/organizations/orgSelection";
+import { organizationInitials } from "@shared/org-server/memberPresentation";
 import { OrgModalFrame } from "./OrgModalFrame";
 import type { OrgCreateDialogProps } from "@/components/app/types/organizations.types";
 import { Badge } from "@/components/ui/badge";

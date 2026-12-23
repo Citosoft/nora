@@ -1,7 +1,8 @@
 import {
   focusMutePattern,
   focusSnoozeTimestamp,
-  groupFocusBuckets
+  groupFocusBuckets,
+  unreadRepositoriesMessage
 } from "@/components/app/logic/workspace-home/review";
 import { reviewPauseMessage } from "@/components/app/logic/workspace-home/reviewTiming";
 import { useMemo, useState } from "react";
@@ -35,7 +36,7 @@ export function FocusList({
   onConnect
 }: FocusListProps) {
   const { open } = useInboxOpen();
-  const { onOpenHomeTriageSettings } = useWorkspaceSidebarPorts();
+  const { onOpenConnectionsSettings, onOpenHomeTriageSettings } = useWorkspaceSidebarPorts();
   const {
     enabled,
     limits,
@@ -256,6 +257,10 @@ export function FocusList({
     {!filteredItems.length && !loading && !state.loading && !state.error && !status && <p className="px-4 py-3 text-sm text-muted-foreground">No suggested actions right now.</p>}
     {(state.error || feedback || status) && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">
       {state.error} {feedback} {status}</p>}
+    {review?.unreadRepositories && <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
+      <p role="status" className="min-w-0 flex-1">{unreadRepositoriesMessage(review.unreadRepositories)}</p>
+      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onOpenConnectionsSettings}>Open Connections</Button>
+    </div>}
     {(mail === "failed" || mail === "incomplete") && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">Some email messages couldn’t be checked.</p>}
     {mail === "unselected" && <p className="px-4 py-2 text-xs text-muted-foreground">Choose email connections in Settings → AI → Home triage.</p>}
     {onConnect && (mail === "not-connected" || mail === "needs-sign-in") &&

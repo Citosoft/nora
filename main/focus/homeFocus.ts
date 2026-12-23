@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
 import { ConnectorToolError } from "@main/connectors/toolError";
-import type { HomeFocusDeps, MailSearch, MailTool } from "@main/types/focus/home.types";
+import type { ExtraSignals, HomeFocusDeps, MailSearch, MailTool } from "@main/types/focus/home.types";
 import type { FocusInput, HomeFocus } from "@shared/types/focus/home.types";
+import type { ForgeCredentials } from "@shared/types/integrations.types";
 import { mailSource } from "@shared/focus/mail";
 import { readMailList } from "./mailList";
 import { searchGmail } from "./gmail";
 
+const NO_EXTRA_SIGNALS: ExtraSignals = { candidates: [], unreadRepositories: [] };
+
 export function createHomeFocus({ connectors, workspaces, triage, extraSources }: HomeFocusDeps) {
-  const scan = async (items: readonly FocusInput[]): Promise<HomeFocus> => {
+  const scan = async (items: readonly FocusInput[], credentials: ForgeCredentials): Promise<HomeFocus> => {
     if (!triage.enabled()) return { status: "disabled", actions: [] };
     const choices = triage.mailSources();
     const list = workspaces();
@@ -37,25 +40,26 @@ export function createHomeFocus({ connectors, workspaces, triage, extraSources }
     }
     const [results, extras] = await Promise.all([
       Promise.all(accounts.values()),
-      extraSources ? extraSources().catch(() => []) : Promise.resolve([])
+      extraSources ? extraSources(credentials).catch(() => NO_EXTRA_SIGNALS) : NO_EXTRA_SIGNALS
     ]);
     if (!triage.enabled() || JSON.stringify(choices) !== JSON.stringify(triage.mailSources())) return { status: "disabled", actions: [] };
     const mail = !results.length ? (available ? "unselected" : "not-connected") : results.every((result) => result.status === results[0].status)
       ? results[0].status : "incomplete";
     const messages = results.flatMap((result) => result.messages).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
     const local = items.map((item) => ({ item, key: createHash("sha256").update(JSON.stringify(item)).digest("hex") }));
-    if (!messages.length && !local.length && !extras.length) return { status: "ready", actions: [], ...(mail !== "ready" && { mail }) };
-    const review = await triage.evaluate([...messages, ...extras, ...local], list);
-    return mail === "ready" ? review : { ...review, mail };
+    const { candidates, unreadRepositories } = extras;
+    const review: HomeFocus = messages.length || local.length || candidates.length
+      ? await triage.evaluate([...messages, ...candidates, ...local], list) : { status: "ready", actions: [] };
+    return { ...review, ...(mail !== "ready" && { mail }), ...(unreadRepositories.length > 0 && { unreadRepositories }) };
   };
   let pending: Promise<HomeFocus> | undefined;
   let selection = "";
-  // Serialize changes to the selected accounts so two scans cannot reserve the same budget.
-  function read(items: readonly FocusInput[] = []): Promise<HomeFocus> {
-    const current = JSON.stringify(triage.mailSources());
-    if (pending) return current === selection ? pending : pending.then(() => read(items));
+  // Serialize changes to the selected or signed-in accounts so two scans cannot reserve the same budget.
+  function read(items: readonly FocusInput[] = [], credentials: ForgeCredentials = {}): Promise<HomeFocus> {
+    const current = JSON.stringify([triage.mailSources(), credentials]);
+    if (pending) return current === selection ? pending : pending.then(() => read(items, credentials));
     selection = current;
-    pending = scan(items).finally(() => { pending = undefined; });
+    pending = scan(items, credentials).finally(() => { pending = undefined; });
     return pending;
   }
   return read;

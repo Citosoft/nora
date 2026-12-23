@@ -17,7 +17,7 @@ function makeView(): OrganizationView {
     servers: [{
       origin: SERVER,
       name: "Nora Cloud",
-      isNoraCloud: true,
+      isNoraCloud: true, hasWebAdmin: true,
       status: "ready",
       error: null,
       orgs: [{ id: ORG_ID, name: "Acme Corp", role: "member", joinedAt: CREATED_AT }]
