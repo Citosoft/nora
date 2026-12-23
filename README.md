@@ -115,6 +115,8 @@ Version tags matching `v*` trigger release workflows in `.github/workflows/` to 
 
 ## Contributing
 
+Please [report security issues privately](./SECURITY.md).
+
 - [AGENTS.md](./AGENTS.md): repository engineering rules
 - [ARCHITECTURE.md](./ARCHITECTURE.md): runtime architecture and boundaries
 

@@ -17,7 +17,7 @@
     "zod": "./node_modules/zod/index.js"
   },
 
-  // Non-secret Nora production configuration (Clerk production instance ins_3MFhhZGe1LmR41OjGHvNlQltG2K). Secrets are uploaded separately and must never be added here.
+  // Non-secret Nora production configuration. Secrets are uploaded separately and must never be added here.
   // First-level runtime hostnames use the zone’s existing Universal SSL coverage; no nested wildcard is needed.
   "vars": {
     "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsud2l0aG5vcmEucnVuJA",

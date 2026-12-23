@@ -1,10 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { KeyValueStorage } from "@/types/storage.types";
 
-/**
- * Native: AsyncStorage. Everything stored here is non-secret (preferences, runtime names/hostnames, unsent commands), and
- * the cached runtime list can exceed SecureStore's per-value size guidance, so the keychain is reserved for Clerk.
- */
+// Drafts, queued messages and push registration can be sensitive. Keep this storage out of diagnostics.
+// Clerk session tokens use the separate SecureStore adapter.
 export const keyValueStorage: KeyValueStorage = {
   getItem: (key) => AsyncStorage.getItem(key),
   setItem: (key, value) => AsyncStorage.setItem(key, value),
