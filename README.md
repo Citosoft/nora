@@ -75,8 +75,6 @@ The download page also has a one-line terminal install for the latest release.
 - `shared/`: cross-boundary contracts and shared types
 - `tests/`: unit and behavior-focused tests
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for boundary and composition details.
-
 ## Development
 
 Requirements, from `package.json` `engines`:
@@ -118,7 +116,6 @@ Version tags matching `v*` trigger release workflows in `.github/workflows/` to 
 Please [report security issues privately](./SECURITY.md).
 
 - [AGENTS.md](./AGENTS.md): repository engineering rules
-- [ARCHITECTURE.md](./ARCHITECTURE.md): runtime architecture and boundaries
 
 ## Links
 
