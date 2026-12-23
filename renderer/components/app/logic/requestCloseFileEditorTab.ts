@@ -3,11 +3,12 @@ import {
   closeFileEditorTab,
   findFileEditorTab
 } from "@/components/app/logic/fileEditorTabs";
+import { settleFileDraft } from "@/components/app/logic/pendingFileDrafts";
 import type { RequestCloseFileEditorTabInput } from "@/components/app/types/requestCloseFileEditorTab.types";
 
 export const requestCloseFileEditorTab = (input: RequestCloseFileEditorTabInput): void => {
   const closingTab = findFileEditorTab(input.fileEditorState, input.pathName);
-  const confirmMessage = closingTab ? buildCloseDirtyFileEditorTabMessage(closingTab) : null;
+  const confirmMessage = closingTab ? buildCloseDirtyFileEditorTabMessage(settleFileDraft(closingTab)) : null;
   if (confirmMessage && !window.confirm(confirmMessage)) {
     return;
   }

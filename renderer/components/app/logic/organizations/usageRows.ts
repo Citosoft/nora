@@ -1,4 +1,4 @@
-import { formatUsageCount, formatUsageCosts, formatUsageDuration, usageOriginLabel, USAGE_CATEGORY_LABELS } from "./usageInsights";
+import { formatUsageCount, formatUsageCosts, formatUsageDuration, usageOriginLabel, USAGE_CATEGORY_LABELS } from "@shared/org-server/usageInsights";
 import type { UsageSummary } from "@shared/types/org-server/usage.types";
 import type { UsageRankedRow } from "@/components/app/types/organizations.types";
 

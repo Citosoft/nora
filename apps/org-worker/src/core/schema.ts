@@ -1,4 +1,5 @@
 import type { SqlDatabase } from "../types/core.types";
+import { text } from "./rows";
 
 /**
  * One SQLite database per org. Migrations are append-only: never edit a shipped step, add a new one. Bodies of
@@ -167,6 +168,18 @@ export function migrate(db: SqlDatabase): void {
       db.run("INSERT INTO schema_meta (key, value) VALUES ('version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", index + 1);
     });
   }
+}
+
+/** Every table holding an org's data, read from the database itself so a table added later is never missed. A leading underscore marks the platform's own. */
+export function orgDataTables(db: SqlDatabase): string[] {
+  return db.all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'schema_meta'
+    AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_*' ORDER BY name`).map((row) => text(row, "name"));
+}
+
+/** Erases everything an org stored, keeping only the schema version. */
+export function eraseOrgData(db: SqlDatabase): void {
+  for (const table of orgDataTables(db)) db.run(`DELETE FROM "${table}"`);
+  db.run("DELETE FROM schema_meta WHERE key <> 'version'");
 }
 
 function splitStatements(step: string): string[] {

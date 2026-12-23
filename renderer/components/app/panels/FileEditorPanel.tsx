@@ -28,6 +28,7 @@ import {
   resolveFileEditorMonacoTheme,
   resolveMonacoLanguageId
 } from "@/components/app/logic/fileEditorMonaco";
+import { CodeEditor } from "@/components/app/panels/file-editor/CodeEditor";
 import { ExternalFilePlaceholder } from "@/components/app/panels/file-editor/ExternalFilePlaceholder";
 import { DelimitedTableView } from "@/components/app/panels/file-editor/DelimitedTableView";
 import { FileEditorFloatingToolbar } from "@/components/app/panels/file-editor/FileEditorFloatingToolbar";
@@ -39,7 +40,6 @@ import type { FileEditorPanelProps } from "@/components/app/types/component.type
 import { cn } from "@/lib/utils";
 import { resolveWorkspaceFileViewKind } from "@shared/workspaceFileViewKind";
 import type { BeforeMount, Monaco, OnMount } from "@monaco-editor/react";
-import Editor from "@monaco-editor/react";
 import { AlertCircle, Columns2, Eye, FileText, Image as ImageIcon, LoaderCircle, PencilLine, Table2, X } from "lucide-react";
 import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from "react";
@@ -91,7 +91,6 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
   const fileEditorThemeId = props.fileEditorThemeId ?? sessionAppSettings?.fileEditorThemeId ?? "default";
   const agentSendTargets = props.agentSendTargets;
   const onExitFileEditorForAgentHandoff = props.onExitFileEditorForAgentHandoff;
-  const onChange = props.onChange ?? sessionActions.onChangeActiveFileEditorContent;
   const onSave = props.onSave ?? sessionActions.onSaveActiveFileEditor;
   const onSelectTab = props.onSelectTab ?? sessionActions.onFocusFileEditorTab;
   const onCloseTab = props.onCloseTab ?? sessionActions.onCloseFileEditorTab;
@@ -105,6 +104,7 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
 
   const activeTab = tabs.find((tab) => tab.path === activePath) ?? tabs[0];
   const pathName = activeTab?.path || "";
+  const onChange = props.onChange ?? ((value: string) => sessionActions.onChangeFileEditorTabContent(pathName, value));
   const content = activeTab?.content || "";
   const savedContent = activeTab?.savedContent || "";
   const isLoading = activeTab?.isLoading ?? false;
@@ -150,6 +150,8 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
       padding: { top: 56, bottom: 16 },
       renderLineHighlight: "gutter",
       renderValidationDecorations: "off",
+      // No hint kinds are configured, so these would be empty but still cost a TypeScript pass on every keystroke.
+      inlayHints: { enabled: "off" },
       tabSize: 2,
       readOnly: isReadOnlyTab
     }),
@@ -328,21 +330,17 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
   useWindowKeybinding("save-document", saveFromShortcut);
 
   const monacoFileEditor = (
-    <Editor
-      beforeMount={handleEditorBeforeMount}
-      path={monacoModelPath}
+    <CodeEditor
+      projectId={activeTab?.projectId ?? ""}
+      path={pathName}
+      modelPath={monacoModelPath}
       language={language}
-      value={content}
       theme={monacoTheme}
-      onMount={handleEditorMount}
-      onChange={(value) => onChange(value ?? "")}
+      content={content}
       options={editorOptions}
-      loading={
-        <div className={cn("flex h-full items-center justify-center gap-3 text-sm text-muted-foreground")}>
-          <LoaderCircle className="size-4 animate-spin" />
-          Loading editor...
-        </div>
-      }
+      beforeMount={handleEditorBeforeMount}
+      onMount={handleEditorMount}
+      onChange={onChange}
     />
   );
 

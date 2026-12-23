@@ -220,6 +220,9 @@ export interface ForgeRequestOptions {
   forgeRepoFullNameOverride?: string | null;
 }
 
+/** Saved account access, without any per-request repository override. */
+export type ForgeCredentials = Pick<ForgeRequestOptions, "githubToken" | "gitlabToken" | "gitlabHost">;
+
 export type ForgeWorkItemAction = "merge" | "close" | "reopen";
 
 export interface ForgeCreatePullRequestPayload {

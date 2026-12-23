@@ -2,7 +2,8 @@ import {
   buildCloseDirtyFileEditorTabMessage,
   closeFileEditorTab,
   findFileEditorTab,
-  isDirtyFileEditorTab
+  isDirtyFileEditorTab,
+  resolveOpenTabAction
 } from "@/components/app/logic/fileEditorTabs";
 import type { FileEditorState, FileEditorTab } from "@/components/app/types";
 import assert from "node:assert/strict";
@@ -100,4 +101,11 @@ test("closeFileEditorTab clears the state when the last tab closes", () => {
   };
 
   assert.equal(closeFileEditorTab(state, "a.ts"), null);
+});
+
+test("opening a file never silently replaces unsaved edits", () => {
+  assert.equal(resolveOpenTabAction(null, "/repo"), "load");
+  assert.equal(resolveOpenTabAction(createTextTab({ content: "saved" }), "/repo"), "load");
+  assert.equal(resolveOpenTabAction(createTextTab(), "/repo"), "focus");
+  assert.equal(resolveOpenTabAction(createTextTab(), "/repo-worktree"), "confirm-discard");
 });

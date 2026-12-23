@@ -18,9 +18,11 @@ import type {
 import { limitForgeDiffForTransport } from "@shared/forgeDiff";
 import { randomUUID } from "node:crypto";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../../types/forgeRemote.types";
+import type { ForgeAttentionItem } from "../../types/forgeTriage.types";
 import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, type JsonObject } from "../../jsonValue";
 import { normalizeGitlabCommentBody } from "../forgeCommentFormatting";
 import { normalizeInlineCommentTarget, validateCommentBody, validateIssueInput, validatePullRequestInput } from "./common";
+import { fetchGitlabMergeRequestAttention } from "./gitlabAttention";
 import { readForgeResponseError } from "./responseError";
 import { assertWorkflowJobId } from "./workflow-logs/jobLogRequest";
 import { parseGitlabJobLog } from "./workflow-logs/gitlabJobLog";
@@ -179,6 +181,20 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       errorMessage: null,
       reconnectProvider: null
     };
+  }
+
+  async function fetchAttentionForRepo(repo: ForgeRepoSummary, options: ForgeRequestOptions): Promise<ForgeAttentionItem[]> {
+    if (!options.gitlabToken?.trim()) return [];
+    const headers = buildGitlabHeaders(options, true);
+    const [mergeRequests, issuesResponse] = await Promise.all([
+      fetchGitlabMergeRequestAttention(repo, headers),
+      fetch(`${buildGitlabProjectBaseUrl(repo)}/issues?state=opened&scope=assigned_to_me&order_by=updated_at&per_page=5`, { headers })
+    ]);
+    if (!issuesResponse.ok) {
+      throw await readForgeResponseError("gitlab", issuesResponse);
+    }
+    const issues = getJsonObjectArray(await issuesResponse.json());
+    return [...mergeRequests, ...issues.map((item): ForgeAttentionItem => ({ kind: "issue", item: mapIssue(item), reasons: ["assigned"] }))];
   }
 
   async function fetchUserMergeRequests(host: string, options: ForgeRequestOptions): Promise<ForgeWorkItemSummary[]> {
@@ -494,6 +510,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
 
   return {
     fetchOverviewForRepo,
+    fetchAttentionForRepo,
     fetchUserMergeRequests,
     fetchBranchPullRequestStatusForRepo: async () => null,
     fetchWorkItemDetail,

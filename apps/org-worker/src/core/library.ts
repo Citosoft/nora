@@ -1,6 +1,5 @@
 import { ORG_LIMITS } from "@shared/org-server/constants";
-import { libraryKindSchema, libraryRequirementsSchema } from "@shared/org-server/library";
-import { roleAllows } from "@shared/org-server/roles";
+import { canManageLibraryItem, libraryKindSchema, libraryRequirementsSchema } from "@shared/org-server/library";
 import { appendActivity } from "./activity";
 import { getBlob, putBlob } from "./blobs";
 import { nowIso, type OrgContext } from "./context";
@@ -99,7 +98,7 @@ export function publishLibraryItem(context: OrgContext, actor: Actor, input: Pub
     JSON.stringify(input.requirements), publishedAt, publishedAt);
   } else {
     const existing = requireItem(context, actor, input.itemId);
-    if (existing.publisherId !== actor.userId && !roleAllows(member.role, "library.moderate")) {
+    if (!canManageLibraryItem(member, existing)) {
       throw new OrgFailure("forbidden", "Only the publisher or an admin can publish a new version.");
     }
     if (existing.kind !== input.kind) throw new OrgFailure("invalid", "A new version must be the same kind of item.");
@@ -129,7 +128,7 @@ export function recordInstall(context: OrgContext, actor: Actor, itemId: string,
 export function removeLibraryItem(context: OrgContext, actor: Actor, itemId: string): void {
   const { member } = requireMember(context, actor);
   const item = requireItem(context, actor, itemId);
-  if (item.publisherId !== actor.userId && !roleAllows(member.role, "library.moderate")) {
+  if (!canManageLibraryItem(member, item)) {
     throw new OrgFailure("forbidden", "Only the publisher or an admin can remove this item.");
   }
   context.db.run("DELETE FROM installs WHERE item_id = ?", itemId);

@@ -10,7 +10,14 @@ export const focusInputSchema = z.object({
   kind: z.enum(["thread", "request", "workflow", "approval", "alert", "connection", "task", "event", "routine", "pr", "issue", "chat", "deploy", "git", "note"]),
   source: z.string().max(120), title: z.string().max(180), detail: z.string().max(600), at: z.string().max(50)
 }).strict();
-export const homeRequestSchema = z.array(focusInputSchema).max(FOCUS_SOURCE_LIMIT);
+const credential = z.string().max(4096).nullish();
+export const homeRequestSchema = z.object({
+  items: z.array(focusInputSchema).max(FOCUS_SOURCE_LIMIT),
+  /** The window holds the saved GitHub and GitLab tokens, so each review carries them to main. */
+  forge: z.object({ githubToken: credential, gitlabToken: credential, gitlabHost: credential }).strict()
+}).strict();
+export const UNREAD_REPOSITORY_LIMIT = 6;
+export const unreadRepositorySchema = z.object({ name: z.string().max(120), reason: z.string().max(240) }).strict();
 export const homeFocusCommandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("done"), key: z.string().min(1).max(256) }).strict(),
   z.object({ kind: z.literal("snooze"), key: z.string().min(1).max(256), until: z.number().int().positive() }).strict(),
@@ -54,6 +61,7 @@ const review = z.object({
   brief: z.string().max(280).optional(),
   hiddenCount: z.number().int().nonnegative().optional(),
   mutedCount: z.number().int().nonnegative().optional(),
+  unreadRepositories: z.array(unreadRepositorySchema).max(UNREAD_REPOSITORY_LIMIT).optional(),
   mail: z.enum(["unselected", "not-connected", "needs-sign-in", "incomplete", "failed"]).optional()
 }).strict();
 

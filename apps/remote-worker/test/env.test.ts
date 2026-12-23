@@ -23,6 +23,7 @@ describe("parseWorkerConfig", () => {
     expect(config?.maxRuntimesPerUser).toBe(3);
     expect(config?.allowedOrigins).toEqual(["https://app.withnora.run"]);
     expect(config?.serverTokenIssuer).toBe("https://remote-api.withnora.run");
+    expect(config?.serverSignInOrigins).toEqual([]);
   });
 
   it("treats the Expo access token as optional", () => {
@@ -52,6 +53,8 @@ describe("parseWorkerConfig", () => {
     ["short hostname secret", { HOSTNAME_SECRET: "short" }],
     ["wildcard origin", { ALLOWED_ORIGINS: "*" }],
     ["origin with path", { ALLOWED_ORIGINS: "https://app.withnora.run/" }],
+    ["origin with both kinds of access", { SERVER_SIGN_IN_ORIGINS: "https://app.withnora.run" }],
+    ["wildcard sign-in origin", { SERVER_SIGN_IN_ORIGINS: "*" }],
     ["quota too high", { MAX_RUNTIMES_PER_USER: "50" }],
     ["quota not a number", { MAX_RUNTIMES_PER_USER: "many" }],
     ["missing limiter binding", { PROVISION_RATE_LIMITER: undefined }],

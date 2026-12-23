@@ -1,4 +1,4 @@
-import { formatUsageCosts, formatUsageCount, formatUsageDuration } from "@/components/app/logic/organizations/usageInsights";
+import { formatUsageCosts, formatUsageCount, formatUsageDuration } from "@shared/org-server/usageInsights";
 import type { UsageSummary } from "@shared/types/org-server/usage.types";
 
 function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {

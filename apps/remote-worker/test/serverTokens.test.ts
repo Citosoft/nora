@@ -3,7 +3,7 @@ import { verifyServerToken } from "@shared/org-server/serverTokenCodec";
 import { issueServerTokenResponseSchema, serverTokenJwksSchema } from "@shared/org-server/serverTokens";
 import { directoryErrorSchema } from "@shared/remote-access/directory";
 import { describe, expect, it } from "vitest";
-import { apiRequest, createHarness, TOKENS, USER_A, USER_B, WEB_ORIGIN } from "./fakes/harness";
+import { ADMIN_ORIGIN, apiRequest, createHarness, TOKENS, USER_A, USER_B, WEB_ORIGIN } from "./fakes/harness";
 
 const SERVER = "https://nora.acme.com";
 /** The harness clock's start, when tokens are issued. */
@@ -66,6 +66,39 @@ describe("server tokens", () => {
     expect(await errorCode(browser)).toBe("forbidden");
     const anonymous = await h.handle(apiRequest("POST", SERVER_TOKEN_ROUTE, { token: null, body: { audience: SERVER } }));
     expect(await errorCode(anonymous)).toBe("unauthenticated");
+  });
+
+  it("gives an org web admin a short-lived token for its own server only", async () => {
+    const h = createHarness();
+    const ask = (audience: string, options: { origin?: string; token?: string }) =>
+      h.handle(apiRequest("POST", SERVER_TOKEN_ROUTE, { body: { audience }, ...options }));
+
+    const own = await ask(ADMIN_ORIGIN, { origin: ADMIN_ORIGIN, token: TOKENS.userAOnAdmin });
+    expect(own.status).toBe(200);
+    expect(own.headers.get("Access-Control-Allow-Origin")).toBe(ADMIN_ORIGIN);
+    const { expiresAt } = issueServerTokenResponseSchema.parse(await own.json());
+    expect(Date.parse(expiresAt) - ISSUED_AT.getTime()).toBe(10 * 60 * 1000);
+
+    expect(await errorCode(await ask(SERVER, { origin: ADMIN_ORIGIN, token: TOKENS.userAOnAdmin }))).toBe("forbidden");
+    // Dropping the Origin header does not lift the limits on a session created there.
+    expect(await errorCode(await ask(SERVER, { token: TOKENS.userAOnAdmin }))).toBe("forbidden");
+  });
+
+  it("keeps org web admin pages and their sessions away from every other route", async () => {
+    const h = createHarness();
+    const page = await h.handle(apiRequest("GET", "/v1/runtimes", { origin: ADMIN_ORIGIN, token: TOKENS.userAOnAdmin }));
+    expect(await errorCode(page)).toBe("forbidden");
+    expect(page.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(await errorCode(await h.handle(apiRequest("GET", "/v1/runtimes", { token: TOKENS.userAOnAdmin })))).toBe("forbidden");
+  });
+
+  it("answers preflights only for pages allowed on that route", async () => {
+    const h = createHarness();
+    const preflight = async (path: string, origin: string) =>
+      (await h.handle(apiRequest("OPTIONS", path, { token: null, origin }))).headers.get("Access-Control-Allow-Origin");
+    expect(await preflight(SERVER_TOKEN_ROUTE, ADMIN_ORIGIN)).toBe(ADMIN_ORIGIN);
+    expect(await preflight(SERVER_TOKEN_ROUTE, WEB_ORIGIN)).toBeNull();
+    expect(await preflight("/v1/runtimes", ADMIN_ORIGIN)).toBeNull();
   });
 
   it("serves no keys and issues no tokens when signing is not configured", async () => {

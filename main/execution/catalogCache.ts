@@ -92,6 +92,11 @@ export class ProviderCatalogCache {
     }
   }
 
+  /** Resolves once every disk write scheduled so far has settled. */
+  flush(): Promise<void> {
+    return this.writeChain;
+  }
+
   private startFetch(key: string, fetch: CatalogFetcher): Promise<ProviderCatalogResult> {
     const existing = this.inFlight.get(key);
     if (existing) return existing;

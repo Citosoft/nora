@@ -12,6 +12,9 @@ import type { ForgeService } from "../../types/mainServices.types";
 export class ForgeMainService implements ForgeService {
   constructor(private readonly helpers: ForgeHelpers) {}
 
+  getForgeTriage: ForgeHelpers["getForgeTriage"] = (projectId, credentials) =>
+    this.helpers.getForgeTriage(projectId, credentials);
+
   getForgeOverview = (projectId: string, options: ForgeRequestOptions) =>
     this.helpers.getForgeOverview(projectId, options);
 

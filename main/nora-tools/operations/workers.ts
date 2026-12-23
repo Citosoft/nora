@@ -6,6 +6,7 @@ import type { NoraToolOperationOptions } from "@main/types/nora-tools/operations
 import { resolveBotBinding } from "./botBinding";
 import { ownsWorker } from "./workerOwnership";
 import { workerWorkspace } from "./workerWorkspace";
+import { resolveWorkspaceTarget } from "./workspaceTarget";
 import { withDoneCriteria } from "@main/bots/conversations/doneCriteria";
 import { findBotTarget } from "./botTarget";
 
@@ -61,16 +62,17 @@ export function createWorkerOperations(options: NoraToolOperationOptions): NoraW
   const create = async (input: StartWorkerToolInput, parent: Conversation, access: WorkspaceRef["access"]): Promise<{ id: string; runsAs: string; workspace: WorkspaceRef }> => {
     const target = input.bot ?? (parent.bot && !input.provider && !input.model ? parent.bot.botId : undefined);
     if (target && (input.provider || input.model)) throw new Error("Pass either a bot or a provider and model, not both: a bot runs on its own model.");
-    const bot = target ? findBotTarget(options, parent.workspace.projectId, target) : null;
-    const binding = bot?.binding ?? await resolveBotBinding(input, parent.provider, { ...parent.workspace, access }, options);
+    const base: WorkspaceRef = { ...resolveWorkspaceTarget(options, parent, input.workspace), access };
+    const bot = target ? findBotTarget(options, base.projectId, target) : null;
+    const binding = bot?.binding ?? await resolveBotBinding(input, parent.provider, base, options);
     if (access === "read") {
-      const catalog = await options.host.catalog(binding.kind, binding.instanceId, { ...parent.workspace, access });
+      const catalog = await options.host.catalog(binding.kind, binding.instanceId, base);
       if (catalog.status !== "available") throw new Error(`The worker's provider is unavailable: ${catalog.failure.message}`);
       if (!catalog.catalog.capabilities.readOnlyCommands) {
         throw new Error(`${binding.kind} cannot enforce read-only command execution. Choose a provider with read-only command support from list_models, or use write access in an isolated worktree.`);
       }
     }
-    const workspace = await workerWorkspace(input, parent, access, options.workerWorkspaces);
+    const workspace = await workerWorkspace(input, base, options.workerWorkspaces);
     const initialInstruction = { runId: options.nextId(), instruction: withDoneCriteria(input.prompt, input.done) };
     const done = input.done ? { done: input.done } : {};
     if (bot) {

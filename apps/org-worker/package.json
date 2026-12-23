@@ -6,8 +6,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "build:web": "npm --prefix ../org-web run build",
+    "predev": "npm run build:web",
     "dev": "wrangler dev",
+    "predeploy": "npm run build:web",
     "deploy": "wrangler deploy --env cloud",
+    "predeploy:dev": "npm run build:web",
     "deploy:dev": "wrangler deploy --env dev"
   },
   "dependencies": {

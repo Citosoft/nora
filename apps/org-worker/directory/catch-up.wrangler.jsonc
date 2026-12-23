@@ -1,0 +1,9 @@
+{
+  // Lets catchUp.mjs, on the operator's own computer, call the deployed server's DirectoryCatchUp. Never deployed.
+  "name": "nora-org-directory-catch-up",
+  "compatibility_date": "2026-11-01",
+  "env": {
+    "dev": { "services": [{ "binding": "CATCH_UP", "service": "nora-org-api-dev", "entrypoint": "DirectoryCatchUp", "remote": true }] },
+    "cloud": { "services": [{ "binding": "CATCH_UP", "service": "nora-org-api", "entrypoint": "DirectoryCatchUp", "remote": true }] }
+  }
+}

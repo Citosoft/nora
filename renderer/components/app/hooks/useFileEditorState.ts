@@ -5,9 +5,11 @@ import type { UseFileEditorStateArgs, UseFileEditorStateResult } from "@/compone
 import type { OpenWorkspaceFileEditorOptions } from "@/components/app/types/workflow.types";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { resolveWorkspaceFileViewKind } from "@shared/workspaceFileViewKind";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { nextWorkspaceToolRequest } from "@/components/app/logic/workspace-navigation/toolRequests";
+import { buildCloseDirtyFileEditorTabMessage, findFileEditorTab, resolveOpenTabAction } from "@/components/app/logic/fileEditorTabs";
+import { settleFileDraft } from "@/components/app/logic/pendingFileDrafts";
 import { isWorkspaceTaskMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
 
 export function useFileEditorState({
@@ -18,6 +20,9 @@ export function useFileEditorState({
 }: UseFileEditorStateArgs): UseFileEditorStateResult {
   const snapshot = useCanonicalAppSnapshot();
   const [fileEditorState, setFileEditorState] = useState<FileEditorState | null>(null);
+  // Callers may hold an `openFileEditor` from an earlier render, which must still see edits made since.
+  const latestState = useRef(fileEditorState);
+  useLayoutEffect(() => { latestState.current = fileEditorState; }, [fileEditorState]);
 
   useEffect(() => {
     const currentProjectId = snapshot?.project?.id || null;
@@ -59,6 +64,23 @@ export function useFileEditorState({
       return;
     }
 
+    const rootPath = options?.rootPath ?? snapshot.changesRoot ?? snapshot.project.rootPath;
+    const openTab = findFileEditorTab(latestState.current, pathName);
+    const existingTab = openTab ? settleFileDraft(openTab) : null;
+    const action = resolveOpenTabAction(existingTab, rootPath);
+    if (action === "focus") {
+      if (options?.selectChange !== false) {
+        void safely(() => noraWorkspaceClient.selectChange(pathName));
+      }
+      showEditor(pathName, options);
+      setFileEditorState((current) => current ? { ...current, activePath: pathName } : current);
+      return;
+    }
+    const discardMessage = action === "confirm-discard" && existingTab ? buildCloseDirtyFileEditorTabMessage(existingTab) : null;
+    if (discardMessage && !window.confirm(discardMessage)) {
+      return;
+    }
+
     const prefetched = options?.prefetched;
     if (prefetched) {
       if (options.selectChange !== false) {
@@ -68,7 +90,7 @@ export function useFileEditorState({
       upsertFileEditorTab({
         projectId: snapshot.project.id,
         path: pathName,
-        rootPath: options.rootPath ?? snapshot.changesRoot ?? snapshot.project.rootPath,
+        rootPath,
         kind: prefetched.kind,
         content: prefetched.kind === "text" ? prefetched.content : "",
         savedContent: prefetched.kind === "text" ? prefetched.content : "",
@@ -90,7 +112,7 @@ export function useFileEditorState({
     const baseTab: FileEditorTab = {
       projectId: snapshot.project.id,
       path: pathName,
-      rootPath: options?.rootPath ?? snapshot.changesRoot ?? snapshot.project.rootPath,
+      rootPath,
       kind: resolveWorkspaceFileViewKind(pathName),
       content: "",
       savedContent: "",
@@ -161,6 +183,7 @@ export function useFileEditorState({
       return;
     }
 
+    const { content } = settleFileDraft(activeTab);
     setFileEditorState((current) =>
       current
         ? {
@@ -178,7 +201,7 @@ export function useFileEditorState({
         projectId: activeTab.projectId,
         path: activeTab.path,
         rootPath: activeTab.rootPath || undefined,
-        content: activeTab.content
+        content
       }));
       setUiState((current) => ({
         ...current,
@@ -193,7 +216,8 @@ export function useFileEditorState({
                 tab.path === activeTab.path
                   ? {
                       ...tab,
-                      savedContent: tab.content,
+                      // Not the tab's current text: it may have been edited again while this save was running.
+                      savedContent: content,
                       isSaving: false,
                       errorMessage: null
                     }

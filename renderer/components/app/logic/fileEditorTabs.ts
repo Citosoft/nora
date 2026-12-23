@@ -1,5 +1,6 @@
 import { getFileEditorLeafName } from "@/components/app/logic/fileEditorPath";
 import type { FileEditorState, FileEditorTab } from "@/components/app/types";
+import type { OpenTabAction } from "@/components/app/types/fileEditorTabs.types";
 
 export function findFileEditorTab(state: FileEditorState | null, pathName: string): FileEditorTab | null {
   return state?.tabs.find((tab) => tab.path === pathName) ?? null;
@@ -7,6 +8,15 @@ export function findFileEditorTab(state: FileEditorState | null, pathName: strin
 
 export function isDirtyFileEditorTab(tab: FileEditorTab): boolean {
   return tab.kind === "text" && tab.content !== tab.savedContent;
+}
+
+/**
+ * What opening a file may do to a tab already open at its path. Unsaved edits are kept; anything else is read again so
+ * the tab shows what is on disk. Tabs are keyed by path alone, so the same path in another checkout needs the user's say.
+ */
+export function resolveOpenTabAction(existing: FileEditorTab | null, rootPath: string | null): OpenTabAction {
+  if (!existing || !isDirtyFileEditorTab(existing)) return "load";
+  return existing.rootPath === rootPath ? "focus" : "confirm-discard";
 }
 
 export function buildCloseDirtyFileEditorTabMessage(tab: FileEditorTab): string | null {

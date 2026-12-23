@@ -16,6 +16,7 @@ import {
   sendPushRequestSchema,
   sendPushResponseSchema
 } from "@shared/remote-access/push";
+import { SERVER_TOKEN_LIMITS, SERVER_TOKEN_ROUTE } from "@shared/org-server/constants";
 import { issueServerTokenRequestSchema, issueServerTokenResponseSchema, serverTokenJwksSchema } from "@shared/org-server/serverTokens";
 import type { z } from "zod";
 import { authenticate } from "./auth";
@@ -24,6 +25,7 @@ import { DirectoryFailure } from "./errors/directoryFailure";
 import { UpstreamError } from "./errors/upstreamError";
 import { contractResponse, errorResponse, jsonResponse } from "./http/responses";
 import { matchRoute } from "./router";
+import type { VerifiedSessionClaims } from "./types/auth.types";
 import type { DirectoryHandlerDeps } from "./types/handler.types";
 import type { RateLimitScope } from "./types/rateLimit.types";
 import type { DirectoryRoute } from "./types/router.types";
@@ -35,12 +37,17 @@ const MAX_PUSH_SEND_BODY_BYTES = 16 * 1024;
 
 export function createDirectoryHandler(deps: DirectoryHandlerDeps): (request: Request) => Promise<Response> {
   return async (request) => {
-    const cors = decideCors(request.headers.get("Origin"), deps.allowedOrigins);
+    const cors = decideCors(request.headers.get("Origin"), originsFor(new URL(request.url).pathname, deps));
     if (request.method === "OPTIONS") return preflightResponse(cors);
     // A browser on an unlisted origin is refused outright so it cannot trigger side effects it could not read.
     if (cors.kind === "denied") return errorResponse("forbidden", "Origin not allowed.");
     return withCors(await handleRequest(request, deps), cors);
   };
+}
+
+/** Server sign-in and everything else accept different pages, so neither kind of page can use the other's routes. */
+function originsFor(pathname: string, deps: DirectoryHandlerDeps): readonly string[] {
+  return pathname === SERVER_TOKEN_ROUTE ? deps.serverSignInOrigins : deps.allowedOrigins;
 }
 
 async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Promise<Response> {
@@ -56,25 +63,37 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
   if (match.route.kind === "push-send" && request.headers.get("Origin") !== null) {
     return errorResponse("forbidden", "Notifications can only be sent from a Nora computer.");
   }
-  // Server tokens are requested only by the desktop, so a page on an allowed origin cannot mint one for any server.
-  if (match.route.kind === "server-token" && request.headers.get("Origin") !== null) {
-    return errorResponse("forbidden", "Server sign-in can only be requested from a Nora computer.");
-  }
 
-  const userId = await authenticate(request, deps.verifier);
-  if (userId === null) return errorResponse("unauthenticated", "Authentication required.");
+  const session = await authenticate(request, deps.verifier);
+  if (session === null) return errorResponse("unauthenticated", "Authentication required.");
+  const { userId } = session;
+  // A session created on an org web admin page keeps that page's limits even when sent without an `Origin` header.
+  if (match.route.kind !== "server-token" && signInPage(session, deps) !== null) {
+    return errorResponse("forbidden", "This sign-in can only be used with an organisation server.");
+  }
 
   for (const scope of rateLimitScopes(match.route)) {
     if (!(await deps.rateLimiter.allow(scope, userId))) return errorResponse("rate-limited", "Too many requests. Try again shortly.");
   }
 
   try {
-    return await dispatch(match.route, request, userId, deps);
+    return await dispatch(match.route, request, session, deps);
   } catch (error) {
     if (error instanceof DirectoryFailure) return errorResponse(error.code, error.message);
     if (error instanceof UpstreamError) return errorResponse("upstream", "A dependency failed. Try again shortly.");
     return errorResponse("internal", "Unexpected server error.");
   }
+}
+
+/** The org web admin origin a session was created on, or null for the desktop, phones and the web app. */
+function signInPage(session: VerifiedSessionClaims, deps: DirectoryHandlerDeps): string | null {
+  const party = session.authorizedParty;
+  return party !== null && deps.serverSignInOrigins.includes(party) ? party : null;
+}
+
+/** A page may only sign in to the server it was loaded from, using a session created there. */
+function mayPageSignIn(page: string, audience: string, session: VerifiedSessionClaims): boolean {
+  return audience === page && (session.authorizedParty === null || session.authorizedParty === page);
 }
 
 /** Public and cacheable: verifying servers fetch it without credentials. */
@@ -86,8 +105,9 @@ function jwksResponse(deps: DirectoryHandlerDeps): Response {
   return jsonResponse(parsed.data, 200, { "Cache-Control": "public, max-age=300" });
 }
 
-async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, request: Request, userId: string,
+async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, request: Request, session: VerifiedSessionClaims,
   deps: DirectoryHandlerDeps): Promise<Response> {
+  const { userId } = session;
   const { service } = deps;
   switch (route.kind) {
     case "list":
@@ -125,7 +145,12 @@ async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, reques
     }
     case "server-token": {
       const body = await readJsonBody(request, issueServerTokenRequestSchema);
-      return contractResponse(issueServerTokenResponseSchema, await deps.serverTokens.issue(userId, body.audience));
+      const page = request.headers.get("Origin") ?? signInPage(session, deps);
+      if (page !== null && !mayPageSignIn(page, body.audience, session)) {
+        return errorResponse("forbidden", "A web page can only sign in to its own server.");
+      }
+      const lifetime = page === null ? SERVER_TOKEN_LIMITS.lifetimeSeconds : SERVER_TOKEN_LIMITS.browserLifetimeSeconds;
+      return contractResponse(issueServerTokenResponseSchema, await deps.serverTokens.issue(userId, body.audience, lifetime));
     }
   }
 }

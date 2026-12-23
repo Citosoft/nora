@@ -19,9 +19,11 @@ import type {
 } from "@shared/appTypes";
 import { limitForgeDiffForTransport } from "@shared/forgeDiff";
 import { randomUUID } from "node:crypto";
+import type { ForgeAttentionItem } from "../../types/forgeTriage.types";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../../types/forgeRemote.types";
 import { getBoolean, getJsonArray, getJsonObject, getJsonObjectArray, getNumber, getString, type JsonObject } from "../../jsonValue";
 import { normalizeInlineCommentTarget, validateCommentBody, validateIssueInput, validatePullRequestInput } from "./common";
+import { fetchGithubAttention } from "./githubAttention";
 import { readForgeResponseError } from "./responseError";
 import { assertWorkflowJobId, isWorkflowStatusInFlight } from "./workflow-logs/jobLogRequest";
 import { parseGithubJobLog } from "./workflow-logs/githubJobLog";
@@ -209,6 +211,10 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       errorMessage: null,
       reconnectProvider: null
     };
+  }
+
+  async function fetchAttentionForRepo(repo: ForgeRepoSummary, options: ForgeRequestOptions): Promise<ForgeAttentionItem[]> {
+    return options.githubToken?.trim() ? fetchGithubAttention(repo, buildGithubHeaders(options, true)) : [];
   }
 
   async function fetchBranchPullRequestStatusForRepo(
@@ -581,6 +587,7 @@ export function createGithubForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
 
   return {
     fetchOverviewForRepo,
+    fetchAttentionForRepo,
     fetchUserMergeRequests: async () => [],
     fetchBranchPullRequestStatusForRepo,
     fetchWorkItemDetail,

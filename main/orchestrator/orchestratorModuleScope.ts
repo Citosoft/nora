@@ -48,6 +48,7 @@ const execFileAsync = promisify(execFile);
 const forgeRemoteOps = createForgeRemoteOps(countDiffLines);
 const {
   fetchForgeOverviewForRepo,
+  fetchForgeAttentionForRepo,
   fetchGitlabUserMergeRequests,
   fetchForgeBranchPullRequestStatusForRepo,
   fetchForgeWorkItemDetail,
@@ -182,6 +183,7 @@ export {
   execGit,
   fetchForgeBranchPullRequestStatusForRepo,
   fetchForgeOverviewForRepo,
+  fetchForgeAttentionForRepo,
   fetchForgeWorkItemDetail,
   fetchForgeWorkflowRunDetailForRepo,
   fetchForgeWorkflowJobLogForRepo,

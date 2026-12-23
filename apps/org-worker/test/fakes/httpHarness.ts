@@ -6,14 +6,16 @@ import { createUserIndex } from "../../src/core/userIndex";
 import { createOrgHandler } from "../../src/handler";
 import { createSqliteDatabase } from "./sqliteDatabase";
 import { TEST_SERVER_TOKEN_KEY } from "./serverTokenKey";
+import type { BillingService } from "../../src/types/billing.types";
 import type { OrgHubPort, UserHubPort } from "../../src/types/operations.types";
 import type { HttpHarness } from "../types/httpHarness.types";
 
 export const SERVER_ORIGIN = "https://nora.acme.com";
+const BUILT_FILES = new Set(["/admin/index.html", "/admin/assets/app-abc123.js"]);
 const NOW = new Date("2026-12-01T09:00:00.000Z");
 
 /** The real handler, verifier and core, with org and user databases on Node's SQLite instead of Durable Objects. */
-export function createHttpHarness(): HttpHarness {
+export function createHttpHarness(options: { readonly webAdmin?: boolean; readonly billing?: BillingService } = {}): HttpHarness {
   let counter = 0;
   const clock = { now: () => NOW };
   const ids = { next: (prefix: "org" | "inv" | "lib" | "apr") => `${prefix}_${String(++counter).padStart(20, "0")}` };
@@ -23,7 +25,7 @@ export function createHttpHarness(): HttpHarness {
   const orgCore = (orgId: string): OrgHubCore => {
     const existing = orgCores.get(orgId);
     if (existing !== undefined) return existing;
-    const core = createOrgHubCore({ db: createSqliteDatabase(), clock, ids, onInternalError: (error) => { throw error; } });
+    const core = createOrgHubCore({ db: createSqliteDatabase(), clock, ids, charges: options.billing !== undefined, onInternalError: (error) => { throw error; } });
     orgCores.set(orgId, core);
     return core;
   };
@@ -38,6 +40,14 @@ export function createHttpHarness(): HttpHarness {
   const handle = createOrgHandler({
     serverName: "Acme Nora",
     publicOrigin: SERVER_ORIGIN,
+    webAdmin: options.webAdmin === false ? null : {
+      clerkPublishableKey: `pk_test_${btoa("clerk.example.com$")}`,
+      tokenIssuer: SERVER_TOKEN_ISSUER,
+      asset: async (path) => BUILT_FILES.has(path)
+        ? new Response(`file:${path}`, { headers: { "Content-Type": path.endsWith(".html") ? "text/html" : "text/javascript" } })
+        : new Response(null, { status: 404 })
+    },
+    billing: options.billing ?? null,
     verifier: createServerTokenVerifier({
       issuer: SERVER_TOKEN_ISSUER,
       audience: SERVER_ORIGIN,

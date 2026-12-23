@@ -34,6 +34,9 @@ export const SERVER_TOKEN_LIMITS = Object.freeze({
   lifetimeSeconds: 6 * 60 * 60,
   /** The desktop refreshes a token once less than this much lifetime remains. */
   refreshBeforeExpirySeconds: 60 * 60,
+  /** Tokens issued to a web page are short-lived: a page is easier to compromise and can simply ask again. */
+  browserLifetimeSeconds: 10 * 60,
+  browserRefreshBeforeExpirySeconds: 2 * 60,
   /** Allowed clock difference between issuer and verifier. */
   clockSkewSeconds: 60,
   maxTokenLength: 4096

@@ -1,7 +1,7 @@
 import { organizationChannel, organizationReplySchema, organizationRequestSchema } from "@shared/org-server/gateway";
 import type { OrganizationReply } from "@shared/types/org-server/gateway.types";
 import type { OrganizationIpcDeps } from "@main/types/org-server/organizationIpc.types";
-import { orgServerFailure } from "@main/org-server/errors";
+import { orgServerFailure } from "@shared/org-server/clientErrors";
 import type { z } from "zod";
 
 type ParsedRequest = z.output<typeof organizationRequestSchema>;

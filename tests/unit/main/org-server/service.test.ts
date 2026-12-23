@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createOrganizationService } from "@main/org-server/service";
-import { OrgServerError } from "@main/org-server/errors";
+import { OrgServerError } from "@shared/org-server/clientErrors";
 import { NORA_CLOUD_ORG_SERVER_URL } from "@shared/org-server/constants";
 import { parseOrgActionResult } from "@shared/org-server/actions";
 import type { OrgAction, OrgActionKind } from "@shared/types/org-server/actions.types";
@@ -49,7 +49,7 @@ function harness(saved: OrgServerState = { version: 1, servers: [], activeOrg: n
       origin,
       async discover() {
         if (origin !== SELF_HOSTED) throw new OrgServerError(null, "not a Nora organisation server");
-        return { service: "nora-org-server", protocolVersion: 1, name: "Acme Nora", capabilities: [] };
+        return { service: "nora-org-server", protocolVersion: 1, name: "Acme Nora", capabilities: ["orgs", "web-admin"] };
       },
       async run<K extends OrgActionKind>(action: Extract<OrgAction, { kind: K }>) {
         calls.push(`${origin} ${action.kind}`);
@@ -123,10 +123,22 @@ test("adding servers checks discovery and accepts addresses as people type them"
   await assert.rejects(h.service.addServer("not a url at all"), /Enter a server address/);
   await assert.rejects(h.service.addServer("https://example.com"), /not a Nora organisation server/);
   const view = await h.service.addServer("nora.acme.com/");
-  assert.ok(view.servers.some((server) => server.origin === SELF_HOSTED));
+  assert.equal(view.servers.find((server) => server.origin === SELF_HOSTED)?.hasWebAdmin, true);
   await assert.rejects(h.service.removeServer(NORA_CLOUD_ORG_SERVER_URL), /cannot be removed/);
   await h.service.removeServer(SELF_HOSTED);
   assert.deepEqual(h.state().servers, []);
+});
+
+test("learns at start which saved servers have a web admin, and still lists orgs from one that cannot say", async () => {
+  const h = harness();
+  await h.service.start();
+  await h.service.addServer(SELF_HOSTED);
+  const restarted = harness(h.state());
+  await restarted.service.start();
+  const [cloud, saved] = restarted.service.view().servers;
+  assert.equal(cloud?.hasWebAdmin, false);
+  assert.equal(cloud?.status, "ready");
+  assert.equal(saved?.hasWebAdmin, true);
 });
 
 test("runs actions only on known servers and keeps server refusals typed", async () => {
