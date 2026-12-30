@@ -8,7 +8,8 @@ import type { Connector, ConnectorSubject } from "@shared/types/connectors/conne
 import { CONNECTOR_ACCESS_ALL } from "@shared/connectors/access";
 import type { RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 import { startFakeMcpServer } from "./fakeMcpServer";
-import { storeFixture, until } from "./fixture";
+import { GOOGLE_MESSAGES, keychainStoreOptions, storeFixture, until } from "./fixture";
+import { openConnectorStore } from "@main/connectors/store";
 
 /** A plain thread in workspace "w": what every connector reached before access could be limited. */
 const ANY_THREAD: ConnectorSubject = { workspaceId: "w", botId: null };
@@ -230,4 +231,39 @@ test("live bot selections filter endpoints, counts and tools without changing ot
   await service.setEnabled(created.id, false);
   assert.deepEqual(service.tools.available(subject), []);
   await assert.rejects(service.tools.call(created.id, "echo", {}, { subject, caller: { kind: "app", appId: "app-1" } }), /not available/);
+});
+
+test("a Google sign-in without a secure keychain fails with a message on the connector, before the browser opens", async (t) => {
+  const { keychain, options } = keychainStoreOptions();
+  const { store } = storeFixture(t, options);
+  const url = "https://calendarmcp.googleapis.com/mcp/v1";
+  store.add({ id: nextId(), name: "Google Calendar", serverName: "google-calendar", url, enabled: true,
+    auth: { kind: "oauth", clientId: "own-client" }, access: CONNECTOR_ACCESS_ALL }, { clientSecret: "own-secret" });
+  keychain.backend = "basic_text";
+  let opened = false;
+  const service = createConnectorService({ store, nextId, callbackPort: 0, onChanged: () => {}, openExternal: async () => { opened = true; },
+    fetch: async () => { throw new Error("no network in this test"); } });
+  t.after(() => service.close());
+  const [connector] = service.list();
+  assert.ok(connector);
+  await until(() => service.list()[0]?.status !== "checking", "the connector check");
+  await assert.rejects(service.signIn(connector.id), /Sign-in to Google Calendar did not complete: Enable system keychain storage before connecting a Google account\./);
+  assert.match(service.list()[0]?.message ?? "", /Enable system keychain storage/);
+  assert.equal(opened, false);
+});
+
+test("a Google connector whose saved credentials cannot be read asks for a new sign-in", async (t) => {
+  const { options } = keychainStoreOptions();
+  const { store, path } = storeFixture(t, { codec: { encrypt: (secret) => secret, decrypt: (stored) => stored } });
+  const id = nextId();
+  store.add({ id, name: "Google Calendar", serverName: "google-calendar", url: "https://calendarmcp.googleapis.com/mcp/v1", enabled: true,
+    auth: { kind: "oauth" }, access: CONNECTOR_ACCESS_ALL }, { tokens: { tokens: { access_token: "legacy", token_type: "Bearer" }, savedAt: 1 } });
+  let requests = 0;
+  const service = createConnectorService({ store: openConnectorStore({ path, ...options }), nextId, callbackPort: 0, onChanged: () => {},
+    openExternal: async () => {}, fetch: async () => { requests += 1; throw new Error("no network in this test"); } });
+  t.after(() => service.close());
+  await until(() => service.list()[0]?.status !== "checking", "the connector check");
+  assert.equal(service.list()[0]?.status, "needs-auth");
+  assert.equal(service.list()[0]?.message, GOOGLE_MESSAGES.unreadable);
+  assert.equal(requests, 0, "unreadable credentials are never sent");
 });

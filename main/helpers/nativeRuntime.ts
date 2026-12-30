@@ -176,11 +176,18 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const connectorAuthPrompts = createConnectorAuthPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000,
     onChanged: options.onConnectorAuthPromptsChanged });
   const connectors = createConnectorService({ store: openConnectorStore({ path: join(options.stateDirectory, "connectors.json"), codec: safeStorageSecretCodec,
-    mailCodec: createKeychainOnlyCodec({
-      unavailable: "Enable system keychain storage before connecting mail.",
-      locked: "Unlock the system keychain to connect mail.",
-      unreadable: "Reconnect your mail account to renew its credentials."
-    }) }),
+    strictCodecs: {
+      mail: createKeychainOnlyCodec({
+        unavailable: "Enable system keychain storage before connecting mail.",
+        locked: "Unlock the system keychain to connect mail.",
+        unreadable: "Reconnect your mail account to renew its credentials."
+      }),
+      google: createKeychainOnlyCodec({
+        unavailable: "Enable system keychain storage before connecting a Google account.",
+        locked: "Unlock the system keychain to use your Google connector.",
+        unreadable: "Sign in to your Google connector again to renew its credentials."
+      })
+    } }),
     openExternal: options.openExternal, onChanged: options.onConnectorsChanged, nextId: randomUUID, authPrompts: connectorAuthPrompts,
     ...(options.connectorPolicy ? { policyGate: options.connectorPolicy } : {}),
     connectorIdsForBot: (subject) => connectorIdsForBot(options.readSettings().personalization.bots, bots.list(), subject) });

@@ -315,6 +315,8 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 ### Connector OAuth clients
 
 - For gallery entries with `registration: "client"`, `main/connectors/bundledClients.ts` resolves bundled OAuth clients. The renderer uses `needsOwnClient(entry, families)` to decide when to request a user-configured client. Keep credentials out of renderer configuration, examples and logs.
+- Generated build config (`dist/runtime/*.json`) is located only through `runtimeConfigPath` (`main/helpers/runtimeConfig.ts`), whose `__dirname` depth is pinned by `tests/unit/main/helpers/runtimeConfig.test.ts`; 2.3.0–2.3.2 read `dist/main/runtime/` and silently lost every bundled client.
+- Google connectors' secrets are strict (`main/connectors/secretProtection.ts`): written only through the keychain-only codec, never as plaintext or under Linux `basic_text`. An unreadable value becomes a per-connector `secretsProblem` and a needed sign-in, not a store failure; with nothing to protect the store keeps an empty value, so adding and signing out work without a keychain.
 
 ### Renderer assets
 

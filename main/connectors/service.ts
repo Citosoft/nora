@@ -67,7 +67,8 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     const sequence = (checks.get(id) ?? 0) + 1;
     checks.set(id, sequence);
     setState(id, CHECKING);
-    const probe = await (isLocalMail(connector) ? checkMail(store, connector, verify) : probeConnector(connector, credentials, fetchFn)).catch((error: unknown): ConnectorRuntimeState => {
+    const problem = store.secretsProblem(id);
+    const probe = problem ? { ...NEEDS_AUTH, message: problem } : await (isLocalMail(connector) ? checkMail(store, connector, verify) : probeConnector(connector, credentials, fetchFn)).catch((error: unknown): ConnectorRuntimeState => {
       console.error(`Connector ${connector.name} could not be checked`, error);
       return { status: "failed", tools: [], message: "Nora could not check this connector. Refresh to try again." };
     });
@@ -171,9 +172,9 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       const controller = new AbortController();
       signIns.set(id, controller);
       const timer = setTimeout(() => controller.abort(new Error("The sign-in timed out.")), SIGN_IN_TIMEOUT_MS);
-      // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
-      store.updateSecrets(id, { tokens: undefined, discovery: undefined });
       try {
+        // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
+        store.updateSecrets(id, { tokens: undefined, discovery: undefined });
         if (connector.auth.kind === "microsoft") await microsoftMail(store, id, connector.auth.account, controller.signal);
         else await runSignIn(connector, controller.signal);
         store.updateSecrets(id, { requiresSignIn: undefined });

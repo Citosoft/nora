@@ -1,8 +1,8 @@
 import fs from "node:fs";
-import path from "node:path";
+import { runtimeConfigPath } from "@main/helpers/runtimeConfig";
 import type { OAuthBuildConfig, OAuthBuildConfigKey } from "@main/types/oauthBuildConfig.types";
 
-const OAUTH_BUILD_CONFIG_PATH = path.resolve(__dirname, "..", "runtime", "oauth-build-config.json");
+export const OAUTH_BUILD_CONFIG_PATH = runtimeConfigPath("oauth-build-config.json");
 
 let cached: OAuthBuildConfig | null = null;
 

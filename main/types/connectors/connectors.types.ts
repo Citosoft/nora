@@ -44,10 +44,20 @@ export interface ConnectorStore {
   update(id: string, patch: Partial<Pick<StoredConnector, "enabled" | "access">>): void;
   remove(id: string): void;
   secrets(id: string): ConnectorSecrets;
+  /** Why a connector's saved secrets cannot be read (a locked keychain, credentials needing a new sign-in), when they cannot. */
+  secretsProblem(id: string): string | undefined;
   /** Merges into the stored secrets; a key set to `undefined` is removed. */
   updateSecrets(id: string, patch: Partial<ConnectorSecrets>): void;
 }
-export interface ConnectorStoreOptions { path: string; codec: SecretCodec; mailCodec?: SecretCodec; }
+/** How a connector's secrets are kept at rest: `standard` where the host can encrypt, the others only with the system keychain. */
+export type ConnectorSecretProtection = "standard" | "mail" | "google";
+export type StrictConnectorSecretProtection = Exclude<ConnectorSecretProtection, "standard">;
+export interface ConnectorStoreOptions {
+  path: string;
+  codec: SecretCodec;
+  /** Codecs that refuse to store plaintext, by protection; a protection without one falls back to `codec`. */
+  strictCodecs?: Partial<Record<StrictConnectorSecretProtection, SecretCodec>>;
+}
 
 /** What Nora learned the last time it connected to a connector. */
 export interface ConnectorProbe {

@@ -1,6 +1,7 @@
 // Install fatal error handlers before loading startup dependencies.
 import { setMainProcessErrorReporter } from "./helpers/mainProcessErrors";
 import { createDesktopAnalytics } from "./helpers/analytics/desktop";
+import { runtimeConfigPath } from "./helpers/runtimeConfig";
 import { registerAnalyticsIpc } from "./ipc/registerAnalyticsIpc";
 import type { AnalyticsService } from "./types/analytics/analytics.types";
 import { createAppInstallRequests } from "./apps/installRequests";
@@ -510,7 +511,7 @@ const accountScheme = resolveAccountScheme(app.isPackaged);
 const mcpAppFrames = createMcpAppFrames(accountScheme);
 const accountRuntime = createAccountRuntime({
   scheme: accountScheme,
-  configPath: path.join(__dirname, "..", "runtime", "account-config.json"),
+  configPath: runtimeConfigPath("account-config.json"),
   rendererDirectory: path.join(__dirname, "..", "renderer"),
   mainWindow: () => mainWindow,
   onSessionChanged: () => { settingsSync.sessionChanged(); remoteAccess?.sessionChanged(); organizations?.sessionChanged(); },
@@ -879,7 +880,7 @@ function registerIpc(): void {
 
 async function bootstrap(): Promise<void> {
   appSettings = await appSettingsStore.load();
-  const desktopAnalytics = createDesktopAnalytics({ distDirectory: __dirname, isDevelopmentMode,
+  const desktopAnalytics = createDesktopAnalytics({ configPath: runtimeConfigPath("analytics-config.json"), isDevelopmentMode,
     runtimeAllowed: analyticsRuntimeConfig.analyticsAllowedInCurrentRun, readSettings: () => appSettings });
   analytics = desktopAnalytics;
   // Before any IPC module registers, so every channel is counted.
