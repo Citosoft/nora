@@ -1,12 +1,12 @@
 import { describeRoutineWhen } from "@shared/bots/routines/describe";
-import { RoutineScheduleError } from "@shared/bots/routines/schedule";
 import { botNotificationsRequestSchema, botNotificationsResponseSchema, botRoutineActionRequestSchema, botRoutinesResponseSchema } from "@shared/remote-access/botProfile";
 import type { Routine, RoutineRun } from "@shared/types/bots/routines.types";
 import type { BotRoutineActionRequest, RemoteRoutine } from "@shared/types/remote-access/botProfile.types";
 import type { RemoteIdentity } from "@main/types/remote-access/auth.types";
 import type { RuntimeApiOptions } from "@main/types/remote-access/http/runtime.types";
 import { listRemoteBots } from "./botChats";
-import { RuntimeFailure, describeRuntimeFailure } from "./failure";
+import { RuntimeFailure } from "./failure";
+import { recordRemoteAction } from "./audit";
 
 function requireRemoteBot(options: RuntimeApiOptions, botId: string): void {
   if (!listRemoteBots(options.boot(), []).some((bot) => bot.id === botId)) throw new RuntimeFailure("not-found", "This bot is not available on this computer.");
@@ -50,30 +50,16 @@ function applyRoutineAction(options: RuntimeApiOptions, botId: string, { routine
     service.runNow(routineId);
     return;
   }
-  try { service.setActive(routineId, action === "resume"); }
-  catch (error) {
-    if (error instanceof RoutineScheduleError) throw new RuntimeFailure("invalid", error.message);
-    throw error;
-  }
+  service.setActive(routineId, action === "resume");
 }
 
-export function applyBotRoutineAction(options: RuntimeApiOptions, botId: string, body: unknown, identity: RemoteIdentity): Response {
+export function applyBotRoutineAction(options: RuntimeApiOptions, botId: string, body: unknown, identity: RemoteIdentity): Promise<Response> {
   const request = botRoutineActionRequestSchema.parse(body);
-  const record = (outcome: "accepted" | "rejected", code: string | null): void => {
-    try {
-      options.record({ at: new Date(options.now()).toISOString(), action: request.action === "run" ? "run-routine" : "update-routine", conversationId: null,
-        targetId: request.routineId, outcome, code, userId: identity.userId, sessionId: identity.sessionId });
-    } catch { console.error("Remote activity could not be recorded."); }
-  };
-  try {
+  return recordRemoteAction(options, identity, { action: request.action === "run" ? "run-routine" : "update-routine", conversationId: null, targetId: request.routineId }, () => {
     requireRemoteBot(options, botId);
     applyRoutineAction(options, botId, request);
-  } catch (error) {
-    record("rejected", describeRuntimeFailure(error).code);
-    throw error;
-  }
-  record("accepted", null);
-  return readBotRoutines(options, botId);
+    return readBotRoutines(options, botId);
+  });
 }
 
 export function readBotNotifications(options: RuntimeApiOptions, botId: string): Response {

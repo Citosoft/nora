@@ -18,7 +18,7 @@ WorkspaceSpecsState,
 WorkspaceTaskBoardsState,
 WorkspaceTasksState
 } from "@/components/app/types";
-import type { FileEditorAgentSendTarget } from "@/components/app/types/fileEditor.types";
+import type { FileEditorAgentSendTarget, MarkdownEditorTabView } from "@/components/app/types/fileEditor.types";
 import type {
 ForgeReviewAgentTargetMode,
 ForgeReviewCommentSelection
@@ -84,6 +84,7 @@ export type FileEditorPanelProps = {
   tabs: FileEditorTab[];
   activePath: string;
   showTabStrip?: boolean;
+  defaultMarkdownView?: MarkdownEditorTabView;
   title?: string;
   resolvedTheme: ResolvedTheme;
   fileEditorThemeId?: AppSettings["fileEditorThemeId"];

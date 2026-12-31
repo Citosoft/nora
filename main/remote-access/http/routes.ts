@@ -1,4 +1,5 @@
 import { REMOTE_ATTACHMENT_ROUTE } from "@shared/remote-access/attachments";
+import { RUNTIME_ROUTES } from "@shared/remote-access/runtimeApi";
 import type { RuntimeRoute } from "@main/types/remote-access/http/routes.types";
 import { RuntimeFailure } from "./failure";
 
@@ -19,6 +20,7 @@ export function matchRuntimeRoute(method: string, pathname: string): RuntimeRout
       case "/v1/inbox": return { kind: "inbox" };
       case "/v1/inbox/org-thread": return { kind: "inbox-org-thread" };
       case "/v1/events": return { kind: "events" };
+      case RUNTIME_ROUTES.threadHost: return { kind: "thread-host" };
     }
     const match = /^\/v1\/conversations\/([^/]+)(\/timeline)?$/.exec(pathname);
     if (match) return { kind: match[2] ? "timeline" : "conversation", id: decodeURIComponent(match[1]) };
@@ -34,6 +36,15 @@ export function matchRuntimeRoute(method: string, pathname: string): RuntimeRout
     if (pathname === "/v1/inbox") return { kind: "inbox-command" };
     if (pathname === "/v1/inbox/org-approval") return { kind: "inbox-org-approval" };
     if (pathname === "/v1/inbox/org-thread-reply") return { kind: "inbox-org-thread-reply" };
+    if (pathname === RUNTIME_ROUTES.threadExecute) return { kind: "thread-execute" };
+    if (pathname === RUNTIME_ROUTES.threadRead) return { kind: "thread-read" };
+    if (pathname === RUNTIME_ROUTES.software) return { kind: "software" };
+    if (pathname === RUNTIME_ROUTES.agentAccounts) return { kind: "agent-accounts" };
+    if (pathname === RUNTIME_ROUTES.workbench) return { kind: "workbench" };
+    if (pathname === RUNTIME_ROUTES.botDefinitions) return { kind: "bot-definitions" };
+    if (pathname === RUNTIME_ROUTES.botAllowance) return { kind: "bot-allowance" };
+    if (pathname === RUNTIME_ROUTES.computerRoutines) return { kind: "computer-routines" };
+    if (pathname === RUNTIME_ROUTES.workspaces) return { kind: "workspaces" };
     const send = /^\/v1\/conversations\/([^/]+)\/messages$/.exec(pathname);
     if (send) return { kind: "send", id: decodeURIComponent(send[1]) };
     const update = /^\/v1\/conversations\/([^/]+)\/update$/.exec(pathname);

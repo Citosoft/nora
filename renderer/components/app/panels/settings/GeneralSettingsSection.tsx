@@ -24,6 +24,7 @@ export function GeneralSettingsSection() {
     updateWorkspaceStateStorageMode,
     updateDefaultAgentLaunchTarget,
     updateAgentCompletionNotifications,
+    updateOtherComputerNotifications,
     updatePhonePushNotifications
   } = useSettingsRuntime();
   const selectedDefaultIdeId = useMemo(
@@ -165,6 +166,20 @@ export function GeneralSettingsSection() {
             checked={appSettings.agentCompletionNotificationsEnabled}
             onChange={updateAgentCompletionNotifications}
             label={appSettings.agentCompletionNotificationsEnabled ? "Enabled" : "Disabled"}
+          />
+        }
+      />
+      <SettingRow
+        title="Notifications from other computers"
+        description={appSettings.agentCompletionNotificationsEnabled
+          ? "Also notify here when one of your other computers needs you."
+          : "Turn on desktop notifications to also be told when one of your other computers needs you."}
+        control={
+          <ToggleButton
+            checked={appSettings.otherComputerNotificationsEnabled}
+            disabled={!appSettings.agentCompletionNotificationsEnabled}
+            onChange={updateOtherComputerNotifications}
+            label={appSettings.otherComputerNotificationsEnabled ? "Enabled" : "Disabled"}
           />
         }
       />

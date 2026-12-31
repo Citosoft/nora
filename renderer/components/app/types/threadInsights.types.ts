@@ -33,6 +33,8 @@ export interface ThreadInsightsPanelProps {
   branch: ThreadBranchInsights;
   pins: MessagePins;
   expanded: boolean;
+  /** True when the conversation container is narrower than the docked panel breakpoint. */
+  compact?: boolean;
   busy: boolean;
   canSettle: boolean;
   hasOlderHistory: boolean;
@@ -44,6 +46,21 @@ export interface ThreadInsightsPanelProps {
   accessToggle?: { disabled: boolean; onToggle(): void };
 }
 
+export interface ThreadInsightsVisibilityState {
+  /** Whether the user wants the floating panel open when space allows; false preserves manual dismissal. */
+  preferredOpen: boolean;
+  /** Whether the conversation container is currently below the auto-hide breakpoint. */
+  compact: boolean;
+  /** Temporary on-demand open state while the container is compact. */
+  openWhileCompact: boolean;
+}
+
+export interface ThreadInsightsVisibility {
+  expanded: boolean;
+  compact: boolean;
+  toggle(): void;
+}
+
 export interface ThreadBranchSectionProps {
   branch: ThreadBranchInsights;
 }
@@ -52,8 +69,12 @@ export interface ThreadIdePickerProps {
   workspace: WorkspaceRef;
 }
 
+export interface ThreadRunSectionProps {
+  workspace: WorkspaceRef;
+}
+
 /** Hideable blocks of the floating thread details panel; the header and settle footer always show. */
-export type ThreadInsightsSectionId = "overview" | "pinned" | "ide" | "subagents" | "changes" | "outputs" | "web-sources" | "branch" | "connectors" | "nora-connectors" | "skills";
+export type ThreadInsightsSectionId = "overview" | "pinned" | "ide" | "run" | "subagents" | "changes" | "outputs" | "web-sources" | "branch" | "connectors" | "nora-connectors" | "skills";
 export interface ThreadInsightsSectionDefinition {
   id: ThreadInsightsSectionId;
   label: string;

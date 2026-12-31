@@ -8,9 +8,13 @@ export interface TemplateFilters {
   role: TemplateRoleFilter;
   suggestedOnly: boolean;
 }
-export interface BotTemplateCatalogProps {
+export interface BotTemplateChoices {
+  /** Templates for the workspace's effective role first, then the rest. */
   templates: BotTemplateSuggestions;
+  /** The role the suggestions are for, e.g. "Developer"; null when there are none. */
   templateRole: string | null;
+}
+export interface BotTemplateCatalogProps extends BotTemplateChoices {
   onUse(template: BotTemplate): void;
 }
 export interface TemplateFiltersProps {

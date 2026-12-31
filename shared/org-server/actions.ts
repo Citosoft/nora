@@ -8,7 +8,7 @@ import {
   listApprovalsResponseSchema,
   respondApprovalRequestSchema
 } from "./approvals";
-import { billingRedirectSchema, orgBillingSchema } from "./billing";
+import { billingRedirectSchema, orgBillingSchema, plusBillingSchema } from "./billing";
 import { ORG_LIMITS } from "./constants";
 import {
   libraryItemIdSchema,
@@ -66,6 +66,8 @@ import type { OrgAction, OrgActionKind, OrgActionResult, OrgHttpRequest } from "
  * live together and the desktop client, IPC and renderer share them.
  */
 export const ORG_API_PREFIX = "/v1/orgs";
+/** The caller's own Nora Plus, on Nora Cloud only. */
+export const PLUS_API_PREFIX = "/v1/plus";
 
 const orgId = orgIdSchema;
 const itemId = libraryItemIdSchema;
@@ -78,6 +80,9 @@ export const orgActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("org-detail"), orgId }).strict(),
   z.object({ kind: z.literal("rename-org"), orgId, input: renameOrgRequestSchema }).strict(),
   z.object({ kind: z.literal("delete-org"), orgId }).strict(),
+  z.object({ kind: z.literal("get-plus") }).strict(),
+  z.object({ kind: z.literal("open-plus-checkout") }).strict(),
+  z.object({ kind: z.literal("open-plus-portal") }).strict(),
   z.object({ kind: z.literal("get-billing"), orgId }).strict(),
   /** Both open a page on the payment provider's site. */
   z.object({ kind: z.literal("open-checkout"), orgId }).strict(),
@@ -134,6 +139,9 @@ export const ORG_ACTION_RESULT_SCHEMAS = {
   "org-detail": orgDetailSchema,
   "rename-org": renameOrgResponseSchema,
   "delete-org": deleteOrgResponseSchema,
+  "get-plus": plusBillingSchema,
+  "open-plus-checkout": billingRedirectSchema,
+  "open-plus-portal": billingRedirectSchema,
   "get-billing": orgBillingSchema,
   "open-checkout": billingRedirectSchema,
   "open-billing-portal": billingRedirectSchema,
@@ -191,6 +199,9 @@ export function orgActionHttp(action: OrgAction): OrgHttpRequest {
     case "org-detail": return { method: "GET", path: orgPath(action.orgId), body: null };
     case "rename-org": return { method: "PATCH", path: orgPath(action.orgId), body: action.input };
     case "delete-org": return { method: "DELETE", path: orgPath(action.orgId), body: null };
+    case "get-plus": return { method: "GET", path: PLUS_API_PREFIX, body: null };
+    case "open-plus-checkout": return { method: "POST", path: `${PLUS_API_PREFIX}/checkout`, body: null };
+    case "open-plus-portal": return { method: "POST", path: `${PLUS_API_PREFIX}/portal`, body: null };
     case "get-billing": return { method: "GET", path: orgPath(action.orgId, "billing"), body: null };
     case "open-checkout": return { method: "POST", path: orgPath(action.orgId, "billing", "checkout"), body: null };
     case "open-billing-portal": return { method: "POST", path: orgPath(action.orgId, "billing", "portal"), body: null };

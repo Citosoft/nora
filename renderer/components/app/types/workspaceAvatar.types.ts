@@ -13,6 +13,8 @@ export interface WorkspaceAvatarIdentity {
 
 export interface WorkspaceAvatarProps {
   workspace: WorkspaceAvatarIdentity;
+  /** The other computer the workspace is on, where the surrounding view does not already say. */
+  runtimeId?: string;
   size?: "small" | "default" | "large";
   logoStyle?: "tile" | "plain";
 }

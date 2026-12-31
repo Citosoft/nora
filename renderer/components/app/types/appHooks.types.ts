@@ -13,6 +13,7 @@ import type {
   WorkspaceTasksState
 } from "@/components/app/types";
 import type { StatusBarContextValue, TaskCenterTaskReference } from "@/components/app/types/component.types";
+import type { SettingsGroup } from "@/components/app/types/settings.types";
 import type { AppToast } from "@/components/app/types/appToast.types";
 import type {
   AiModelCatalogEntry,
@@ -204,11 +205,8 @@ export type UseForgeIntegrationArgs = {
   gitlabToken: string;
   gitlabHost: string;
   updateGithubToken: (token: string) => void;
-  updateGitlabToken: (token: string) => void;
-  updateVercelToken: (token: string) => void;
   updateGithubAccountLabel: (label: string | null) => void;
-  updateGitlabAccountLabel: (label: string | null) => void;
-  updateVercelAccountLabel: (label: string | null) => void;
+  openSettingsPage: (group?: SettingsGroup, title?: string) => void;
   statusBar: StatusBarContextValue;
   captureError: (error: unknown) => void;
   setActiveChangesPanelTab: Dispatch<SetStateAction<ChangesPanelTab>>;

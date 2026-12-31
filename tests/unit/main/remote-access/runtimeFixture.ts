@@ -27,6 +27,9 @@ export function runtimeFixture(t: TestContext) {
       const events = execution.store.events(after, limit, conversationId);
       return { schemaVersion: 1, after, nextCursor: events.at(-1)?.cursor ?? after, events };
     },
+    async reference() { throw new ExecutionCommandError("unavailable", "Not used by this fixture"); },
+    async externalSessions() { throw new ExecutionCommandError("unavailable", "Not used by this fixture"); },
+    async context() { return null; }, async outputFile() { return null; }, outputs: () => [],
     async catalog() { return { status: "available", catalog: { kind: "codex", instanceId: "account-a", authentication: "present",
       capabilities: { resume: true, interrupt: true, steering: false, approvals: true, questions: true, reasoning: false, attachments: false, turnChanges: false, subagentDetails: false, subagentModel: true },
       models: [{ id: "test-model", name: "Test", description: "", reasoningEfforts: [], defaultReasoningEffort: null }],

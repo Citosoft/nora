@@ -16,6 +16,7 @@ import type {
   ForgeWorkflowRunSummary
 } from "@shared/appTypes";
 import { limitForgeDiffForTransport } from "@shared/forgeDiff";
+import { normalizeGitlabHost } from "@shared/forgeHost";
 import { randomUUID } from "node:crypto";
 import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../../types/forgeRemote.types";
 import type { ForgeAttentionItem } from "../../types/forgeTriage.types";
@@ -32,8 +33,9 @@ function buildGitlabHeaders(options: ForgeRequestOptions, includeContentType = f
   if (includeContentType) {
     headers["Content-Type"] = "application/json";
   }
-  if (options.gitlabToken) {
-    headers["PRIVATE-TOKEN"] = options.gitlabToken;
+  const token = options.gitlabToken?.trim();
+  if (token) {
+    headers["PRIVATE-TOKEN"] = token;
   }
   return headers;
 }
@@ -203,7 +205,7 @@ export function createGitlabForgeRemoteAdapter(countDiffLines: CountDiffLinesFn)
       return [];
     }
 
-    const normalizedHost = host.trim().replace(/^https?:\/\//i, "").split("/")[0]?.trim();
+    const normalizedHost = normalizeGitlabHost(host);
     if (!normalizedHost) {
       throw new Error("GitLab host is not configured.");
     }

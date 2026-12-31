@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inheritedModelId, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, inheritedNativeProvider, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ModelBindingInput } from "@/components/app/types/modelPicker.types";
 import { codexProvider, claudeProvider, pickerCatalog } from "./modelPickerFixtures";
 
@@ -58,6 +59,11 @@ test("new threads inherit the configured default provider and model, falling bac
   assert.equal(inheritedNativeProvider([codexProvider, claudeProvider], null), codexProvider);
   assert.equal(inheritedNativeProvider([codexProvider], preferred), codexProvider, "an uninstalled default falls back to the first provider");
   assert.equal(inheritedNativeProvider([], preferred), null);
+  const usable = (entry: NativeProvider) => entry !== codexProvider;
+  assert.equal(inheritedNativeProvider([codexProvider, claudeProvider], null, null, usable), claudeProvider, "a signed-out first provider is skipped");
+  assert.equal(inheritedNativeProvider([codexProvider], null, null, usable), codexProvider, "with nothing usable, the first one's sign-in is offered");
+  assert.equal(inheritedNativeProvider([claudeProvider, codexProvider], { ...preferred, kind: codexProvider.kind, instanceId: codexProvider.instanceId }, null, usable), codexProvider,
+    "a configured default is kept while signed out");
   const claudeCatalog = pickerCatalog(claudeProvider);
   assert.equal(inheritedModelId(claudeCatalog, claudeProvider, preferred), "second");
   assert.equal(selectedNativeModel(claudeCatalog, inheritedModelId(claudeCatalog, claudeProvider, { ...preferred, model: "removed" }))?.id, "first",

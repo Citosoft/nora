@@ -1,12 +1,9 @@
+import { TitleBarAddButton } from "@/components/app/chrome/TitleBarAddButton";
 import { KeybindingTooltip } from "@/components/app/shared/KeybindingTooltip";
 import { useKeybindingLabel } from "@/components/app/hooks/useKeybindings";
 import type { TitleBarTabAddActionProps } from "@/components/app/types/titleBarTabStrip.types";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { FileText, Globe, MessageSquare, Plus, TerminalSquare } from "lucide-react";
-
-const ADD_BUTTON_CLASS =
-  "app-no-drag size-8 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground";
+import { FileText, Globe, MessageSquare, TerminalSquare } from "lucide-react";
 
 export function TitleBarTabAddAction({
   mode,
@@ -33,9 +30,7 @@ export function TitleBarTabAddAction({
           align="end"
           widthClassName="w-72"
           trigger={(
-            <Button variant="ghost" size="icon" className={ADD_BUTTON_CLASS} aria-label="New session tab">
-              <Plus className="size-4" />
-            </Button>
+            <TitleBarAddButton aria-label="New session tab" />
           )}
         >
           <DropdownMenuItem onSelect={onCreateThread}>
@@ -64,9 +59,7 @@ export function TitleBarTabAddAction({
           align="start"
           widthClassName="w-72"
           trigger={(
-            <Button variant="ghost" size="icon" className={ADD_BUTTON_CLASS} aria-label="New terminal" tooltip="New terminal">
-              <Plus className="size-4" aria-hidden="true" />
-            </Button>
+            <TitleBarAddButton aria-label="New terminal" tooltip="New terminal" />
           )}
         >
           {terminalLaunchMenuItems}
@@ -74,16 +67,11 @@ export function TitleBarTabAddAction({
       );
     case "browser":
       return (
-        <Button
-          variant="ghost"
-          size="icon"
-          className={ADD_BUTTON_CLASS}
+        <TitleBarAddButton
           aria-label="New browser tab"
           tooltip={<KeybindingTooltip label="New browser tab" commandId="open-workspace-browser" />}
           onClick={onCreateBrowser}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-        </Button>
+        />
       );
     case "documents":
       return (
@@ -91,9 +79,7 @@ export function TitleBarTabAddAction({
           align="start"
           widthClassName="w-48"
           trigger={(
-            <Button variant="ghost" size="icon" className={ADD_BUTTON_CLASS} aria-label="New document" tooltip="New document">
-              <Plus className="size-4" aria-hidden="true" />
-            </Button>
+            <TitleBarAddButton aria-label="New document" tooltip="New document" />
           )}
         >
           <DropdownMenuItem disabled={isCreatingNote} onSelect={onCreateNote}>
@@ -108,17 +94,12 @@ export function TitleBarTabAddAction({
       );
     case "tasks":
       return (
-        <Button
-          variant="ghost"
-          size="icon"
-          className={ADD_BUTTON_CLASS}
+        <TitleBarAddButton
           aria-label="New task"
           tooltip="New task"
           disabled={isCreatingTask}
           onClick={onCreateTask}
-        >
-          <Plus className="size-4" aria-hidden="true" />
-        </Button>
+        />
       );
     case "bots":
     case "files":

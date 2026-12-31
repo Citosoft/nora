@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { modelName, withModelNames } from "@shared/providers/modelName";
+import { modelName, versionedModelName, withModelNames } from "@shared/providers/modelName";
 import { PROVIDER_KINDS } from "@shared/providers/providerKinds";
 import { pickerCatalog } from "../../renderer/modelPickerFixtures";
 
@@ -24,4 +24,11 @@ test("catalog labels preserve selection IDs and distinct named models", () => {
   assert.equal(models[1].name, "Auto");
   assert.equal(modelName("my-default-model", "codex"), "my-default-model");
   assert.equal(modelName("custom[mode=fast]", "cursor"), "custom[mode=fast]");
+});
+
+test("a version given only in the description joins the name, and other descriptions do not", () => {
+  assert.equal(versionedModelName({ name: "Opus", description: "Opus 5.6 · For complex work" }), "Opus 5.6");
+  assert.equal(versionedModelName({ name: "Opus", description: "Opus for complex work" }), "Opus");
+  assert.equal(versionedModelName({ name: "GPT-6.3-Astra", description: "Our most capable model." }), "GPT-6.3-Astra");
+  assert.equal(versionedModelName({ name: "Sonnet" }), "Sonnet");
 });

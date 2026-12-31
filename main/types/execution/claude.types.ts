@@ -3,6 +3,7 @@ import type { ThreadToolScope } from "./toolScope.types";
 import type { ProviderImageData, TurnAttachmentReader } from "./turnInput.types";
 import type { NoraRunContextResolver, RunMcpServer } from "@main/types/nora-tools/noraTools.types";
 import type { ExternalSessionReader } from "./externalSessions.types";
+import type { ProviderSignIn } from "./signIn.types";
 import type { ProviderAccountAction, ProviderAccountResult, ProviderLoginMethod } from "@shared/types/provider/account.types";
 import type { McpAction, McpResult } from "@shared/types/provider/mcp.types";
 import type { SkillsResult } from "@shared/types/provider/skills.types";
@@ -13,6 +14,8 @@ import type { EmitProviderUpdate, ProviderExecution } from "./provider.types";
 import type { McpAppResource, McpAppToolUi } from "./mcpApp.types";
 import type { ProviderModel, ProviderCatalog } from "@shared/types/provider/catalog.types";
 
+/** `noticeOnly` marks a failure whose message text is Claude Code's terminal notice, which is not worth showing as a reply. */
+export interface ClaudeRequestFailure extends Pick<ExecutionFailure, "code" | "message"> { noticeOnly: boolean; }
 export type ClaudeFrame =
   | { kind: "prompt-suggestion"; eventId: string; suggestion: string }
   | { kind: "init"; eventId: string; sessionId: string }
@@ -158,6 +161,7 @@ export interface ClaudeOptions {
   mcp?: (cwd: string | null, action: McpAction) => Promise<McpResult>;
   skills?: (cwd: string) => Promise<SkillsResult>;
   account?: (action: ProviderAccountAction) => Promise<ProviderAccountResult>;
+  signIn?: ProviderSignIn;
   discover: (cwd: string) => Promise<ClaudeDiscovery>;
   readContext?: (conversation: Conversation) => Promise<ContextReading | null>;
   /** Reads a widget's `ui://` resource in `cwd`, with the servers the conversation's runs add. */

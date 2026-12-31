@@ -199,3 +199,20 @@ test("the daily run cap skips scheduled runs once reached", async () => {
   const stats = env.scheduler.list("ada").stats;
   assert.deepEqual([stats?.runsLast24h, stats?.succeededLast7d, stats?.skippedLast7d], [1, 1, 1]);
 });
+
+test("while bots are paused routines are skipped with the reason, and resume on time afterwards", async () => {
+  let paused: string | null = "Bots are paused.";
+  const env = setup("2026-11-15T08:00:00.000Z", { paused: () => paused });
+  env.scheduler.start();
+  const routine = env.scheduler.create(daily({ schedule: { kind: "hourly", minute: 0 } }));
+  assert.throws(() => env.scheduler.runNow(routine.id), /Bots are paused/);
+  env.advance("2026-11-15T09:00:00.000Z");
+  env.scheduler.processDue();
+  await env.scheduler.idle();
+  paused = null;
+  env.advance("2026-11-15T10:00:00.000Z");
+  env.scheduler.processDue();
+  await env.scheduler.idle();
+  assert.deepEqual(env.scheduler.list("ada").runs.map(({ status, error }) => [status, error]), [["succeeded", null], ["cancelled", "Bots are paused."]]);
+  assert.equal(env.store.get(routine.id)?.active, true);
+});

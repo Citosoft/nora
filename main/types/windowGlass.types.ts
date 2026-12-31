@@ -30,7 +30,16 @@ export interface WindowGlassControllerDeps {
   setThemeSource: (source: "system" | "light" | "dark") => void;
 }
 
+export interface WindowGlassRegistration {
+  initiallyTransparent: boolean;
+  /**
+   * When true on Linux, the window keeps `#00000000` even at 0% glass so client-side rounded
+   * corners stay clipped cleanly without exposing opaque corner triangles.
+   */
+  preserveTransparentBacking?: boolean;
+}
+
 export interface WindowGlassController {
-  registerWindow(window: GlassTargetWindow, initiallyEnabled: boolean): void;
+  registerWindow(window: GlassTargetWindow, registration: WindowGlassRegistration): void;
   applyAppearance(window: GlassTargetWindow | null, input: ApplyWindowAppearanceInput): WindowAppearanceResult;
 }

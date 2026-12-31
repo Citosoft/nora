@@ -1,4 +1,5 @@
 import { ORG_SERVER_APPROVE_PATH, ORG_SERVER_DISCOVERY_PATH, ORG_SERVER_JOIN_PATH, ORG_SERVER_THREAD_PATH } from "@shared/org-server/constants";
+import { PLUS_API_PREFIX } from "@shared/org-server/actions";
 import { WEB_ADMIN_PATH } from "@shared/org-server/webAdmin";
 import type { OrgRoute, RouteMatch } from "./types/router.types";
 
@@ -54,6 +55,12 @@ const PATTERNS: ReadonlyArray<readonly [string, RouteTable]> = [
   ["*/events", { GET: ([o]) => ({ kind: "events", rawOrgId: at(o) }) }]
 ];
 
+const PLUS_ROUTES: Readonly<Record<string, readonly [method: string, route: OrgRoute]>> = {
+  [PLUS_API_PREFIX]: ["GET", { kind: "get-plus" }],
+  [`${PLUS_API_PREFIX}/checkout`]: ["POST", { kind: "open-plus-checkout" }],
+  [`${PLUS_API_PREFIX}/portal`]: ["POST", { kind: "open-plus-portal" }]
+};
+
 const ORGS_PREFIX = "/v1/orgs";
 
 export function matchRoute(method: string, pathname: string): RouteMatch {
@@ -78,6 +85,8 @@ export function matchRoute(method: string, pathname: string): RouteMatch {
     if (rawOrgId === undefined || rawThreadId === undefined || rest.length > 0) return { kind: "not-found" };
     return method === "GET" ? { kind: "matched", route: { kind: "thread-page", rawOrgId, rawThreadId } } : { kind: "method-not-allowed", allow: ["GET"] };
   }
+  const plus = PLUS_ROUTES[pathname];
+  if (plus !== undefined) return method === plus[0] ? { kind: "matched", route: plus[1] } : { kind: "method-not-allowed", allow: [plus[0]] };
   if (pathname !== ORGS_PREFIX && !pathname.startsWith(`${ORGS_PREFIX}/`)) return { kind: "not-found" };
   const segments = pathname === ORGS_PREFIX ? [] : pathname.slice(ORGS_PREFIX.length + 1).split("/");
   if (segments.some((segment) => segment.length === 0)) return { kind: "not-found" };

@@ -1,6 +1,6 @@
 import type { ConversationEvent, EventPayload, CommandReceipt } from "@shared/types/conversation/contracts.types";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
-import type { RuntimeClient } from "./runtimeClient.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 import type { KeyValueStorage } from "./storage.types";
 import type { StatusTone } from "./conversationState.types";
 import type { IconName } from "./icon.types";

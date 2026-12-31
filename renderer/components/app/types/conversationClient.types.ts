@@ -39,3 +39,9 @@ export interface ConversationClient {
   /** Local cancellation is immediate; the native execution continues. */
   subscribe(listener: ConversationListener): () => void;
 }
+export interface ReconnectingClientDeps {
+  /** Whether the computer the threads run on can be reached. */
+  online(): boolean;
+  /** Runs work after a short wait; returns a function that cancels it. */
+  schedule(work: () => void): () => void;
+}

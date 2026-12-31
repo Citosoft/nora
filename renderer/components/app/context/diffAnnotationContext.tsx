@@ -9,6 +9,15 @@ export function DiffAnnotationProvider({ children }: { children: ReactNode }): R
   return <DiffAnnotationContext.Provider value={value}>{children}</DiffAnnotationContext.Provider>;
 }
 
+const NO_ANNOTATIONS: DiffAnnotationContextValue = { annotationsEnabled: false, annotations: [], annotationCount: 0, composerTarget: null, isSendingReview: false,
+  openComposer() {}, closeComposer() {}, addAnnotation() {}, updateAnnotation() {}, removeAnnotation() {}, clearAnnotations() {},
+  getAnnotationsForLine: () => [], getAnnotationCountForPath: () => 0, async sendReviewToAgent() {}, runningAgentTargets: [] };
+
+/** For diffs that cannot be reviewed, such as another computer's: review comments go to this computer's agents. */
+export function WithoutDiffAnnotations({ children }: { children: ReactNode }): ReactElement {
+  return <DiffAnnotationContext.Provider value={NO_ANNOTATIONS}>{children}</DiffAnnotationContext.Provider>;
+}
+
 export function useDiffAnnotations(): DiffAnnotationContextValue {
   const value = useContext(DiffAnnotationContext);
   if (!value) {

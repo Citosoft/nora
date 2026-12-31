@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
 import { finishedRunId } from "@/state/chatState";
 import { isForeground } from "@/platform/isForeground";

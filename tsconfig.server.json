@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-server/compiled",
+    "rootDir": "."
+  },
+  "files": [
+    "main/server/cli.ts",
+    "main/mcp-stdio-bridge/cli.ts"
+  ],
+  "include": []
+}

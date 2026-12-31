@@ -9,12 +9,10 @@ import type {
   WorkspaceTaskBoard,
   WorkspaceTaskSummary
 } from "@shared/appTypes";
+import type { WindowState } from "@shared/ipc/types/systemGateway.types";
 import type { WorkspaceFileViewKind } from "@shared/types/workspaceFile.types";
 
-export type WindowUiState = {
-  isMaximized: boolean;
-  platform: NodeJS.Platform;
-};
+export type WindowUiState = WindowState;
 
 export type ToolPopoverState = {
   toolId: string;
@@ -167,7 +165,7 @@ export type UiState = {
   snapshot: AppState | null;
   activeErrorMessage: string | null;
   showAddWorkspaceModal: boolean;
-  showRemoteWorkspaceModal: boolean;
+  showComputerWorkspaceModal: boolean;
   showCreateTerminalModal: boolean;
   createTerminalDefaults: CreateTerminalDialogDefaults | null;
   showAboutDialog: boolean;

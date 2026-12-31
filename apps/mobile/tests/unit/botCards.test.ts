@@ -4,7 +4,7 @@ import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 import { botCards, plainPreview } from "@/state/botCards";
 import { buildTimelineEntries } from "@/state/timelineEntries";
-import { summary } from "./fixtures/conversationFixtures";
+import { summary } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const bot = (id: string, extra: Partial<RemoteBot> = {}): RemoteBot => ({ id, name: id, role: `${id} role`, avatar: { seed: 1 }, scope: { kind: "global" }, chatConversationId: null, lastMessage: null, ...extra });
 const said = (text: string, at: string, role: "user" | "assistant" = "assistant") => ({ text, at, role });

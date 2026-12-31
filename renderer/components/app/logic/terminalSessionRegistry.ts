@@ -7,6 +7,7 @@ import {
   getCachedTerminalViewportSize,
   setCachedTerminalViewportSize
 } from "@/components/app/logic/terminalViewportSizeCache";
+import { parseRemoteTerminalSession } from "@/components/app/logic/remote-workbench/terminalSessions";
 import type { PreservedTerminalSessionEntry } from "@/components/app/types/terminalSessionRegistry.types";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
@@ -330,7 +331,8 @@ export function prunePreservedTerminalSessions(activeSessionIds: Iterable<string
   const activeIds = new Set(activeSessionIds);
 
   terminalSessionRegistry.forEach((entry, sessionId) => {
-    if (!activeIds.has(sessionId)) {
+    // The snapshot this comes from never lists another computer's terminals.
+    if (!activeIds.has(sessionId) && !parseRemoteTerminalSession(sessionId)) {
       entry.dispose();
     }
   });

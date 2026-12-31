@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { activeSlashCommandToken, countSlashCommandsByKind, filterSlashCommands, groupSlashCommands } from "@/components/app/logic/slashCommands";
-import type { ComposerSlashCommandsInput, ComposerSlashCommandsState, SlashCommandCounts } from "@/components/app/types/composerSlashCommands.types";
+import { activeSlashCommandToken, countSlashCommandsByKind, filterSlashCommands, groupSlashCommands, slashCommandFilters } from "@/components/app/logic/slashCommands";
+import type { ComposerSlashCommandsInput, ComposerSlashCommandsState } from "@/components/app/types/composerSlashCommands.types";
 import type { SlashCommandEntry } from "@shared/types/conversation/slashCommands.types";
 import { useThreadRead } from "./useThreadRead";
 
-const EMPTY_COUNTS: SlashCommandCounts = { all: 0, command: 0, skill: 0, agent: 0 };
+const NO_FILTERS: ComposerSlashCommandsState["filters"] = [];
 
 export function useComposerSlashCommands({
   value,
@@ -45,23 +45,23 @@ export function useComposerSlashCommands({
   }, [state, targetIdentity]);
 
   if (!token) {
-    return { token: null, entries: [], groups: [], counts: EMPTY_COUNTS, loading: false };
+    return { token: null, entries: [], groups: [], filters: NO_FILTERS, loading: false };
   }
 
   if (rawEntries !== null) {
     const effectiveQuery = searchQuery.trim() ? searchQuery : token.query;
-    const counts = countSlashCommandsByKind(rawEntries, effectiveQuery);
+    const filters = slashCommandFilters(countSlashCommandsByKind(rawEntries, effectiveQuery), kindFilter);
     const filtered = filterSlashCommands(rawEntries, effectiveQuery, kindFilter);
     const { groups, flat } = groupSlashCommands(filtered);
     const message = rawEntries.length
       ? "No matching commands."
       : "No slash commands available for this runtime.";
-    return { token, entries: flat, groups, counts, loading: false, message };
+    return { token, entries: flat, groups, filters, loading: false, message };
   }
 
   if (state.status === "failed") {
-    return { token, entries: [], groups: [], counts: EMPTY_COUNTS, loading: false, message: state.message, retry };
+    return { token, entries: [], groups: [], filters: NO_FILTERS, loading: false, message: state.message, retry };
   }
 
-  return { token, entries: [], groups: [], counts: EMPTY_COUNTS, loading: true, message: "Loading commands…" };
+  return { token, entries: [], groups: [], filters: NO_FILTERS, loading: true, message: "Loading commands…" };
 }

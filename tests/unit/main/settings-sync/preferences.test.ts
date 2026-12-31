@@ -31,7 +31,7 @@ test("cloud changes do not overwrite a newer edit made after the request began",
 });
 
 test("lifecycle preferences remain local when capturing and applying cloud settings", () => {
-  const settings = { ...structuredClone(DEFAULT_APP_SETTINGS), lifecycle: { keepRunningInBackground: true, launchAtLogin: true } };
+  const settings = { ...structuredClone(DEFAULT_APP_SETTINGS), lifecycle: { keepRunningInBackground: true, launchAtLogin: true, keepAwakeWithRelay: false } };
   const portable = captureSettings(settings, syncAppearance);
   assert.equal("lifecycle" in portable, false);
   const next = applySettings(settings, syncAppearance, { automaticTitles: false }, portable, []);

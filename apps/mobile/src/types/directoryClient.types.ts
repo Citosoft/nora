@@ -1,6 +1,6 @@
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
 import type { PushDeviceEntry, RegisterPushDeviceRequest } from "@shared/types/remote-access/push.types";
-import type { FetchLike, TokenProvider } from "./http.types";
+import type { FetchLike, TokenProvider } from "@shared/types/remote-access/client/http.types";
 
 export interface DirectoryClientConfig {
   baseUrl: string;

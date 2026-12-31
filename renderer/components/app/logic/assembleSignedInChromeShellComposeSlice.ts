@@ -26,7 +26,7 @@ export const assembleSignedInChromeShellComposeSlice = (s: SignedInChromeShellAs
       isLoadingInstalledIdes: chromeShell.isLoadingInstalledIdes,
       isWorkspaceSidebarCollapsed: chromeShell.isWorkspaceSidebarCollapsed,
       sidebarsSwapped: chromeShell.sidebarsSwapped,
-      onAddRemoteWorkspace: core.openAddRemoteWorkspaceModal,
+      onAddComputerWorkspace: core.openComputerWorkspaceModal,
       onFocusLocalTerminalDock: () => {
         void chromeShell.focusLocalTerminalDock();
       },

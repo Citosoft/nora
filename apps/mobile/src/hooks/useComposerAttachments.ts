@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { COMPOSER_ATTACHMENT_MAX_BYTES } from "@shared/composerAttachments";
 import type { ComposerAttachments, ComposerDraftAttachment, ComposerFileSource } from "@/types/composerAttachments.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
-import type { CapabilityGate } from "@/types/runtimeSession.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
+import type { CapabilityGate } from "@shared/types/remote-access/client/runtimeSession.types";
 import { readComposerFile } from "@/platform/composerFiles";
 import { pickComposerFiles } from "@/platform/pickComposerFiles";
 import { base64FileBytes, validateComposerFiles } from "@/state/composerFiles";

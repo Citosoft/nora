@@ -1,8 +1,10 @@
+import type { ComposerPaste } from "@/components/app/types/composerEditor.types";
 import { flushSync } from "react-dom";
 import { useComposerDraft } from "@/components/app/hooks/useComposerDraft";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { insertComposerToken } from "@/components/app/logic/composerTokens";
+import { menuFilterForKey } from "@/components/app/logic/menuFilters";
 import { ComposerSuggestionList } from "./ComposerSuggestionList";
 import { ComposerSlashMenu } from "./ComposerSlashMenu";
 import { useComposerSuggestions } from "@/components/app/hooks/useComposerSuggestions";
@@ -21,7 +23,7 @@ import { keybindingMatchesEvent } from "@/components/app/logic/keybindings/keybi
 import { usePromptStash } from "@/components/app/hooks/usePromptStash";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 
-export function NativeComposerInput({ layout = "thread", inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, issueSource, slashCommandSource }: NativeComposerInputProps) {
+export function NativeComposerInput({ layout = "thread", inputRef, value: savedValue, disabled, placeholder, suggestion, onChange: publishChange, onSubmit, onFiles, trailingAction, mentions, tagSource, issueSource, slashCommandSource }: NativeComposerInputProps) {
   const draft = useComposerDraft(savedValue, publishChange);
   const stashBinding = useKeybinding("stash-composer-prompt");
   const stashShortcutLabel = useKeybindingLabel("stash-composer-prompt");
@@ -33,6 +35,7 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
   const [dismissedRunId, setDismissedRunId] = useState<string | null>(null);
   const acceptedText = useRef<string | null>(null);
   const ghost = visiblePromptSuggestion(suggestion, value, disabled, dismissedRunId);
+  const [pastes, setPastes] = useState<readonly ComposerPaste[]>([]);
   const [caret, setCaret] = useState(value.length);
   const [dismissedMention, setDismissedMention] = useState<string | null>(null);
   const [dismissedSlash, setDismissedSlash] = useState(false);
@@ -44,13 +47,13 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
   const slash = useComposerSlashCommands({ value, caret, disabled, source: slashCommandSource, searchQuery: slashSearchQuery, kindFilter: slashKindFilter });
   const slashOpen = !!slash.token && !dismissedSlash;
   const slashMatches = slashOpen ? slash.entries : [];
-  const suggestions = useComposerSuggestions({ value, caret, disabled, mentions, issueSource });
+  const suggestions = useComposerSuggestions({ value, pastes, caret, disabled, mentions, tagSource, issueSource });
   const mention = slashOpen ? null : suggestions.token;
   const open = !!mention && dismissedMention !== `${mention.trigger}:${mention.start}`;
   const matches = open ? suggestions.options : [];
   const listId = `${id}-mentions`;
   const slashListId = `${id}-slash-commands`;
-  useEffect(() => { setActiveIndex(0); }, [mention?.trigger, mention?.start, mention?.query]);
+  useEffect(() => { setActiveIndex(0); }, [mention?.trigger, mention?.start, mention?.query, suggestions.filter]);
   useEffect(() => { setSlashActiveIndex(0); }, [slash.token?.query, slashSearchQuery, slashKindFilter]);
   useEffect(() => {
     if (!slash.token) {
@@ -108,16 +111,18 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
     <ComposerEditor mentions={mentions} inputRef={inputRef} id={id} className={`px-2 ${layout === "chat" ? "min-h-14 resize-none" : "min-h-24 resize-y"} ${trailingAction ? "pr-10" : ""}`} value={value} disabled={disabled}
       aria-labelledby={`${id}-label`}
       aria-describedby={ghost ? `${id}-suggestion` : undefined} placeholder={ghost ? "" : placeholder}
-      aria-autocomplete={mentions?.length || issueSource || slashCommandSource ? "list" : undefined}
-      aria-expanded={mentions?.length || issueSource || slashCommandSource ? (slashOpen || open) : undefined}
+      aria-autocomplete={mentions?.length || tagSource || issueSource || slashCommandSource ? "list" : undefined}
+      aria-expanded={mentions?.length || tagSource || issueSource || slashCommandSource ? (slashOpen || open) : undefined}
       aria-controls={slashOpen ? slashListId : open ? listId : undefined}
       aria-activedescendant={slashOpen && slashMatches.length ? `${slashListId}-${Math.min(slashActiveIndex, slashMatches.length - 1)}` : matches.length ? `${listId}-${Math.min(activeIndex, matches.length - 1)}` : undefined}
-      onCaretChange={setCaret}
+      onCaretChange={setCaret} onPastesChange={setPastes}
       onFiles={onFiles ? (files) => { dismiss(); onFiles(files); } : undefined}
       onValueChange={(text, position) => { acceptedText.current = null; dismiss(); setCaret(position); setDismissedMention(null); setDismissedSlash(false); onChange(text); }}
       onKeyDown={(event) => {
         // While the slash-command menu is open, navigation and choosing keys belong to it rather than sending.
         if (slashOpen && !event.nativeEvent.isComposing) {
+          const kind = menuFilterForKey(slash.filters, slashKindFilter, event);
+          if (kind) { event.preventDefault(); setSlashKindFilter(kind); return; }
           if (slash.loading && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); return; }
           if (slashMatches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
@@ -133,7 +138,10 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
         }
         // While suggestions are open, navigation and choosing keys belong to them rather than sending.
         if (open && !event.nativeEvent.isComposing) {
-          if (suggestions.loading && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); return; }
+          const filter = menuFilterForKey(suggestions.filters, suggestions.filter, event);
+          if (filter) { event.preventDefault(); suggestions.setFilter(filter); return; }
+          // Nothing to pick yet, or only because of the filter: Enter must not send the half-typed mention.
+          if (!matches.length && (suggestions.loading || suggestions.filter !== "all") && event.key === "Enter" && !event.shiftKey) { event.preventDefault(); return; }
           if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
             setActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
@@ -171,7 +179,7 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
       <ComposerSlashMenu
         id={slashListId}
         groups={slash.groups}
-        counts={slash.counts}
+        filters={slash.filters}
         activeIndex={Math.min(slashActiveIndex, Math.max(0, slashMatches.length - 1))}
         kindFilter={slashKindFilter}
         searchQuery={slashSearchQuery}
@@ -185,7 +193,7 @@ export function NativeComposerInput({ layout = "thread", inputRef, value: savedV
         onHover={setSlashActiveIndex}
       />
     )}
-    {open && <ComposerSuggestionList label={suggestions.label} message={suggestions.message} loading={suggestions.loading} onRetry={suggestions.retry} id={listId} options={matches} activeIndex={Math.min(activeIndex, matches.length - 1)} onPick={pick} onHover={setActiveIndex} />}
+    {open && <ComposerSuggestionList label={suggestions.label} message={suggestions.message} loading={suggestions.loading} onRetry={suggestions.retry} id={listId} options={matches} filters={suggestions.filters} filter={suggestions.filter} grouped={suggestions.grouped} onFilter={suggestions.setFilter} activeIndex={Math.min(activeIndex, matches.length - 1)} onPick={pick} onHover={setActiveIndex} />}
     {ghost && <>
       <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-2 py-2 text-sm text-muted-foreground/60 ${trailingAction ? "pr-10" : ""}`}>
         {ghost.text}<kbd className="ml-2 inline-flex rounded border border-border/70 px-1 py-0.5 align-middle font-sans text-[9px] leading-none text-muted-foreground">Tab</kbd>

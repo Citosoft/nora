@@ -1,8 +1,8 @@
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
 import type { ChatBotProfile } from "@shared/types/bots/bots.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 import type { DemoStore } from "@/types/demo.types";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import { demoBotConversation, demoConversation, demoRun, demoView } from "./seed";
 import { describeMessage } from "@shared/conversations/messageAttachments";
 

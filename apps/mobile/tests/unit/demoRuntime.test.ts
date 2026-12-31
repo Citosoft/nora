@@ -9,7 +9,7 @@ import { createMemoryStorage } from "@/demo/memoryStorage";
 import { demoRuntimeId } from "@/demo/seed";
 import { createPreferencesStore } from "@/preferences/preferencesStore";
 import { conversationDetailResponseSchema, tasksResponseSchema, inboxResponseSchema, conversationsResponseSchema } from "@shared/remote-access/runtimeApi";
-import { flush } from "./fixtures/realtimeHarness";
+import { flush } from "../../../../tests/unit/shared/remote-access/client/fixtures/realtimeHarness";
 import type { DemoRuntime } from "@/types/demo.types";
 
 const runtimes: DemoRuntime[] = [];

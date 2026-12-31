@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
 import { botChatHref, botScopeFromParam, findBot } from "@/state/botChats";
-import { createRuntimeClient } from "@/api/runtime/runtimeClient";
-import { fakeFetch, json } from "./fixtures/fakeFetch";
+import { createRuntimeClient } from "@shared/remote-access/client/runtimeClient";
+import { fakeFetch, json } from "../../../../tests/unit/shared/remote-access/client/fixtures/fakeFetch";
 
 const avatar = { seed: 1 };
 const global: RemoteBot = { id: "reviewer", name: "Reviewer", role: "Reviews code", avatar, scope: { kind: "global" }, chatConversationId: null };

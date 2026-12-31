@@ -1,6 +1,6 @@
 import type { BotNotifications } from "@shared/types/remote-access/botProfile.types";
 import type { EditableResource } from "@/types/loadState.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { useEditableResource } from "./useEditableResource";
 
 /** Whether one bot notifies the user's phones; saving `false` mutes it. */

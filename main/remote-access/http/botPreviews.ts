@@ -1,5 +1,5 @@
 import { isBotIntroPrompt } from "@shared/bots/intro";
-import { describeMessage } from "@shared/conversations/messageAttachments";
+import { messageLabel } from "@shared/conversations/messageAttachments";
 import { REMOTE_LIMITS } from "@shared/remote-access/constants";
 import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
 import type { RemoteExecutionHost } from "@main/types/remote-access/http/runtime.types";
@@ -12,7 +12,7 @@ function lastMessage(host: Pick<RemoteExecutionHost, "conversationHistory">, con
   if (page.scope !== "timeline") return null;
   for (const item of [...page.items].reverse()) {
     if (item.kind !== "message" || isBotIntroPrompt(item.text)) continue;
-    const text = describeMessage(item.chatText ?? item.text, item).trim();
+    const text = messageLabel(item.chatText ?? item.text, item).trim();
     if (text) return { role: item.role, text: text.slice(0, REMOTE_LIMITS.botPreviewLength), at: item.createdAt };
   }
   return null;

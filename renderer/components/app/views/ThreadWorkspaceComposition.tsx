@@ -1,3 +1,4 @@
+import { focusedThreadDocuments } from "@/components/app/logic/thread-workspace/tabs";
 import { useEffect, useMemo } from "react";
 import { ThreadNavigationContext, ThreadCenterContext, ThreadTabsContext } from "@/components/app/context/threadWorkspaceContext";
 import { useThreadWorkspaceSnapshot } from "@/components/app/hooks/useThreadWorkspaceSnapshot";
@@ -44,10 +45,7 @@ export function ThreadWorkspaceComposition({ store, children }: ThreadWorkspaceC
   const navigation = useMemo<ThreadNavigationPorts>(() => ({ state, ...actions }), [state, actions]);
   const center = useMemo<ThreadCenterPorts>(() => ({ state, store, userDisplayName }), [state, store, userDisplayName]);
   const tabs = useMemo<ThreadTabsPorts>(() => ({
-    documents: state.layout.openIds.flatMap((id) => {
-      const entry = state.layout.documents.find((document) => document.id === id);
-      return entry?.workspaceId === state.layout.focusedWorkspaceId ? [entry] : [];
-    }),
+    documents: focusedThreadDocuments(state.layout),
     titles: Object.fromEntries(state.layout.documents.map((entry) => [entry.id, threadDocumentTitle(entry, state.summaries)])),
     activeId: state.layout.activeId, focus: store.focusDocument, close: store.closeDocument
   }), [state.layout, state.summaries, store]);

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deleteComposerReference, isCompletedComposerMention, moveComposerHistory, recordComposerHistory, snapComposerOffset, splitComposerContent } from "@/components/app/logic/composerContent";
+import { adjacentComposerPill, isCompletedComposerMention, moveComposerHistory, recordComposerHistory, snapComposerOffset, splitComposerContent } from "@/components/app/logic/composerContent";
 import { formatIssueReference } from "@/components/app/logic/forge-items/issueReference";
 
+const plain = (text: string) => ({ text, pastes: [] });
 const github = { provider: "github" as const, number: 42, webUrl: "https://github.com/team/repo/issues/42" };
 const gitlab = { provider: "gitlab" as const, number: 7, webUrl: "https://code.example.com/group/repo/-/issues/7" };
 const tag = formatIssueReference(github);
@@ -40,24 +41,24 @@ test("carets snap to pill edges without changing ordinary text positions", () =>
 
 test("backspace and delete remove the entire adjacent reference and preserve surrounding words", () => {
   const value = `Fix ${tag} please`;
-  assert.deepEqual(deleteComposerReference(value, 4 + tag.length, -1), { text: "Fix  please", caret: 4 });
-  assert.deepEqual(deleteComposerReference(value, 4, 1), { text: "Fix  please", caret: 4 });
-  assert.equal(deleteComposerReference(value, 3, -1), null);
-  assert.equal(deleteComposerReference(value, 5, 1), null);
+  assert.deepEqual(adjacentComposerPill(value, 4 + tag.length, -1), { start: 4, end: 4 + tag.length });
+  assert.deepEqual(adjacentComposerPill(value, 4, 1), { start: 4, end: 4 + tag.length });
+  assert.equal(adjacentComposerPill(value, 3, -1), null);
+  assert.equal(adjacentComposerPill(value, 5, 1), null);
 });
 
 test("undo and redo restore reference insertion and atomic deletion without losing URLs", () => {
-  let history = recordComposerHistory({ values: ["Fix #"], index: 0 }, `Fix ${tag} `);
-  history = recordComposerHistory(history, "Fix  ");
+  let history = recordComposerHistory({ values: [plain("Fix #")], index: 0 }, plain(`Fix ${tag} `));
+  history = recordComposerHistory(history, plain("Fix  "));
   history = moveComposerHistory(history, -1);
-  assert.equal(history.values[history.index], `Fix ${tag} `);
+  assert.equal(history.values[history.index].text, `Fix ${tag} `);
   history = moveComposerHistory(history, -1);
-  assert.equal(history.values[history.index], "Fix #");
+  assert.equal(history.values[history.index].text, "Fix #");
   history = moveComposerHistory(history, 1);
-  assert.equal(history.values[history.index], `Fix ${tag} `);
-  history = recordComposerHistory(history, "New instruction");
+  assert.equal(history.values[history.index].text, `Fix ${tag} `);
+  history = recordComposerHistory(history, plain("New instruction"));
   assert.equal(moveComposerHistory(history, 1).index, history.index);
-  assert.equal(history.values.at(-1), "New instruction");
+  assert.equal(history.values.at(-1)?.text, "New instruction");
 });
 
 const mentions = [
@@ -92,9 +93,9 @@ test("bot mentions and issue references share atomic editing without changing ei
   assert.equal(parts.map((part) => part.source).join(""), value);
   assert.equal(snapComposerOffset(value, 1, mentions), 0);
   assert.equal(snapComposerOffset(value, 3, mentions), 4);
-  assert.deepEqual(deleteComposerReference(value, 4, -1, mentions), { text: ` fix ${tag}`, caret: 0 });
-  assert.deepEqual(deleteComposerReference(value, 0, 1, mentions), { text: ` fix ${tag}`, caret: 0 });
-  assert.deepEqual(deleteComposerReference(value, value.length, -1, mentions), { text: "@Ada fix ", caret: 9 });
+  assert.deepEqual(adjacentComposerPill(value, 4, -1, mentions), { start: 0, end: 4 });
+  assert.deepEqual(adjacentComposerPill(value, 0, 1, mentions), { start: 0, end: 4 });
+  assert.deepEqual(adjacentComposerPill(value, value.length, -1, mentions), { start: 9, end: value.length });
 });
 
 test("completed mentions stop suggestions after their separating space but fresh mentions still open", () => {
@@ -105,10 +106,10 @@ test("completed mentions stop suggestions after their separating space but fresh
 });
 
 test("undo restores removed bot pills with their original mention text", () => {
-  let history = recordComposerHistory({ values: ["Ask @"], index: 0 }, "Ask @Ada ");
-  history = recordComposerHistory(history, "Ask  ");
+  let history = recordComposerHistory({ values: [plain("Ask @")], index: 0 }, plain("Ask @Ada "));
+  history = recordComposerHistory(history, plain("Ask  "));
   history = moveComposerHistory(history, -1);
-  const value = history.values[history.index];
+  const value = history.values[history.index].text;
   assert.equal(value, "Ask @Ada ");
   assert.equal(splitComposerContent(value, mentions).filter((part) => part.kind === "mention").length, 1);
 });

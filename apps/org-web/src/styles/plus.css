@@ -1,0 +1,84 @@
+/* The Nora Plus page, in the website's colours and shapes (withnora.run, src/app/globals.css) instead of the console's. */
+.plus {
+  --canvas: light-dark(oklch(0.985 0.005 95), oklch(0.09 0.01 250));
+  --raised: light-dark(oklch(0.995 0.003 95), oklch(0.12 0.014 250));
+  --hover: light-dark(oklch(0.955 0.008 95), oklch(0.15 0.016 250));
+  --ink: light-dark(oklch(0.2 0.01 250), oklch(0.97 0.005 95));
+  --muted: light-dark(oklch(0.47 0.02 250), oklch(0.7 0.012 95));
+  --line: light-dark(oklch(0.89 0.01 250), oklch(1 0 0 / 10%));
+  --control-line: var(--line);
+  --action: var(--ink);
+  --action-hover: color-mix(in oklab, var(--ink) 85%, var(--canvas));
+  --action-ink: var(--canvas);
+  --hue: light-dark(color-mix(in oklab, #1c7a58 86%, black), #3db88c);
+  min-height: 100dvh; padding: 1rem clamp(0.75rem, 3vw, 2.5rem) 6rem; background: var(--canvas); color: var(--ink); font-size: 1rem;
+}
+.plus-bar {
+  position: sticky; top: 1rem; z-index: 1; display: flex; align-items: center; gap: 1.25rem; max-width: 80rem; min-height: 3.375rem; margin: 0 auto;
+  padding: 0.5rem 1rem 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: 999px;
+  background: color-mix(in oklab, var(--canvas) 80%, transparent); backdrop-filter: blur(12px); font-size: 0.875rem;
+}
+.plus-bar a { display: flex; align-items: center; gap: 0.625rem; border-radius: 999px; font-weight: 600; letter-spacing: -0.02em; }
+.plus-bar img { border-radius: 0.4375rem; }
+.plus-bar .plus-bar-link { margin-left: auto; color: var(--muted); font-weight: 400; letter-spacing: 0; }
+.plus-bar .plus-bar-link:hover { color: var(--ink); }
+.plus > main { max-width: 80rem; margin: 0 auto; padding-top: clamp(3rem, 8vw, 5.5rem); }
+
+.plus-top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 26rem); grid-template-areas: "hero card" "scene card"; grid-template-rows: auto 1fr; gap: 3rem clamp(2rem, 6vw, 5rem); align-items: start; }
+.plus-hero { grid-area: hero; }
+.plus-eyebrow { color: var(--hue); font-size: 0.875rem; }
+.plus h1 { margin-top: 1rem; font-size: clamp(2.3rem, 5vw, 3.75rem); line-height: 1.02; letter-spacing: -0.045em; text-wrap: balance; }
+.plus h1 span { display: block; color: var(--muted); font-weight: 500; }
+.plus-lede { max-width: 36rem; margin-top: 1.5rem; color: var(--muted); font-size: 1.125rem; line-height: 1.75; text-wrap: pretty; }
+
+.plus-card { grid-area: card; display: grid; gap: 1.5rem; padding: clamp(1.5rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: 1.75rem; background: var(--raised); }
+.plus-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 1.75rem; }
+.plus-card h2 { font-size: 1.25rem; letter-spacing: -0.02em; }
+.plus-status { padding: 0.25rem 0.75rem; border: 1px solid var(--line); border-radius: 999px; color: var(--hue); font-size: 0.75rem; font-weight: 500; }
+.plus-status.urgent { border-color: currentColor; color: var(--danger-ink); }
+.plus-price { color: var(--muted); font-size: 0.875rem; }
+.plus-price strong { margin-right: 0.5rem; color: var(--ink); font-size: 3rem; font-weight: 600; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.plus-note { color: var(--muted); font-size: 0.875rem; line-height: 1.7; }
+.plus-price + .plus-note, .plus-price + .error, .plus-card-head + .plus-note { margin-top: -1rem; }
+.plus-includes { display: grid; gap: 0.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); list-style: none; }
+.plus-includes li { display: grid; grid-template-columns: 1rem minmax(0, 1fr); gap: 0.75rem; text-wrap: pretty; }
+.plus-includes svg { margin-top: 0.25rem; color: var(--hue); }
+.plus-trial { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--hover); font-size: 0.875rem; line-height: 1.6; }
+.plus-coming { display: grid; gap: 0.75rem; }
+.plus-coming h3 { color: var(--hue); font-weight: 500; }
+.plus-coming .plus-includes { padding-top: 0; border-top: 0; color: var(--muted); font-size: 0.9375rem; }
+.plus-coming .plus-includes svg { color: inherit; }
+.plus-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.plus-actions .button { flex: 1 1 auto; }
+.plus .button { height: 2.75rem; padding: 0 1.25rem; border-radius: 999px; font-size: 0.875rem; }
+
+.plus-scene { grid-area: scene; display: grid; gap: 0.75rem; max-width: 36rem; }
+.plus-machine { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--raised); }
+.plus-machine.off { background: none; color: var(--muted); }
+.plus-machine p { display: flex; align-items: center; gap: 0.625rem; padding: 0.875rem 1.125rem; font-size: 0.875rem; font-weight: 500; }
+.plus-machine p span { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+.plus-machine p span::before { width: 0.4375rem; height: 0.4375rem; border: 1px solid currentColor; border-radius: 50%; content: ""; }
+.plus-machine p .on { color: var(--hue); }
+.plus-machine p .on::before { background: currentColor; animation: plus-working 2.4s ease-in-out infinite; }
+.plus-machine ul { padding: 0.375rem 1.125rem; border-top: 1px solid var(--line); list-style: none; }
+.plus-machine li { display: grid; grid-template-columns: 2.25rem auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.5rem 0; font-size: 0.875rem; }
+.plus-machine li span { color: var(--muted); }
+.plus-machine .bot-avatar { width: 2.25rem; height: 2.25rem; }
+@keyframes plus-working { 50% { opacity: 0.35; } }
+
+.plus-questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem; margin-top: clamp(4rem, 9vw, 7rem); }
+.plus-questions h2 { font-size: 1.75rem; letter-spacing: -0.03em; }
+.plus-questions dl > div { padding: 1.5rem 0; border-top: 1px solid var(--line); }
+.plus-questions dl > div:last-child { border-bottom: 1px solid var(--line); }
+.plus-questions dt { font-size: 1.125rem; font-weight: 500; letter-spacing: -0.02em; }
+.plus-questions dd { max-width: 42rem; margin-top: 0.5rem; color: var(--muted); line-height: 1.75; }
+
+@media (max-width: 60rem) {
+  .plus-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "card" "scene"; grid-template-rows: auto; gap: 2.5rem; }
+  .plus-scene { max-width: none; }
+  .plus-questions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 30rem) {
+  .plus-bar-link { display: none !important; }
+  .plus-bar { justify-content: space-between; }
+}

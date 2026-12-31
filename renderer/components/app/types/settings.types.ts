@@ -16,7 +16,7 @@ import type {
 } from "@shared/appTypes";
 
 /** The notification toggles in General settings; each update changes only the keys it names. */
-export type NotificationPreferencesUpdate = Partial<Pick<AppSettings, "agentCompletionNotificationsEnabled" | "phonePushNotificationsEnabled">>;
+export type NotificationPreferencesUpdate = Partial<Pick<AppSettings, "agentCompletionNotificationsEnabled" | "otherComputerNotificationsEnabled" | "phonePushNotificationsEnabled">>;
 
 export type DevToastVariant = "info" | "success" | "error";
 
@@ -65,6 +65,7 @@ export type SettingsRuntimeValue = {
   gitlabAccountLabel: string | null;
   updateGitlabToken: (token: string) => void;
   updateGitlabHost: (host: string) => void;
+  updateGitlabAccountLabel: (label: string | null) => void;
   disconnectGitlabAccount: () => void;
   vercelToken: string;
   vercelAccountLabel: string | null;
@@ -90,6 +91,7 @@ export type SettingsRuntimeValue = {
   updateForceMacTitleBarPreview: (enabled: boolean) => void;
   updateLifecycle: (lifecycle: AppSettings["lifecycle"]) => Promise<void>;
   updateAgentCompletionNotifications: (enabled: boolean) => void;
+  updateOtherComputerNotifications: (enabled: boolean) => void;
   updatePhonePushNotifications: (enabled: boolean) => void;
   updateNotchIsland: (patch: Partial<AppSettings["notchIsland"]>) => void;
   updateComputerUse: (patch: Partial<AppSettings["computerUse"]>) => void;
@@ -164,8 +166,9 @@ export type SettingsGroup =
   | "skills"
   | "integrations"
   | "organizations"
+  | "devices"
+  | "updates"
   | "remoteAccess"
-  | "connections"
   | "ai"
   | "voice"
   | "privacy"

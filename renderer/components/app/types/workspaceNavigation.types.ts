@@ -1,3 +1,5 @@
+import type { BotListView } from "./botList.types";
+import type { AddRemoteWorkspaceDialogProps } from "./remoteRuntimes.types";
 import type { ThreadSourceFilter, ThreadSort } from "./thread-workspace/list.types";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -32,6 +34,7 @@ export interface SidebarPreferences {
   toolPins: Record<string, WorkspaceToolId[]>;
   threadGrouping: ThreadGrouping;
   workThreads: WorkThreadVisibility;
+  botList: BotListView;
   threadSourceFilter: ThreadSourceFilter;
   threadSort: ThreadSort;
   workspaceAvatarColors: Record<string, WorkspaceAvatarColor>;
@@ -77,6 +80,12 @@ export interface WorkspaceSwitcherProps {
   onOpenRecent(rootPath: string, name: string): void;
   onAdd(): void;
 }
+export interface WorkspaceSwitcherPanelProps extends Omit<WorkspaceSwitcherProps, "collapsed"> {
+  /** Closes the switcher, then runs what was chosen. */
+  onChoose(action: () => void): void;
+  onAddRemote(computer: AddRemoteWorkspaceDialogProps["computer"]): void;
+}
+export interface LocalWorkspaceListProps extends Omit<WorkspaceSwitcherPanelProps, "onAdd" | "onAddRemote"> { query: string }
 
 export interface WorkspaceToolContentProps extends WorkspaceToolProps { tool: WorkspaceToolId; active: boolean; }
 

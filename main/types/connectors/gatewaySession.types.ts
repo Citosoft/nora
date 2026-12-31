@@ -1,4 +1,3 @@
-import type { IncomingMessage } from "node:http";
 import type { JsonObject } from "@main/jsonValue";
 import type { StoredConnector } from "@main/types/connectors/connectors.types";
 
@@ -23,12 +22,17 @@ export interface GatewaySessionBridge {
   clear(): void;
 }
 
-/** A runtime request the gateway forwards, with what it needs to give a signed-out runtime an upstream session. */
-export interface GatewayCall {
-  request: IncomingMessage;
-  body: Buffer | undefined;
-  /** `{conversationId}/{connectorId}`: the runtime connection a bridged session belongs to. */
-  key: string;
-  protocolVersion: string;
-  bridged: boolean;
+/** One request the gateway sends to the connector server; credentials are added at send time and never come from the runtime. */
+export interface GatewayUpstreamCall {
+  method: string;
+  headers: Record<string, string>;
+  body?: Buffer | string;
+  /** Set for a runtime that finished its handshake while signed out: the gateway adds the upstream session it opened for it. */
+  bridge?: { key: string; protocolVersion: string };
 }
+
+/** What the gateway gives a runtime for a call: the server's own HTTP answer, a JSON-RPC reply Nora composed, or nothing until sign-in. */
+export type GatewayDelivery =
+  | { kind: "upstream"; response: Response }
+  | { kind: "reply"; body: GatewayRpcReply }
+  | { kind: "needs-auth" };

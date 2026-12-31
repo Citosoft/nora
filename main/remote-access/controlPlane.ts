@@ -1,4 +1,5 @@
-import { DIRECTORY_ROUTES, provisionRuntimeResponseSchema, runtimeResponseSchema, directoryErrorSchema, deleteRuntimeResponseSchema } from "@shared/remote-access/directory";
+import { DIRECTORY_ROUTES, listRuntimesResponseSchema, provisionRuntimeResponseSchema, runtimeResponseSchema, directoryErrorSchema, deleteRuntimeResponseSchema } from "@shared/remote-access/directory";
+import { accountPlanSchema, PLAN_ROUTES } from "@shared/remote-access/plan";
 import { PUSH_ROUTES, sendPushResponseSchema } from "@shared/remote-access/push";
 import type { ControlPlaneOptions, RemoteControlPlane } from "@main/types/remote-access/controlPlane.types";
 import { NORA_RELAY_NAME } from "@shared/remote-access/constants";
@@ -23,11 +24,14 @@ export function createRemoteControlPlane(options: ControlPlaneOptions): RemoteCo
     return input;
   };
   return {
+    async list(session, signal) { return listRuntimesResponseSchema.parse(await request(session, DIRECTORY_ROUTES.list, "GET", signal)).runtimes; },
     async provision(session, input, signal) { return provisionRuntimeResponseSchema.parse(await request(session, DIRECTORY_ROUTES.provision, "POST", signal, JSON.stringify(input))); },
     async rename(session, id, name, signal) { return runtimeResponseSchema.parse(await request(session, DIRECTORY_ROUTES.runtime(id), "PATCH", signal, JSON.stringify({ name }))).runtime; },
     async rotate(session, id, signal) { return provisionRuntimeResponseSchema.parse(await request(session, DIRECTORY_ROUTES.rotate(id), "POST", signal)); },
     async remove(session, id, signal) { const result = await request(session, DIRECTORY_ROUTES.runtime(id), "DELETE", signal); if (result !== null) deleteRuntimeResponseSchema.parse(result); },
     async sendPush(session, input, signal) { return sendPushResponseSchema.parse(await request(session, PUSH_ROUTES.send, "POST", signal, JSON.stringify(input))); },
+    async plan(session, signal) { return accountPlanSchema.parse(await request(session, PLAN_ROUTES.plan, "GET", signal)); },
+    async startServerBotsTrial(session, signal) { return accountPlanSchema.parse(await request(session, PLAN_ROUTES.serverBotsTrial, "POST", signal)); },
     async issueServerToken(session, audience, signal) {
       return issueServerTokenResponseSchema.parse(await request(session, SERVER_TOKEN_ROUTE, "POST", signal, JSON.stringify({ audience })));
     }

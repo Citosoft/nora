@@ -1,17 +1,19 @@
 import type { BotAuthor, BotDefinition, BotSnapshot, ChatBotProfile, DirectDescriptor } from "@shared/types/bots/bots.types";
-import type { ContextUsage, Conversation, ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { ContextUsage, Conversation, ExecutionFailure, ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { BotConversationHost, BotRunnerDeps, BotThreadOptions } from "./conversations.types";
 import type { ConversationInvocation } from "@main/types/execution/gateway.types";
 import type { ChatBranchNameReply, ChatBranchReply, ChatBranchRequest } from "@shared/ipc/types/chatBranchGateway.types";
 import type { DirectContextPreview, DirectContextReply, DirectContextRequest } from "@shared/ipc/types/directContextGateway.types";
 import type { NoraRunContextPreview, RunContextSubject } from "@main/types/nora-tools/noraTools.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
+import type { Personalization } from "@shared/types/personalization/roles.types";
+import type { DefaultBindingInput } from "@main/types/execution/defaultBinding.types";
 
 /** What a coordinator can post into its chat during one run. */
 export interface ChatRunOutput {
   milestone(text: string): void;
   reply(author: BotAuthor, text: string, workThreadId: string): void;
-  finish(status: "completed" | "interrupted" | "failed", message?: string): void;
+  finish(status: "completed" | "interrupted" | "failed", message?: string, code?: ExecutionFailure["code"]): void;
 }
 /** A workspace a direct chat may start work in. */
 export interface ChatWorkspace { id: string; name: string; workspace: WorkspaceRef; }
@@ -34,10 +36,14 @@ export type DirectRoute = { kind: "continue"; threadId: string } | { kind: "new"
 export type DirectRouter = (input: DirectRouteInput) => Promise<DirectRoute | null>;
 /** The router's request, exactly as it is sent to the simple AI tasks model. */
 export interface DirectRouterPrompt { system: string; user: string; }
+export interface NoraBindingInput extends Omit<DefaultBindingInput, "preferred"> {
+  settings: Pick<Personalization, "threadModel" | "noraChatModel" | "noraChatPermissions">;
+}
+
 /** What starting a direct chat's work thread needs: configured bots by workspace, and the binding Nora's chat runs on there. */
 export interface DirectWorkerDeps extends BotRunnerDeps {
   bot(workspaceId: string, botId: string): BotDefinition | null;
-  noraBinding(workspace: WorkspaceRef): Promise<ProviderBinding>;
+  noraBinding(workspace: WorkspaceRef, previous?: ProviderBinding): Promise<ProviderBinding>;
 }
 /** A direct chat's bot in one workspace: who it is, and how it starts a work thread there. */
 export interface DirectWorker {
@@ -45,8 +51,6 @@ export interface DirectWorker {
   start(parent: Conversation | null, workspace: WorkspaceRef, title: string, options?: BotThreadOptions): Promise<string>;
 }
 export interface DirectCoordinatorOptions extends DirectWorkerDeps {
-  /** Only an explicit chat choice overrides a continued task's model. */
-  noraChatModel(): ThreadModelDefault | null;
   now(): string;
   /** Workspaces registered on this host. */
   workspaces(): readonly ChatWorkspace[];

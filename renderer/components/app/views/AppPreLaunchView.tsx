@@ -6,7 +6,7 @@ import { AboutDialog as AppAboutDialog } from "@/components/app/dialogs/about/Ab
 import { AddWorkspaceDialog as AppAddWorkspaceDialog } from "@/components/app/dialogs/AddWorkspaceDialog";
 import { KeyboardShortcutsDialog as AppKeyboardShortcutsDialog } from "@/components/app/dialogs/KeyboardShortcutsDialog";
 import { OnboardingDialog as AppOnboardingDialog } from "@/components/app/dialogs/OnboardingDialog";
-import { RemoteWorkspaceDialog as AppRemoteWorkspaceDialog } from "@/components/app/dialogs/RemoteWorkspaceDialog";
+import { ComputerWorkspaceDialog } from "@/components/app/dialogs/ComputerWorkspaceDialog";
 import { ResourceMonitorDialog as AppResourceMonitorDialog } from "@/components/app/dialogs/ResourceMonitorDialog";
 import { StartupDependenciesDialog as AppStartupDependenciesDialog } from "@/components/app/dialogs/StartupDependenciesDialog";
 import { shouldRenderLoadingOnboardingDialog } from "@/components/app/logic/startupDialogVisibility";
@@ -27,7 +27,7 @@ export function AppPreLaunchView({
   loadingActivity,
   onboardingActivity,
   addWorkspaceDialogProps,
-  remoteWorkspaceDialogProps,
+  computerWorkspaceDialogProps,
   keyboardShortcutsDialogProps,
   resourceMonitorDialogProps,
   aboutDialogProps
@@ -68,7 +68,7 @@ export function AppPreLaunchView({
             <div className="flex min-h-0 flex-1 items-center justify-center bg-background" />
             <AppOnboardingDialog {...onboardingOnboardingDialogProps} />
             <AppAddWorkspaceDialog {...addWorkspaceDialogProps} />
-            <AppRemoteWorkspaceDialog {...remoteWorkspaceDialogProps} />
+            <ComputerWorkspaceDialog {...computerWorkspaceDialogProps} />
             <AppKeyboardShortcutsDialog {...keyboardShortcutsDialogProps} />
             <AppResourceMonitorDialog {...resourceMonitorDialogProps} />
             <AppAboutDialog {...aboutDialogProps} />

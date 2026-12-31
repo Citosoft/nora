@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { router } from "expo-router";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { spacing } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
 import { botChatHref } from "@/state/botChats";

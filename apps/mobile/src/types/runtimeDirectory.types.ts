@@ -1,5 +1,5 @@
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import type { LoadState } from "./loadState.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
 
 export interface RuntimeDirectoryView {
   runtimes: RuntimeDirectoryEntry[];

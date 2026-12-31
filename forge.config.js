@@ -107,6 +107,9 @@ module.exports = {
       /^\/dist\/tests(\/|$)/,
       /^\/dist\/renderer\/(components|lib)(\/|$)/,
       /\.map$/,
+      // The app carries the packed server for this version, not what it was packed from.
+      /^\/dist-server\/(?!nora-server-)/,
+      /^\/server-natives(\/|$)/,
       /^\/node_modules\/@anthropic-ai\/claude-agent-sdk-[^/]+(\/|$)/
     ],
     asar: {

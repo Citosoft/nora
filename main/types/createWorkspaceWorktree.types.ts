@@ -1,4 +1,4 @@
-import type { AppState, ProjectSummary, WorktreeRecord } from "@shared/appTypes";
+import type { AppState, ProjectSummary, WorktreeBaseOptions, WorktreeRecord } from "@shared/appTypes";
 import type { createWorktreeHelpers } from "@main/orchestrator/worktrees";
 
 export interface CreateWorkspaceWorktreeDeps {
@@ -10,4 +10,9 @@ export interface CreateWorkspaceWorktreeDeps {
   persistBackgroundWorktree(worktree: WorktreeRecord): Promise<void>;
   persistWorkspaceState(state: AppState): Promise<void>;
   refreshProjectState(): Promise<AppState>;
+}
+
+export interface ListWorkspaceWorktreeBasesDeps {
+  getSnapshot(): AppState;
+  listBaseOptions(project: ProjectSummary): Promise<WorktreeBaseOptions>;
 }

@@ -141,7 +141,7 @@ function decodeFieldAnswer(field: McpElicitationField, values: readonly string[]
 /**
  * Maps a provider-agnostic MCP elicitation request (`form` or `url` mode) onto Nora's native approval or question UI.
  * - `url` mode becomes a browser sign-in approval with a validated http(s) URL and Continue / Decline / Cancel actions.
- * - Empty `form` schemas become one-click Confirm / Decline approvals.
+ * - Empty `form` schemas become one-click Confirm / Decline / Cancel approvals.
  * - `form` schemas with properties become structured questions.
  */
 export function mapMcpElicitation(input: McpElicitationInput, nativeId: string, label: string): MappedMcpElicitation | null {
@@ -195,7 +195,8 @@ export function mapMcpElicitation(input: McpElicitationInput, nativeId: string, 
         ...(reason ? { details: { kind: "tool", reason } } : {}),
         options: [
           { id: "accept", label: "Confirm", intent: "allow", scope: "once" },
-          { id: "decline", label: "Decline", intent: "deny", scope: "once" }
+          { id: "decline", label: "Decline", intent: "deny", scope: "once", description: "Tell the server no." },
+          { id: "cancel", label: "Cancel", intent: "cancel", scope: "once", description: "Dismiss without answering." }
         ]
       },
       toResponse: (response): McpElicitationResult => {

@@ -11,6 +11,8 @@ export interface ComposerAttachmentsInput {
 export interface NativeComposerAttachmentsProps {
   trailingAction?: ReactNode;
   attachments: readonly ComposerAttachment[];
+  /** Files cannot be attached here at all, so no control is offered. */
+  unavailable?: boolean;
   disabled: boolean;
   saving: boolean;
   error: string | null;

@@ -73,15 +73,15 @@ test("createThreadWorktree creates the worktree, syncs checkouts and returns the
   const f = threadWorkspaceFixture();
   const { boot, worktree } = withWorktree(f.deps.boot);
   const calls: string[] = [];
-  const checkout = await createThreadWorktree("project", "  feature/a ", {
-    createWorktree: async (payload) => { calls.push(`create:${payload.projectId}:${payload.branch}`);
+  const checkout = await createThreadWorktree("project", "  feature/a ", "develop", {
+    createWorktree: async (payload) => { calls.push(`create:${payload.projectId}:${payload.branch}:${payload.baseRef}`);
       return { worktrees: [{ projectId: "project", branch: "feature/a", path: worktree.path }] } as unknown as AppState; },
     syncCheckouts: async (projectId) => { calls.push(`sync:${projectId}`); return boot; }
   });
-  assert.deepEqual(calls, ["create:project:feature/a", "sync:project"]);
+  assert.deepEqual(calls, ["create:project:feature/a:develop", "sync:project"]);
   assert.equal(checkout.checkoutId, worktree.checkoutId);
-  await assert.rejects(createThreadWorktree("project", " ", { createWorktree: async () => { throw new Error("unused"); }, syncCheckouts: async () => boot }), /branch name/);
-  await assert.rejects(createThreadWorktree("project", "other", {
+  await assert.rejects(createThreadWorktree("project", " ", null, { createWorktree: async () => { throw new Error("unused"); }, syncCheckouts: async () => boot }), /branch name/);
+  await assert.rejects(createThreadWorktree("project", "other", null, {
     createWorktree: async () => ({ worktrees: [{ projectId: "project", branch: "other", path: "/elsewhere" }] }) as unknown as AppState,
     syncCheckouts: async () => boot
   }), /isn't ready for threads yet/);

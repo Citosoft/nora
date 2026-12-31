@@ -13,7 +13,7 @@ function apply(deps: BotMemoryIpcDeps, request: BotMemoryRequest): BotMemoryEntr
   switch (request.kind) {
     case "list": break;
     case "add": deps.memory.add({ botId: request.botId, workspaceId: request.workspaceId, text: request.text, source: { kind: "user" } }); break;
-    case "update": owned(request.id); deps.memory.update(request.id, request.text); break;
+    case "update": owned(request.id); deps.memory.update(request.id, request.text, request.workspaceId); break;
     case "remove": owned(request.id); deps.memory.remove(request.id); break;
   }
   return deps.memory.list(request.botId, null);

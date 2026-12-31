@@ -5,6 +5,7 @@ import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
 import { accountClient } from "@/components/app/clients/accountClient";
 import { presentRemoteStatus } from "@/components/app/logic/remote-access/presentation";
 import { NORA_RELAY_NAME } from "@shared/remote-access/constants";
+import { RelaySwitch } from "@/components/app/shared/RelaySwitch";
 import { SettingsCard, SettingsCardRow, SettingsSwitch } from "./settingsUi";
 import { RemoteActivityCard } from "./RemoteActivityCard";
 import { MobileAppInstallRows } from "./MobileAppInstallRows";
@@ -34,14 +35,13 @@ export function RemoteAccessSettingsSection() {
     <RemoteRuntimeHeader controls={controls} />
     <SettingsCard label={NORA_RELAY_NAME}>
       <SettingsCardRow title={`Enable ${NORA_RELAY_NAME}`} description={<span role="status" aria-live="polite" className={STATUS_TONE_CLASS[status?.tone ?? "normal"]}>{status?.label ?? `Loading ${NORA_RELAY_NAME}…`}{status?.detail ? ` · ${status.detail}` : ""}</span>}
-        control={<>
-          {(!view && controls.error) || view?.status.status === "error" ? <Button variant="outline" size="sm" disabled={controls.pending} onClick={() => { void controls.request({ kind: view ? "retry" : "view" }); }}>Retry</Button> : null}
-          <SettingsSwitch checked={view?.enabled ?? false} disabled={!view || controls.pending || (!view.signedIn && !view.enabled)} accessibleName={`Enable ${NORA_RELAY_NAME}`} onChange={(enabled) => { void controls.request({ kind: enabled ? "enable" : "disable" }); }} />
-        </>} />
+        control={<RelaySwitch controls={controls} />} />
       <div className="flex items-center gap-4 px-5 py-3">
         <NoraRelayLinkAnimation active={view?.status.status === "connected"} className="w-40 shrink-0" />
         <p className="text-xs leading-5 text-muted-foreground">Makes an authenticated Nora endpoint reachable through Cloudflare, which carries and can see the traffic. Only your Nora account can use it, and this computer must stay on, awake and online.</p>
       </div>
+      <SettingsCardRow title="Keep this computer awake" description={`Stops it going to sleep on its own while Nora is open and ${NORA_RELAY_NAME} is active. The screen can still turn off, and closing a laptop lid may still put it to sleep.`}
+        control={<SettingsSwitch checked={appSettings.lifecycle.keepAwakeWithRelay} disabled={saving} accessibleName="Keep this computer awake" onChange={(keepAwakeWithRelay) => saveLifecycle({ keepAwakeWithRelay })} />} />
       {view && !view.signedIn ? <SettingsCardRow title="Nora account" description={`Sign in to your Nora account to enable ${NORA_RELAY_NAME}.`}
         control={<Button variant="outline" size="sm" onClick={() => { void accountClient.open().catch((cause: unknown) => setLocalError(readIpcErrorMessage(cause, "Could not open sign in."))); }}>Sign in</Button>} /> : null}
       <MobileAppInstallRows onError={setLocalError} />

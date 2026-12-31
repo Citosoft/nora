@@ -1,6 +1,7 @@
 import type { TerminalSession, WorktreeRecord } from "@shared/appTypes";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { writeJsonFile } from "./helpers/writeJsonFile";
 import type { PersistedSessionState, SessionIndexEntry } from "./types/internal.types";
 
 export class SessionIndexStore {
@@ -38,8 +39,7 @@ export class SessionIndexStore {
 
   private async writeSession(state: PersistedSessionState): Promise<void> {
     const sessionFile = this.getSessionFilePath(state.projectId, state.session.id);
-    await fs.mkdir(path.dirname(sessionFile), { recursive: true });
-    await fs.writeFile(sessionFile, JSON.stringify(state, null, 2), "utf8");
+    await writeJsonFile(sessionFile, state);
   }
 
   private backgroundWrites = Promise.resolve();
@@ -76,15 +76,13 @@ export class SessionIndexStore {
       lastUsedAt: state.session.lastUsedAt
     };
     const next = [nextEntry, ...existing.filter((entry) => entry.sessionId !== state.session.id)];
-    await fs.mkdir(path.dirname(this.indexPath), { recursive: true });
-    await fs.writeFile(this.indexPath, JSON.stringify(next, null, 2), "utf8");
+    await writeJsonFile(this.indexPath, next);
   }
 
   async removeProject(projectId: string): Promise<void> {
     const existing = await this.list();
     const remaining = existing.filter((entry) => entry.projectId !== projectId);
-    await fs.mkdir(path.dirname(this.indexPath), { recursive: true });
-    await fs.writeFile(this.indexPath, JSON.stringify(remaining, null, 2), "utf8");
+    await writeJsonFile(this.indexPath, remaining);
 
     const sessionIds = existing
       .filter((entry) => entry.projectId === projectId)

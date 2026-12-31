@@ -33,7 +33,8 @@ export type AppModalDialogsBuildDeps = {
     | "setCreateTerminalDialogOpen"
     | "setKeyboardShortcutsDialogOpen"
     | "setResourceMonitorDialogOpen"
-    | "setRemoteWorkspaceDialogOpen"
+    | "setComputerWorkspaceDialogOpen"
+    | "openAddWorkspaceDialog"
     | "setResetWorkspacesDialogOpen"
     | "setWorkspaceSwitcherDialogOpen"
     | "setWorkspaceTerminalPresetsDialogOpen"
@@ -67,9 +68,8 @@ export type AppModalDialogsBuildDeps = {
   isCreatePullRequestDialogOpen: boolean;
   handleCreateForgePullRequest: (payload: { title: string; body: string; sourceBranch: string; baseBranch: string }) => Promise<void>;
   handleChooseLocalWorkspace: () => Promise<void>;
-  openAddRemoteWorkspaceModal: () => void;
+  openComputerWorkspaceModal: () => void;
   normalizeSnapshot: (next: AppState) => AppState;
-  dismissWorkspaceLoading: () => void;
   isLinuxAptSetupDialogOpen: boolean;
   linuxAptSetupStatus: AppModalDialogsLinuxAptSetupStatus;
   isInstallingLinuxAptUpdates: boolean;

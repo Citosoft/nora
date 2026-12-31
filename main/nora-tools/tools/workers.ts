@@ -4,17 +4,18 @@ import { NORA_TOOLS } from "@shared/nora-tools/catalog";
 import { askBotThreadMark } from "@shared/nora-tools/askBot";
 import type { NoraToolContext, NoraToolDeps, NoraWorkerReport, NoraWorkerStatus } from "@main/types/nora-tools/noraTools.types";
 import { runTool } from "./result";
+import { deviceInput } from "./devices";
 
 /** Stays under the runtimes' per-call limit (NORA_TOOL_TIMEOUT_SECONDS), so a long wait returns instead of being cut off. */
 const WAIT_MAX_MINUTES = 15;
 const workerId = z.string().trim().min(1).max(512);
 const STATUS_LABELS: Record<NoraWorkerStatus, string> = {
   "running": "still running", "needs-approval": "waiting for the user's approval in its thread", "needs-input": "waiting for the user's answer in its thread",
-  "paused": "its queue is paused", "completed": "completed", "failed": "failed", "interrupted": "was stopped", "ready": "has not started any work"
+  "paused": "its queue is paused", "completed": "completed", "failed": "failed", "interrupted": "was stopped", "ready": "has not started any work", "unreachable": "its device cannot be reached now"
 };
 
 function reportLines(worker: NoraWorkerReport): string {
-  const head = `## ${worker.title} ${askBotThreadMark(worker.id)}: ${STATUS_LABELS[worker.status]}${worker.status === "failed" && worker.failure ? ` (${worker.failure})` : ""}`;
+  const head = `## ${worker.title} ${askBotThreadMark(worker.id)}${worker.device ? ` on ${worker.device}` : ""}: ${STATUS_LABELS[worker.status]}${(worker.status === "failed" || worker.status === "unreachable") && worker.failure ? ` (${worker.failure})` : ""}`;
   return worker.report ? `${head}\n\n${worker.report}` : head;
 }
 
@@ -30,12 +31,13 @@ export function registerWorkerTools(server: McpServer, context: NoraToolContext,
       bot: z.string().trim().min(1).max(100).optional().describe("Run the worker as this saved bot (id or name from list_bots), on the bot's own model and instructions, instead of provider and model"),
       workspace: z.string().trim().min(1).max(512).optional().describe("Workspace to work in (id or name from list_workspaces); defaults to this thread's"),
       isolation: z.enum(["worktree", "shared"]).optional().describe("worktree creates a separate Git checkout (default for write access in Git); shared uses this thread’s checkout, or the main checkout of another workspace (default for read access and non-Git folders)"),
+      device: deviceInput,
       access: z.enum(["write", "read"]).optional().describe("write (default) lets the worker change the workspace; read only lets it inspect")
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, (input) => runTool(async () => {
     const worker = await deps.workers.start(input, context);
-    return `Started "${worker.title}" ${askBotThreadMark(worker.id)} on ${worker.runsAs} with ${worker.access} access. It is working in the background; `
+    return `Started "${worker.title}" ${askBotThreadMark(worker.id)} ${worker.device ? `on the device ${worker.device}, ` : ""}on ${worker.runsAs} with ${worker.access} access. It is working in the background; `
       + `collect its report with wait_for_threads (id ${worker.id}). Workspace: ${worker.workspace.path} (branch ${worker.workspace.branch || "none"}).`;
   }));
   server.registerTool("message_thread", { ...NORA_TOOLS.message_thread,

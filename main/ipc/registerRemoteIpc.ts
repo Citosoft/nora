@@ -1,6 +1,13 @@
+import { listRemoteDirectories, testSshConnection } from "@main/helpers/remoteSsh";
 import { installRemoteMountSupport, mountRemoteWorkspace, unmountRemoteWorkspace } from "@main/remoteMounts";
 import type { MainServices } from "@main/services/mainServices";
-import type { AppState, ConnectRemoteProjectPayload, RemoteConnectionOptions } from "@shared/appTypes";
+import type {
+  AppState,
+  ConnectRemoteProjectPayload,
+  ListRemoteDirectoriesPayload,
+  RemoteConnectionOptions,
+  SshConnectionTargetPayload
+} from "@shared/appTypes";
 import { ipcMain } from "electron";
 
 interface RegisterRemoteIpcDeps {
@@ -23,6 +30,12 @@ export function registerRemoteIpc({
   );
   ipcMain.handle("app:mount-remote-project", (_event, payload: ConnectRemoteProjectPayload) =>
     mountRemoteWorkspace(payload, (line) => notifyRemoteMountOutput(line))
+  );
+  ipcMain.handle("app:test-ssh-connection", (_event, payload: SshConnectionTargetPayload) =>
+    testSshConnection(payload)
+  );
+  ipcMain.handle("app:list-remote-directories", (_event, payload: ListRemoteDirectoriesPayload) =>
+    listRemoteDirectories(payload)
   );
   ipcMain.handle("app:open-ssh-project", (_event, payload: ConnectRemoteProjectPayload) =>
     withSnapshot(() => services.workspace.openDirectSshProject(payload))

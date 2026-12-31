@@ -8,6 +8,18 @@ export function configureNoraRoot(root: string): void {
   noraRoot = root;
 }
 
+let userDataDirectory: string | null = null;
+
+/** Set once at startup by a host that keeps large local files elsewhere, as the desktop app does. */
+export function configureUserDataDirectory(directory: string): void {
+  userDataDirectory = directory;
+}
+
+/** Holds downloaded models and their runtimes; inside the Nora root unless the host chose another place. */
+export function getUserDataDirectory(): string {
+  return userDataDirectory ?? path.join(getNoraRoot(), "data");
+}
+
 export function getNoraRoot(): string {
   return noraRoot;
 }

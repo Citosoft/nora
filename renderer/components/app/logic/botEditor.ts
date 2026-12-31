@@ -2,10 +2,12 @@ import { templateConnectorIds } from "@shared/bots/templateConnectors";
 import type { Connector, ConnectorSubject } from "@shared/types/connectors/connectors.types";
 import { botDefinitionSchema } from "@shared/bots/contracts";
 import { newBotId } from "@shared/bots/catalog";
+import { sameModel } from "@shared/personalization/favoriteModels";
 import { localTimezone } from "@shared/bots/routines/schedule";
 import type { BotBinding, BotCapabilities, BotDefinition, BotScope, BotTemplate } from "@shared/types/bots/bots.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
-import type { BotEditorDraft, BotEditorResult } from "@/components/app/types/botEditor.types";
+import type { NativeBoot } from "@shared/ipc/types/personalizationGateway.types";
+import type { BotEditorDraft, BotEditorResult, MovedBotDraft } from "@/components/app/types/botEditor.types";
 import { botGuardrailsDraft, guardrailsFromDraft } from "./botGuardrailsDraft";
 
 const FIELD_LABELS: Readonly<Record<string, string>> = { name: "Name", role: "Role", instructions: "Soul (SOUL.md)", connectorIds: "Connectors", accountConnectors: "Account connectors", capabilities: "Capabilities", guardrails: "Routine guardrails", binding: "Model", fallbackBinding: "Fallback model", routineBinding: "Routine & heartbeat model", avatar: "Avatar", scope: "Where it's available" };
@@ -46,6 +48,19 @@ export function newBotEditorDraft(scope: BotScope, model: ThreadModelDefault | n
 export function templateEditorDraft(template: BotTemplate, scope: BotScope, model: ThreadModelDefault | null, seed: number, connectors: readonly Connector[] = [], subject?: ConnectorSubject): BotEditorDraft {
   return { name: template.name, role: template.role, instructions: template.instructions, connectorIds: templateConnectorIds(template, connectors, subject), accountConnectors: [], capabilities: {}, permissionPolicy: null, seedBootstrap: true, model, ...NO_OPTIONAL_MODELS,
     guardrails: botGuardrailsDraft(undefined, localTimezone()), scope, avatar: { seed, ...template.avatar } };
+}
+
+/**
+ * An unfinished new bot after its device changed. Connectors and workspaces belong to the old device, so they are
+ * cleared; a model the user chose is kept where the new device has its provider, and otherwise that device suggests one.
+ */
+export function movedBotEditorDraft({ draft, suggestedModel }: MovedBotDraft, { providers, personalization }: Pick<NativeBoot, "providers" | "personalization">): BotEditorDraft {
+  const available = (model: ThreadModelDefault | null): ThreadModelDefault | null =>
+    model && providers.some(({ kind, instanceId }) => kind === model.kind && instanceId === model.instanceId) ? model : null;
+  const chosen = draft.model && suggestedModel && sameModel(draft.model, suggestedModel) ? null : available(draft.model);
+  return { ...draft, connectorIds: [], accountConnectors: [], scope: { kind: "global" },
+    model: chosen ?? personalization.threadModel ?? null, permissionPolicy: chosen ? draft.permissionPolicy : null,
+    fallbackModel: available(draft.fallbackModel), routineModel: available(draft.routineModel) };
 }
 
 export function botEditorDraft(bot: BotDefinition): BotEditorDraft {

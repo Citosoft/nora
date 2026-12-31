@@ -8,6 +8,7 @@ import { TitleBar } from "@/components/app/chrome/TitleBar";
 import { WorkspaceUtilitiesView } from "@/components/app/sidebar/WorkspaceUtilities";
 import { ThreadInsightsPanel } from "@/components/app/panels/conversations/ThreadInsightsPanel";
 import { useThreadInsights } from "@/components/app/hooks/useThreadInsights";
+import { useThreadInsightsVisibility } from "@/components/app/hooks/useThreadInsightsVisibility";
 import { Textarea } from "@/components/ui/textarea";
 import type { AppToolsProps } from "@/components/app/types/workspaceUtilities.types";
 import type { TitleBarProps } from "@/components/app/types/chromeDialog.types";
@@ -45,8 +46,9 @@ export function WorkspaceChromeHarness() {
   const [settings, setSettings] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [events, setEvents] = useState<string[]>([]);
-  const [expanded, setExpanded] = useState(true);
   const [archived, setArchived] = useState(false);
+  const conversationRef = useRef<HTMLElement>(null);
+  const insightsVisibility = useThreadInsightsVisibility(conversationRef);
   const scenario = useRef("ready");
   const record = useCallback((event: string) => setEvents((current) => [...current, event]), []);
   const forge = useMemo<ThreadForgeClient>(() => ({
@@ -71,9 +73,9 @@ export function WorkspaceChromeHarness() {
     onOpenSettings: () => setSettings((current) => !current), onOpenKeyboardShortcuts: () => record("shortcuts"), onOpenAbout: () => record("about"),
     onSubmitIssue: () => record("issue"), onOpenStartupDependencies: () => record("dependencies"), onOpenResourceMonitor: () => record("resources"), onOpenOnboarding: () => record("onboarding"), onOpenHomeTerminal: () => record("home-terminal")
   };
-  const title: TitleBarProps = { ...appTools, settingsActive: settings, themeMode: "system", windowUiState: { platform: "linux", isMaximized: false }, useMacTitleBarChrome: false,
+  const title: TitleBarProps = { ...appTools, settingsActive: settings, themeMode: "system", windowUiState: { platform: "linux", isMaximized: false, isFullScreen: false, cornerMode: "css" }, useMacTitleBarChrome: false,
     canOpenProjectInIde: false, installedIdes: [], isLoadingInstalledIdes: false, preferredIde: null, defaultIdeId: null, onOpenProjectInIde: () => {},
-    isWorkspaceSidebarCollapsed: collapsed, sidebarsSwapped: false, onToggleWorkspaceSidebar: () => setCollapsed((current) => !current), onAddWorkspace: () => {}, onAddRemoteWorkspace: () => {},
+    isWorkspaceSidebarCollapsed: collapsed, sidebarsSwapped: false, onToggleWorkspaceSidebar: () => setCollapsed((current) => !current), onAddWorkspace: () => {}, onAddComputerWorkspace: () => {},
     onCloseWorkspace: () => {}, onRefreshWorkspace: () => {}, onCreateTerminal: () => {}, onCreateAgent: () => {}, onCreateBrowser: () => {}, recentWorkspaces: [], onOpenRecentWorkspace: () => {},
     hasActiveWorkspace: true, isChangesSidebarCollapsed: true, onToggleChangesSidebar: () => {}, onToggleLocalTerminalDock: () => {}, onFocusLocalTerminalDock: () => {}, onFocusPreviousSessionTab: () => {}, onFocusNextSessionTab: () => {}
   };
@@ -85,11 +87,11 @@ export function WorkspaceChromeHarness() {
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 text-xs text-muted-foreground">{!collapsed && "Projects and threads"}</div>
         <WorkspaceUtilitiesView collapsed={collapsed} status={status} appTools={appTools} updates={noUpdates} />
       </aside>
-      <main className="thread-conversation flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <main ref={conversationRef} className="thread-conversation flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         <>
-          <div className="relative flex min-h-0 flex-1 flex-col" data-thread-insights={expanded ? "expanded" : "collapsed"}>
-            <ThreadInsightsPanel header={{ ...header, conversation: { ...header.conversation, archivedAt: archived ? "2026-11-10T10:00:00.000Z" : null } }} providerLabel="Codex" connectors={null} skills={null} subagents={insights.subagents} changes={insights.changes} outputs={insights.outputs} webSources={insights.webSources} branch={insights.branch} pins={pins} expanded={expanded} busy={false} canSettle={!archived} hasOlderHistory={false}
-              onToggle={() => setExpanded((current) => !current)} onLoadHistory={() => {}} onOpenOutput={async () => { record("open-output"); }} onSettleChange={() => { setArchived(true); record("archive"); }} />
+          <div className="relative flex min-h-0 flex-1 flex-col" data-thread-insights={insightsVisibility.expanded ? "expanded" : "collapsed"}>
+            <ThreadInsightsPanel header={{ ...header, conversation: { ...header.conversation, archivedAt: archived ? "2026-11-10T10:00:00.000Z" : null } }} providerLabel="Codex" connectors={null} skills={null} subagents={insights.subagents} changes={insights.changes} outputs={insights.outputs} webSources={insights.webSources} branch={insights.branch} pins={pins} expanded={insightsVisibility.expanded} compact={insightsVisibility.compact} busy={false} canSettle={!archived} hasOlderHistory={false}
+              onToggle={insightsVisibility.toggle} onLoadHistory={() => {}} onOpenOutput={async () => { record("open-output"); }} onSettleChange={() => { setArchived(true); record("archive"); }} />
             <div className="thread-transcript min-h-0 flex-1 overflow-auto px-5 py-7"><p>Workspace controls are grouped in the sidebar. This conversation keeps its own change summary and branch request.</p></div>
           </div>
           <div className="m-4 rounded-2xl border bg-card p-3"><Textarea aria-label="Fixture message" variant="embedded" placeholder="Ask, plan, or start something…" /></div>

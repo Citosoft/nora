@@ -45,7 +45,8 @@ export class ProviderCatalogCache {
   async get(kind: string, instanceId: string, fetch: CatalogFetcher): Promise<ProviderCatalogResult> {
     const key = cacheKey(kind, instanceId);
     const cached = this.entries.get(key);
-    if (cached) {
+    // People sign in outside Nora too, so a remembered signed-out answer is always checked again before it is shown.
+    if (cached && cached.catalog.authentication !== "required") {
       const isFresh = cached.at > 0 && this.now() - cached.at < this.freshTtlMs;
       if (!isFresh) {
         // Serve the last-known catalog immediately and refresh in the background.

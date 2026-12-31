@@ -5,6 +5,7 @@ import type { EffectiveBot } from "@shared/types/bots/bots.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { BotNavigationGroup, BotNavigationItem, BotNavigationOptions, BotThreadNode } from "@/components/app/types/botNavigation.types";
+import type { BotPlaceProps } from "@/components/app/types/botList.types";
 import type { ThreadNavigationRow } from "@/components/app/types/thread-workspace/ports.types";
 
 const URGENCY: readonly BotAvatarState[] = ["waiting", "speaking", "working", "searching", "thinking", "failed", "idle"];
@@ -31,7 +32,16 @@ function aggregateState(threads: readonly ThreadNavigationRow[]): BotAvatarState
   return URGENCY.find((state) => states.has(state)) ?? "idle";
 }
 
-const newestFirst = (rows: readonly ThreadNavigationRow[]): ThreadNavigationRow[] => [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export const newestFirst = (rows: readonly ThreadNavigationRow[]): ThreadNavigationRow[] => [...rows].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+/** `rows` decide the face, even those whose work threads are hidden from the `listed` ones. */
+export function botNavigationItem({ bot, origin }: EffectiveBot, rows: readonly ThreadNavigationRow[], listed: readonly ThreadNavigationRow[], model: string | null, unreadCount: number): BotNavigationItem {
+  return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model, origin, threads: newestFirst(listed), state: aggregateState(rows), unreadCount };
+}
+
+export function noraNavigationItem(rows: readonly ThreadNavigationRow[], listed: readonly ThreadNavigationRow[], model: string | null, unreadCount: number): BotNavigationItem {
+  return { ...NORA_CHAT, avatar: null, model, origin: "built-in", threads: newestFirst(listed), state: aggregateState(rows), unreadCount };
+}
 
 /** Nora first (its threads are every thread without a bot or group), then the workspace's own bots, then global ones. */
 export function buildBotNavigation(
@@ -43,11 +53,11 @@ export function buildBotNavigation(
 ): BotNavigationGroup[] {
   const search = query.trim().toLocaleLowerCase();
   const matches = (name: string, role: string): boolean => !search || `${name} ${role}`.toLocaleLowerCase().includes(search);
-  const noraThreads = newestFirst(rows.filter((row) => !row.bot && !row.group));
-  const nora: BotNavigationItem = { ...NORA_CHAT, avatar: null, model: noraModel, origin: "built-in", threads: noraThreads, state: aggregateState(noraThreads), unreadCount: unreadDirectBots.get(NORA_CHAT.id) ?? 0 };
-  const items = bots.filter(({ bot }) => matches(bot.name, bot.role)).map(({ bot, origin }): BotNavigationItem => {
-    const threads = newestFirst(rows.filter((row) => row.bot?.botId === bot.id));
-    return { id: bot.id, name: bot.name, role: bot.role, avatar: bot.avatar, model: bindingModelName(bot.binding), origin, threads, state: aggregateState(threads), unreadCount: unreadDirectBots.get(bot.id) ?? 0 };
+  const noraRows = rows.filter((row) => !row.bot && !row.group);
+  const nora = noraNavigationItem(noraRows, noraRows, noraModel, unreadDirectBots.get(NORA_CHAT.id) ?? 0);
+  const items = bots.filter(({ bot }) => matches(bot.name, bot.role)).map((entry) => {
+    const own = rows.filter((row) => row.bot?.botId === entry.bot.id);
+    return botNavigationItem(entry, own, own, bindingModelName(entry.bot.binding), unreadDirectBots.get(entry.bot.id) ?? 0);
   });
   const local = items.filter((item) => item.origin !== "global");
   const global = items.filter((item) => item.origin === "global");
@@ -58,9 +68,9 @@ export function buildBotNavigation(
   ];
 }
 
-/** Every bot, Nora included, opens its one chat. */
-export function botStartLabel(item: Pick<BotNavigationItem, "name">): string {
-  return `Message ${item.name}`;
+/** Every bot, Nora included, opens its one chat. The place is named where the same bot could be in several. */
+export function botStartLabel(item: Pick<BotNavigationItem, "name">, place?: BotPlaceProps): string {
+  return `Message ${item.name}${place?.computer ? ` on ${place.computer.name}` : ""}${place?.workspaceName ? ` in ${place.workspaceName}` : ""}`;
 }
 
 /** Keep children beside their parent even when activity sorting puts a child first; missing parents remain visible as roots. */

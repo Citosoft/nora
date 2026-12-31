@@ -39,7 +39,9 @@ export const threadDocumentSchema = z.preprocess((value) => {
 }, threadDocumentObjectSchema);
 export const threadLayoutSchema = z.object({ version: z.literal(1), environmentId: id,
   focusedWorkspaceId: id.nullable(), activeId: id.nullable(), documents: z.array(threadDocumentSchema).max(500),
-  openIds: z.array(id).max(500), pinnedThreadIds: z.array(id).max(10_000)
+  openIds: z.array(id).max(500), pinnedThreadIds: z.array(id).max(10_000),
+  /** What each workspace had on screen when it was last left; null is its home. Entries may outlive their document. */
+  lastViewedIds: z.record(id, id.nullable()).optional()
 }).strict().superRefine((layout, context) => {
   const documents = new Map(layout.documents.map((document) => [document.id, document]));
   const threadIds = layout.documents.flatMap((document) => document.target.kind === "thread" ? [document.target.conversationId]

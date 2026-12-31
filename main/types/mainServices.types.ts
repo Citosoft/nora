@@ -11,6 +11,7 @@ import type {
   CreateAgentPayload,
   CreateTerminalPayload,
   CreateWorktreePayload,
+  WorktreeBaseOptions,
   CreateWorkspaceDirectoryPayload,
   ExternalHarnessContextRef,
   ForgeAddCommentPayload,
@@ -179,6 +180,7 @@ export interface WorkspaceService {
 export interface SessionService {
   createAgent: (payload: CreateAgentPayload) => Promise<AppState>;
   createWorktree: (payload: CreateWorktreePayload) => Promise<AppState>;
+  listWorktreeBases: (projectId: string) => Promise<WorktreeBaseOptions>;
   createTerminal: (payload: CreateTerminalPayload) => Promise<AppState>;
   renameTerminal: (sessionId: string, name: string) => Promise<AppState>;
   openLocalTerminal: (shellId?: string) => Promise<LocalTerminalState>;
@@ -235,11 +237,11 @@ export interface ToolingService {
   saveToolConfig: (payload: SaveToolConfigPayload) => Promise<AppState>;
   getToolUsage: (toolId: string) => Promise<ToolUsageInfo | null>;
   switchToolAccount: (toolId: string) => Promise<void>;
-  checkProviderUpdates: () => Promise<import("@shared/types/provider/update.types").ProviderUpdateNotice[]>;
 }
 
 export interface ForgeService {
   getForgeTriage: import("./orchestratorForge.types").ForgeHelpers["getForgeTriage"];
+  verifyGitlabToken: import("./orchestratorForge.types").ForgeHelpers["verifyGitlabToken"];
   getForgeOverview: (
     projectId: string,
     options: ForgeRequestOptions

@@ -5,7 +5,7 @@ import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/director
 import type { Theme } from "@/types/theme.types";
 import { spacing } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
-import { describeReachability } from "@/reachability/probeRuntime";
+import { describeReachability } from "@shared/remote-access/client/probeRuntime";
 import { relativeTime } from "@/state/relativeTime";
 import { useRuntimeReachability } from "@/hooks/useRuntimeReachability";
 import { useTheme } from "@/hooks/useTheme";

@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppMonacoTheme } from "@/components/app/hooks/useAppMonacoTheme";
 import { APP_MONACO_THEME } from "@/components/app/logic/appMonacoTheme";
 import Editor from "@monaco-editor/react";
-import { CheckCircle2, CopyPlus, Eye, FileText, LoaderCircle, PencilLine, RotateCcw, Save, Sparkles, X } from "lucide-react";
+import { CheckCircle2, CopyPlus, Eye, FileText, LoaderCircle, PencilLine, Play, RotateCcw, Save, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseTaskDocument, updateTaskDocument } from "@shared/tasks/taskSource";
 
@@ -63,8 +63,8 @@ export function TaskPanel() {
   };
 
   useEffect(() => {
-    setMode(completed ? "preview" : "edit");
-  }, [completed, path]);
+    setMode("preview");
+  }, [path]);
 
   const saveFromShortcut = useCallback(() => {
     if (!isBusy) {
@@ -158,7 +158,7 @@ export function TaskPanel() {
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={onStartThread} disabled={isBusy}>
-              <Sparkles className="size-3.5" />Start thread
+              <Play className="size-3.5" />Start task
             </Button>
             <span className="text-xs text-muted-foreground">Work on this task in a new thread.</span>
           </div>

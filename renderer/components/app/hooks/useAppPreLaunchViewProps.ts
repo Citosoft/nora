@@ -4,7 +4,7 @@ import {
   buildPreLaunchAddWorkspaceDialogProps,
   buildPreLaunchKeyboardShortcutsDialogProps,
   buildPreLaunchResourceMonitorDialogProps,
-  buildPreLaunchRemoteWorkspaceDialogProps,
+  buildPreLaunchComputerWorkspaceDialogProps,
   buildPreLaunchStartupDependenciesDialogProps,
   buildPreLaunchTitleBarCommonInput,
   buildPreLaunchTopBannersProps
@@ -80,7 +80,6 @@ type UseAppPreLaunchViewPropsArgs = {
   onboardingActivity: ReactElement;
   handleChooseLocalWorkspace: () => Promise<void>;
   normalizeSnapshot: (next: AppState) => AppState;
-  dismissWorkspaceLoading: () => void;
   shouldShowStartupDependenciesDialog: boolean;
   simulatedMissingDependencyIds: StartupDependencyId[];
   handleStartupDependenciesDialogOpenChange: (open: boolean) => void;
@@ -151,7 +150,6 @@ export function useAppPreLaunchViewProps(args: UseAppPreLaunchViewPropsArgs): {
     onboardingActivity,
     handleChooseLocalWorkspace,
     normalizeSnapshot,
-    dismissWorkspaceLoading,
     shouldShowStartupDependenciesDialog,
     simulatedMissingDependencyIds,
     handleStartupDependenciesDialogOpenChange,
@@ -184,7 +182,7 @@ export function useAppPreLaunchViewProps(args: UseAppPreLaunchViewPropsArgs): {
       onAddWorkspace: () => {
         uiCommands.openAddWorkspaceDialog();
       },
-      onAddRemoteWorkspace: uiCommands.openRemoteWorkspaceDialog,
+      onAddComputerWorkspace: uiCommands.openComputerWorkspaceDialog,
       onOpenStartupDependencies: openStartupDependenciesDialog,
       onOpenOnboarding: openOnboardingFlow
     });
@@ -313,11 +311,8 @@ export function useAppPreLaunchViewProps(args: UseAppPreLaunchViewPropsArgs): {
           void handleChooseLocalWorkspace();
         }
       }),
-      remoteWorkspaceDialogProps: buildPreLaunchRemoteWorkspaceDialogProps({
+      computerWorkspaceDialogProps: buildPreLaunchComputerWorkspaceDialogProps({
         uiState,
-        setUiState,
-        normalizeSnapshot,
-        dismissWorkspaceLoading,
         uiCommands
       }),
       keyboardShortcutsDialogProps: buildPreLaunchKeyboardShortcutsDialogProps({
@@ -349,7 +344,6 @@ export function useAppPreLaunchViewProps(args: UseAppPreLaunchViewPropsArgs): {
     defaultIdeId,
     defaultTerminalShellId,
     dismissLinuxUpdateNotice,
-    dismissWorkspaceLoading,
     effectiveStartupDependencyReport,
     focusLocalTerminalDock,
     handleChooseLocalWorkspace,

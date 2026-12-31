@@ -1,4 +1,4 @@
-import type { TokenProvider } from "./http.types";
+import type { TokenProvider } from "@shared/types/remote-access/client/http.types";
 
 export interface AppAccount {
   status: "loading" | "signed-out" | "signed-in" | "demo";

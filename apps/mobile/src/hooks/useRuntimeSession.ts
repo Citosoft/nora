@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
-import type { RuntimeSession, RuntimeSessionLookup, RuntimeSessionSnapshot } from "@/types/runtimeSession.types";
+import type { RuntimeSession, RuntimeSessionSnapshot } from "@shared/types/remote-access/client/runtimeSession.types";
+import type { RuntimeSessionLookup } from "@/types/connectedRuntime.types";
 import { useRemoteAccess } from "./useRemoteAccess";
 import { useRuntimeDirectory } from "./useRuntimeDirectory";
 

@@ -35,5 +35,8 @@ jobs:
       - name: Check Nora bridge usage
         run: npm run check:nora-bridge-usage
 
+      - name: Check the runtime loads without Electron
+        run: npm run check:runtime-imports
+
       - name: Run unit tests
         run: npm run test:unit

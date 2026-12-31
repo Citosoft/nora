@@ -19,6 +19,8 @@ test("prefix matches come before contains matches, case-insensitively", () => {
   assert.deepEqual(matchMentions(options, "ad").map((option) => option.name), ["Ada", "Madam"]);
   assert.deepEqual(matchMentions(options, "release b").map((option) => option.name), ["Release Bot"]);
   assert.deepEqual(matchMentions(options, "zed"), []);
+  const models = ["Opus 5.6", "claude-opus-5-6", "Opus 5"].map((name) => ({ id: name, name, icon: null }));
+  assert.deepEqual(matchMentions(models, "opus-5.6").map((option) => option.name), ["Opus 5.6", "claude-opus-5-6"]);
 });
 
 test("inserting replaces the typed query with the full name and one space", () => {

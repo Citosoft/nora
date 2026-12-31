@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { App } from "electron";
-import { configureNoraRoot } from "@main/noraPaths";
+import { configureNoraRoot, configureUserDataDirectory } from "@main/noraPaths";
 import type { AppProfile, AppProfileInput } from "@main/types/appProfile.types";
 
 const PROFILE_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -31,5 +31,6 @@ export function applyAppProfile(app: Pick<App, "isPackaged" | "getPath" | "setPa
   const profile = resolveAppProfile({ ...input, isPackaged: app.isPackaged, appDataDirectory: app.getPath("appData") });
   configureNoraRoot(profile.noraRoot);
   if (profile.kind === "development") app.setPath("userData", profile.userDataDirectory);
+  configureUserDataDirectory(app.getPath("userData"));
   return profile;
 }

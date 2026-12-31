@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { OrgBilling } from "@shared/types/org-server/billing.types";
-import { billingSummary, formatMoney, returnedFromCheckout } from "@/logic/billing";
+import type { OrgBilling, PlusBilling } from "@shared/types/org-server/billing.types";
+import { billingSummary, formatMoney, plusSummary, returnedFromCheckout } from "@/logic/billing";
 import { restrictionNotice } from "@/logic/restriction";
 
 const billing = (changes: Partial<OrgBilling>): OrgBilling => ({
@@ -69,5 +69,24 @@ describe("billing summary", () => {
   it("recognises a return from the payment page", () => {
     expect(returnedFromCheckout("?checkout=done")).toBe(true);
     expect(returnedFromCheckout("")).toBe(false);
+  });
+});
+
+describe("Nora Plus summary", () => {
+  const plus = (changes: Partial<PlusBilling>) =>
+    plusSummary({ state: "none", checkoutOpen: true, currency: "gbp", unitAmount: 500, renewsAt: null, endsAt: null, pastDueSince: null, serverBots: null, ...changes });
+
+  it("offers it once it is on sale, and says so until then", () => {
+    expect(plus({}).action).toEqual({ id: "subscribe", label: "Get Nora Plus" });
+    expect(plus({}).status).toBeNull();
+    expect(plus({ checkoutOpen: false })).toMatchObject({ status: "Coming soon", action: null, facts: [] });
+  });
+
+  it("leads to the right place in every other state", () => {
+    expect(plus({ state: "active", renewsAt: DATE })).toMatchObject({ status: "Active", action: null, hasHistory: true, facts: [{ label: "Next payment" }] });
+    expect(plus({ state: "active", endsAt: DATE }).action?.id).toBe("manage");
+    expect(plus({ state: "past-due" })).toMatchObject({ urgent: true, action: { id: "manage" } });
+    expect(plus({ state: "ended" }).action).toEqual({ id: "subscribe", label: "Subscribe again" });
+    expect(plus({ state: "ended", checkoutOpen: false })).toMatchObject({ action: null, hasHistory: true });
   });
 });

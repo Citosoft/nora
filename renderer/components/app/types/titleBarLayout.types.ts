@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
  * of the divider when there is room for it.
  */
 export type TitleBarLayoutValue = {
+  backSlot: HTMLElement | null;
+  setBackSlot: (element: HTMLElement | null) => void;
   leadingSlot: HTMLElement | null;
   setLeadingSlot: (element: HTMLElement | null) => void;
   tabSlot: HTMLElement | null;

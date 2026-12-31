@@ -14,6 +14,8 @@ import type {
   ForgeWorkflowJobLog,
   ForgeWorkflowRunDetail,
   ForgeWorkItemKind,
+  GitlabTokenVerificationRequest,
+  GitlabTokenVerificationResult,
   OAuthProvider,
   VercelDeploymentSummary,
   VercelProjectSummary,
@@ -25,6 +27,7 @@ import type {
 export interface IntegrationBridge {
   getForgeOAuthProviders: () => Promise<ForgeOAuthProviderConfig[]>;
   startForgeOAuth: (provider: OAuthProvider) => Promise<ForgeOAuthResult>;
+  verifyGitlabToken: (request: GitlabTokenVerificationRequest) => Promise<GitlabTokenVerificationResult>;
   getForgeOverview: (projectId: string, options: ForgeRequestOptions) => Promise<ForgeOverview>;
   getForgeBranchPullRequestStatus: (
     projectId: string,

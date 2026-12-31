@@ -21,7 +21,6 @@ export type AppShellSignedInCoreSources = {
   safely: (action: () => Promise<AppState>) => Promise<AppState | null>;
   captureError: (error: unknown) => void;
   normalizeSnapshot: (next: AppState) => AppState;
-  dismissWorkspaceLoading: () => void;
   appSettings: AppSettings;
   resolvedTheme: ResolvedTheme;
   windowUiState: WindowUiState;
@@ -30,7 +29,7 @@ export type AppShellSignedInCoreSources = {
   resolveInstallCommand: (toolId: string, template: string) => string;
   clearCapturedError: () => void;
   createTerminalWithStatus: (payload: CreateTerminalPayload) => Promise<AppState | null>;
-  openAddRemoteWorkspaceModal: () => void;
+  openComputerWorkspaceModal: () => void;
   focusWorkspaceWithRecovery: (projectId: string) => Promise<AppState | null>;
   focusLocalTerminalDock: () => Promise<void>;
   uiCommands: AppUiCommands;

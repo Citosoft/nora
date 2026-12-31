@@ -1,4 +1,5 @@
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
+import type { Conversation } from "@shared/types/conversation/contracts.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { ChatWorkThread } from "@/components/app/types/chatPanels.types";
 
@@ -24,6 +25,26 @@ function workTree(summaries: readonly ConversationSummary[], roots: readonly str
     descendants.add(id); queue.push(id);
   }
   return descendants;
+}
+
+/** Follow requests up this chat's work tree, stopping at side chats. The inbox can lead the work list by one event. */
+export function chatRequestFilter(threads: readonly ChatWorkThread[], chatId: string | null, root: string | null = chatId): (thread: Conversation) => boolean {
+  if (!chatId || !root) return () => false;
+  const byId = new Map(threads.map((thread) => [thread.id, thread]));
+  return (thread) => {
+    if (root !== chatId && !byId.has(root)) return thread.id === root && thread.parentId === chatId;
+    if (thread.id === root) return true;
+    if (thread.chatBranch) return false;
+    let parent = thread.parentId;
+    // Bound the walk in case a damaged parent chain loops.
+    for (let depth = 0; parent && depth <= byId.size; depth++) {
+      if (parent === root) return true;
+      const ancestor = byId.get(parent);
+      if (!ancestor || ancestor.branch) return false;
+      parent = ancestor.parentId;
+    }
+    return false;
+  };
 }
 
 function workThreads(summaries: readonly ConversationSummary[], workspaces: readonly NativeWorkspace[]): ChatWorkThread[] {

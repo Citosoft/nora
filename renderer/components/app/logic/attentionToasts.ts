@@ -1,8 +1,13 @@
-import type { Conversation, RuntimeRequest } from "@shared/types/conversation/contracts.types";
+import type { Conversation, ConversationCommand, RequestResponse, RuntimeRequest } from "@shared/types/conversation/contracts.types";
 import type { InboxItem } from "@shared/types/inbox/inbox.types";
 import type { AttentionToast, InlineQuestion } from "@/components/app/types/attentionToasts.types";
 
 const INLINE_OPTIONS_MAX = 4;
+
+/** A chat can show several bots' requests. Only the originating conversation can resolve each one. */
+export function waitingResponse({ conversation, request }: AttentionToast, response: RequestResponse): Extract<ConversationCommand, { kind: "respond" }> {
+  return { kind: "respond", commandId: crypto.randomUUID(), conversationId: conversation.id, requestId: request.id, response };
+}
 
 /**
  * One toast per waiting request in the threads `include` picks, oldest first, worded like the desktop notification. Workflow

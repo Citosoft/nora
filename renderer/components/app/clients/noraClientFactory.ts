@@ -23,6 +23,8 @@ export const NORA_WORKSPACE_CLIENT_METHODS = [
   "refresh",
   "resetWorkspaces",
   "openSshProject",
+  "testSshConnection",
+  "listRemoteDirectories",
   "mountRemoteProject",
   "connectRemoteProject",
   "unmountRemoteProject",
@@ -113,6 +115,7 @@ export const NORA_TERMINAL_CLIENT_METHODS = [
 
 export const NORA_SESSION_CLIENT_METHODS = [
   "createWorktree",
+  "listWorktreeBases",
   ...NORA_AGENT_CLIENT_METHODS,
   ...NORA_TERMINAL_CLIENT_METHODS
 ] as const satisfies readonly (keyof NoraBridge)[];
@@ -120,6 +123,7 @@ export const NORA_SESSION_CLIENT_METHODS = [
 export const NORA_INTEGRATION_CLIENT_METHODS = [
   "getForgeOAuthProviders",
   "startForgeOAuth",
+  "verifyGitlabToken",
   "getForgeOverview",
   "getForgeBranchPullRequestStatus",
   "getForgeBranchChanges",
@@ -141,7 +145,6 @@ export const NORA_INTEGRATION_CLIENT_METHODS = [
 
 export const NORA_TOOLING_CLIENT_METHODS = [
   "refreshCatalog",
-  "checkProviderUpdates",
   "installTool",
   "removeTool",
   "searchToolSkills",

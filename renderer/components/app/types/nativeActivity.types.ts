@@ -49,7 +49,8 @@ export interface NativeTimelineRow {
   continued: boolean;
 }
 export interface NativeApprovalProps {
-  request: ApprovalRequest;
+  /** Only what the approval reads, so a connector's confirmation can use it as well as a runtime's request. */
+  request: Pick<ApprovalRequest, "details" | "options" | "status" | "expiresAt">;
   disabled: boolean;
   presentation?: "panel" | "dialog";
   onRespond(response: RequestResponse): Promise<void>;

@@ -46,6 +46,8 @@ export interface RoutineSchedulerDeps {
   bot(workspaceId: string, botId: string): ChatBotProfile | null;
   /** Starts the owner's top-level thread for a routine, on the owner's own model: a bot thread for a bot, an ordinary Nora thread for Nora. */
   startThread(workspaceId: string, botId: string, workspace: WorkspaceRef, title: string, options: BotThreadOptions): Promise<string>;
+  /** Why no routine may run now, for the user; null while they may. */
+  paused?(): string | null;
   workspaces(): readonly RoutineWorkspace[];
   nextId(): string;
   clock?: () => number;
@@ -81,11 +83,14 @@ export interface RoutineScheduler {
   idle(): Promise<void>;
 }
 
+/** What a window, here or on another computer, may do with routines. */
+export type RoutineRequests = Pick<RoutineScheduler, "list" | "calendar" | "create" | "update" | "setActive" | "remove" | "runNow">;
+
 export interface BotRoutineIpcDeps {
   ipc: {
     handle(channel: string, handler: (event: ConversationInvocation, input: unknown) => Promise<BotRoutineReply | RoutineCalendarReply>): void;
     removeHandler(channel: string): void;
   };
-  routines: RoutineScheduler;
+  routines: RoutineRequests;
   isAllowedSender(event: ConversationInvocation): boolean;
 }

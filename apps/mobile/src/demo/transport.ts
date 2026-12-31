@@ -1,8 +1,8 @@
 import type { RealtimeServerMessage } from "@shared/types/remote-access/runtimeApi.types";
 import { realtimeClientMessageSchema } from "@shared/remote-access/runtimeApi";
 import type { DemoConnection, DemoRuntime } from "@/types/demo.types";
-import type { RealtimeSocketFactory } from "@/types/realtime.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
+import type { RealtimeSocketFactory } from "@shared/types/remote-access/client/realtime.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 
 const AUTH_LIFETIME_MS = 3_600_000;
 

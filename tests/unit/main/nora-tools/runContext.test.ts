@@ -100,6 +100,36 @@ test("notes stay fixed in a thread's guidance; later changes ride with the next 
   assert.match((await resolve(thread)).turnNotes ?? "", new RegExp(`No longer among your newest notes.*\\[${first.id}\\]`));
 });
 
+test("project notes stay injected only in their workspace while global notes appear in both, and re-scoping a misfiled note drops it from other workspaces", async (t) => {
+  const memory = memoryFixture(t);
+  memory.add({ botId: "nora", workspaceId: "alpha", text: "Alpha uses pnpm", source: { kind: "bot", conversationId: "c1" } });
+  memory.add({ botId: "nora", workspaceId: null, text: "Prefers concise replies", source: { kind: "user" } });
+  const misfiled = memory.add({ botId: "nora", workspaceId: null, text: "Alpha deploys on Tuesdays", source: { kind: "bot", conversationId: "c1" } });
+  const resolve = createRunContext(server(true), memory, connectors()).resolve;
+  const alphaThread = conversation("t-alpha", { workspace: { projectId: "alpha", environmentId: "local", checkoutId: "alpha", path: "/alpha", branch: "main", access: "write" } });
+  const betaThread = conversation("t-beta", { workspace: { projectId: "beta", environmentId: "local", checkoutId: "beta", path: "/beta", branch: "main", access: "write" } });
+
+  const alphaOpen = await resolve(alphaThread);
+  const betaOpen = await resolve(betaThread);
+  assert.match(session(alphaOpen), /Alpha uses pnpm \(this workspace\)/);
+  assert.match(session(alphaOpen), /Prefers concise replies \(global\)/);
+  assert.match(session(alphaOpen), /Alpha deploys on Tuesdays \(global\)/);
+  assert.doesNotMatch(session(betaOpen), /Alpha uses pnpm/);
+  assert.match(session(betaOpen), /Prefers concise replies \(global\)/);
+  assert.match(session(betaOpen), /Alpha deploys on Tuesdays \(global\)/);
+
+  // Re-scope the misfiled note to alpha without changing its text.
+  memory.update(misfiled.id, misfiled.text, "alpha");
+  const alphaNext = await resolve(alphaThread);
+  const betaNext = await resolve(betaThread);
+  assert.match(alphaNext.turnNotes ?? "", new RegExp(`- \\[${misfiled.id}\\] Alpha deploys on Tuesdays \\(this workspace\\)`));
+  assert.match(betaNext.turnNotes ?? "", new RegExp(`No longer among your newest notes.*\\[${misfiled.id}\\]`));
+
+  const betaFresh = await resolve(conversation("t-beta-2", { workspace: betaThread.workspace }));
+  assert.doesNotMatch(session(betaFresh), /Alpha deploys on Tuesdays|Alpha uses pnpm/);
+  assert.match(session(betaFresh), /Prefers concise replies \(global\)/);
+});
+
 test("turn notes go in front of the user's words", () => {
   assert.equal(instructionWithTurnNotes("Ship it", { turnNotes: null }), "Ship it");
   assert.equal(instructionWithTurnNotes("Ship it", { turnNotes: "<nora_note_update>x</nora_note_update>" }), "<nora_note_update>x</nora_note_update>\n\nShip it");

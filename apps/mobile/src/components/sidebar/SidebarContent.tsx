@@ -12,7 +12,7 @@ import { haptics } from "@/platform/haptics";
 import { routes } from "@/navigation/routes";
 import { chatSections, isUnfinished, waitingRequestCount } from "@/state/chatSections";
 import { filterByProject } from "@/state/conversationSearch";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useConversationList } from "@/hooks/useConversationList";
 import { useNow } from "@/hooks/useNow";
 import { useProjects } from "@/hooks/useProjects";

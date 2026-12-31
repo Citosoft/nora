@@ -62,6 +62,7 @@ export function listenToConversation(bridge: ConversationBridge, environmentId: 
   };
   removeListener = bridge.onCursor((hint) => {
     if (hint.environmentId !== environmentId || hint.watchId !== watchId || closed) return;
+    if (hint.closed) { fail(new ConversationAccessError({ code: "unavailable", message: "Live updates stopped; reconnect to the owning host" })); return; }
     target = Math.max(target, hint.cursor); void drain();
   });
   void bridge.watch({ ...route, conversationId: listener.conversationId, ...(listener.excludeItems ? { excludeItems: true } : {}) }).then((receipt) => {

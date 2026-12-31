@@ -3,7 +3,7 @@ import { providerBindingProblem } from "@shared/conversations/providerBinding";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ProviderOptionsResponse } from "@shared/types/remote-access/runtimeApi.types";
 import type { ProviderPickerChoice } from "@/types/providerPicker.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { useSessionResource } from "./useSessionResource";
 
 const never = (): boolean => false;

@@ -79,6 +79,7 @@ function createDeps(args: {
 }): SessionMainServiceDeps {
   return {
     createWorktree: async () => { throw new Error("not used"); },
+    listWorktreeBases: async () => { throw new Error("not used"); },
     sessionCreation: {
       createAgent: async () => {
         throw new Error("not used");

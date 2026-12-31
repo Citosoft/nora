@@ -22,6 +22,20 @@ export type AgentExecutablePathCandidate = {
   platforms?: NodeJS.Platform[];
 };
 
+export interface ProviderReleases {
+  url: string;
+  /** Its first group is the version. */
+  pattern: RegExp;
+  /** Whether the version is in the page, or in the address it redirects to. */
+  from: "text" | "address";
+}
+export interface ProviderInstaller {
+  /** Part of the path of every copy the installer makes; one installed another way is left to its own updater. */
+  folder: string;
+  /** Run by bash. */
+  script: string;
+}
+
 export type AgentDefinition = Omit<
   AgentCatalogEntry,
   "detected" | "enabled" | "detectedCommand" | "detectedPath" | "detectionProbe" | "detectionStdout" | "detectionStderr" | "installStatus" | "installLog" | "config"
@@ -30,6 +44,12 @@ export type AgentDefinition = Omit<
   windowsLaunchCommand?: string;
   /** npm package that distributes this CLI; its registry `latest` tag is the update source. */
   npmPackage: string | null;
+  /** Arguments that make this CLI update itself, for installs that did not come from npm or Homebrew. */
+  selfUpdate: readonly string[] | null;
+  /** Where the newest version of a CLI that npm does not have is published. */
+  releases: ProviderReleases | null;
+  /** Its official installer, used instead of `selfUpdate` for CLIs whose own updater needs a sign-in or somebody to answer it. */
+  installer: ProviderInstaller | null;
   skillCatalog?:
     | {
         rootDir: string;

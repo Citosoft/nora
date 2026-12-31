@@ -1,7 +1,7 @@
 import { applyConversationEvent } from "@shared/conversations/conversationView";
 import type { ConversationEvent } from "@shared/types/conversation/contracts.types";
 import type { DemoStore } from "@/types/demo.types";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import { seedThreads } from "./seed";
 
 export function createDemoStore(now: () => string) {

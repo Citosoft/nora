@@ -1,19 +1,13 @@
-import { Bot, Search, Sparkles, Terminal, X } from "lucide-react";
+import { Bot, Search, Terminal, Wrench, X } from "lucide-react";
 import { menuItemClass, menuSurfaceClass } from "@/components/ui/menu-styles";
+import { MenuFilterTabs } from "@/components/app/shared/MenuFilterTabs";
 import { cn } from "@/lib/utils";
-import type { ComposerSlashMenuProps, SlashCommandFilterKind } from "@/components/app/types/composerSlashCommands.types";
+import type { ComposerSlashMenuProps } from "@/components/app/types/composerSlashCommands.types";
 import type { SlashCommandKind } from "@shared/types/conversation/slashCommands.types";
-
-const FILTER_TABS: readonly { kind: SlashCommandFilterKind; label: string }[] = [
-  { kind: "all", label: "All" },
-  { kind: "command", label: "Commands" },
-  { kind: "skill", label: "Skills" },
-  { kind: "agent", label: "Agents" }
-];
 
 function SlashCommandIcon({ kind }: { kind: SlashCommandKind }) {
   if (kind === "agent") return <Bot className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
-  if (kind === "skill") return <Sparkles className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  if (kind === "skill") return <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
   return <Terminal className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />;
 }
 
@@ -24,7 +18,7 @@ function SlashCommandIcon({ kind }: { kind: SlashCommandKind }) {
 export function ComposerSlashMenu({
   id,
   groups,
-  counts,
+  filters,
   activeIndex,
   kindFilter,
   searchQuery,
@@ -38,8 +32,7 @@ export function ComposerSlashMenu({
   onHover
 }: ComposerSlashMenuProps) {
   const hasEntries = groups.length > 0;
-  const visibleTabs = FILTER_TABS.filter((tab) => tab.kind === "all" || counts[tab.kind] > 0 || kindFilter === tab.kind);
-  const showControls = !loading && (counts.all > 0 || searchQuery.length > 0 || kindFilter !== "all");
+  const showControls = !loading && (filters.some((filter) => filter.count > 0) || searchQuery.length > 0 || kindFilter !== "all");
 
   return (
     <div
@@ -73,32 +66,7 @@ export function ComposerSlashMenu({
               </button>
             )}
           </div>
-          {visibleTabs.length > 2 && (
-            <div role="tablist" aria-label="Filter by category" className="flex flex-wrap items-center gap-1">
-              {visibleTabs.map((tab) => {
-                const selected = kindFilter === tab.kind;
-                return (
-                  <button
-                    key={tab.kind}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onKindFilterChange(tab.kind)}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
-                      selected
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
-                    )}
-                  >
-                    <span>{tab.label}</span>
-                    <span className="text-[10px] opacity-70">{counts[tab.kind]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {filters.length > 2 && <MenuFilterTabs label="Filter by category" filters={filters} selected={kindFilter} onSelect={onKindFilterChange} />}
         </div>
       )}
 

@@ -1,6 +1,6 @@
 import type { RemoteSettings } from "@shared/types/remote-access/management.types";
 import type { SegmentOption } from "@/types/listUi.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { useThreadPreferences } from "@/hooks/useThreadPreferences";
 import { Banner } from "@/components/common/Banner";
 import { ControlRow } from "@/components/common/ControlRow";

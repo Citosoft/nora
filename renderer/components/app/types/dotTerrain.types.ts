@@ -57,3 +57,11 @@ export interface DotTerrainGrid {
   /** Per-column fade towards the side edges, applied to the ridges only. */
   edges: Float32Array;
 }
+
+export interface DotTerrainHostLike {
+  contains(node: Node | null): boolean;
+}
+
+export interface DotTerrainElementLike {
+  closest(selector: string): unknown;
+}

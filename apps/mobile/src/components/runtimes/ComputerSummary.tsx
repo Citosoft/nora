@@ -1,9 +1,9 @@
 import { Text, View } from "react-native";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import type { RuntimeReachability } from "@/types/reachability.types";
+import type { RuntimeReachability } from "@shared/types/remote-access/client/reachability.types";
 import type { Theme } from "@/types/theme.types";
 import { spacing, type } from "@/theme/tokens";
-import { describeReachability } from "@/reachability/probeRuntime";
+import { describeReachability } from "@shared/remote-access/client/probeRuntime";
 import { reachabilityTone } from "@/state/reachabilityTone";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";

@@ -3,7 +3,7 @@ import { Modal, View } from "react-native";
 import { BOT_NAME_MAX, BOT_ROLE_MAX, BOT_INSTRUCTIONS_MAX } from "@shared/bots/contracts";
 import { saveRemoteBotSchema } from "@shared/remote-access/management";
 import type { BotEditorProps } from "@/types/botSettings.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { KeyboardAvoidingArea } from "@/components/common/KeyboardAvoidingArea";
 import { Screen } from "@/components/common/Screen";
 import { Inset } from "@/components/common/Inset";

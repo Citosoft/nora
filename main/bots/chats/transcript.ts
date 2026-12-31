@@ -18,9 +18,17 @@ export function chatTranscript(messages: readonly MessageItem[], since: number, 
   return transcript.length > maxChars ? `[…earlier messages omitted; call chat_history to read them]\n${transcript.slice(-maxChars)}` : transcript;
 }
 
-/** Opening transcript for a new work thread: same bound as continuing handoffs. */
-export function openingChatTranscript(messages: readonly MessageItem[]): string {
-  return chatTranscript(messages, -1, TRANSCRIPT_MAX_CHARS);
+/** The current request is input, even when it exceeds the context budget for previous messages. */
+export function chatTurnTranscript(messages: readonly MessageItem[], since: number): string {
+  const current = messages.map((item) => item.role).lastIndexOf("user");
+  if (current <= since) return chatTranscript(messages, since);
+  const request = messages[current];
+  const text = request.text.trim() ? request.text : describeMessage(request.text, request);
+  return [
+    chatTranscript(messages.slice(0, current), since),
+    `[User]: ${text}`,
+    chatTranscript(messages, current)
+  ].filter(Boolean).join("\n\n");
 }
 
 /** The complete, non-empty messages of a chat timeline (a message of only attachments counts), oldest first. */

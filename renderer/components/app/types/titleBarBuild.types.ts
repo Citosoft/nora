@@ -17,7 +17,7 @@ export type TitleBarBuildDeps = {
   isLoadingInstalledIdes: boolean;
   isWorkspaceSidebarCollapsed: boolean;
   sidebarsSwapped: boolean;
-  onAddRemoteWorkspace: () => void;
+  onAddComputerWorkspace: () => void;
   onFocusLocalTerminalDock: () => void;
   onOpenAbout: () => void;
   onOpenKeyboardShortcuts: () => void;
@@ -32,6 +32,8 @@ export type TitleBarBuildDeps = {
   openStartupDependencies: () => void;
   openOnboarding: () => void;
   onCloseWorkspace: () => void;
+  onOpenAssistantChat?: () => void;
+  assistantChatActive?: boolean;
   onOpenSettings: () => void;
   onRefreshWorkspace: () => void;
   preferredIde: InstalledIde | null;

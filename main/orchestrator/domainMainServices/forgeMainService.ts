@@ -15,6 +15,9 @@ export class ForgeMainService implements ForgeService {
   getForgeTriage: ForgeHelpers["getForgeTriage"] = (projectId, credentials) =>
     this.helpers.getForgeTriage(projectId, credentials);
 
+  verifyGitlabToken: ForgeHelpers["verifyGitlabToken"] = (request) =>
+    this.helpers.verifyGitlabToken(request);
+
   getForgeOverview = (projectId: string, options: ForgeRequestOptions) =>
     this.helpers.getForgeOverview(projectId, options);
 

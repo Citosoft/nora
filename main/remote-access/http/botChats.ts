@@ -14,7 +14,7 @@ type RemoteBotScope = RemoteBot["scope"];
 const scopeOf = (bot: ChatBotProfile): RemoteBotScope => bot.scope.kind === "workspace" ? { kind: "workspace", workspaceId: bot.scope.workspaceId } : { kind: "global" };
 
 /** Who can be messaged on this runtime: Nora, then global bots once, plus each workspace's own bots; hidden ones are left out. */
-function chattableBots(boot: NativeBoot): ChatBotProfile[] {
+export function chattableBots(boot: NativeBoot): ChatBotProfile[] {
   const settings = boot.personalization.bots;
   const hostWorkspaces = boot.workspaces.filter((entry) => entry.workspace.environmentId === boot.environmentId);
   const scopes: (string | null)[] = [null, ...hostWorkspaces.map((entry) => entry.id)];

@@ -1,5 +1,5 @@
 import { resolveProviderBinding } from "@shared/conversations/providerBinding";
-import { defaultNativeProvider } from "@shared/conversations/modelDefaults";
+import { canRunThreads, findDefaultProvider } from "@shared/conversations/modelDefaults";
 import type { NativeBoot, NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { AppImportProviderRef } from "@shared/types/app-import/appImportPlan.types";
 import type { ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
@@ -22,7 +22,8 @@ export interface AppImportBindingRequest {
 export async function resolveImportBinding(request: AppImportBindingRequest, boot: NativeBoot, workspace: WorkspaceRef, deps: Pick<AppImportApplyDeps, "conversations">): Promise<AppImportBindingResult> {
   const sourceProvider = request.provider;
   const own = !sourceProvider || sourceProvider.provider === "other" ? undefined : boot.providers.find((provider) => provider.kind === sourceProvider.provider);
-  const fallback = request.allowFallback ? defaultNativeProvider(boot.providers, boot.personalization.threadModel ?? null) : null;
+  const fallback = request.allowFallback ? await findDefaultProvider(boot.providers, boot.personalization.threadModel ?? null,
+    async (provider) => canRunThreads(await deps.conversations.catalog(provider.kind, provider.instanceId, workspace))) : null;
   const candidates = [own, fallback].filter((provider, index, all): provider is NativeProvider => !!provider && all.indexOf(provider) === index);
   let message = sourceProvider ? `Nora can't run ${sourceProvider.sourceProvider}. Set up Claude or Codex first.` : "Set up Claude or Codex first.";
   for (const provider of candidates) {

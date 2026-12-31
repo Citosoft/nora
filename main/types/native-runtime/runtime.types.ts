@@ -1,4 +1,5 @@
 import type { NoraWorkerWorkspaces } from "@main/types/nora-tools/workerWorkspaces.types";
+import type { SecretCodecs } from "@main/types/secretEncryption.types";
 import type { TurnAttachmentReader } from "@main/types/execution/turnInput.types";
 import type { NoraSettingsOptions } from "@main/types/nora-tools/operations.types";
 import type { ProjectSummary } from "@shared/appTypes";
@@ -16,9 +17,10 @@ import type { ConnectorService } from "@main/types/connectors/connectors.types";
 import type { ConnectorAuthPromptBroker } from "@main/types/connectors/authPrompt.types";
 import type { Connector } from "@shared/types/connectors/connectors.types";
 import type { ConnectorAuthPrompt } from "@shared/types/connectors/authPrompt.types";
+import type { NoraDevicePort } from "@main/types/nora-tools/devices.types";
 import type { ComputerUseAuthPrompt, ComputerUseStatus } from "@shared/types/computer-use/computerUse.types";
 import type { BrowserControlService } from "@main/types/browser/browserCdp.types";
-import type { ComputerUseService } from "@main/types/computer-use/driver.types";
+import type { ComputerUseDriver, ComputerUseService } from "@main/types/computer-use/driver.types";
 import type { ObsidianVaultService } from "@main/types/obsidian/obsidian.types";
 import type { SecretService } from "@main/types/secrets/secrets.types";
 import type { SecretPrompt, VaultSecret } from "@shared/types/secrets/secrets.types";
@@ -28,12 +30,19 @@ import type { AppBuildStep, AppRenderData, AppSummary } from "@shared/types/apps
 import type { TaskImportSource } from "@shared/types/tasks/importSources.types";
 import type { SlashCommandEntry, SlashCommandsRequest } from "@shared/types/conversation/slashCommands.types";
 
+/** Everything the runtime needs from its host. Nothing it imports may reach Electron; see `npm run check:runtime-imports`. */
 export interface NativeRuntimeOptions extends NoraSettingsOptions {
   workerWorkspaces?: NoraWorkerWorkspaces;
   /** Nora root folder (`~/.nora`); holds `~/.nora/USER.md` and `~/.nora/bots/<id>/`. Defaults to the parent of `stateDirectory`. */
   noraRoot?: string;
   stateDirectory: string;
+  /** The user's other computers, for Nora's tools; absent on hosts without an account. */
+  devices?: NoraDevicePort;
   personalDirectory: string;
+  /** How this host protects saved secrets and sign-ins. */
+  secretCodecs: SecretCodecs;
+  /** Controls desktop apps; absent on hosts without a desktop. */
+  computerUseDriver?: ComputerUseDriver;
   /** Reads files attached to user messages for provider input. */
   attachments: TurnAttachmentReader;
   projects(): readonly ProjectSummary[];
@@ -51,6 +60,8 @@ export interface NativeRuntimeOptions extends NoraSettingsOptions {
   terminals?: NoraTerminalStore;
   /** Electron CDP browser control service for Nora's browser_* MCP tools. */
   browser?: BrowserControlService;
+  /** Why no routine may run now, for the user; null while they may. */
+  routinesPaused?(): string | null;
   /** Called with a bot's id whenever its routines or routine runs change. */
   onRoutinesChanged(botId: string): void;
   /** Called with a bot's id whenever files, skills or daily logs in its bot home change. */

@@ -1,7 +1,7 @@
 import { pausedRoutineInputSchema, ROUTINES_PER_BOT_MAX } from "@shared/bots/routines/contracts";
 import { z } from "zod";
 import { providerKindSchema } from "@shared/providers/providerKinds";
-import { idleCompactionModeSchema, personalizationSchema, roleSelectionSchema, threadModelDefaultSchema, threadModelTargetSchema, threadPreferencesPatchSchema } from "./contracts";
+import { idleCompactionModeSchema, noraChatPermissionSchema, personalizationSchema, roleSelectionSchema, threadModelDefaultSchema, threadModelTargetSchema, threadPreferencesPatchSchema } from "./contracts";
 import { nativeWorkspaceSchema } from "./workspaces";
 import { noraToolsStatusSchema } from "@shared/nora-tools/catalog";
 import { botDefinitionSchema, botIdSchema, botScopeSchema, sharedBotSetSchema } from "@shared/bots/contracts";
@@ -21,10 +21,13 @@ export const personalizationRequestSchema = z.discriminatedUnion("kind", [
    * An absent target is the new-thread default.
    */
   z.object({ kind: z.literal("set-thread-model"), model: threadModelDefaultSchema.nullable(), target: threadModelTargetSchema.optional() }).strict(),
+  z.object({ kind: z.literal("set-nora-chat-permission"), workspaceId: z.string().min(1), permission: noraChatPermissionSchema }).strict(),
   /** Adds a model to, or removes it from, the model picker's Favourites. */
   z.object({ kind: z.literal("set-favorite-model"), model: threadModelDefaultSchema, favorite: z.boolean() }).strict(),
   z.object({ kind: z.literal("set-idle-compaction"), mode: idleCompactionModeSchema }).strict(),
   z.object({ kind: z.literal("set-thread-preferences"), patch: threadPreferencesPatchSchema }).strict(),
+  /** Permanently drops a chat's activity entries up to `through`; the chat and its threads are untouched. */
+  z.object({ kind: z.literal("clear-chat-activity"), conversationId: z.string().min(1).max(512), through: z.iso.datetime() }).strict(),
   /** Has Nora greet the user in her chat the first time the app is ready; a no-op once she has, or while no runtime or Personal workspace exists. */
   z.object({ kind: z.literal("welcome-nora") }).strict(),
   z.object({ kind: z.literal("add-workspace") }).strict(),

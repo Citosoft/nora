@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildBotWorkThreads, buildChatWorkThreads } from "@/components/app/logic/chatWorkThreads";
+import { buildBotWorkThreads, buildChatWorkThreads, chatRequestFilter } from "@/components/app/logic/chatWorkThreads";
 import { chatWorkPhase, groupChatWorkThreads } from "@/components/app/logic/chatWorkGroups";
 import { buildChatTimeline } from "@/components/app/logic/chatTimeline";
 import { conversation } from "../main/nora-tools/fixture";
@@ -12,6 +12,23 @@ import type { ConversationSummary } from "@shared/types/conversation/queries.typ
 
 const summary = (entry: Conversation): ConversationSummary => ({ conversation: entry, latestRun: null, queuedCount: 0, pendingRequestCount: 0 });
 const ada = snapshotBot(bot("ada"));
+
+test("chat questions follow delegated work but stay in the originating chat or branch", () => {
+  const task = conversation("task", { parentId: "chat", bot: ada });
+  const branch = conversation("branch", { parentId: "chat", bot: ada, chatBranch: { from: null } });
+  const entries = [conversation("worker", { parentId: task.id, bot: snapshotBot(bot("rex")) }),
+    conversation("side-worker", { parentId: branch.id }), task, branch,
+    conversation("unrelated", { parentId: "other-chat", bot: ada })];
+  const threads = buildChatWorkThreads(entries.map(summary), "chat", []);
+  const select = (threadId?: string | null) => entries.filter(chatRequestFilter(threads, "chat", threadId)).map(({ id }) => id);
+  assert.deepEqual(select(), ["worker", "task"]);
+  assert.deepEqual(select("branch"), ["side-worker", "branch"]);
+  assert.deepEqual(select("worker"), ["worker"]);
+  assert.deepEqual(select("unrelated"), []);
+  assert.ok(chatRequestFilter([], "chat")(task), "inbox requests can arrive before thread summaries");
+  assert.deepEqual(select(null), [], "a draft branch has no questions");
+  assert.ok(!chatRequestFilter(threads, null)(task));
+});
 
 test("a chat's work list includes nested workers, preserves bot avatars and surfaces queued and waiting work", () => {
   const rows = [

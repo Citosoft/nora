@@ -19,6 +19,21 @@ function isRateLimited(response: Response, detail: string): boolean {
   return response.status === 403 && (response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(detail));
 }
 
+/** Detects a 401 response whose provider payload reports an expired access token. */
+export function isExpiredTokenResponse(response: Response, detail: string): boolean {
+  if (response.status !== 401) {
+    return false;
+  }
+  const payload = parseJsonObject(detail);
+  const fields = [
+    getString(payload?.error),
+    getString(payload?.error_description),
+    getString(payload?.message),
+    detail
+  ];
+  return fields.some((value) => !!value && (value === "expired_token" || /\bexpired\b/i.test(value)));
+}
+
 function parseJsonObject(detail: string): JsonObject | null {
   try {
     return getJsonObject(JSON.parse(detail));
@@ -52,6 +67,9 @@ export function describeForgeResponseFailure(provider: ForgeProvider, response: 
   const label = FORGE_PROVIDER_LABELS[provider];
   if (isRateLimited(response, detail)) {
     return `${label} is temporarily limiting requests. Reconnect your account or try again later.`;
+  }
+  if (isExpiredTokenResponse(response, detail)) {
+    return `Your ${label} token expired. Reconnect your account and try again.`;
   }
   if (response.status === 401 || response.status === 403 || response.status === 404) {
     return `Couldn't access this repository on ${label}. Reconnect your account and try again.`;

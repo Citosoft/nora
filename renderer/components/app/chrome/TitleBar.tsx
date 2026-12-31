@@ -1,13 +1,16 @@
 import { useExperience } from "@/components/app/hooks/useExperience";
+import { TitleBarBrandButton } from "@/components/app/chrome/TitleBarBrandButton";
 import { TitleBarSidebarToggle } from "@/components/app/chrome/TitleBarSidebarToggle";
 import { TitleBarControls } from "@/components/app/chrome/TitleBarControls";
 import { TitleBarRoleSwitcher } from "@/components/app/chrome/TitleBarRoleSwitcher";
 import { TitleBarWorkspaceQuickSearch } from "@/components/app/chrome/TitleBarWorkspaceQuickSearch";
 import { WorkQuickSearch } from "@/components/app/panels/quick-search/WorkQuickSearch";
 import { useTitleBarContentInset } from "@/components/app/hooks/useTitleBarContentInset";
+import { useWorkspaceComputer } from "@/components/app/hooks/useWorkspaceComputer";
 import { useTitleBarLayout } from "@/components/app/hooks/useTitleBarLayout";
+import { resolveTitleBarBrandAlignment } from "@/components/app/logic/titleBarBrandLayout";
 import { canShowTitleBarLeadingSlot } from "@/components/app/logic/titleBarContentInset";
-import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
+import { isRestoredRoundedWindow } from "@/components/app/logic/windowChromeCorners";
 import type { TitleBarProps } from "@/components/app/types/component.types";
 import { DropdownMenu, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub } from "@/components/ui/dropdown-menu";
 import { menuItemDescriptionClass } from "@/components/ui/menu-styles";
@@ -26,7 +29,7 @@ export function TitleBar({
   sidebarsSwapped,
   onToggleWorkspaceSidebar,
   onAddWorkspace,
-  onAddRemoteWorkspace,
+  onAddComputerWorkspace,
   onCloseWorkspace,
   onRefreshWorkspace,
   onCreateTerminal,
@@ -41,6 +44,8 @@ export function TitleBar({
   onFocusLocalTerminalDock,
   onFocusPreviousSessionTab,
   onFocusNextSessionTab,
+  onOpenAssistantChat,
+  assistantChatActive = false,
   workspaceQuickSearch
 }: TitleBarProps) {
   const titleBarRef = useRef<HTMLDivElement | null>(null);
@@ -80,28 +85,50 @@ export function TitleBar({
     });
   }, [recentWorkspaces]);
   const work = useExperience() === "work";
+  const { features } = useWorkspaceComputer();
+  const canShowChanges = hasActiveWorkspace && features.changes;
+  const showRightToggle = sidebarsSwapped || (!work && canShowChanges);
   const titleBarIconToneClass = resolvedTheme === "light" ? "text-slate-700" : "text-muted-foreground";
+  const hasRoundedCorners = isRestoredRoundedWindow(windowUiState);
+  const brandAlignment = resolveTitleBarBrandAlignment(useMacTitleBarChrome);
 
   return (
     <div
       ref={titleBarRef}
-      className={[
-        "workspace-shell-surface workspace-chrome-surface app-drag relative flex h-12 min-h-12 max-h-12 shrink-0 items-center overflow-hidden bg-background py-1.5",
-        useMacTitleBarChrome ? "pl-0" : "pl-1.5"
-      ].join(" ")}
+      className="workspace-shell-surface workspace-chrome-surface app-drag relative flex h-12 min-h-12 max-h-12 shrink-0 items-center overflow-hidden bg-background py-1.5 pl-0"
     >
+      {brandAlignment.alignToSideRail ? (
+        <div
+          className="flex shrink-0 items-center justify-center"
+          style={brandAlignment.slotWidth ? { width: brandAlignment.slotWidth } : undefined}
+        >
+          <TitleBarBrandButton
+            active={assistantChatActive}
+            onOpenAssistantChat={onOpenAssistantChat}
+          />
+        </div>
+      ) : null}
       <div className="flex shrink-0 items-center gap-2 pr-2">
         {useMacTitleBarChrome ? (
-          <TitleBarControls useMacTitleBarChrome isMaximized={windowUiState.isMaximized} iconToneClass={titleBarIconToneClass} />
+          <>
+            <TitleBarControls
+              useMacTitleBarChrome
+              isMaximized={windowUiState.isMaximized}
+              isFullScreen={windowUiState.isFullScreen}
+              iconToneClass={titleBarIconToneClass}
+            />
+            <TitleBarBrandButton
+              active={assistantChatActive}
+              onOpenAssistantChat={onOpenAssistantChat}
+            />
+          </>
         ) : null}
-        <div className="flex items-center gap-2 px-1 py-0.5">
-          <NoraGlyph className="size-4" />
-        </div>
-        {!sidebarsSwapped || (!work && hasActiveWorkspace) ? (
+        {!sidebarsSwapped || (!work && canShowChanges) ? (
           <TitleBarSidebarToggle side="left" target={sidebarsSwapped ? "changes" : "workspace"}
             collapsed={sidebarsSwapped ? isChangesSidebarCollapsed : isWorkspaceSidebarCollapsed}
             iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleChangesSidebar : onToggleWorkspaceSidebar} />
         ) : null}
+        {titleBarLayout && <div ref={titleBarLayout.setBackSlot} className={titleBarIconToneClass} />}
         {showCustomTitleMenus && !work ? (
           <>
             <DropdownMenu
@@ -122,9 +149,9 @@ export function TitleBar({
                 <Plus className="size-4" />
                 <span>Add workspace</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onAddRemoteWorkspace}>
+              <DropdownMenuItem onSelect={onAddComputerWorkspace}>
                 <Globe className="size-4" />
-                <span>Add remote workspace</span>
+                <span>Add workspace on another computer</span>
               </DropdownMenuItem>
               {hasActiveWorkspace ? (
                 <>
@@ -195,20 +222,24 @@ export function TitleBar({
                 <PanelLeftClose className="size-4" />
                 <span>Toggle workspace sidebar</span>
               </DropdownMenuItem>
-              {hasActiveWorkspace ? (
+              {canShowChanges ? (
                 <DropdownMenuItem onSelect={onToggleChangesSidebar}>
                   <PanelRightClose className="size-4" />
                   <span>Toggle changes sidebar</span>
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onSelect={onToggleLocalTerminalDock}>
-                <PanelRight className="size-4" />
-                <span>Toggle terminal dock</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onFocusLocalTerminalDock}>
-                <TerminalSquare className="size-4" />
-                <span>Focus terminal dock</span>
-              </DropdownMenuItem>
+              {features.terminalDock ? (
+                <>
+                  <DropdownMenuItem onSelect={onToggleLocalTerminalDock}>
+                    <PanelRight className="size-4" />
+                    <span>Toggle terminal dock</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onFocusLocalTerminalDock}>
+                    <TerminalSquare className="size-4" />
+                    <span>Focus terminal dock</span>
+                  </DropdownMenuItem>
+                </>
+              ) : null}
               {hasActiveWorkspace ? (
                 <>
                   <DropdownMenuSeparator />
@@ -248,18 +279,24 @@ export function TitleBar({
           style={showLeadingSlot ? undefined : { marginLeft: contentInset }}
         />
       </div>
-      <div className="app-no-drag ml-auto flex shrink-0 items-center justify-end gap-0">
+      <div className={cn("app-no-drag ml-auto flex shrink-0 items-center justify-end gap-0", useMacTitleBarChrome && !showRightToggle && "pr-2")}>
         {workspaceQuickSearch ? (work
           ? <WorkQuickSearch config={workspaceQuickSearch} />
           : <TitleBarWorkspaceQuickSearch {...workspaceQuickSearch} iconToneClass={titleBarIconToneClass} />) : null}
         <TitleBarRoleSwitcher compact={isNarrowTitleBar} iconToneClass={titleBarIconToneClass} />
-        {sidebarsSwapped || (!work && hasActiveWorkspace) ? (
+        {showRightToggle ? (
           <TitleBarSidebarToggle side="right" target={sidebarsSwapped ? "workspace" : "changes"}
             collapsed={sidebarsSwapped ? isWorkspaceSidebarCollapsed : isChangesSidebarCollapsed}
             iconToneClass={titleBarIconToneClass} onToggle={sidebarsSwapped ? onToggleWorkspaceSidebar : onToggleChangesSidebar} />
         ) : null}
         {!useMacTitleBarChrome ? (
-          <TitleBarControls useMacTitleBarChrome={false} isMaximized={windowUiState.isMaximized} iconToneClass={titleBarIconToneClass} />
+          <TitleBarControls
+            useMacTitleBarChrome={false}
+            isMaximized={windowUiState.isMaximized}
+            isFullScreen={windowUiState.isFullScreen}
+            hasRoundedCorners={hasRoundedCorners}
+            iconToneClass={titleBarIconToneClass}
+          />
         ) : null}
       </div>
     </div>

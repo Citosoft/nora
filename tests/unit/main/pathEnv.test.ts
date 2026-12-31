@@ -43,3 +43,14 @@ test("buildExecutableSearchPath adds recent nvm node bins on darwin", () => {
   assert.equal(result.includes(newerBin), true);
   assert.equal(result.includes(olderBin), true);
 });
+
+test("buildExecutableSearchPath finds a user's own tools on linux, where services start without a login shell", { skip: process.platform === "win32" }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "nora-path-linux-"));
+  const expected = [path.join(home, ".local", "bin"), path.join(home, "bin"), path.join(home, ".nvm", "versions", "node", "v24.13.0", "bin")];
+  for (const directory of expected) fs.mkdirSync(directory, { recursive: true });
+  const entries = buildExecutableSearchPath({ PATH: "/usr/bin", HOME: home }, { platform: "linux" }).split(":");
+  assert.equal(entries[0], "/usr/bin");
+  assert.deepEqual(entries.filter((entry) => entry.startsWith(home)), expected);
+  assert.ok(!entries.includes("/opt/homebrew/bin"));
+  fs.rmSync(home, { recursive: true, force: true });
+});

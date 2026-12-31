@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import type { RuntimeReachability } from "@/types/reachability.types";
+import type { RuntimeReachability } from "@shared/types/remote-access/client/reachability.types";
 import { connectionHealth, currentReachability, onReconnected } from "@/state/connectionHealth";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
 import { useRemoteAccess } from "./useRemoteAccess";

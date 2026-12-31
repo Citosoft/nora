@@ -6,7 +6,7 @@ import type { OrgThreadCardProps } from "@/types/inbox.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, layout, radii, spacing, type } from "@/theme/tokens";
 import { relativeTime } from "@/state/relativeTime";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { useNow } from "@/hooks/useNow";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";

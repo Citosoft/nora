@@ -49,8 +49,7 @@ function ProviderConnections({ onOpenAdvanced }: ModelSetupProps) {
         <strong>{label}</strong>
         {!installed ? <Button variant="outline" disabled={!!installing} aria-label={`Download ${label}`} onClick={() => void install(kind)}>
           {installing === kind ? "Downloading and verifying…" : "Download"}
-        </Button> : view?.status === "ready" && view.account.state === "signed-in" ?
-          <span role="status" className="text-muted-foreground">{view.account.label ? `Connected as ${view.account.label}` : "Connected"}</span> : view ? <ProviderAccountStatus providerLabel={label} view={view} loginMethods={accounts.loginMethods.get(kind) ?? []}
+        </Button> : view ? <ProviderAccountStatus providerLabel={label} view={view} loginMethods={accounts.loginMethods.get(kind) ?? []}
           onSignIn={(method) => void accounts.signIn(kind, method)} /> : <span role="status">Checking account…</span>}
       </div>;
     })}

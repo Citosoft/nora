@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { botEditorDraft, botFromEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
+import { botEditorDraft, botFromEditorDraft, movedBotEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
 import { BOT_TEMPLATES } from "@shared/bots/templates";
 import { bot } from "../shared/bots/fixtures";
+import { threadBoot } from "./threadWorkspaceFixtures";
 
 const model = { kind: "claude" as const, instanceId: "claude", model: "claude-opus-5-5" };
 
@@ -108,4 +109,20 @@ test("bot editor defaults new bots to automatic policy and guided onboarding, an
   const backToAuto = botFromEditorDraft({ ...reopened, permissionPolicy: null }, explicit.bot, new Set());
   assert.ok(backToAuto.ok);
   assert.equal(backToAuto.bot.binding.permissionPolicy, null);
+});
+
+test("a new bot moved to another device keeps what was typed and only the models that device can run", () => {
+  const [provider] = threadBoot.providers;
+  const there = { kind: provider.kind, instanceId: provider.instanceId, model: "their-default" };
+  const picked = { ...there, model: "picked" };
+  const boot = { ...threadBoot, personalization: { ...threadBoot.personalization, threadModel: there } };
+  const draft = { ...newBotEditorDraft({ kind: "workspace", workspaceId: "project", storage: "private" }, model, 7), name: "Ada", instructions: "Be brief.",
+    connectorIds: ["one"], accountConnectors: ["Mail"], permissionPolicy: "auto", fallbackModel: picked, routineModel: model };
+  const moved = movedBotEditorDraft({ draft, suggestedModel: model }, boot);
+  assert.deepEqual(moved, { ...draft, scope: { kind: "global" }, connectorIds: [], accountConnectors: [], permissionPolicy: null, model: there, routineModel: null });
+  assert.deepEqual(movedBotEditorDraft({ draft: { ...draft, model: picked }, suggestedModel: there }, boot).model, picked, "a chosen model stays");
+  assert.equal(movedBotEditorDraft({ draft: { ...draft, model: picked }, suggestedModel: there }, boot).permissionPolicy, "auto");
+  assert.deepEqual(movedBotEditorDraft({ draft: { ...draft, model: there }, suggestedModel: there }, { ...boot, personalization: { ...boot.personalization, threadModel: picked } }).model, picked,
+    "a model that was only suggested gives way to the new device's");
+  assert.equal(movedBotEditorDraft({ draft, suggestedModel: null }, threadBoot).model, null, "a model it cannot run is dropped");
 });

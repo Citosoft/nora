@@ -1,6 +1,6 @@
 import { router } from "expo-router";
-import type { ConnectedRuntime } from "@/types/runtimeSession.types";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import type { ConnectedRuntime } from "@/types/connectedRuntime.types";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { layout } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
 import { Banner } from "@/components/common/Banner";

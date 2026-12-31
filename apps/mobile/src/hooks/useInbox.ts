@@ -1,4 +1,4 @@
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import type { MobileInbox } from "@/types/inbox.types";
 import { legacyInbox, legacyInboxConversations } from "@/state/inbox";
 import { useSessionResource } from "./useSessionResource";

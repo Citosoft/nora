@@ -10,7 +10,6 @@ import type {
   AppSettings,
   AppState,
   BrowserCookieProfileSummary,
-  ConnectRemoteProjectPayload,
   CreateAgentPayload,
   CreateTerminalPayload,
   ForgeOAuthDevicePrompt,
@@ -64,7 +63,7 @@ export type TitleBarProps = {
   sidebarsSwapped: boolean;
   onToggleWorkspaceSidebar: () => void;
   onAddWorkspace: () => void;
-  onAddRemoteWorkspace: () => void;
+  onAddComputerWorkspace: () => void;
   onCloseWorkspace: () => void;
   onRefreshWorkspace: () => void;
   onCreateTerminal: () => void;
@@ -81,6 +80,8 @@ export type TitleBarProps = {
   onFocusNextSessionTab: () => void;
   onOpenStartupDependencies: () => void;
   onOpenOnboarding: () => void;
+  onOpenAssistantChat?: () => void;
+  assistantChatActive?: boolean;
   workspaceQuickSearch?: TitleBarWorkspaceQuickSearchConfig | null;
 };
 
@@ -90,7 +91,7 @@ export type AddWorkspaceDialogProps = {
   preferredAgentToolId: string | null;
   onOpenChange: (open: boolean) => void;
   onChooseLocal: () => void;
-  onChooseRemote: () => void;
+  onChooseComputer: () => void;
   onCreateNewProjectAgent?: (payload: CreateAgentPayload, projectName: string) => Promise<void>;
   onWorkspaceCloned?: (state: AppState) => void;
 };
@@ -195,16 +196,6 @@ export type OAuthDeviceCodeDialogProps = {
   onOpenChange: (open: boolean) => void;
   onCopyCode: (code: string) => Promise<void>;
   onOpenVerificationUrl: (url: string) => void;
-};
-
-export type RemoteMode = "saved" | "manual";
-export type ConnectionMode = "mount" | "ssh";
-export type DialogTab = "connect" | "help";
-
-export type RemoteWorkspaceDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onConnect: (payload: ConnectRemoteProjectPayload) => Promise<void> | void;
 };
 
 export type RemoveMissingWorkspaceDialogProps = {

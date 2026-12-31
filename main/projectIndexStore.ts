@@ -1,6 +1,7 @@
 import type { ProjectSummary } from "@shared/appTypes";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { writeJsonFile } from "./helpers/writeJsonFile";
 import { parseStoredProjectSummaries } from "./helpers/storedProjectSummary";
 
 export class ProjectIndexStore {
@@ -20,8 +21,7 @@ export class ProjectIndexStore {
   }
 
   async saveAll(items: ProjectSummary[]): Promise<void> {
-    await fs.mkdir(path.dirname(this.indexPath), { recursive: true });
-    await fs.writeFile(this.indexPath, JSON.stringify(items, null, 2), "utf8");
+    await writeJsonFile(this.indexPath, items);
   }
 
   async save(project: ProjectSummary): Promise<ProjectSummary[]> {
@@ -33,8 +33,7 @@ export class ProjectIndexStore {
         : existing.map((item, index) => (index === existingIndex ? project : item));
     await this.saveAll(next);
     const projectFile = this.getProjectFilePath(project.id);
-    await fs.mkdir(path.dirname(projectFile), { recursive: true });
-    await fs.writeFile(projectFile, JSON.stringify(project, null, 2), "utf8");
+    await writeJsonFile(projectFile, project);
     return next;
   }
 

@@ -1,4 +1,5 @@
 import { chatMessages, chatTranscript } from "./transcript";
+import { CHAT_QUESTION_GUIDANCE } from "@main/execution/questionGuidance";
 import type { TimelineItem } from "@shared/types/conversation/contracts.types";
 
 /**
@@ -10,5 +11,5 @@ export function branchPrompt(botName: string, chat: readonly TimelineItem[], fro
   if (fromItemId && index < 0) throw new Error("The message this branch starts from is no longer in the chat.");
   const opening = `You are ${botName}, in a side chat the user started apart from your main chat with them. Keep replies concise and conversational.`;
   const seed = index < 0 ? "" : `\n\nThe main chat up to where they branched off:\n\n${chatTranscript(chatMessages(chat.slice(0, index + 1)), -1)}`;
-  return `${opening}${seed}\n\nTheir first message here:\n\n${text}`;
+  return `${opening} ${CHAT_QUESTION_GUIDANCE}${seed}\n\nTheir first message here:\n\n${text}`;
 }

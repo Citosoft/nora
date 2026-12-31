@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LoadState, ReplaceableResource } from "@/types/loadState.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
-import type { RuntimeSession, SessionResourceOptions } from "@/types/runtimeSession.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
+import type { ReplaceableResource } from "@/types/loadState.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
+import type { SessionResourceOptions } from "@/types/connectedRuntime.types";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { onReconnected, stateAfterFailure } from "@/state/connectionHealth";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
 

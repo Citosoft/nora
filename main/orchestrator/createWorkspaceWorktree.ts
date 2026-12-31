@@ -5,7 +5,7 @@ import type { CreateWorkspaceWorktreeDeps } from "@main/types/createWorkspaceWor
 
 /** Creates an unoccupied checkout, without invoking any thread, agent or terminal launch flow. */
 export async function createWorkspaceWorktree(payload: CreateWorktreePayload, deps: CreateWorkspaceWorktreeDeps): Promise<AppState> {
-  const { projectId, branch } = parseCreateWorktreePayload(payload);
+  const { projectId, branch, baseRef } = parseCreateWorktreePayload(payload);
   const before = deps.getSnapshot();
   const background = before.workspaces.find((entry) => entry.project.id === projectId);
   const active = before.project?.id === projectId;
@@ -19,7 +19,7 @@ export async function createWorkspaceWorktree(payload: CreateWorktreePayload, de
   const session = existingSessions.find((entry) => entry.projectId === projectId && entry.id === before.currentSessionId)
     ?? existingSessions.find((entry) => entry.projectId === projectId)
     ?? (await deps.worktrees.createInitialSessionState(project)).session;
-  const planned = { ...deps.worktrees.planManagedWorktree(project, session, branch), branch };
+  const planned = { ...deps.worktrees.planManagedWorktree(project, session, branch), branch, ...(baseRef ? { createdFromRef: baseRef } : {}) };
   const worktree = await deps.worktrees.createWorktree(project, session, branch, planned);
   deps.updateState((state) => {
     const current = state.project?.id === projectId;

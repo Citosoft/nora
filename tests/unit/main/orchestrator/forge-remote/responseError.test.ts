@@ -34,6 +34,16 @@ test("authorization failures ask the user to reconnect", async () => {
   assert.equal(error.message, "Couldn't access this repository on GitLab. Reconnect your account and try again.");
 });
 
+test("expired GitLab tokens report expiry and identify gitlab for reconnect", async () => {
+  const error = await readSilently("gitlab", jsonResponse(401, {
+    error: "invalid_token",
+    error_description: "Token is expired. You can either do re-authorization or token refresh."
+  }));
+  assert.equal(error.provider, "gitlab");
+  assert.equal(error.message, "Your GitLab token expired. Reconnect your account and try again.");
+  assert.doesNotMatch(error.message, /invalid_token|re-authorization/);
+});
+
 test("validation failures keep the provider's specific reason", async () => {
   const github = await readSilently("github", jsonResponse(422, {
     message: "Validation Failed",

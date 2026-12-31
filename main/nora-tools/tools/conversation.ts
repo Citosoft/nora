@@ -4,7 +4,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { chatActivitySchema } from "@shared/nora-tools/chatActivity";
 import { NORA_TOOLS } from "@shared/nora-tools/catalog";
 import { BOT_MEMORY_TEXT_MAX } from "@shared/bots/contracts";
-import type { BotMemoryEntry } from "@shared/types/bots/bots.types";
 import type { NoraToolContext, NoraToolDeps } from "@main/types/nora-tools/noraTools.types";
 import { runTool, toolText } from "./result";
 import { noteLine } from "@main/bots/memory/format";
@@ -27,18 +26,24 @@ export function registerAskBotTool(server: McpServer, context: NoraToolContext, 
 }
 
 export function registerMemoryTools(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {
-  const recallLine = (note: BotMemoryEntry): string => `${noteLine(note)}${note.workspaceId ? " (this workspace)" : ""}`;
   server.registerTool("remember", { ...NORA_TOOLS.remember,
     inputSchema: {
-      text: z.string().trim().min(1).max(BOT_MEMORY_TEXT_MAX).describe("One self-contained note"),
-      scope: z.enum(["bot", "workspace"]).optional().describe("bot (default) applies in every workspace; workspace only in this one. Ignored with memory_id"),
-      memory_id: z.string().trim().min(1).max(512).optional().describe("The id of a note you saved, to replace its text")
+      text: z.string().trim().min(1).max(BOT_MEMORY_TEXT_MAX).optional()
+        .describe("One self-contained note (required for a new note; optional with memory_id when only changing scope)"),
+      scope: z.enum(["workspace", "bot"]).optional()
+        .describe("workspace (default for new notes) applies only in this workspace; bot applies in every workspace (use only for user-wide preferences or cross-project facts). "
+          + "With memory_id, omit to keep the note's current scope or pass a scope to move it."),
+      memory_id: z.string().trim().min(1).max(512).optional().describe("The id of a note you saved, to replace its text and/or move its scope")
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, (input) => runTool(() => {
-    const { note, updated } = deps.memory.remember(input.memory_id ? { kind: "update", memoryId: input.memory_id, text: input.text }
-      : { kind: "add", text: input.text, scope: input.scope ?? "bot" }, context);
-    return `${updated ? "Updated" : "Saved"} note ${note.id}${note.workspaceId ? " for this workspace" : ""}. The user can see and edit your notes in your info panel in Bots.`;
+    const { note, updated } = input.memory_id
+      ? deps.memory.remember({ kind: "update", memoryId: input.memory_id, ...(input.text ? { text: input.text } : {}), ...(input.scope ? { scope: input.scope } : {}) }, context)
+      : (() => {
+        if (!input.text) throw new Error("Provide text for a new note.");
+        return deps.memory.remember({ kind: "add", text: input.text, scope: input.scope ?? "workspace" }, context);
+      })();
+    return `${updated ? "Updated" : "Saved"} note ${note.id} for ${note.workspaceId ? "this workspace" : "every workspace"}. The user can see and edit your notes in your info panel in Bots.`;
   }));
   server.registerTool("recall", { ...NORA_TOOLS.recall,
     inputSchema: { query: z.string().trim().max(200).describe("Words to look for; empty lists your newest notes") },
@@ -47,7 +52,7 @@ export function registerMemoryTools(server: McpServer, context: NoraToolContext,
     const notes = deps.memory.recall(input.query, context);
     const markdownHits = deps.memory.recallMarkdown ? await deps.memory.recallMarkdown(input.query, context) : [];
     const parts: string[] = [];
-    if (notes.length) parts.push(notes.map(recallLine).join("\n"));
+    if (notes.length) parts.push(notes.map(noteLine).join("\n"));
     if (markdownHits.length) {
       parts.push(`From your Markdown memory files:\n${markdownHits.map((hit) => `- [${hit.source}] ${hit.text}`).join("\n")}`);
     }
@@ -59,12 +64,27 @@ export function registerMemoryTools(server: McpServer, context: NoraToolContext,
   }, (input) => runTool(() => `Forgot: ${deps.memory.forget(input.memory_id, context).text}`));
 }
 
-export function registerChatActivity(server: McpServer): void {
+export function registerChatInteractions(server: McpServer, { askUser }: NoraToolContext, requestSignal: AbortSignal): void {
   // The completed call itself carries the status on the work thread's live timeline.
   server.registerTool("report_activity", { ...NORA_TOOLS.report_activity,
     inputSchema: { activity: chatActivitySchema },
     annotations: { readOnlyHint: true, openWorldHint: false }
   }, ({ activity }) => toolText(activity));
+  if (!askUser) return;
+  server.registerTool("ask_user", { ...NORA_TOOLS.ask_user,
+    inputSchema: {
+      question: z.string().trim().min(1).max(2000).describe("One clear question for the user"),
+      options: z.array(z.string().trim().min(1).max(500)).min(2).max(12)
+        .refine((options) => new Set(options).size === options.length, "Give each option a distinct label"),
+      multiple: z.boolean().optional().describe("Allow more than one selection (default false)")
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false }
+  }, (input, extra) => runTool(async () => {
+    const answers = await askUser({ id: "choice", text: input.question, options: input.options, multiple: input.multiple ?? false },
+      AbortSignal.any([extra.signal, requestSignal]));
+    if (!answers) throw new Error("The question expired or was cancelled. No answer was received.");
+    return JSON.stringify({ answers });
+  }));
 }
 
 export function registerChatTools(server: McpServer, context: NoraToolContext, deps: NoraToolDeps): void {

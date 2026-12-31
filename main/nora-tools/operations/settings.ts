@@ -5,12 +5,12 @@ import { threadPreferences } from "@shared/personalization/threads";
 
 export function createSettingsOperations(options: Pick<NoraToolOperationOptions, "boot"> & NoraSettingsOptions): NoraSettingsOperations {
   const read: NoraSettingsOperations["read"] = async () => {
-    const window = await options.windowSettings.request({});
-    const sync = await options.settingsSync.request({ kind: "read" });
+    const window = await options.windowSettings?.request({});
+    const sync = await options.settingsSync?.request({ kind: "read" });
     const settings = options.readSettings();
     const { personalization } = settings;
     const result = agentSettingsSchema.safeParse({
-      general: settings, personalization, appearance: window.appearance, local: window.local, syncEnabled: sync.enabled,
+      general: settings, personalization, appearance: window?.appearance, local: window?.local, syncEnabled: sync?.enabled,
       threads: { ...threadPreferences(personalization), idleCompaction: personalization.idleCompaction ?? "suggest",
         threadModel: personalization.threadModel ?? null }
     });
@@ -27,6 +27,9 @@ export function createSettingsOperations(options: Pick<NoraToolOperationOptions,
           throw new Error(`No installed provider matches ${model.instanceId}. Use list_models to find providers.`);
         }
       }
+      // Checked before anything is saved, so a refused patch changes nothing.
+      if ((patch.appearance || patch.local) && !options.windowSettings) throw new Error("Appearance and window settings are not available on this computer.");
+      if (patch.syncEnabled !== undefined && !options.settingsSync) throw new Error("Settings sync is not available on this computer.");
       if (patch.general || patch.threads || patch.personalization) {
         const saved = await options.updateSettings((current) => {
           const { idleCompaction, threadModel, ...threads } = patch.threads ?? {};
@@ -47,8 +50,8 @@ export function createSettingsOperations(options: Pick<NoraToolOperationOptions,
         });
         options.onSettingsChanged(saved);
       }
-      if (patch.appearance || patch.local) await options.windowSettings.request({ appearance: patch.appearance, local: patch.local });
-      if (patch.syncEnabled !== undefined) await options.settingsSync.request({ kind: "set-enabled", enabled: patch.syncEnabled });
+      if (patch.appearance || patch.local) await options.windowSettings?.request({ appearance: patch.appearance, local: patch.local });
+      if (patch.syncEnabled !== undefined) await options.settingsSync?.request({ kind: "set-enabled", enabled: patch.syncEnabled });
       return read();
     }
   };

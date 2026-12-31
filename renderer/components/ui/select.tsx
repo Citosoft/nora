@@ -127,6 +127,7 @@ export function Select({
             "form-control-surface flex h-10 w-full min-w-0 items-center justify-between overflow-hidden rounded-md border px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
             className
           )}
+        id={props.id}
         aria-label={props["aria-label"]}
         name={props.name}
       >
@@ -145,6 +146,8 @@ export function Select({
           sideOffset={6}
           avoidCollisions
           collisionPadding={8}
+          // The item has already been chosen by now. Without this, the same Enter also presses whatever that choice focused.
+          onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
           className={cn("z-[31000] min-w-[var(--radix-select-trigger-width)] max-h-[min(22rem,var(--radix-select-content-available-height))] overflow-hidden", menuSurfaceClass)}
         >
           <SelectPrimitive.ScrollUpButton className="grid place-items-center py-1 text-muted-foreground">

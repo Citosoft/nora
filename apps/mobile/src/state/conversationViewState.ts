@@ -2,7 +2,7 @@ import { applyConversationEvent, mergeTimeline } from "@shared/conversations/con
 import type { ConversationEvent } from "@shared/types/conversation/contracts.types";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import type { ConversationDetailResponse } from "@shared/types/remote-access/runtimeApi.types";
-import type { TimelinePage } from "@/types/runtimeClient.types";
+import type { TimelinePage } from "@shared/types/remote-access/client/runtimeClient.types";
 
 /** Builds the loaded view from `GET /v1/conversations/:id`; later events are applied with the shared reducer. */
 export function viewFromDetail(detail: ConversationDetailResponse): ConversationView {

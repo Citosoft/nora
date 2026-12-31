@@ -11,8 +11,11 @@ export type WorkspaceSidebarPorts = {
   forgeCredentials: import("@shared/appTypes").ForgeCredentials;
   recentWorkspaces: import("@shared/appTypes").RecentProject[];
   onOpenRecentWorkspace(rootPath: string, name: string): void;
-  onOpenConnectionsSettings(): void;
+  /** Where GitHub, GitLab and Vercel accounts are connected. */
+  onOpenIntegrationsSettings(): void;
   onOpenHomeTriageSettings(): void;
   onOpenRemoteAccessSettings(): void;
-  onAddRemoteWorkspace(): void;
+  /** Opens Settings → Devices, at the row with this title if one is given. */
+  onOpenDevicesSettings(title?: string): void;
+  onOpenUpdatesSettings(): void;
 };

@@ -1,5 +1,5 @@
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
-import type { LoadState } from "./loadState.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
 
 export interface ConversationHandle {
   state: LoadState<ConversationView>;

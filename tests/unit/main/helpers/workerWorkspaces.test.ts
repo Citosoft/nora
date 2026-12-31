@@ -19,7 +19,7 @@ function setup() {
   const deps: WorkerWorkspacesDeps = {
     boot: () => boot, nextId: () => "12345678-abcd-4321-ffff",
     async createWorktree(payload) {
-      calls.push(`create:${payload.projectId}`);
+      calls.push(`create:${payload.projectId}:${payload.baseRef}`);
       checkout.branch = payload.branch;
       return { ...createInitialState(), project, worktrees: [{ ...worktree, branch: payload.branch }] };
     },
@@ -34,7 +34,7 @@ function setup() {
 test("worker isolation creates a managed branch and registers it before returning a writable checkout", async () => {
   const f = setup();
   const checkout = await createWorkerWorkspaces(f.deps).isolate(f.workspace, "Review the diff!");
-  assert.deepEqual(f.calls, ["create:shell-project", "sync:shell-project"]);
+  assert.deepEqual(f.calls, ["create:shell-project:HEAD", "sync:shell-project"]);
   assert.equal(checkout.path, f.checkout.path);
   assert.equal(checkout.access, "write");
   assert.match(checkout.branch, /^nora\/worker-review-the-diff-[a-z0-9]+$/);

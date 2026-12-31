@@ -16,6 +16,8 @@ import type {
   ForgeWorkflowRunDetail,
   ForgeWorkItemKind,
   ForgeWorkItemSummary,
+  GitlabTokenVerificationRequest,
+  GitlabTokenVerificationResult,
   ProjectSummary
 } from "@shared/appTypes";
 import type { ForgeAttentionItem, ForgeTriage } from "./forgeTriage.types";
@@ -81,6 +83,7 @@ export interface ForgeHelperDeps {
     action: ForgeWorkItemAction,
     options: ForgeRequestOptions
   ) => Promise<void>;
+  verifyGitlabToken: (host: string, token: string) => Promise<GitlabTokenVerificationResult>;
   getSnapshot: () => AppState;
   getActiveChangesRoot: (state: AppState) => string;
   hasRemoteTrackingBranchForTarget: (target: WorkspaceTarget) => Promise<boolean>;
@@ -147,4 +150,5 @@ export interface ForgeHelpers {
     action: ForgeWorkItemAction,
     options: ForgeRequestOptions
   ) => Promise<ForgeWorkItemDetail>;
+  verifyGitlabToken: (request: GitlabTokenVerificationRequest) => Promise<GitlabTokenVerificationResult>;
 }

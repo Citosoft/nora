@@ -1,4 +1,7 @@
+import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { useAppRootShellFrame } from "@/components/app/context/appRootShellFrameContext";
 import { useSettingsRuntime } from "@/components/app/hooks/useSettingsRuntime";
+import { showGitHubStarPromptPreviewToast } from "@/components/app/logic/githubStarPrompt";
 import { SettingRow, SettingsSectionHeader } from "@/components/app/panels/settings/settingsUi";
 import { Button } from "@/components/ui/button";
 import { useIslandPreview } from "@/components/app/hooks/useIslandPreview";
@@ -6,6 +9,7 @@ import { FlaskConical } from "lucide-react";
 
 export function DevSettingsSection() {
   const { openOnboardingFlow, triggerDevToast } = useSettingsRuntime();
+  const { showToast, dismissToast } = useAppRootShellFrame();
   const islandPreview = useIslandPreview();
 
   return (
@@ -73,6 +77,16 @@ export function DevSettingsSection() {
                 })}
               >
                 Show error toast
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => showGitHubStarPromptPreviewToast({
+                  showToast,
+                  dismissToast,
+                  openExternalUrl: noraSystemClient.openExternalUrl
+                })}
+              >
+                Show GitHub star prompt
               </Button>
             </div>
           )}

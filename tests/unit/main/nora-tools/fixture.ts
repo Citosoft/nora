@@ -2,6 +2,7 @@ import type { LoopRunPlacement } from "@main/types/loopLaunch.types";
 import { settingsPortsFixture } from "./settingsFixture";
 import { secretsFixture } from "../secrets/fixture";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
+import type { NoraToolOperationOptions } from "@main/types/nora-tools/operations.types";
 import { openBotMemoryStore } from "@main/bots/memory/store";
 import { snapshotBot } from "@shared/bots/snapshot";
 import { putStoredBot } from "@shared/bots/settingsMutations";
@@ -87,7 +88,8 @@ const message = (id: string, role: "user" | "assistant", text: string, complete 
 const codexCatalog = { status: "available", catalog: { models: [{ id: "gpt-6", name: "GPT-6" }], policies: [], capabilities: {} } } as unknown as ProviderCatalogResult;
 const offline: ProviderCatalogResult = { status: "unavailable", failure: { code: "provider", message: "offline", retryable: true } };
 
-export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: NoraRoutineStore; botHome?: BotHomeStore } = {}) {
+export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: NoraRoutineStore; botHome?: BotHomeStore;
+  chatQuestionFor?: NoraToolOperationOptions["chatQuestionFor"] } = {}) {
   let boot: NativeBoot = { environmentId: "local", cursor: 0, noraTools: noraToolsStatus("idle"), sharedBots: [],
     personalization: { defaultRole: { id: "general" }, workspaceRoles: {}, bots: { global: [bot("ada")], workspaces: {} } },
     workspaces: [{ id: "w", name: "Web", kind: "repository", workspace },
@@ -115,6 +117,7 @@ export function noraFixture(extra: { terminals?: NoraTerminalStore; routines?: N
   const workflows = workflowFake();
   const secrets = secretsFixture();
   const deps = createNoraToolOperations({
+    chatQuestionFor: extra.chatQuestionFor,
     secrets: secrets.service,
     connectorAuthPrompts: { async ask() { throw new Error("Unexpected connector prompt"); } },
     apps: {} as never, connectorTools: {} as never, connectors: {} as never,

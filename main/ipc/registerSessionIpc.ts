@@ -1,4 +1,4 @@
-import { parseCreateWorktreePayload } from "@shared/worktreeCreation";
+import { parseCreateWorktreePayload, parseWorktreeBaseProjectId } from "@shared/worktreeCreation";
 import type { AppState, CreateAgentPayload, CreateTerminalPayload, RestartTerminalOptions } from "@shared/appTypes";
 import { ipcMain } from "electron";
 import type { MainServices } from "@main/services/mainServices";
@@ -31,6 +31,9 @@ export function registerSessionIpc({ services, withSnapshot }: RegisterSessionIp
   );
   ipcMain.handle("app:create-worktree", (_event, payload: unknown) =>
     withSnapshot(() => services.session.createWorktree(parseCreateWorktreePayload(payload)))
+  );
+  ipcMain.handle("app:list-worktree-bases", (_event, projectId: unknown) =>
+    services.session.listWorktreeBases(parseWorktreeBaseProjectId(projectId))
   );
   ipcMain.handle("app:create-terminal", (_event, payload: CreateTerminalPayload) =>
     withSnapshot(() => services.session.createTerminal(payload))

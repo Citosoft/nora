@@ -59,15 +59,12 @@ function getNvmNodeBinCandidates(homeDir: string): string[] {
   }
 }
 
-function getDarwinPathCandidates(baseEnv: NodeJS.ProcessEnv): string[] {
+const HOMEBREW_AND_SYSTEM_BINS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
+/** Where a user's own tools live. Apps and services started outside a login shell do not get these on their PATH. */
+function getUserPathCandidates(baseEnv: NodeJS.ProcessEnv): string[] {
   const homeDir = baseEnv.HOME || process.env.HOME || "";
   return [
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    "/usr/bin",
-    "/bin",
-    "/usr/sbin",
-    "/sbin",
     process.env.NVM_BIN || "",
     baseEnv.NVM_BIN || "",
     process.env.VOLTA_HOME ? path.join(process.env.VOLTA_HOME, "bin") : "",
@@ -96,7 +93,10 @@ export function buildExecutableSearchPath(
   const entries = splitExecutablePathList(seedPath);
 
   if (platform === "darwin") {
-    entries.push(...getDarwinPathCandidates(baseEnv));
+    entries.push(...HOMEBREW_AND_SYSTEM_BINS);
+  }
+  if (!isWindowsPlatform(platform)) {
+    entries.push(...getUserPathCandidates(baseEnv));
   }
 
   const deduped: string[] = [];

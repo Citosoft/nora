@@ -10,8 +10,6 @@ export interface BotAvatarProps {
   size?: number;
   /** What the bot is doing: working bots move, waiting ones get a ring. */
   state?: BotAvatarState;
-  /** A filled body with cut-out eyes, which stands out more on a plain page than the outline. */
-  solid?: boolean;
 }
 
 /** Nora apart from the bots, or null while searching and on computers that don't offer her. */

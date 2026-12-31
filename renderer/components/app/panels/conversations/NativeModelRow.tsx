@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /** A selectable model with a star that adds it to, or removes it from, Favourites. */
 export function NativeModelRow({ label, description, icon, selected, disabled, favorite, favoriteDisabled, onSelect, onFavorite }: ModelRowProps) {
   return <div className={cn("group flex items-center gap-1 rounded-md pr-1 transition-colors", selected ? "bg-secondary" : "hover:bg-muted")}>
-    <button type="button" aria-pressed={selected} disabled={disabled} onClick={onSelect}
+    <button type="button" data-model-option="" aria-pressed={selected} disabled={disabled} onClick={onSelect}
       className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed">
       {icon}
       <span className="min-w-0 flex-1"><span className="block break-words text-[12px] font-medium">{label}</span>

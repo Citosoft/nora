@@ -1,3 +1,4 @@
+import type { ComputerSidebarMode } from "@/components/app/types/remoteRuntimes.types";
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
 import type { ThreadListRow, ThreadSourceFilter, ThreadSort } from "./list.types";
 import type { ForgeBranchPullRequestStatus } from "@shared/appTypes";
@@ -95,6 +96,11 @@ export interface ThreadTabsPorts {
   close(id: string): void;
 }
 export interface ThreadWorkspaceCompositionProps { store: ThreadWorkspaceStore; children: ReactNode; }
+export interface ThreadWorkspaceCenterProps {
+  /** The view on screen for another computer, whose threads have no navigation of their own; this computer's navigation decides otherwise. */
+  remoteMode?: ComputerSidebarMode;
+}
+export interface LeaveBotChatActions { focus(documentId: string): void; showHome(): void }
 export interface ThreadViewContentProps { documentId: string; }
 export interface ThreadCheckoutPickerProps {
   /** The registered workspace, whose primary checkout and worktrees are the choices. */
@@ -103,7 +109,7 @@ export interface ThreadCheckoutPickerProps {
   disabled: boolean;
   /** Null returns to the primary checkout. */
   onSelect(checkoutId: string | null): void;
-  onCreateWorktree: ((branch: string) => Promise<void>) | null;
+  onCreateWorktree: ((branch: string, baseRef: string | null) => Promise<void>) | null;
 }
 export interface ThreadWorkspacePickerProps {
   workspace: NativeWorkspace;

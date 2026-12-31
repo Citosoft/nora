@@ -55,6 +55,15 @@ test("standalone worktree creation keeps the exact requested branch without open
   assert.deepEqual(f.persistedInBackground, []);
 });
 
+test("a chosen base ref is carried to checkout; otherwise the planned default applies", async () => {
+  const f = fixture();
+  await createWorkspaceWorktree({ projectId: "project", branch: "feature/from-dev", baseRef: "develop" }, f.deps);
+  assert.equal(f.created[0].createdFromRef, "develop");
+  const g = fixture();
+  await createWorkspaceWorktree({ projectId: "project", branch: "feature/default" }, g.deps);
+  assert.equal(g.created[0].createdFromRef, "HEAD");
+});
+
 test("invalid branch validation stops creation before checkout or state changes", async () => {
   const f = fixture();
   f.deps.validateBranch = async () => { throw new Error("Invalid branch"); };

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SidebarPreferences } from "@/components/app/types/workspaceNavigation.types";
 import type { WorkThreadVisibility } from "@/components/app/types/thread-workspace/navigation.types";
 import { defaultWorkspaceView } from "./viewState";
+import { botListViewSchema, DEFAULT_BOT_LIST_VIEW } from "@/components/app/logic/bot-list/view";
 import { workspaceAvatarColors } from "./avatar";
 import { MAX_HOME_WIDGETS } from "@/components/app/logic/work-home/widgets";
 
@@ -36,6 +37,7 @@ const preferencesSchema = z.preprocess(withWorkThreads, z.object({
   toolPins: z.record(z.string(), storedToolsSchema),
   threadGrouping: z.enum(["none", "workspace", "activity", "source", "provider"]).catch("none"),
   workThreads: z.enum(["visible", "hidden"]).catch(DEFAULT_WORK_THREAD_VISIBILITY),
+  botList: botListViewSchema.catch(DEFAULT_BOT_LIST_VIEW),
   threadSourceFilter: threadSourceFilterSchema.catch("all"),
   threadSort: threadSortSchema.catch("recent"),
   workspaceAvatarColors: z.record(z.string(), z.enum(workspaceAvatarColors.map((color) => color.id))).catch({}),
@@ -45,7 +47,7 @@ const preferencesSchema = z.preprocess(withWorkThreads, z.object({
   homeWidgets: z.array(z.object({ appId: z.string().min(1), panelId: z.string().min(1) })).transform((widgets) => widgets.slice(0, MAX_HOME_WIDGETS)).catch([])
 }));
 function defaultSidebarPreferences(): SidebarPreferences {
-  return { sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
+  return { sidebarMode: "threads", activeAppId: null, homeWidgets: [], botsHome: "bots", inboxView: "all", pinnedWorkspaceIds: [], toolPins: {}, threadGrouping: "none", workThreads: DEFAULT_WORK_THREAD_VISIBILITY, botList: DEFAULT_BOT_LIST_VIEW, threadSourceFilter: "all", threadSort: "recent", workspaceAvatarColors: {}, workspaceViews: {}, sidebarRailHoverPreview: true };
 }
 export function parseSidebarPreferences(raw: string | null): SidebarPreferences {
   if (!raw) return defaultSidebarPreferences();

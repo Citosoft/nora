@@ -17,6 +17,10 @@ import type { ProviderBinding } from "@shared/types/conversation/contracts.types
 import type { AcpProviderKind } from "@shared/types/provider/providerKind.types";
 import { timelineItemSchema } from "@shared/conversations/contracts";
 import { fixture } from "./fixture";
+import { createNoraToolServer } from "@main/nora-tools/server";
+import { conversation, noraFixture } from "../nora-tools/fixture";
+import { bot } from "../../shared/bots/fixtures";
+import { snapshotBot } from "@shared/bots/snapshot";
 
 const agent = join(process.cwd(), "tests/unit/main/execution/fixtures/acpAgent.cjs");
 const now = () => "2026-10-21T10:00:00.000Z";
@@ -69,6 +73,8 @@ test("ACP account reads sign-in state through session setup and reports auth-req
     assert.deepEqual(await signedIn.adapter.account({ kind: "read" }), { kind: "account", account: { state: "signed-in", method: "Fixture Agent", label: null }, loginMethods: [] });
     assert.deepEqual(await signedOut.adapter.account({ kind: "read" }), { kind: "account", account: { state: "signed-out" }, loginMethods: [] });
     assert.deepEqual(await signedOut.adapter.account({ kind: "login" }), { kind: "login-started" });
+    const again = await signedOut.adapter.account({ kind: "read" });
+    assert.equal(again.kind === "account" && again.login, "completed", "the agent finished its own sign-in");
   } finally { await signedIn.adapter.close(); await signedOut.adapter.close(); await rejected.adapter.close(); }
 });
 
@@ -346,6 +352,53 @@ test("ACP interrupt cancels waiting on background continuation and sends session
     const tool = f.snapshot().items.find((item) => item.kind === "tool");
     assert.equal(tool?.kind === "tool" && tool.state, "interrupted");
   } finally { await registry.close(); }
+});
+
+test("Grok chat with an Opus model discovers ask_user, receives the choices and cancels a resumed question", async (t) => {
+  const f = fixture(t);
+  const provider = { ...binding, kind: "grok" as const, model: "opus" };
+  const ada = snapshotBot(bot("ada", { kind: "global" }, { binding: provider }));
+  f.engine.execute({ kind: "create", commandId: "create", conversationId: "conversation", title: "Chat task", parentId: "dm",
+    botId: ada.botId, workspace: { ...workspace, access: "write" }, provider }, { bot: ada });
+  const registry = new ProviderRegistry();
+  const nora = noraFixture({ chatQuestionFor: ({ id, provider }) => registry.resolve(provider.kind, provider.instanceId).chatQuestionFor?.(id) });
+  nora.conversations.set("dm", conversation("dm", { direct: { botId: ada.botId, name: ada.name, role: ada.role, avatar: ada.avatar,
+    scope: { kind: "global" }, workspaceId: workspace.projectId, retiredAt: null } }));
+  nora.conversations.set("conversation", f.snapshot().conversation);
+  const server = createNoraToolServer(nora.deps);
+  const { adapter, calls } = harness(t, "chat-question", undefined, "grok", async (thread) => ({
+    tools: await server.resolve(thread), connectors: [], toolGuidance: null, guidance: null, turnNotes: null
+  }));
+  registry.register(adapter);
+  const worker = new EffectWorker(f.engine, registry);
+  try {
+    for (const runId of ["first", "resume"]) {
+      f.submit(runId);
+      const waiting = waitFor(f.engine, "awaiting-input");
+      const turn = worker.runNext(["start"]);
+      await waiting;
+      assert.match(calls().filter((line) => line.startsWith("prompt-text:")).at(-1) ?? "", /ask_user/);
+      assert.equal(adapter.chatQuestionFor("another-thread"), undefined);
+      const request = f.snapshot().requests.find((entry) => entry.runId === runId);
+      assert.ok(request?.kind === "question");
+      assert.deepEqual(request.questions, [{ id: "choice", text: "Where?", options: ["Web", "Mobile"], multiple: true }]);
+      const done = waitFor(f.engine, runId === "first" ? "completed" : "interrupted");
+      if (runId === "first") {
+        f.command({ kind: "respond", commandId: "answer", conversationId: "conversation", requestId: request.id,
+          response: { kind: "question", answers: { choice: ["Web", "Mobile"] } } });
+        await worker.runNext(["respond"]);
+      } else {
+        f.command({ kind: "interrupt", commandId: "stop", conversationId: "conversation", runId });
+        await worker.runNext(["interrupt"]);
+      }
+      await turn; await done;
+      assert.equal(adapter.chatQuestionFor("conversation"), undefined);
+      await worker.runNext(["review"]);
+    }
+    assert.ok(f.snapshot().items.some((item) => item.kind === "message" && item.text === JSON.stringify({ answers: ["Web", "Mobile"] })));
+    assert.ok(calls().includes("session/load"));
+    assert.equal(f.store.header("conversation")?.pendingRequests.length, 0);
+  } finally { await registry.close(); await server.close(); }
 });
 
 test("ACP elicitation/create confirmation form becomes a Confirm/Decline approval and returns accept", async (t) => {

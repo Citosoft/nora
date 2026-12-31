@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { BotSettingsData } from "@/types/botSettings.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { subscribeToBotChanges } from "@/state/botSettingsChanges";
 import { useSessionResource } from "./useSessionResource";
 

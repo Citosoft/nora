@@ -1,4 +1,4 @@
-import type { BillingService } from "./billing.types";
+import type { AccountPlans, BillingService, PlusService } from "./billing.types";
 import type { OrgHub } from "../cloudflare/orgHub";
 import type { UserHub } from "../cloudflare/userHub";
 
@@ -18,6 +18,10 @@ export interface OrgWorkerBindings {
   readonly DIRECTORY?: D1Database;
   /** Nora Cloud only: its private billing service. Without it this server never charges and shows no billing. */
   readonly BILLING?: BillingService;
+  /** Nora Cloud only: sells people their own Nora Plus. */
+  readonly PLUS?: PlusService;
+  /** Nora Cloud only: says how long someone's free trial of bots on servers lasts. */
+  readonly ACCOUNT_PLANS?: AccountPlans;
   /** Optional: Nora Cloud sets a Workers rate limit; self-hosted servers usually do not. */
   readonly RATE_LIMITER?: RateLimit;
 }

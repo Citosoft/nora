@@ -1,3 +1,4 @@
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useContext, useMemo } from "react";
 import { NativeRuntimeContext } from "@/components/app/context/nativeRuntimeContext";
 import { noraSessionClient } from "@/components/app/clients/noraSessionClient";
@@ -26,6 +27,7 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
   const providerSetup = sessionCenter?.providerSetup ?? null;
   const document = state.layout.documents.find((entry) => entry.id === documentId);
   const native = useContext(NativeRuntimeContext);
+  const remoteHost = useRemoteHost();
   const baseWorkspace = state.boot.workspaces.find((entry) => entry.id === document?.workspaceId);
   const conversationId = document?.target.kind === "thread" ? document.target.conversationId : null;
   const conversationWorkspace = state.summaries.find((entry) => entry.conversation.id === conversationId)?.conversation.workspace;
@@ -33,7 +35,8 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
   // The composer, model catalog and branch insights all follow the checkout the thread runs in.
   const workspace = useMemo(() => baseWorkspace ? workspaceForThread(baseWorkspace, { checkoutId, conversationWorkspace }) : undefined,
     [baseWorkspace, checkoutId, conversationWorkspace]);
-  const workspaceProjectId = baseWorkspace?.workspace.versionControl === "git" && baseWorkspace.kind !== "personal" ? baseWorkspace.id : null;
+  // Worktrees are created through this computer's own project session.
+  const workspaceProjectId = !remoteHost && baseWorkspace?.workspace.versionControl === "git" && baseWorkspace.kind !== "personal" ? baseWorkspace.id : null;
   const request = native?.request;
   const latestFailure = state.summaries.find((summary) => summary.conversation.id === conversationId)?.latestRun?.failure ?? null;
   const visible = state.layout.activeId === documentId;
@@ -48,12 +51,15 @@ export function ThreadViewContent({ documentId }: ThreadViewContentProps) {
     discardPending: () => store.discardPending(documentId),
     execute: (command: Parameters<NativeConversationPorts["execute"]>[0]) => store.execute(documentId, command),
     quickReply: (instruction: string) => store.quickReply(documentId, instruction),
+    retryRun: (...[run, hasQueued]: Parameters<NativeConversationPorts["retryRun"]>) => store.retryRun(documentId, run, hasQueued),
+    handoverProvider: (expectedProvider: Parameters<NativeConversationPorts["handoverProvider"]>[0], nextProvider: Parameters<NativeConversationPorts["handoverProvider"]>[1], instruction: string) =>
+      store.handoverProvider(documentId, expectedProvider, nextProvider, instruction),
     compact: () => store.compact(documentId),
     selectWorkspace: (workspaceId: string) => store.selectWorkspace(documentId, workspaceId),
     selectCheckout: (id: string | null) => store.selectCheckout(documentId, id),
     setAdditionalDirectories: (directories: readonly string[]) => store.setAdditionalDirectories(documentId, directories),
-    createWorktree: workspaceProjectId && request ? async (branch: string) => {
-      const checkout = await createThreadWorktree(workspaceProjectId, branch, {
+    createWorktree: workspaceProjectId && request ? async (branch: string, baseRef: string | null) => {
+      const checkout = await createThreadWorktree(workspaceProjectId, branch, baseRef, {
         createWorktree: (payload) => noraSessionClient.createWorktree(payload),
         syncCheckouts: (projectId) => request({ kind: "sync-checkouts", projectId })
       });

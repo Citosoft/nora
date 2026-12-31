@@ -19,7 +19,7 @@ export function BotConnectorPicker({ connectorIds, connectors, error, disabled, 
     <PopoverTrigger asChild><Button type="button" variant="outline" className="shrink-0 gap-2" disabled={disabled} aria-label={`Choose bot connectors, ${connectorIds.length} selected`}>
       {connectorIds.length} selected<ChevronDown className="size-4" aria-hidden="true" />
     </Button></PopoverTrigger>
-    <PopoverContent align="end" collisionPadding={12} className="z-[31000] flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden">
+    <PopoverContent align="end" collisionPadding={12} className="flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden">
       <div>
         <h3 className="text-sm font-medium">Choose connectors</h3>
         <p className="mt-1 text-xs text-muted-foreground">Workspace and connector availability still apply.</p>

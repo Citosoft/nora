@@ -27,7 +27,7 @@ test("images go in natively, re-encoded within model limits, while other files a
   assert.equal(input.images[0].mimeType, "image/webp");
   const metadata = await sharp(Buffer.from(input.images[0].data, "base64")).metadata();
   assert.equal(metadata.width, 1568);
-  assert.match(input.text, /^Check these\n\nAttached files/);
+  assert.match(input.text, /^  Check these  \n\nAttached files/);
   // Paths are listed as resolved after the ownership check.
   assert.ok(input.text.includes(JSON.stringify(notes.name)) && input.text.includes(JSON.stringify(await fs.realpath(notes.path))));
   assert.ok(!input.text.includes("screen.png"), "a natively sent image is not also listed as a path");

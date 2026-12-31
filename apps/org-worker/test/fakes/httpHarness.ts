@@ -6,7 +6,7 @@ import { createUserIndex } from "../../src/core/userIndex";
 import { createOrgHandler } from "../../src/handler";
 import { createSqliteDatabase } from "./sqliteDatabase";
 import { TEST_SERVER_TOKEN_KEY } from "./serverTokenKey";
-import type { BillingService } from "../../src/types/billing.types";
+import type { AccountPlans, BillingService, PlusService } from "../../src/types/billing.types";
 import type { OrgHubPort, UserHubPort } from "../../src/types/operations.types";
 import type { HttpHarness } from "../types/httpHarness.types";
 
@@ -15,7 +15,7 @@ const BUILT_FILES = new Set(["/admin/index.html", "/admin/assets/app-abc123.js"]
 const NOW = new Date("2026-12-01T09:00:00.000Z");
 
 /** The real handler, verifier and core, with org and user databases on Node's SQLite instead of Durable Objects. */
-export function createHttpHarness(options: { readonly webAdmin?: boolean; readonly billing?: BillingService } = {}): HttpHarness {
+export function createHttpHarness(options: { readonly webAdmin?: boolean; readonly billing?: BillingService; readonly plus?: PlusService; readonly accountPlans?: AccountPlans } = {}): HttpHarness {
   let counter = 0;
   const clock = { now: () => NOW };
   const ids = { next: (prefix: "org" | "inv" | "lib" | "apr") => `${prefix}_${String(++counter).padStart(20, "0")}` };
@@ -48,6 +48,8 @@ export function createHttpHarness(options: { readonly webAdmin?: boolean; readon
         : new Response(null, { status: 404 })
     },
     billing: options.billing ?? null,
+    plus: options.plus ?? null,
+    accountPlans: options.accountPlans ?? null,
     verifier: createServerTokenVerifier({
       issuer: SERVER_TOKEN_ISSUER,
       audience: SERVER_ORIGIN,

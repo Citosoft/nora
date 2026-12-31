@@ -10,6 +10,7 @@ import { findChatBot } from "@shared/bots/noraChat";
 import { threadLayoutSchema } from "./schema";
 import { findDirectChat } from "@shared/bots/directChats";
 import { emptyThreadLayout } from "./persistence";
+import { focusLastViewed, rememberLastViewed } from "./lastViewed";
 import { closeThreadDocument, createThreadDraft, focusThreadDocument, isEmptyDraft, openThreadDocument } from "./changes";
 import type { ThreadWorkspaceDeps, ThreadWorkspaceStore, ThreadWorkspaceSnapshot, ThreadLayout, ThreadDocumentRuntime } from "@/components/app/types/thread-workspace/state.types";
 import type { ThreadWorkspaceInternals } from "@/components/app/types/thread-workspace/internals.types";
@@ -46,7 +47,8 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
   };
   const runtime = (id: string): ThreadDocumentRuntime => Object.hasOwn(state.runtime, id) ? state.runtime[id] : { busy: false, readyBinding: null, error: null };
   const setRuntime: ThreadWorkspaceInternals["setRuntime"] = (id, change) => publish({ ...state, runtime: { ...state.runtime, [id]: { ...runtime(id), ...change } } });
-  const save = (next: ThreadLayout): boolean => {
+  const save = (requested: ThreadLayout): boolean => {
+    const next = rememberLastViewed(state.layout, requested);
     const parsed = threadLayoutSchema.safeParse(next);
     if (!parsed.success) { publish({ ...state, storageError: "Thread view state is inconsistent and has not been saved." }); return false; }
     // Validation clones the entire layout; retain structural sharing in the live snapshot.
@@ -54,13 +56,31 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
     try { deps.persistence.write(parsed.data); publish({ ...state, layout: next, storageError: null }); return true; }
     catch { publish({ ...state, layout: next, storageError: "Drafts could not be saved. Your text is retained here; retry when storage is available." }); return false; }
   };
-  /** Focuses an open document; a direct chat moves to the focused workspace first, since it works in every workspace. */
-  const focusDocumentHere = (document: ThreadLayout["documents"][number], followsUser: boolean): void => {
-    const focused = state.layout.focusedWorkspaceId;
-    const here = followsUser && focused && document.workspaceId !== focused ? { ...document, workspaceId: focused } : document;
+  /** Focuses an open document; a direct chat moves to the target or focused workspace first, since it works in every workspace. */
+  const focusDocumentHere = (
+    document: ThreadLayout["documents"][number],
+    followsUser: boolean,
+    targetWorkspaceId?: string | null
+  ): void => {
+    const target = targetWorkspaceId ?? state.layout.focusedWorkspaceId;
+    const here = followsUser && target && document.workspaceId !== target ? { ...document, workspaceId: target } : document;
     const layout = here === document ? state.layout : { ...state.layout, documents: state.layout.documents.map((entry) => entry.id === document.id ? here : entry) };
     save(focusThreadDocument(layout, here));
     publish({ ...state, focusRevision: state.focusRevision + 1 });
+  };
+  const openThreadInWorkspace = (conversationId: string, targetWorkspaceId?: string | null): string | null => {
+    const summary = state.summaries.find((entry) => entry.conversation.id === conversationId);
+    const existing = state.layout.documents.find((entry) => (entry.target.kind === "thread" && entry.target.conversationId === conversationId)
+      || entry.pending?.submit.conversationId === conversationId);
+    if (existing) {
+      focusDocumentHere(existing, !!summary?.conversation.direct, targetWorkspaceId);
+      return existing.id;
+    }
+    if (!summary || summary.conversation.workspace.environmentId !== state.boot.environmentId) {
+      publish({ ...state, error: "This thread is unavailable on its owning host." }); return null;
+    }
+    const document = openThreadDocument(summary, `thread:${deps.nextId()}`, targetWorkspaceId ?? state.layout.focusedWorkspaceId);
+    save(focusThreadDocument({ ...state.layout, documents: [...state.layout.documents, document] }, document)); publish({ ...state, focusRevision: state.focusRevision + 1 }); return document.id;
   };
   let pendingRefresh: Promise<void> | null = null;
   let reading = false;
@@ -170,26 +190,15 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
       } catch (cause) { publish({ ...state, error: readIpcErrorMessage(cause, "New thread could not be opened.") }); return null; }
     },
     openThread(conversationId) {
-      const summary = state.summaries.find((entry) => entry.conversation.id === conversationId);
-      const existing = state.layout.documents.find((entry) => (entry.target.kind === "thread" && entry.target.conversationId === conversationId)
-        || entry.pending?.submit.conversationId === conversationId);
-      if (existing) {
-        focusDocumentHere(existing, !!summary?.conversation.direct);
-        return existing.id;
-      }
-      if (!summary || summary.conversation.workspace.environmentId !== state.boot.environmentId) {
-        publish({ ...state, error: "This thread is unavailable on its owning host." }); return null;
-      }
-      const document = openThreadDocument(summary, `thread:${deps.nextId()}`, state.layout.focusedWorkspaceId);
-      save(focusThreadDocument({ ...state.layout, documents: [...state.layout.documents, document] }, document)); publish({ ...state, focusRevision: state.focusRevision + 1 }); return document.id;
+      return openThreadInWorkspace(conversationId);
     },
     openDirect(workspaceId, botId) {
       const bot = findChatBot(state.boot.personalization.bots, workspaceId, state.boot.sharedBots, botId);
       if (!bot) { publish({ ...state, error: "This bot is not available in this workspace." }); return null; }
       const chat = findDirectChat(state.summaries, bot);
-      if (chat) return store.openThread(chat.conversation.id);
+      if (chat) return openThreadInWorkspace(chat.conversation.id, workspaceId);
       const draft = state.layout.documents.find((entry) => entry.target.kind === "draft" && entry.direct?.botId === botId);
-      if (draft) { focusDocumentHere(draft, true); return draft.id; }
+      if (draft) { focusDocumentHere(draft, true, workspaceId); return draft.id; }
       return store.openDraft({ workspaceId, direct: { botId } });
     },
     focusDocument(id) {
@@ -200,8 +209,11 @@ export function createThreadWorkspaceStore(deps: ThreadWorkspaceDeps): ThreadWor
       // Startup registers the restored workspace again; keep its saved selection, including an inactive thread surface.
       if (state.layout.focusedWorkspaceId === id) return;
       if (!state.boot.workspaces.some((entry) => entry.id === id)) return;
-      const activeId = state.layout.openIds.filter((key) => state.layout.documents.find((entry) => entry.id === key)?.workspaceId === id).at(-1) ?? null;
-      save({ ...state.layout, focusedWorkspaceId: id, activeId });
+      save(focusLastViewed(state.layout, id, (document) => {
+        if (document.target.kind === "draft") return !!document.direct;
+        const { conversationId } = document.target;
+        return !!state.summaries.find((entry) => entry.conversation.id === conversationId)?.conversation.direct;
+      }));
     },
     clearWorkspaceFocus() {
       if (state.layout.focusedWorkspaceId === null && state.layout.activeId === null) return;

@@ -47,6 +47,7 @@ test("bots, chats and write workers use agent scope: full built-ins, strict MCP,
   const { runMcpServers } = await import("@main/nora-tools/endpoint");
   const servers = runMcpServers({ tools: { url: "http://127.0.0.1:1/mcp", token: "t" }, connectors: [{ name: "crm", url: "http://127.0.0.1:2/mcp", token: "c" }] });
   const options = claudeToolScopeOptions("agent", servers);
+  assert.ok(claudeToolAllowed("agent", "AskUserQuestion", { allowedTools: ["Read"] }));
   assert.equal(options.strictMcpConfig, true);
   assert.deepEqual(options.settingSources, ["project", "local"]);
   assert.deepEqual(options.plugins, []);

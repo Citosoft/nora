@@ -24,6 +24,7 @@ import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import type { FocusItem, FocusItemRowProps } from "@/components/app/types/workspace-home/focus.types";
 import { Button } from "@/components/ui/button";
 import { PopoverMenu, PopoverMenuItem } from "@/components/ui/popover-menu";
+import { RemoteComputerBadge } from "../remote-runtimes/RemoteComputerBadge";
 import { ThreadAge } from "../threads/ThreadAge";
 
 function itemIcon(target: FocusItem["target"]) {
@@ -71,7 +72,7 @@ export function FocusItemRow({
         <button
           type="button"
           className="flex w-full min-w-0 gap-3 px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={() => onActivate(item.target)}
+          onClick={() => onActivate(item)}
         >
           <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 space-y-1">
@@ -80,7 +81,8 @@ export function FocusItemRow({
               {item.at && item.target.kind !== "agenda" && <ThreadAge updatedAt={item.at} now={now} className="text-xs text-muted-foreground" />}
             </span>
             {item.reason && <span className="block break-words text-xs leading-relaxed text-muted-foreground">{item.reason}</span>}
-            <span className="block truncate text-[11px] text-muted-foreground">{item.source}</span>
+            <span className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground"><span className="truncate">{item.source}</span>
+              {item.computer && <RemoteComputerBadge name={item.computer.name} offline={!item.computer.online} />}</span>
             {item.target.kind === "mail" && !item.target.url && (
               <span className="block truncate text-xs text-primary">Copy for email search · {item.target.lookup}</span>
             )}

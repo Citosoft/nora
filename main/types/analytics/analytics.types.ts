@@ -142,8 +142,8 @@ export interface AnalyticsIpcDeps {
 }
 
 export interface DesktopAnalyticsOptions {
-  /** The compiled main-process directory (`__dirname` of main.js); runtime config sits beside it. */
-  distDirectory: string;
+  /** The build's generated analytics configuration (`runtimeConfigPath`). */
+  configPath: string;
   isDevelopmentMode: boolean;
   runtimeAllowed: boolean;
   readSettings: () => AppSettings;

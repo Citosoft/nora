@@ -8,11 +8,21 @@ export interface BotMemoryState {
   error: string | null;
   refresh(): Promise<boolean>;
   add(text: string, workspaceId: string | null): Promise<boolean>;
-  update(id: string, text: string): Promise<boolean>;
+  update(id: string, text: string, workspaceId?: string | null): Promise<boolean>;
   remove(id: string): Promise<boolean>;
 }
 export type BotMemoryScope =
   | { kind: "all"; workspaces: readonly NativeWorkspace[]; currentWorkspace: NativeWorkspace | null }
   | { kind: "workspace"; workspace: NativeWorkspace };
+export interface BotMemoryScopeOption { value: string; label: string; }
 export interface BotMemorySectionProps { botId: string; botName: string; scope: BotMemoryScope; disabled: boolean; }
-export interface BotMemoryNoteProps { text: string; scope: string; source: string; disabled: boolean; onSave(text: string): Promise<boolean>; onRemove(): void; }
+export interface BotMemoryNoteProps {
+  text: string;
+  scope: string;
+  workspaceId: string | null;
+  scopeOptions: readonly BotMemoryScopeOption[];
+  source: string;
+  disabled: boolean;
+  onSave(text: string, workspaceId: string | null): Promise<boolean>;
+  onRemove(): void;
+}

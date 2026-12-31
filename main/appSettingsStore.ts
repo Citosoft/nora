@@ -10,7 +10,7 @@ import {
   type TerminalPreset,
   type TerminalQuickLaunchDefaults
 } from "@shared/appTypes";
-import { safeStorageSecretCodec } from "@main/helpers/secretEncryption";
+import type { SecretCodec } from "@main/types/secretEncryption.types";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { isNodeError } from "./nodeErrors";
@@ -25,12 +25,12 @@ import { parseProviderProfiles } from "@shared/providers/providerInstances";
 import { parseExternalSecretsSettings } from "@shared/secrets/externalProviders";
 
 export class AppSettingsStore {
-  constructor(private readonly filePath: string) {}
+  constructor(private readonly filePath: string, private readonly codec: SecretCodec) {}
 
   async load(): Promise<AppSettings> {
     try {
       const raw = await fsPromises.readFile(this.filePath, "utf8");
-      return parseAppSettings(raw);
+      return parseAppSettings(raw, this.codec);
     } catch (error: unknown) {
       if (isNodeError(error) && error.code === "ENOENT") {
         return DEFAULT_APP_SETTINGS;
@@ -41,13 +41,13 @@ export class AppSettingsStore {
 
   async save(nextSettings: AppSettings): Promise<AppSettings> {
     await fsPromises.mkdir(path.dirname(this.filePath), { recursive: true });
-    const toPersist = redactAndEncryptSecrets(nextSettings);
+    const toPersist = redactAndEncryptSecrets(nextSettings, this.codec);
     await fsPromises.writeFile(this.filePath, JSON.stringify(toPersist, null, 2), "utf8");
     return nextSettings;
   }
 }
 
-function parseAppSettings(raw: string): AppSettings {
+function parseAppSettings(raw: string, codec: SecretCodec): AppSettings {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -55,7 +55,7 @@ function parseAppSettings(raw: string): AppSettings {
     }
 
     const candidate = parsed as Partial<AppSettings>;
-    const decryptedAiSettings = parseAiSettings(candidate.ai);
+    const decryptedAiSettings = parseAiSettings(candidate.ai, codec);
     const voiceSettings = parseVoiceSettings(candidate.voice);
     return {
       personalization: readPersonalization(candidate.personalization),
@@ -92,6 +92,7 @@ function parseAppSettings(raw: string): AppSettings {
       confirmSplitViewDelete: candidate.confirmSplitViewDelete !== false,
       showWorkspaceSessionTabs: candidate.showWorkspaceSessionTabs !== false,
       agentCompletionNotificationsEnabled: candidate.agentCompletionNotificationsEnabled !== false,
+      otherComputerNotificationsEnabled: candidate.otherComputerNotificationsEnabled !== false,
       phonePushNotificationsEnabled: candidate.phonePushNotificationsEnabled !== false,
       analyticsConsentStatus:
         candidate.analyticsConsentStatus === "granted" || candidate.analyticsConsentStatus === "declined"
@@ -123,7 +124,7 @@ function parseAppSettings(raw: string): AppSettings {
   }
 }
 
-function parseAiSettings(candidate: AppSettings["ai"] | undefined): AiSettings {
+function parseAiSettings(candidate: AppSettings["ai"] | undefined, codec: SecretCodec): AiSettings {
   if (!candidate || typeof candidate !== "object") {
     return DEFAULT_APP_SETTINGS.ai;
   }
@@ -139,9 +140,9 @@ function parseAiSettings(candidate: AppSettings["ai"] | undefined): AiSettings {
   const rawApiKeys = parsedSettings.apiKeys;
   const apiKeys = rawApiKeys && typeof rawApiKeys === "object"
     ? {
-        openai: safeStorageSecretCodec.decrypt(typeof rawApiKeys.openai === "string" ? rawApiKeys.openai : ""),
-        google: safeStorageSecretCodec.decrypt(typeof rawApiKeys.google === "string" ? rawApiKeys.google : ""),
-        anthropic: safeStorageSecretCodec.decrypt(typeof rawApiKeys.anthropic === "string" ? rawApiKeys.anthropic : "")
+        openai: codec.decrypt(typeof rawApiKeys.openai === "string" ? rawApiKeys.openai : ""),
+        google: codec.decrypt(typeof rawApiKeys.google === "string" ? rawApiKeys.google : ""),
+        anthropic: codec.decrypt(typeof rawApiKeys.anthropic === "string" ? rawApiKeys.anthropic : "")
       }
     : DEFAULT_APP_SETTINGS.ai.apiKeys;
 
@@ -180,15 +181,15 @@ function parseAiSettings(candidate: AppSettings["ai"] | undefined): AiSettings {
   };
 }
 
-function redactAndEncryptSecrets(settings: AppSettings): AppSettings {
+function redactAndEncryptSecrets(settings: AppSettings, codec: SecretCodec): AppSettings {
   return {
     ...settings,
     ai: {
       ...settings.ai,
       apiKeys: {
-        openai: safeStorageSecretCodec.encrypt(settings.ai.apiKeys.openai),
-        google: safeStorageSecretCodec.encrypt(settings.ai.apiKeys.google),
-        anthropic: safeStorageSecretCodec.encrypt(settings.ai.apiKeys.anthropic)
+        openai: codec.encrypt(settings.ai.apiKeys.openai),
+        google: codec.encrypt(settings.ai.apiKeys.google),
+        anthropic: codec.encrypt(settings.ai.apiKeys.anthropic)
       }
     }
   };

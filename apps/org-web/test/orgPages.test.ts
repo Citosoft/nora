@@ -16,7 +16,7 @@ const LIBRARY_ITEM = "lib_aaaaaaaaaaaaaaaaaaaa";
 describe("admin routes", () => {
   it("round-trips every page", () => {
     const routes: AdminRoute[] = [{ kind: "home" }, { kind: "org", orgId: ORG, page: "members" }, { kind: "org", orgId: ORG, page: "settings" },
-      { kind: "join" }, { kind: "org", orgId: ORG, page: "approvals", itemId: APPROVAL }, { kind: "org", orgId: ORG, page: "library", itemId: LIBRARY_ITEM }];
+      { kind: "join" }, { kind: "plus" }, { kind: "org", orgId: ORG, page: "approvals", itemId: APPROVAL }, { kind: "org", orgId: ORG, page: "library", itemId: LIBRARY_ITEM }];
     for (const route of routes) expect(parseRoute(routePath(route))).toEqual(route);
   });
 

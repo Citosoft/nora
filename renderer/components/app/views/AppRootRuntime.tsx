@@ -19,7 +19,6 @@ import { useAppRootSnapshotCommands } from "@/components/app/hooks/useAppRootSna
 import { useAppToolInstallFlows } from "@/components/app/hooks/useAppToolInstallFlows";
 import { useNoraWelcome } from "@/components/app/hooks/useNoraWelcome";
 import { useProviderUpdateToasts } from "@/components/app/hooks/useProviderUpdateToasts";
-import { noraToolingManagementClient } from "@/components/app/clients/noraToolingManagementClient";
 import { useAppUiCommands } from "@/components/app/hooks/useAppUiCommands";
 import { useBrowserTabs } from "@/components/app/hooks/useBrowserTabs";
 import { useKeyboardShortcuts } from "@/components/app/hooks/useKeyboardShortcuts";
@@ -314,12 +313,7 @@ function AppRootRuntimeContent({
     captureError
   });
   useNoraWelcome(!dialogs.isOnboardingOpen);
-  const providerUpdates = useProviderUpdateToasts({
-    checkProviderUpdates: noraToolingManagementClient.checkProviderUpdates,
-    showToast,
-    dismissToast,
-    updateProvider: toolInstallFlows.updateProviderTool
-  });
+  const providerUpdates = useProviderUpdateToasts({ showToast, dismissToast });
   const loadingActivity = <ActivityNotice entries={statusEntries} />;
   const onboardingActivity = <ActivityNotice entries={statusEntries} />;
   const { shouldRenderPreLaunch, preLaunchViewProps } = useAppPreLaunchViewProps({
@@ -378,7 +372,6 @@ function AppRootRuntimeContent({
     onboardingActivity,
     handleChooseLocalWorkspace: workspaceLifecycle.handleChooseLocalWorkspace,
     normalizeSnapshot,
-    dismissWorkspaceLoading: workspaceLoading.dismissWorkspaceLoading,
     shouldShowStartupDependenciesDialog: dialogs.shouldShowStartupDependenciesDialog,
     simulatedMissingDependencyIds: dialogs.simulatedMissingDependencyIds,
     handleStartupDependenciesDialogOpenChange: dialogs.handleStartupDependenciesDialogOpenChange,
@@ -418,7 +411,7 @@ function AppRootRuntimeContent({
     const titleBar = preLaunchTitleBarForMacMenu;
     return {
       addWorkspace: titleBar.onAddWorkspace,
-      addRemoteWorkspace: titleBar.onAddRemoteWorkspace,
+      addRemoteWorkspace: titleBar.onAddComputerWorkspace,
       openInIde: (ideId) => {
         titleBar.onOpenProjectInIde(ideId);
       },

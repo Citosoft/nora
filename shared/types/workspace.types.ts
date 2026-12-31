@@ -155,16 +155,16 @@ export function createDefaultWorkspaceSplitViewCollection(): WorkspaceSplitViewC
   };
 }
 
-export type WorkspaceLocation =
-  | { kind: "local" }
-  | {
-      kind: "ssh";
-      host: string;
-      user: string;
-      port: number | null;
-      remotePath: string;
-      alias?: string | null;
-    };
+export interface SshWorkspaceLocation {
+  kind: "ssh";
+  host: string;
+  user: string;
+  port: number | null;
+  remotePath: string;
+  alias?: string | null;
+}
+
+export type WorkspaceLocation = { kind: "local" } | SshWorkspaceLocation;
 
 export interface WorkspaceFramework {
   id: string;

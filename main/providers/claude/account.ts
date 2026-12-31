@@ -4,6 +4,7 @@ import { commandLaunch } from "@main/helpers/commandLaunch";
 import type { ClaudeLoginMethod, ClaudeRuntimeOptions } from "@main/types/execution/claude.types";
 import type { ProviderAccountAction, ProviderAccountResult, ProviderLoginMethod } from "@shared/types/provider/account.types";
 import { normalizeClaudeAccount, normalizeClaudeConnection } from "./authentication";
+import { createLoginAttempts } from "@main/execution/loginAttempts";
 import { withClaudeControlSession } from "./controlSession";
 
 /** The sign-ins `claude auth login` supports; the first is the runtime's default. */
@@ -25,6 +26,7 @@ export function claudeLoginFlag(methodId: string | undefined): ClaudeLoginMethod
  * browser flow (`auth login --claudeai|--console`); the client re-reads the account through the SDK until it changes.
  */
 export function createClaudeAccount(runtime: ClaudeRuntimeOptions): (action: ProviderAccountAction) => Promise<ProviderAccountResult> {
+  const logins = createLoginAttempts();
   return async (action) => {
     if (action.kind === "login") {
       const flag = claudeLoginFlag(action.methodId);
@@ -34,15 +36,20 @@ export function createClaudeAccount(runtime: ClaudeRuntimeOptions): (action: Pro
         const child = spawn(launch.command, launch.args, { cwd: homedir(),
           env: { ...process.env, ...runtime.environment }, stdio: "ignore", detached: false, windowsHide: true,
           windowsVerbatimArguments: launch.windowsVerbatimArguments });
+        const finished = new Promise<boolean>((resolve) => { child.once("error", () => resolve(false)); child.once("exit", (exitCode) => resolve(exitCode === 0)); });
         await new Promise<void>((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
+        logins.begin(finished);
         return { kind: "login-started" };
       } catch {
         return { kind: "unavailable", message: "Claude Code could not start sign-in. Check the configured runtime, then try again." };
       }
     }
     try {
+      // Read first, so a sign-in reported as finished is never paired with an account read from before it.
+      const login = logins.state();
       const info = await withClaudeControlSession(runtime, homedir(), (session) => session.accountInfo());
-      return { kind: "account", account: normalizeClaudeAccount(info), connection: normalizeClaudeConnection(info), loginMethods: [...claudeLoginMethods] };
+      return { kind: "account", account: normalizeClaudeAccount(info), connection: normalizeClaudeConnection(info), loginMethods: [...claudeLoginMethods],
+        ...(login ? { login } : {}) };
     } catch {
       return { kind: "unavailable", message: "Claude Code's account could not be read. Check the configured runtime, then refresh." };
     }

@@ -20,7 +20,7 @@ export type CommonPreLaunchTitleBarInput = Pick<
   | "isLoadingInstalledIdes"
   | "defaultIdeId"
   | "onAddWorkspace"
-  | "onAddRemoteWorkspace"
+  | "onAddComputerWorkspace"
   | "onOpenStartupDependencies"
   | "onOpenOnboarding"
 >;

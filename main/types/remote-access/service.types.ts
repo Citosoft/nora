@@ -11,10 +11,14 @@ export interface RemoteAccessService {
   disable(): Promise<RemoteAccessView>;
   retry(): Promise<RemoteAccessView>;
   rename(name: string): Promise<RemoteAccessView>;
+  /** Takes on the name another device gave this computer on the account, so it is not put back when it registers again. */
+  adoptName(name: string): Promise<void>;
   rotate(): Promise<RemoteAccessView>;
   /** Closes one device's connections and refuses its sign-in until that device signs in again. */
   disconnectDevice(deviceId: string): Promise<RemoteAccessView>;
   view(): RemoteAccessView;
+  /** Every ID this computer is or was registered under, so it is never offered to itself as another computer. */
+  installationIds(): string[];
   /** Whether the user opted in (even while paused or failing). */
   isEnabled(): boolean;
   activity(limit: number): Promise<RemoteAuditEntry[]>;

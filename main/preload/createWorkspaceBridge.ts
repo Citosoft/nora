@@ -22,6 +22,8 @@ export function createWorkspaceBridge(): WorkspaceBridge {
     onCloneWorkspaceProgress: (listener) =>
       subscribeToIpcEvent<CloneWorkspaceProgressPayload>("workspace:clone-progress", listener),
     openSshProject: (payload) => invokeIpc("app:open-ssh-project", payload),
+    testSshConnection: (payload) => invokeIpc("app:test-ssh-connection", payload),
+    listRemoteDirectories: (payload) => invokeIpc("app:list-remote-directories", payload),
     mountRemoteProject: (payload) => invokeIpc("app:mount-remote-project", payload),
     connectRemoteProject: (mountPoint, host) => invokeIpc("app:connect-remote-project", mountPoint, host),
     unmountRemoteProject: (mountPoint) => invokeIpc("app:unmount-remote-project", mountPoint),

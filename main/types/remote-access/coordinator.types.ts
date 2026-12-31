@@ -11,8 +11,8 @@ import type { RemoteAccessView, RemoteAuditEntry } from "@shared/types/remote-ac
 export interface RemoteCoordinatorOptions {
   store: RemoteStateStore;
   environment: RuntimeEnvironment;
-  /** Relay calls only; org-server tokens are issued for the organisations service. */
-  control: Omit<RemoteControlPlane, "issueServerToken">;
+  /** Calls about this computer only; listing others and org-server tokens belong to their own services. */
+  control: Omit<RemoteControlPlane, "issueServerToken" | "list" | "plan" | "startServerBotsTrial">;
   connector: RemoteConnector;
   session(): AccountSession | null;
   startServer(port: number | null, permits: (identity: RemoteIdentity) => boolean, presence: RemotePresenceRecorder): Promise<RuntimeServer>;

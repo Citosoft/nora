@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   BOT_DM_TOAST_DURATION_MS,
   buildBotDirectMessageToast,
+  countUnreadBotMessages,
   selectNewDirectMessageOutcomes,
   unreadDirectMessageOutcomeIds
 } from "@/components/app/logic/botDirectMessageToasts";
@@ -73,6 +74,15 @@ test("unreadDirectMessageOutcomeIds only collects unread completed bot DM outcom
   ];
 
   assert.deepEqual([...unreadDirectMessageOutcomeIds(items)], ["outcome:dm-1:r1"]);
+});
+
+test("the Bots badge counts every device's bots, but only this computer's Nora", () => {
+  const computer = { runtimeId: "daryl", name: "daryl", environment: "server" as const, online: true, ready: true };
+  const nora = { direct: { ...makeConversation("n").direct!, botId: "nora" } };
+  assert.equal(countUnreadBotMessages([
+    { key: "a", item: makeOutcome("dm-1", "r1"), computer: null }, { key: "b", item: makeOutcome("dm-1", "r1"), computer },
+    { key: "c", item: makeOutcome("n", "r2", {}, nora), computer: null }, { key: "d", item: makeOutcome("n", "r2", {}, nora), computer }
+  ]), 3);
 });
 
 test("selectNewDirectMessageOutcomes announces newly arrived unread DMs and suppresses currently viewed ones without re-firing later", () => {

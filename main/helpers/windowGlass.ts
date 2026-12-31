@@ -53,11 +53,13 @@ export function createWindowGlassController({
 }: WindowGlassControllerDeps): WindowGlassController {
   const enabledByWindow = new WeakMap<GlassTargetWindow, boolean>();
   const initialTransparentByWindow = new WeakMap<GlassTargetWindow, boolean>();
+  const preserveTransparentBackingByWindow = new WeakMap<GlassTargetWindow, boolean>();
 
   return {
-    registerWindow(window, initiallyEnabled) {
-      enabledByWindow.set(window, initiallyEnabled);
-      initialTransparentByWindow.set(window, initiallyEnabled);
+    registerWindow(window, { initiallyTransparent, preserveTransparentBacking = false }) {
+      enabledByWindow.set(window, initiallyTransparent);
+      initialTransparentByWindow.set(window, initiallyTransparent);
+      preserveTransparentBackingByWindow.set(window, preserveTransparentBacking);
     },
 
     applyAppearance(window, input: ApplyWindowAppearanceInput): WindowAppearanceResult {
@@ -74,6 +76,12 @@ export function createWindowGlassController({
 
       if (platform === "linux") {
         const initiallyTransparent = initialTransparentByWindow.get(window) ?? false;
+        const preserveTransparentBacking = preserveTransparentBackingByWindow.get(window) ?? false;
+        if (preserveTransparentBacking && initiallyTransparent) {
+          window.setBackgroundColor(TRANSPARENT_BACKGROUND);
+          enabledByWindow.set(window, shouldEnable);
+          return { requiresRestart: false };
+        }
         window.setBackgroundColor(
           shouldEnable && initiallyTransparent
             ? TRANSPARENT_BACKGROUND

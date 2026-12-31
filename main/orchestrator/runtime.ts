@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { formatSshDestination, renderRemoteShellPath } from "../helpers/remoteSsh";
 import { buildProcessEnv } from "../processEnv";
 import type { RuntimeSession, WorkspaceTarget } from "../types/internal.types";
 import type { RuntimeHelperDeps, RuntimeHelpers } from "../types/orchestratorRuntime.types";
@@ -282,8 +283,7 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
   async function prepareWorktree(target: WorkspaceTarget, command: string): Promise<void> {
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedCwd = deps.normalizeRemoteShellPath(target.path);
-      const remoteCwd = normalizedCwd.startsWith("$HOME/") ? normalizedCwd : deps.shellQuote(normalizedCwd);
+      const remoteCwd = renderRemoteShellPath(deps.normalizeRemoteShellPath(target.path));
       await deps.runRemoteSshCommand(target, `cd ${remoteCwd} && ${command}`);
       return;
     }
@@ -336,11 +336,10 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
         NORA_AGENT_ID: agentId,
         NORA_WORKSPACE: target.path
       }).map(([key, value]) => `export ${key}=${deps.shellQuote(value)};`).join(" ");
-      const normalizedCwd = deps.normalizeRemoteShellPath(target.path);
-      const remoteCwd = normalizedCwd.startsWith("$HOME/") ? normalizedCwd : deps.shellQuote(normalizedCwd);
+      const remoteCwd = renderRemoteShellPath(deps.normalizeRemoteShellPath(target.path));
       const child = deps.spawnChild(sshExecutable, [
         ...args,
-        `${location.user}@${location.host}`,
+        formatSshDestination(location),
         "exec ${SHELL:-/bin/bash} -il"
       ], {
         windowsHide: true,
@@ -502,12 +501,11 @@ export function createRuntimeHelpers(deps: RuntimeHelperDeps): RuntimeHelpers {
       if (location.port) {
         args.push("-p", String(location.port));
       }
-      const normalizedCwd = deps.normalizeRemoteShellPath(target.path);
-      const remoteCwd = normalizedCwd.startsWith("$HOME/") ? normalizedCwd : deps.shellQuote(normalizedCwd);
+      const remoteCwd = renderRemoteShellPath(deps.normalizeRemoteShellPath(target.path));
       const remoteCommand = command.trim() ? command.trim() : "exec ${SHELL:-/bin/bash} -il";
       const child = deps.spawnChild(sshExecutable, [
         ...args,
-        `${location.user}@${location.host}`,
+        formatSshDestination(location),
         `cd ${remoteCwd} && ${remoteCommand}`
       ], {
         windowsHide: true,

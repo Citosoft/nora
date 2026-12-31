@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { UpdateConversationRequest } from "@shared/types/remote-access/runtimeApi.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { haptics } from "@/platform/haptics";
 import { useRemoteAccess } from "./useRemoteAccess";
 

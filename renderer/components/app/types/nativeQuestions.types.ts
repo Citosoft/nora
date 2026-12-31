@@ -3,8 +3,11 @@ import type { RequestResponse, QuestionRequest, RequestQuestion } from "@shared/
 export type { QuestionRequest, RequestQuestion, QuestionAnswers } from "@shared/types/conversation/contracts.types";
 
 export interface NativeQuestionsProps {
-  request: QuestionRequest;
+  /** Only what the form reads, so a connector's confirmation can use it as well as a runtime's request. */
+  request: Pick<QuestionRequest, "questions" | "status" | "expiresAt">;
   disabled: boolean;
+  /** The submit button's label; defaults to "Send answers". */
+  submitLabel?: string;
   onRespond(response: RequestResponse): Promise<void>;
 }
 

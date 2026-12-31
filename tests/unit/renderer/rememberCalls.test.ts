@@ -11,8 +11,16 @@ const shape = (call: ReturnType<typeof rememberCall>) => call && [call.text, cal
 test("remember calls from Claude and Codex become memory lines with the note, scope and whether it was an update", () => {
   assert.deepEqual(shape(rememberCall(tool("a", "mcp__nora__remember", { details: { category: "integration", input: JSON.stringify({ text: "Ship on Tuesdays", scope: "workspace" }) } }))),
     ["Ship on Tuesdays", false, true]);
+  assert.deepEqual(shape(rememberCall(tool("a2", "mcp__nora__remember", { details: { category: "integration", input: JSON.stringify({ text: "Ship on Tuesdays" }) } }))),
+    ["Ship on Tuesdays", false, true]);
+  assert.deepEqual(shape(rememberCall(tool("a3", "mcp__nora__remember", { details: { category: "integration", input: JSON.stringify({ text: "Prefers dark mode", scope: "bot" }) } }))),
+    ["Prefers dark mode", false, false]);
   assert.deepEqual(shape(rememberCall(tool("b", "remember", { state: "running", details: { category: "integration", detail: "nora", input: JSON.stringify({ text: "Ship on Weds", memory_id: "m1", scope: "workspace" }) } }))),
-    ["Ship on Weds", true, false]);
+    ["Ship on Weds", true, true]);
+  assert.deepEqual(shape(rememberCall(tool("b2", "remember", { details: { category: "integration", detail: "nora", input: JSON.stringify({ memory_id: "m1", scope: "workspace" }) } }))),
+    [null, true, true]);
+  assert.deepEqual(shape(rememberCall(tool("b3", "remember", { output: "Updated note m1 for this workspace.", details: { category: "integration", detail: "nora", input: JSON.stringify({ text: "Ship on Weds", memory_id: "m1" }) } }))),
+    ["Ship on Weds", true, true]);
   assert.deepEqual(shape(rememberCall(tool("c", "remember", { details: { category: "integration", detail: "nora", input: "{\"memory_id\": \"m1\", \"text\": \"long… input truncated" } }))),
     [null, true, false]);
 });

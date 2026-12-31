@@ -1,3 +1,5 @@
+import { useRemoteTools } from "@/components/app/hooks/useRemoteTools";
+import type { RemoteToolSelection } from "@/components/app/types/remoteWorkbench.types";
 import { type DragEvent, useState } from "react";
 import { MoreHorizontal, Pin, PinOff } from "lucide-react";
 import { isGitProject } from "@shared/projectVersionControl";
@@ -20,7 +22,18 @@ const TOOL_PIN_DRAG_TYPE = "application/x-nora-workspace-tool-pin";
 
 export function SidebarWorkspaceTools({ edge }: SidebarModeStripProps) {
   const project = useCanonicalAppSnapshot()?.project;
+  const remote = useRemoteTools();
+  if (remote) return <RemoteTools {...remote} />;
   return project ? <ProjectTools key={project.id} edge={edge} projectId={project.id} git={isGitProject(project)} /> : null;
+}
+
+/** The few tools that work on another computer, so there is nothing to pin or reorder. */
+function RemoteTools({ tools, active, select }: RemoteToolSelection) {
+  const hoverPreview = useOptionalSidebarHoverPreview();
+  return <>{workspaceToolItems(tools).map(({ id, label, icon }) => (id === "files" || id === "terminals") &&
+    <SidebarIconButton key={id} label={label} icon={icon} active={active === id} commandId={navigationShortcutCommand({ kind: "workspace-tool", tool: id })}
+      onPointerEnter={(event) => { if (event.pointerType !== "touch") hoverPreview?.scheduleClose(); }}
+      onSelect={() => { hoverPreview?.clearPreview(); select(id); }} />)}</>;
 }
 
 function ProjectTools({ edge, projectId, git }: SidebarProjectToolsProps) {

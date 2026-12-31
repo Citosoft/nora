@@ -21,6 +21,6 @@ export function useBotMemory(botId: string): BotMemoryState {
   const refresh = useCallback(() => run({ kind: "list", botId }), [run, botId]);
   return { notes, loading, busy, error, refresh,
     add: (text, workspaceId) => run({ kind: "add", botId, workspaceId, text }),
-    update: (id, text) => run({ kind: "update", botId, id, text }),
+    update: (id, text, workspaceId) => run({ kind: "update", botId, id, text, ...(workspaceId !== undefined ? { workspaceId } : {}) }),
     remove: (id) => run({ kind: "remove", botId, id }) };
 }

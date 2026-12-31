@@ -80,12 +80,12 @@ test("settings tools change theme, appearance, local preferences and sync throug
   const f = noraFixture();
   const result = await f.deps.settings.update({ appearance: { themeMode: "dark", accentColor: "violet", uiFontId: "inter" },
     local: { defaultIdeId: "vscode" }, syncEnabled: true });
-  assert.equal(result.appearance.themeMode, "dark");
-  assert.equal(result.appearance.accentColor, "violet");
-  assert.equal(result.appearance.uiFontId, "inter");
-  assert.equal(result.appearance.terminalThemeId, "app");
-  assert.equal(result.local.defaultIdeId, "vscode");
-  assert.deepEqual(Object.keys(result.local).sort(), ["defaultIdeId", "forceMacTitleBarPreview"]);
+  assert.equal(result.appearance?.themeMode, "dark");
+  assert.equal(result.appearance?.accentColor, "violet");
+  assert.equal(result.appearance?.uiFontId, "inter");
+  assert.equal(result.appearance?.terminalThemeId, "app");
+  assert.equal(result.local?.defaultIdeId, "vscode");
+  assert.deepEqual(Object.keys(result.local ?? {}).sort(), ["defaultIdeId", "forceMacTitleBarPreview"]);
   assert.equal(result.syncEnabled, true);
   assert.equal(f.settingsNotifications, 0);
   assert.deepEqual(await f.deps.settings.read(), result);

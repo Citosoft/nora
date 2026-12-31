@@ -3,7 +3,7 @@ import type { SecretPrompt, SecretPromptAnswer, SecretScope, SecretSummary, Vaul
 
 export interface SecretStoreOptions {
   path: string;
-  /** Must refuse rather than store plaintext; see `createKeychainOnlyCodec`. */
+  /** Must refuse rather than store plaintext; see `createKeychainSecretCodecs`. */
   codec: SecretCodec;
   now(): string;
   /** Called with every saved secret after each write. */

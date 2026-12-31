@@ -1,5 +1,5 @@
 import { RefreshCcw } from "lucide-react";
-import { notesForMemoryScope } from "@/components/app/logic/workspaceMemory";
+import { memoryScopeOptionsForNote, notesForMemoryScope } from "@/components/app/logic/workspaceMemory";
 import { useId, useState } from "react";
 import { BOT_MEMORY_TEXT_MAX } from "@shared/bots/contracts";
 import { useBotMemory } from "@/components/app/hooks/useBotMemory";
@@ -33,8 +33,9 @@ export function BotMemorySection({ botId, botName, scope, disabled }: BotMemoryS
       </Button></div>
     {memory.loading ? <p role="status" className="text-xs text-muted-foreground">Loading notes…</p>
       : notes.length ? <ul className={scope.kind === "workspace" ? "min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto rounded-md border border-border/60" : "max-h-56 divide-y divide-border/60 overflow-y-auto rounded-md border border-border/60"}>
-        {notes.map((note) => <BotMemoryNote key={note.id} text={note.text} scope={scopeLabel(note.workspaceId)} disabled={locked}
-          source={NOTE_SOURCE_LABELS[note.source.kind](botName)} onSave={(next) => memory.update(note.id, next)} onRemove={() => void memory.remove(note.id)} />)}
+        {notes.map((note) => <BotMemoryNote key={note.id} text={note.text} scope={scopeLabel(note.workspaceId)} workspaceId={note.workspaceId}
+          scopeOptions={memoryScopeOptionsForNote(scope, note.workspaceId)} disabled={locked}
+          source={NOTE_SOURCE_LABELS[note.source.kind](botName)} onSave={(next, nextWorkspaceId) => memory.update(note.id, next, nextWorkspaceId)} onRemove={() => void memory.remove(note.id)} />)}
       </ul> : <p className="text-xs text-muted-foreground">{scope.kind === "workspace" ? `${botName} has no memories for ${scope.workspace.name} yet.` : "No notes yet."}</p>}
     {/* Rendered inside the bot editor's form, so this is a group with its own Enter handling rather than a nested form. */}
     <div role="group" aria-label="Add a note" className="flex shrink-0 flex-wrap gap-2">

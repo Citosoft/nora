@@ -1,4 +1,4 @@
-import { defaultNativeProvider, defaultNativeModelId } from "@shared/conversations/modelDefaults";
+import { canRunThreads, defaultNativeProvider, defaultNativeModelId, findDefaultProvider, sameProviderInstance } from "@shared/conversations/modelDefaults";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
 import type { ProviderModel } from "@shared/types/provider/catalog.types";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
@@ -12,17 +12,34 @@ export function selectedNativeModel(catalog: ModelCatalogState, modelId: string 
   return catalog.status === "idle" || catalog.status === "loading" ? null : selectedCatalogModel(catalog, modelId);
 }
 
-/** A new thread's provider before one is chosen: the previous thread's provider while installed, otherwise the configured default, otherwise the first provider. */
+/** A new thread's provider before one is chosen: the previous thread's provider while installed, otherwise the configured default, otherwise the first usable provider. */
 export function inheritedNativeProvider(
   providers: readonly NativeProvider[],
   preferred: ThreadModelDefault | null,
-  previous: ProviderBinding | null = null
+  previous: ProviderBinding | null = null,
+  usable?: (provider: NativeProvider) => boolean
 ): NativeProvider | null {
-  if (previous) {
-    const matched = providers.find((entry) => entry.kind === previous.kind && entry.instanceId === previous.instanceId);
-    if (matched) return matched;
-  }
-  return defaultNativeProvider(providers, preferred);
+  return previousNativeProvider(providers, previous) ?? defaultNativeProvider(providers, preferred, usable);
+}
+
+/** `inheritedNativeProvider` for starts that cannot wait for a picker to load the catalogs. */
+export async function findInheritedProvider(
+  providers: readonly NativeProvider[],
+  preferred: ThreadModelDefault | null,
+  previous: ProviderBinding | null,
+  read: (provider: NativeProvider) => Promise<ModelCatalogState>
+): Promise<NativeProvider | null> {
+  return previousNativeProvider(providers, previous)
+    ?? findDefaultProvider(providers, preferred, async (provider) => catalogMayRunThreads(await read(provider)));
+}
+
+function previousNativeProvider(providers: readonly NativeProvider[], previous: ProviderBinding | null): NativeProvider | null {
+  return previous && (providers.find((entry) => sameProviderInstance(entry, previous)) ?? null);
+}
+
+/** Whether a provider may run threads as far as its catalog shows. One not read yet may, so choosing it is what gets it read. */
+export function catalogMayRunThreads(state: ModelCatalogState): boolean {
+  return state.status === "idle" || state.status === "loading" || canRunThreads(state);
 }
 
 /** The previous thread's model or configured default while it belongs to this provider and is still offered; null inherits the catalog's first model. */

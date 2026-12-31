@@ -14,7 +14,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   // even when opened inside containers with backdrop-filter or transforms (e.g. floating panels).
   const content = (
     <div
-      className="glass-modal-overlay fixed inset-0 z-[30000] grid place-items-center bg-background/80 p-6 backdrop-blur-sm"
+      className="glass-modal-overlay fixed inset-0 z-[30000] grid place-items-center bg-background/80 p-6"
       onClick={() => onOpenChange(false)}
       onContextMenu={(event) => event.stopPropagation()}
     >

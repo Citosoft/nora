@@ -159,7 +159,7 @@ export const runSchema = z.object({
   id,
   conversationId: id,
   /** The user's words; empty only when the run carries attachments (checked when the command is decided). */
-  instruction: z.string().trim(),
+  instruction: z.string(),
   ...messageAttachmentsShape,
   provider: providerBindingSchema.optional(),
   /** Saved once when continuing in a fresh provider session; never replay native tool state. */
@@ -168,7 +168,7 @@ export const runSchema = z.object({
   /** A direct-chat message that must work in this workspace, whatever the chat's working workspace is; routine runs set it. */
   workspaceId: id.optional(),
   /** The user's own words when the instruction wraps them for a chat's work thread; chat views show this instead. */
-  chatText: z.string().trim().min(1).optional(),
+  chatText: z.string().regex(/\S/).optional(),
   /** Automatic compaction must be skipped if provider submission misses this deadline. */
   compactionDeadline: time.optional(),
   /** Optional spending / token budget caps applied to this run when the provider supports them. */
@@ -294,19 +294,21 @@ export const snapshotSchema = z.object({
 const commandBase = { commandId: id, conversationId: id };
 export const initialInstructionSchema = z.object({ runId: id, instruction: z.string().trim().min(1) }).strict();
 export const createConversationCommandSchema = z.object({ initialInstruction: initialInstructionSchema.optional(), ...commandBase, kind: z.literal("create"), title: z.string().trim().min(1), done: doneCriteriaSchema.optional(), workspace: workspaceRefSchema, additionalDirectories: additionalDirectoriesSchema.optional(), provider: providerBindingSchema, parentId: id.nullable(), role: roleSelectionSchema.optional(), botId: botIdSchema.optional(), chatBranch: chatBranchSchema.optional(), group: groupRequestSchema.optional(), direct: directRequestSchema.optional(), source: conversationSourceSchema.optional(), externalSessionId: id.optional() }).strict();
-export const submitConversationCommandSchema = z.object({ ...commandBase, kind: z.literal("submit"), runId: id, instruction: z.string().trim(), ...messageAttachmentsShape, action: submitActionSchema.optional(), compactionDeadline: time.optional(),
+export const submitConversationCommandSchema = z.object({ ...commandBase, kind: z.literal("submit"), runId: id, instruction: runSchema.shape.instruction, ...messageAttachmentsShape, action: submitActionSchema.optional(), compactionDeadline: time.optional(),
   /** Optional spending / token budget caps for this run. */
   budget: runBudgetSchema.optional(),
   /** Pins a direct-chat message to one workspace for this run only, leaving the chat's working workspace unchanged. */
   workspaceId: id.optional(),
   /** The user's own words when `instruction` wraps them; see the run's `chatText`. */
-  chatText: z.string().trim().min(1).optional(),
+  chatText: runSchema.shape.chatText,
   providerChange: z.object({ expected: providerBindingSchema, next: providerBindingSchema }).strict().optional() }).strict();
 export const conversationCommandSchema = z.discriminatedUnion("kind", [
   createConversationCommandSchema,
   submitConversationCommandSchema,
-  z.object({ ...commandBase, kind: z.literal("edit-queued"), runId: id, instruction: z.string().trim() }).strict(),
+  z.object({ ...commandBase, kind: z.literal("edit-queued"), runId: id, instruction: runSchema.shape.instruction }).strict(),
   z.object({ ...commandBase, kind: z.literal("remove-queued"), runId: id }).strict(),
+  /** Moves an unsent message before another queued one, or to the end when `beforeRunId` is null. */
+  z.object({ ...commandBase, kind: z.literal("move-queued"), runId: id, beforeRunId: id.nullable() }).strict(),
   z.object({ ...commandBase, kind: z.literal("steer-queued"), runId: id, targetRunId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("force-steer-queued"), runId: id }).strict(),
   z.object({ ...commandBase, kind: z.literal("continue-queue") }).strict(),

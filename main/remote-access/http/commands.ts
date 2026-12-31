@@ -7,7 +7,9 @@ import type { RemoteAuditEntry } from "@shared/types/remote-access/remoteAccess.
 import { RuntimeFailure, describeRuntimeFailure } from "./failure";
 import { remoteProviderBinding } from "./defaultBinding";
 import { requireRemoteConversation } from "./readRoutes";
+import { requireBotsAllowed } from "./botAllowance";
 import { botChatCommand } from "./botChats";
+import { authorizeThreadCommand, checkProviderChange, parseThreadCommand, THREAD_COMMAND_ACTIONS } from "./threads";
 import { NORA_RELAY_NAME } from "@shared/remote-access/constants";
 
 export async function executeRemoteCommand(options: RuntimeApiOptions, route: RuntimeRoute, body: unknown, identity: RemoteIdentity): Promise<Response> {
@@ -45,12 +47,8 @@ export async function executeRemoteCommand(options: RuntimeApiOptions, route: Ru
       case "send": {
         action = "send-message"; conversationId = route.id;
         const input = sendMessageRequestSchema.parse(body); targetId = input.runId;
-        const header = requireRemoteConversation(options, route.id);
-        if (input.providerChange) {
-          if (header.conversation.direct || header.conversation.group) throw new RuntimeFailure("invalid", "Bot and group chats use their configured models.");
-          await remoteProviderBinding(options, header.conversation.workspace, input.providerChange.next);
-        }
         command = { ...input, kind: "submit", conversationId: route.id };
+        await checkProviderChange(options, command);
         break;
       }
       case "update-conversation": {
@@ -75,9 +73,17 @@ export async function executeRemoteCommand(options: RuntimeApiOptions, route: Ru
         command = { ...input, kind: "interrupt", runId: route.id };
         break;
       }
+      case "thread-execute": {
+        command = parseThreadCommand(options, body);
+        action = THREAD_COMMAND_ACTIONS[command.kind]; conversationId = command.conversationId;
+        targetId = "requestId" in command ? command.requestId : "runId" in command ? command.runId : null;
+        await authorizeThreadCommand(options, command);
+        break;
+      }
       default: throw new RuntimeFailure("not-found", "This runtime endpoint does not exist.");
     }
     if (!options.permits(identity) || identity.expiresAt <= options.now()) throw new RuntimeFailure("forbidden", `${NORA_RELAY_NAME} is no longer available.`);
+    requireBotsAllowed(options, command);
     const receipt = await options.host.execute(command);
     record("accepted", null);
     return Response.json(commandResponseSchema.parse({ receipt }));

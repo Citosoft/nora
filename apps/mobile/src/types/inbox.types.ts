@@ -1,6 +1,6 @@
 import type { InboxCommand, InboxItem, InboxOrgApprovalItem, InboxOrgThreadItem } from "@shared/types/inbox/inbox.types";
 import type { ReadOrgThreadRemoteQuery, ReadOrgThreadRemoteResponse, ReplyOrgThreadRemoteRequest, RespondOrgApprovalRemoteRequest } from "@shared/types/remote-access/runtimeApi.types";
-import type { CapabilityGate } from "./runtimeSession.types";
+import type { CapabilityGate } from "@shared/types/remote-access/client/runtimeSession.types";
 import type { IconName } from "./icon.types";
 
 /** The inbox as the app shows it; `full` is false for older computers, which list requests only. */

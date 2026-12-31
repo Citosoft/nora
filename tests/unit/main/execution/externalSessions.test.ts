@@ -1,3 +1,4 @@
+import { createLocalEndpoint } from "@main/execution/localEndpoint";
 import { noAttachments } from "../../helpers/attachments";
 import { createConversationClient } from "@/components/app/clients/createConversationClient";
 import { FixtureSubscriber, GatewayFixture } from "./gatewayFixture";
@@ -133,7 +134,7 @@ for (const kind of ["codex", "claude"] as const) for (const origin of ["cli", "d
   const host = new ExecutionHost({ store: f.store, providers: registry, workspaces: workspaceAuthority,
     owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true, now: () => session.updatedAt, nextId: randomUUID, onFailure() {} });
   host.start();
-  const ipc = new GatewayFixture({ resolveHost: (environmentId) => environmentId === "local" ? host : null });
+  const ipc = new GatewayFixture({ resolveEndpoint: (environmentId) => environmentId === "local" ? createLocalEndpoint(host) : null });
   const client = createConversationClient(ipc.bridge(new FixtureSubscriber(1)), "local");
   try {
     const found = await client.externalSessions(kind, binding.instanceId, selected);

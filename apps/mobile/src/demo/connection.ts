@@ -1,9 +1,9 @@
 import { NORA_RELAY_NAME, REALTIME_CLOSE_CODES } from "@shared/remote-access/constants";
 import type { DemoConnection, DemoConnectionId, DemoConnectionOption } from "@/types/demo.types";
-import type { RequestFailure } from "@/types/http.types";
-import type { ScheduleTimer } from "@/types/realtime.types";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
-import { scheduleTimer } from "@/realtime/webSocketFactory";
+import type { RequestFailure } from "@shared/types/remote-access/client/http.types";
+import type { ScheduleTimer } from "@shared/types/remote-access/client/realtime.types";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
+import { scheduleTimer } from "@shared/remote-access/client/webSocketFactory";
 
 /** How long "Brief drop" stays down: long enough to see one failed retry before it recovers by itself. */
 const BRIEF_DROP_MS = 6_000;

@@ -7,8 +7,10 @@ import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { getJsonObject, getString } from "@main/jsonValue";
 import type { ConnectorGateway, ConnectorGatewayOptions, StoredConnector } from "@main/types/connectors/connectors.types";
-import type { GatewayCall, GatewayLocalReply } from "@main/types/connectors/gatewaySession.types";
-import { mailApproval, requestConnectorSignIn } from "./authPrompts";
+import type { GatewayDelivery, GatewayLocalReply, GatewayRpcRequest, GatewayUpstreamCall } from "@main/types/connectors/gatewaySession.types";
+import { mailApproval, requestConnectorConfirmation, requestConnectorSignIn } from "./authPrompts";
+import { relayableCall } from "./modern/protocol";
+import { relayModernCall } from "./modern/relay";
 import { createSessionBridge } from "./sessionBridge";
 import { DEFAULT_MCP_PROTOCOL_VERSION, isSignInToolCall, parseRpcRequest, signedOutReply, signInToolReply, usesConnector } from "./signedOutSession";
 
@@ -79,12 +81,16 @@ function parsePath(path: string): { conversationId: string; connectorId: string 
  * with a per-launch token; the gateway adds the connector's real credentials, refreshing an OAuth token once when the server
  * rejects it, so tokens never reach provider runtimes, their config or their logs. When OAuth needs the user, a runtime's start-up
  * traffic is answered locally and only a call that uses the connector is held while a thread authorize prompt is open.
+ * Calls from handshake-era runtimes go to servers in the per-request protocol where the server takes it, so a server's
+ * confirmations are shown in the thread whatever the runtime supports (`modern/relay.ts`).
  */
 export function createConnectorGateway({ store, credentials, onNeedsAuth, authPrompts, logoFor, toolsFor, policyGate, fetch: fetchFn = fetch }: ConnectorGatewayOptions): ConnectorGateway {
   const sessions = createSessionBridge(fetchFn);
   const token = randomBytes(32).toString("base64url");
   let listening: Promise<{ server: Server; base: string }> | null = null;
   const conversationIdsByKey = new Map<string, readonly string[]>();
+  /** Server URLs that refused a per-request call; their calls are forwarded as the runtime sent them until the gateway restarts. */
+  const handshakeOnly = new Set<string>();
 
   const authorized = (header: string | undefined): boolean => {
     const expected = Buffer.from(`Bearer ${token}`), actual = Buffer.from(header ?? "");
@@ -92,16 +98,16 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
   };
 
   /** Forwards with fresh credentials, refreshing an OAuth token once on 401; null when the connector needs a sign-in. */
-  async function send(connector: StoredConnector, call: GatewayCall, signal: AbortSignal): Promise<Response | null> {
+  async function send(connector: StoredConnector, call: GatewayUpstreamCall, signal: AbortSignal): Promise<Response | null> {
     let auth = await credentials(connector, { forceRefresh: false });
     for (let attempt = 0; auth; attempt += 1) {
-      const session = call.bridged ? await sessions.headersFor(call.key, connector, auth, call.protocolVersion, signal) : {};
-      const upstream = await fetchFn(connector.url, { method: call.request.method ?? "GET", signal,
-        headers: { ...forwardedHeaders(call.request), ...session, ...auth }, ...(call.body ? { body: new Uint8Array(call.body) } : {}) });
+      const session = call.bridge ? await sessions.headersFor(call.bridge.key, connector, auth, call.bridge.protocolVersion, signal) : {};
+      const upstream = await fetchFn(connector.url, { method: call.method, signal,
+        headers: { ...call.headers, ...session, ...auth }, ...(call.body !== undefined ? { body: typeof call.body === "string" ? call.body : new Uint8Array(call.body) } : {}) });
       // A bridged session the server has since dropped is reopened once.
-      if (upstream.status === 404 && session["mcp-session-id"] && attempt === 0) {
+      if (upstream.status === 404 && session["mcp-session-id"] && call.bridge && attempt === 0) {
         await upstream.body?.cancel();
-        sessions.forget(call.key);
+        sessions.forget(call.bridge.key);
         continue;
       }
       if (upstream.status !== 401 || connector.auth.kind !== "oauth" || attempt > 0) return upstream;
@@ -119,6 +125,24 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
     return outcome.kind === "signed-in";
   }
 
+  /** Sends a runtime's call, through the per-request relay when it applies and otherwise as the runtime sent it. */
+  async function deliver(connector: StoredConnector, call: GatewayUpstreamCall, rpc: GatewayRpcRequest, protocolHeader: string | undefined,
+    conversationIds: readonly string[], signal: AbortSignal): Promise<GatewayDelivery> {
+    const relayable = handshakeOnly.has(connector.url) ? null : relayableCall(rpc, protocolHeader, toolsFor?.(connector.id) ?? []);
+    if (relayable) {
+      const logo = logoFor?.(connector.id);
+      const outcome = await relayModernCall(relayable, {
+        connectorName: connector.name,
+        post: (upstream, postSignal) => send(connector, { method: "POST", ...upstream }, postSignal),
+        confirm: (input, confirmSignal) => requestConnectorConfirmation(authPrompts, { ...connector, ...(logo ? { logo } : {}) }, conversationIds, input, confirmSignal)
+      }, signal);
+      if (outcome.kind !== "legacy") return outcome;
+      if (outcome.remember) handshakeOnly.add(connector.url);
+    }
+    const upstream = await send(connector, call, signal);
+    return upstream ? { kind: "upstream", response: upstream } : { kind: "needs-auth" };
+  }
+
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = request.url ?? "";
     const parsed = parsePath(path.split("?")[0] ?? path);
@@ -129,11 +153,14 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
     if (!ALLOWED_METHODS.has(request.method ?? "")) { reply(response, 405, "Method not allowed"); return; }
     const body = await readBody(request);
     const rpc = parseRpcRequest(body);
-    const call: GatewayCall = { request, body, key: `${parsed.conversationId}/${connector.id}`,
-      protocolVersion: headerValue(request, "mcp-protocol-version") ?? DEFAULT_MCP_PROTOCOL_VERSION,
-      // Calls without a session that are not a new handshake come from a runtime that connected while signed out.
-      bridged: request.method === "POST" && !headerValue(request, "mcp-session-id") && rpc.messages.length > 0
-        && !rpc.messages.some((message) => message.method === "initialize") };
+    const key = `${parsed.conversationId}/${connector.id}`;
+    const protocolHeader = headerValue(request, "mcp-protocol-version");
+    // Calls without a session that are not a new handshake come from a runtime that connected while signed out.
+    const bridged = request.method === "POST" && !headerValue(request, "mcp-session-id") && rpc.messages.length > 0
+      && !rpc.messages.some((message) => message.method === "initialize");
+    const call: GatewayUpstreamCall = { method: request.method ?? "GET", headers: forwardedHeaders(request), ...(body ? { body } : {}),
+      ...(bridged ? { bridge: { key, protocolVersion: protocolHeader ?? DEFAULT_MCP_PROTOCOL_VERSION } } : {}) };
+    const conversationIds = conversationIdsByKey.get(key) ?? (parsed.conversationId ? [parsed.conversationId] : []);
     const abort = new AbortController();
     response.on("close", () => abort.abort());
     const tools = toolsFor?.(connector.id) ?? [];
@@ -171,25 +198,28 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
     }
     if (isLocalMail(connector)) {
       localReply(response, await mailReply(request.method ?? "GET", rpc, store, connector, AbortSignal.any([abort.signal, AbortSignal.timeout(60000)]),
-        mailApproval(authPrompts, connector, conversationIdsByKey.get(call.key) ?? [])));
+        mailApproval(authPrompts, connector, conversationIdsByKey.get(key) ?? [])));
       return;
     }
-    let upstream = await send(connector, call, abort.signal);
-    if (!upstream || (upstream.status === 401 && connector.auth.kind === "oauth")) {
-      if (upstream) { await upstream.body?.cancel(); credentials.requireSignIn(connector); }
-      sessions.forget(call.key);
+    const deliverCall = (): Promise<GatewayDelivery> => deliver(connector, call, rpc, protocolHeader, conversationIds, abort.signal);
+    let delivered = await deliverCall();
+    if (delivered.kind === "needs-auth" || (delivered.kind === "upstream" && delivered.response.status === 401 && connector.auth.kind === "oauth")) {
+      if (delivered.kind === "upstream") { await delivered.response.body?.cancel(); credentials.requireSignIn(connector); }
+      sessions.forget(key);
       onNeedsAuth(connector.id);
       // Start-up traffic (handshake, tool listing) never prompts; only a call that needs the connector does.
       if (connector.auth.kind === "oauth" && !usesConnector(rpc)) {
         localReply(response, signedOutReply(request.method ?? "GET", rpc, connector, tools));
         return;
       }
-      upstream = await waitForSignIn(connector, parsed.conversationId, abort.signal) ? await send(connector, call, abort.signal) : null;
-      if (!upstream) {
+      delivered = await waitForSignIn(connector, parsed.conversationId, abort.signal) ? await deliverCall() : { kind: "needs-auth" };
+      if (delivered.kind === "needs-auth") {
         reply(response, 401, `${connector.name} needs you to sign in again in Nora.`);
         return;
       }
     }
+    if (delivered.kind === "reply") { localReply(response, { status: 200, body: delivered.body }); return; }
+    const upstream = delivered.response;
     const headers: Record<string, string> = {};
     for (const name of FORWARDED_RESPONSE_HEADERS) {
       const value = upstream.headers.get(name);
@@ -230,6 +260,7 @@ export function createConnectorGateway({ store, credentials, onNeedsAuth, authPr
       const current = listening;
       listening = null;
       conversationIdsByKey.clear();
+      handshakeOnly.clear();
       sessions.clear();
       if (current) await current.then(({ server }) => new Promise<void>((resolve) => { server.closeAllConnections(); server.close(() => resolve()); }), () => undefined);
     }

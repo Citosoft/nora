@@ -23,8 +23,8 @@ export type AppToastPrimaryAction = {
   onClick: () => void;
   disabled?: boolean;
   pending?: boolean;
-  /** Defaults to `refresh` for update actions; use `none` for navigation actions like Open. */
-  icon?: "refresh" | "none";
+  /** Defaults to `refresh` for update actions; use `star` for GitHub star prompts and `none` for navigation actions like Open. */
+  icon?: "refresh" | "star" | "none";
 };
 
 export interface AppToastDetails {

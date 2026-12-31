@@ -21,7 +21,9 @@ export interface ProvisioningServiceDeps {
   readonly random: RandomSource;
   readonly hostnameSecret: string;
   readonly hostnameSuffix: string;
+  /** The account's limit when nothing says otherwise; `maxRuntimes` is asked only by an account that has reached it. */
   readonly maxRuntimesPerUser: number;
+  maxRuntimes(userId: string): Promise<number>;
 }
 
 export interface ProvisioningService {

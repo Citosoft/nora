@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineItemOf } from "@/types/conversationState.types";
 import { diffRows, fileChangesOf, totalCounts } from "@/state/fileChanges";
-import { at } from "./fixtures/conversationFixtures";
+import { at } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const patch = ["diff --git a/src/a.ts b/src/a.ts", "--- a/src/a.ts", "+++ b/src/a.ts", "@@ -1,2 +1,3 @@", " same", "-old", "+new", "+more"].join("\n");
 const item: TimelineItemOf<"changes"> = { id: "c", runId: "r", createdAt: at, kind: "changes", attribution: "turn", paths: ["src/a.ts", "logo.png"], patches: { "src/a.ts": patch } };

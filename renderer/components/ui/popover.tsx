@@ -16,7 +16,8 @@ const PopoverContent = React.forwardRef<
       sideOffset={sideOffset}
       align={align}
       className={cn(
-        "z-[9999] w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-border/70 bg-popover/95 p-3 text-sm text-popover-foreground shadow-2xl backdrop-blur data-[side=right]:animate-in data-[side=right]:slide-in-from-left-1 data-[side=left]:animate-in data-[side=left]:slide-in-from-right-1 data-[side=top]:animate-in data-[side=top]:slide-in-from-bottom-1 data-[side=bottom]:animate-in data-[side=bottom]:slide-in-from-top-1",
+        // Stack above z-[30001] modal dialogs and below z-[31000] selects, z-[32000] toasts, and z-[40000] tooltips.
+        "z-[30500] w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-border/70 bg-popover/95 p-3 text-sm text-popover-foreground shadow-2xl backdrop-blur data-[side=right]:animate-in data-[side=right]:slide-in-from-left-1 data-[side=left]:animate-in data-[side=left]:slide-in-from-right-1 data-[side=top]:animate-in data-[side=top]:slide-in-from-bottom-1 data-[side=bottom]:animate-in data-[side=bottom]:slide-in-from-top-1",
         className
       )}
       {...props}

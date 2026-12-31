@@ -1,9 +1,23 @@
+import { samePastes } from "./composerPastes";
+import { findComposerTags } from "@shared/conversations/composerTags";
 import { parseIssueReference } from "@/components/app/logic/forge-items/issueReference";
-import type { ComposerInsertion, ComposerSuggestionOption } from "@/components/app/types/composerInput.types";
-import type { ComposerHistory, ComposerPart } from "@/components/app/types/composerEditor.types";
+import type { ComposerSuggestionOption } from "@/components/app/types/composerInput.types";
+import type { ComposerHistory, ComposerPart, ComposerPaste, ComposerSnapshot } from "@/components/app/types/composerEditor.types";
 
 /** Keep the serialized reference intact while projecting it as one non-editable inline token. */
-export function splitComposerContent(value: string, mentions: readonly ComposerSuggestionOption[] = []): ComposerPart[] {
+export function splitComposerContent(value: string, mentions: readonly ComposerSuggestionOption[] = [], pastes: readonly ComposerPaste[] = []): ComposerPart[] {
+  if (!pastes.length) return splitReferences(value, mentions);
+  const parts: ComposerPart[] = [];
+  let offset = 0;
+  for (const paste of pastes) {
+    for (const part of splitReferences(value.slice(offset, paste.start), mentions)) parts.push(part);
+    parts.push({ kind: "paste", source: value.slice(paste.start, paste.end), paste });
+    offset = paste.end;
+  }
+  return parts.concat(splitReferences(value.slice(offset), mentions));
+}
+
+function splitReferences(value: string, mentions: readonly ComposerSuggestionOption[]): ComposerPart[] {
   const pattern = /\[(#[1-9]\d*)\]\((?:<([^<>\r\n]+)>|([^\s()]+))\s+"(nora-issue:(?:github|gitlab))"\)/g;
   const parts: ComposerPart[] = [];
   let offset = 0;
@@ -15,15 +29,28 @@ export function splitComposerContent(value: string, mentions: readonly ComposerS
     offset = match.index + match[0].length;
   }
   if (offset < value.length) parts.push({ kind: "text", source: value.slice(offset) });
-  if (!mentions.length) return parts;
-  return parts.flatMap((part) => part.kind === "text" ? splitMentionContent(part.source, mentions) : [part]);
+  const tagged = parts.flatMap((part) => part.kind === "text" ? splitTags(part.source) : [part]);
+  if (!mentions.length) return tagged;
+  return tagged.flatMap((part) => part.kind === "text" ? splitMentionContent(part.source, mentions) : [part]);
+}
+
+function splitTags(value: string): ComposerPart[] {
+  const parts: ComposerPart[] = [];
+  let offset = 0;
+  for (const { index, source, tag } of findComposerTags(value)) {
+    if (index > offset) parts.push({ kind: "text", source: value.slice(offset, index) });
+    parts.push({ kind: "tag", source, tag });
+    offset = index + source.length;
+  }
+  if (offset < value.length) parts.push({ kind: "text", source: value.slice(offset) });
+  return parts;
 }
 
 /** Source positions inside a pill snap to an edge; the serialized tag cannot be partially edited. */
-export function snapComposerOffset(value: string, offset: number, mentions: readonly ComposerSuggestionOption[] = []): number {
+export function snapComposerOffset(value: string, offset: number, mentions: readonly ComposerSuggestionOption[] = [], pastes: readonly ComposerPaste[] = []): number {
   const bounded = Math.max(0, Math.min(offset, value.length));
   let start = 0;
-  for (const part of splitComposerContent(value, mentions)) {
+  for (const part of splitComposerContent(value, mentions, pastes)) {
     const end = start + part.source.length;
     if (part.kind !== "text" && bounded > start && bounded < end) return bounded - start < end - bounded ? start : end;
     start = end;
@@ -31,8 +58,12 @@ export function snapComposerOffset(value: string, offset: number, mentions: read
   return bounded;
 }
 
-export function recordComposerHistory(history: ComposerHistory, value: string): ComposerHistory {
-  if (history.values[history.index] === value) return history;
+export function recordComposerHistory(history: ComposerHistory, value: ComposerSnapshot): ComposerHistory {
+  const current = history.values[history.index];
+  if (samePastes(current.pastes, value.pastes)) {
+    if (current.text === value.text) return history;
+    value = { ...value, pastes: current.pastes };
+  }
   const values = [...history.values.slice(0, history.index + 1), value].slice(-100);
   return { values, index: values.length - 1 };
 }
@@ -41,12 +72,12 @@ export function moveComposerHistory(history: ComposerHistory, direction: -1 | 1)
   return { ...history, index: Math.max(0, Math.min(history.index + direction, history.values.length - 1)) };
 }
 
-export function deleteComposerReference(value: string, caret: number, direction: -1 | 1, mentions: readonly ComposerSuggestionOption[] = []): ComposerInsertion | null {
+export function adjacentComposerPill(value: string, caret: number, direction: -1 | 1, mentions: readonly ComposerSuggestionOption[] = [], pastes: readonly ComposerPaste[] = []) {
   let start = 0;
-  for (const part of splitComposerContent(value, mentions)) {
+  for (const part of splitComposerContent(value, mentions, pastes)) {
     const end = start + part.source.length;
     if (part.kind !== "text" && caret === (direction === -1 ? end : start)) {
-      return { text: value.slice(0, start) + value.slice(end), caret: start };
+      return { start, end };
     }
     start = end;
   }
@@ -76,11 +107,13 @@ export function splitMentionContent(value: string, mentions: readonly ComposerSu
   return parts;
 }
 
-export function isCompletedComposerMention(value: string, caret: number, start: number, mentions: readonly ComposerSuggestionOption[]): boolean {
+export function isCompletedComposerMention(value: string, caret: number, start: number, mentions: readonly ComposerSuggestionOption[], pastes: readonly ComposerPaste[] = []): boolean {
   let offset = 0;
-  for (const part of splitComposerContent(value, mentions)) {
+  for (const part of splitComposerContent(value, mentions, pastes)) {
     const end = offset + part.source.length;
     if (part.kind === "mention" && offset === start && caret > end) return true;
+    // The "@" of a device or model tag is inside its link, so it never starts a new mention.
+    if (part.kind === "tag" && start >= offset && start < end) return true;
     offset = end;
   }
   return false;

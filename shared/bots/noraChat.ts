@@ -1,4 +1,6 @@
 import { findEffectiveBot, NORA_BOT_ID } from "./catalog";
+import { defaultNativeProvider, sameProviderInstance } from "@shared/conversations/modelDefaults";
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { BotDefinition, BotSettings, ChatBotProfile, SharedBotSet } from "@shared/types/bots/bots.types";
 import type { Personalization } from "@shared/types/personalization/roles.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
@@ -21,4 +23,14 @@ export function findChatBot(settings: BotSettings | undefined, workspaceId: stri
 /** The model Nora's chat starts work threads on: its own setting, else the new-thread default; null leaves the choice to the runtime. */
 export function noraChatModel(personalization: Pick<Personalization, "noraChatModel" | "threadModel">): ThreadModelDefault | null {
   return personalization.noraChatModel ?? personalization.threadModel ?? null;
+}
+
+/** Policy ids can have different meanings across providers and accounts. */
+export function noraChatPermission(settings: Pick<Personalization, "noraChatPermissions">, provider: Pick<NativeProvider, "kind" | "instanceId">) {
+  return settings.noraChatPermissions?.find(saved => sameProviderInstance(saved, provider)) ?? null;
+}
+
+export function noraChatProvider(providers: readonly NativeProvider[], settings: Pick<Personalization, "noraChatModel" | "threadModel">,
+  usable?: (provider: NativeProvider) => boolean): NativeProvider | null {
+  return defaultNativeProvider(providers, noraChatModel(settings), usable);
 }

@@ -41,6 +41,18 @@ export interface BillingService {
   close(orgId: string): Promise<void>;
 }
 
+/** One person's Nora Plus, from the same service and as trusting: pass only the verified caller's own ID. */
+export interface PlusService {
+  view(userId: string): Promise<object>;
+  checkout(userId: string, input: Omit<BillingCheckout, "seats">): Promise<BillingCheckoutResult>;
+  portal(userId: string, returnUrl: string): Promise<BillingPortalResult>;
+}
+
+/** Nora's account service, as trusting: pass only the verified caller's own ID. */
+export interface AccountPlans {
+  serverBots(userId: string): Promise<object>;
+}
+
 /** The part of an org its billing reports are built from. */
 export interface StandingSource {
   /** Null once the organisation is deleted. */

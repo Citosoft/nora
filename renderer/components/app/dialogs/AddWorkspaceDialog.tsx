@@ -53,11 +53,11 @@ export function AddWorkspaceDialog(props: AddWorkspaceDialogProps) {
                 onClick: () => setMode("clone-github"),
               },
               {
-                label: "Remote over SSH",
+                label: "Server or another computer",
                 description:
-                  "Work on a server directly or mount a remote folder.",
+                  "Run agents on your own server or another computer signed in to your account.",
                 icon: Server,
-                onClick: props.onChooseRemote,
+                onClick: props.onChooseComputer,
               },
               {
                 label: "New project",

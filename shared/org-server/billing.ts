@@ -1,3 +1,4 @@
+import { serverBotsSchema } from "@shared/remote-access/plan";
 import { z } from "zod";
 
 /** What an organisation pays the operator of its server. Only Nora Cloud has billing; other servers answer `not-found`. */
@@ -21,6 +22,11 @@ export const orgBillingSchema = z.object({
   /** When the organisation becomes, or became, read-only for want of a paid subscription. */
   readOnlyFrom: z.iso.datetime().nullable()
 });
+
+/** What a signed-in person pays for their own Nora Plus, whichever organisations they belong to. */
+export const plusBillingSchema = orgBillingSchema.pick({ state: true, checkoutOpen: true, currency: true, unitAmount: true, renewsAt: true, endsAt: true, pastDueSince: true })
+  /** Their free trial of bots on servers. Null when the account service could not say. */
+  .extend({ serverBots: serverBotsSchema.nullable() });
 
 /** `due` is a deadline still ahead, told only to owners. `read-only` means nothing new can be added or changed. */
 export const orgRestrictionSchema = z.object({ state: z.enum(["due", "read-only"]), from: z.iso.datetime() });

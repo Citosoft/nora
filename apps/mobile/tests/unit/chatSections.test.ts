@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatSections, isUnfinished, resumableChats, waitingRequestCount } from "@/state/chatSections";
-import { conversation, run, summary } from "./fixtures/conversationFixtures";
+import { conversation, run, summary } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const now = new Date(2026, 10, 16, 9, 0);
 const chat = (id: string, updated: Date, overrides: Parameters<typeof summary>[0] = {}) =>

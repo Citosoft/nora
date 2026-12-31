@@ -1,3 +1,4 @@
+import { LOCAL_ENVIRONMENT_ID } from "@shared/conversations/environment";
 import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { ManagedModelCatalogStore, ModelCatalogDeps, ModelCatalogState, ModelCatalogStore } from "@/components/app/types/modelPicker.types";
 import { recordKnownProviderConnection } from "./providerConnectionStore";
@@ -82,7 +83,8 @@ function createManagedCatalogStore({ client, workspace: initialWorkspace }: Mode
         throw new Error("Catalog identity does not match its provider");
       }
       if (result.status === "available") {
-        recordKnownProviderConnection(provider.kind, provider.instanceId, result.catalog.connection);
+        // That store describes this computer's accounts; another computer may be signed in differently.
+        if (workspace.environmentId === LOCAL_ENVIRONMENT_ID) recordKnownProviderConnection(provider.kind, provider.instanceId, result.catalog.connection);
       }
       publish(key, result);
     }).catch(() => {

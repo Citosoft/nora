@@ -1,3 +1,4 @@
+import { LOCAL_ENVIRONMENT_ID } from "@shared/conversations/environment";
 import { installManagedProvider, needsManagedUpdate } from "@main/providers/managed/runtime";
 import { createFileSourceReader } from "@main/apps/fileSource";
 import { generateThreadName } from "@main/ai/threadNameGenerator";
@@ -12,6 +13,7 @@ import { migrateLegacyWorkspaceIds } from "@main/personalization/migrateWorkspac
 import { computeWorkspaceProjectId } from "@main/orchestrator/workspaceTarget";
 import { slugify } from "@main/orchestrator/slug";
 import { PersonalizationService } from "@main/personalization/service";
+import { resolveLocalProject } from "@main/personalization/localProject";
 import { discoverNativeProviders } from "@main/helpers/nativeProviderDiscovery";
 import { buildProcessEnv } from "@main/processEnv";
 import { effectiveRole } from "@shared/personalization/profiles";
@@ -19,20 +21,21 @@ import { accountConnectorsForBot, connectorIdsForBot } from "@shared/bots/connec
 import { findEffectiveBot } from "@shared/bots/catalog";
 import { chatBotFor, NORA_CHAT, noraChatModel } from "@shared/bots/noraChat";
 import { directWorker } from "@main/bots/direct/worker";
-import { defaultProviderBinding } from "@main/execution/defaultBinding";
-import type { ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import { resolveNoraBinding } from "@main/bots/direct/binding";
+import type { DirectWorkerDeps } from "@main/types/bots/chats.types";
 import { createSharedBotLibrary } from "@main/bots/sharedBotLibrary";
 import { sendChatIntro } from "@main/bots/direct/intro";
 import { buildBotIntroInstruction } from "@shared/bots/intro";
 import { buildNoraWelcomeInstruction } from "@shared/bots/noraWelcome";
 import { createBotHomeStore } from "@main/bots/home/store";
 import { createNoraToolServer } from "@main/nora-tools/server";
+import { createDeviceThreadLinks } from "@main/nora-tools/devices/links";
 import { createNoraToolOperations } from "@main/nora-tools/operations/index";
 import { createRunContext } from "@main/nora-tools/runContext";
 import { createConnectorAuthPrompts } from "@main/connectors/authPrompts";
 import { createComputerUseAuthPrompts } from "@main/computer-use/authPrompts";
 import { createComputerUseAuthStore } from "@main/computer-use/authorizationStore";
-import { createCuaComputerUseDriver } from "@main/computer-use/cuaDriver";
+import { unavailableComputerUseDriver } from "@main/computer-use/unavailableDriver";
 import { createComputerUseService } from "@main/computer-use/service";
 import { createObsidianVaultService } from "@main/obsidian/vaultService";
 import { conversationIdsFor } from "@main/nora-tools/runContext";
@@ -42,7 +45,6 @@ import { openAppStore } from "@main/apps/appStore";
 import { createAppService } from "@main/apps/appService";
 import { openTaskImportSourceStore } from "@main/tasks/taskImportSourceStore";
 import { createTaskImportSourceService } from "@main/tasks/taskImportSourceService";
-import { createKeychainOnlyCodec, safeStorageSecretCodec } from "@main/helpers/secretEncryption";
 import { openSecretStore } from "@main/secrets/store";
 import { createExternalSecretResolver } from "@main/secrets/externalResolver";
 import { createSecretPrompts } from "@main/secrets/prompts";
@@ -79,7 +81,7 @@ import type { WorkspaceCatalog } from "@main/types/personalization/services.type
 
 /** One native execution owner; the workspace service continues to own files, Git and manual shells. */
 export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<NativeRuntime> {
-  const environmentId = "local";
+  const environmentId = LOCAL_ENVIRONMENT_ID;
   const resolveWorkspaceId = (canonicalPath: string): string =>
     computeWorkspaceProjectId({ path: canonicalPath, location: { kind: "local" } }, canonicalPath, slugify);
   await migrateLegacyWorkspaceIds({
@@ -102,6 +104,8 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       });
     }
   }
+  // Declared before the first activation below, which runs while the service is still to be created.
+  let personalization: PersonalizationService | undefined;
   const activateWorkspace = async (selectedPath: string): Promise<void> => {
     await options.activateWorkspace(selectedPath);
     const project = options.projects().find((entry) => entry.rootPath === selectedPath && entry.location?.kind !== "ssh");
@@ -116,7 +120,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     });
   }
   const now = (): string => new Date().toISOString();
-  const secretStore = openSecretStore({ path: join(options.stateDirectory, "secrets.json"), now, onChanged: options.onSecretVaultChanged, codec: createKeychainOnlyCodec({
+  const secretStore = openSecretStore({ path: join(options.stateDirectory, "secrets.json"), now, onChanged: options.onSecretVaultChanged, codec: options.secretCodecs.strict({
     unavailable: "Secure storage is unavailable, so the secret was not saved. Unlock or set up your system keychain and try again.",
     locked: "Unlock your system keychain to use saved secrets.",
     unreadable: "A saved secret can no longer be unlocked. Ask for it again with request_secret." }) });
@@ -147,7 +151,6 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   const bots = createSharedBotLibrary();
   // The tool server and the services it calls reference each other; tools only run after startup finishes.
   let host: ExecutionHost | undefined;
-  let personalization: PersonalizationService | undefined;
   const started = <T,>(value: T | undefined): T => { if (!value) throw new Error("Nora is still starting. Try again in a moment."); return value; };
   const lazyHost: BotConversationHost = {
     execute: (command) => started(host).execute(command), header: (id) => host?.header(id) ?? null, summaries: () => started(host).summaries(),
@@ -175,12 +178,19 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
   // Lapses a minute before the runtimes' tool-call limit, so the model is told the prompt went unanswered.
   const connectorAuthPrompts = createConnectorAuthPrompts({ nextId: randomUUID, now, timeoutMs: (NORA_TOOL_TIMEOUT_SECONDS - 60) * 1000,
     onChanged: options.onConnectorAuthPromptsChanged });
-  const connectors = createConnectorService({ store: openConnectorStore({ path: join(options.stateDirectory, "connectors.json"), codec: safeStorageSecretCodec,
-    mailCodec: createKeychainOnlyCodec({
-      unavailable: "Enable system keychain storage before connecting mail.",
-      locked: "Unlock the system keychain to connect mail.",
-      unreadable: "Reconnect your mail account to renew its credentials."
-    }) }),
+  const connectors = createConnectorService({ store: openConnectorStore({ path: join(options.stateDirectory, "connectors.json"), codec: options.secretCodecs.standard,
+    strictCodecs: {
+      mail: options.secretCodecs.strict({
+        unavailable: "Enable system keychain storage before connecting mail.",
+        locked: "Unlock the system keychain to connect mail.",
+        unreadable: "Reconnect your mail account to renew its credentials."
+      }),
+      google: options.secretCodecs.strict({
+        unavailable: "Enable system keychain storage before connecting a Google account.",
+        locked: "Unlock the system keychain to use your Google connector.",
+        unreadable: "Sign in to your Google connector again to renew its credentials."
+      })
+    } }),
     openExternal: options.openExternal, onChanged: options.onConnectorsChanged, nextId: randomUUID, authPrompts: connectorAuthPrompts,
     ...(options.connectorPolicy ? { policyGate: options.connectorPolicy } : {}),
     connectorIdsForBot: (subject) => connectorIdsForBot(options.readSettings().personalization.bots, bots.list(), subject) });
@@ -205,6 +215,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       if (!worker) throw new Error("The routine's owner is no longer available in its workspace.");
       return worker.start(null, workspace, title, threadOptions);
     }, botHome, connectorTools: connectors.tools, nextId: randomUUID,
+    ...(options.routinesPaused ? { paused: options.routinesPaused } : {}),
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })),
     onChanged: options.onRoutinesChanged, onError: (error) => console.error("Bot routine failed", error) });
   const computerUsePrompts = createComputerUseAuthPrompts({
@@ -214,12 +225,9 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     onChanged: (prompts) => options.onComputerUsePromptsChanged?.(prompts)
   });
   const computerUseAuthStore = createComputerUseAuthStore({ now });
-  const computerUseDriver = createCuaComputerUseDriver({
-    getConfiguredPath: () => options.readSettings().computerUse.driverPath
-  });
   const computerUse = createComputerUseService({
     getSettings: () => options.readSettings().computerUse,
-    driver: computerUseDriver,
+    driver: options.computerUseDriver ?? unavailableComputerUseDriver,
     authStore: computerUseAuthStore,
     prompts: computerUsePrompts,
     conversationIdsFor: (context) => conversationIdsFor(context.conversation, (id) => lazyHost.header(id)?.conversation.parentId ?? null),
@@ -229,7 +237,9 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     getSettings: () => options.readSettings().obsidian
   });
   const noraTools = createNoraToolServer(createNoraToolOperations({
+    chatQuestionFor: ({ id, provider }) => host?.provider(provider.kind, provider.instanceId)?.chatQuestionFor?.(id),
     workerWorkspaces: options.workerWorkspaces,
+    ...(options.devices ? { devices: options.devices, deviceThreads: createDeviceThreadLinks(options.stateDirectory) } : {}),
     host: lazyHost, nextId: randomUUID, memory, botHome, secrets, apps, taskImportSources, connectorTools: connectors.tools, connectors, connectorAuthPrompts,
     ...(options.browser ? { browser: options.browser } : {}),
     computerUse,
@@ -267,21 +277,19 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     botForWorkspace: botIn,
     onFailure: (failure) => console.error(`Native execution: ${failure.message}`) });
   const noraModel = () => noraChatModel(options.readSettings().personalization);
-  // Nora's chat has no bot definition; its work threads start like any new thread, on Nora's chat model.
-  const noraBinding = async (workspace: WorkspaceRef): Promise<ProviderBinding> => {
-    const result = await defaultProviderBinding({ providers: started(personalization).state().providers,
-      catalog: (kind, instanceId, at) => started(host).catalog(kind, instanceId, at), preferred: noraModel(), subagentModel: readThreadPreferences().subagentModel }, workspace);
-    if (!result.ok) throw new Error(`Nora's chat model is unavailable: ${result.message}`);
-    return result.binding;
+  const noraBinding: DirectWorkerDeps["noraBinding"] = (workspace, previous) => {
+    const state = started(personalization).state();
+    return resolveNoraBinding({ providers: state.providers, settings: state.personalization, catalog: lazyHost.catalog,
+      subagentModel: readThreadPreferences().subagentModel }, workspace, previous);
   };
   host.adoptProvider(new GroupCoordinator({ host: lazyHost, nextId: randomUUID, now, bot: botIn, route: createGroupRouter(() => options.readSettings().ai) }));
   host.adoptProvider(new DirectCoordinator({ host: lazyHost, nextId: randomUUID, now, bot: botIn, noraBinding,
-    noraChatModel: () => options.readSettings().personalization.noraChatModel ?? null, route: createDirectRouter(() => options.readSettings().ai),
+    route: createDirectRouter(() => options.readSettings().ai),
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })) }));
   const introDeps = () => ({ host: lazyHost, nextId: randomUUID,
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })) });
   personalization = new PersonalizationService({ read: options.readSettings,
-    update: options.updateSettings }, catalog, { environmentId, providers, cursor: () => host.eventCursor(),
+    update: options.updateSettings }, catalog, { environmentId, providers, providerCatalog: lazyHost.catalog, cursor: () => host.eventCursor(),
     installProvider: installManagedProvider,
     refreshProviders: async () => {
       const found = await discoverNativeProviders(
@@ -309,10 +317,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
         .catch((error) => console.error("Nora welcome failed", error));
     },
     projectCheckouts: options.projectCheckouts,
-    resolveProject: (id) => {
-      const project = options.projects().find((entry) => entry.id === id && entry.location?.kind !== "ssh");
-      return project ? { path: project.rootPath, name: project.name } : null;
-    } });
+    resolveProject: (id) => resolveLocalProject(options.projects(), id) });
   const memoryReviewLog = openMemoryReviewLog(join(options.stateDirectory, "memory-reviews.sqlite"), { nextId: randomUUID, now: () => new Date() });
   const memoryReview = createMemoryReviewScheduler({ host: lazyHost, memory, botHome, log: memoryReviewLog,
     generate: (request) => generateMemoryReviewStructured(options.readSettings().ai, request),

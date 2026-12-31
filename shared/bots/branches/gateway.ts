@@ -14,7 +14,7 @@ export const chatBranchRequestSchema = z.object({
   botId: botIdSchema,
   /** The chat message the branch starts from; the bot sees the chat up to it. Null starts a blank branch. */
   fromItemId: id.nullable(),
-  text: z.string().trim().min(1),
+  text: z.string().regex(/\S/),
   /** A name already generated for the branch; without one, main names it from `text` after creating it. */
   title: z.string().trim().min(1).max(100).optional(),
   ids: z.object({ createCommandId: id, conversationId: id, submitCommandId: id, runId: id }).strict()

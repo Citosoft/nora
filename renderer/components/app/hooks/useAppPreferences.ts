@@ -274,8 +274,13 @@ export function useAppPreferences(): AppPreferences {
   };
 
   const updateGitlabToken = (nextToken: string) => {
-    writeStoredGitlabToken(nextToken);
-    setGitlabToken(nextToken);
+    const trimmed = nextToken.trim();
+    writeStoredGitlabToken(trimmed);
+    setGitlabToken(trimmed);
+    if (trimmed !== gitlabToken) {
+      writeStoredAccountLabel("gitlab", null);
+      setGitlabAccountLabel(null);
+    }
   };
 
   const updateGitlabHost = (nextHost: string) => {

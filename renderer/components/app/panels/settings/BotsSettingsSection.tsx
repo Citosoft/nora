@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react";
 import { Plus, RefreshCw, Bot } from "lucide-react";
 import { effectiveBots, knownBotIds, workspaceBotSettings } from "@shared/bots/catalog";
+import { noraChatPermission } from "@shared/bots/noraChat";
+import { useNoraChatProvider } from "@/components/app/hooks/useNoraChatProvider";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
 import { Button } from "@/components/ui/button";
-import { SettingsSectionHeader } from "./settingsUi";
+import { SettingRow, SettingsSectionHeader } from "./settingsUi";
+import { BotPermissionPolicyField } from "./bots/BotPermissionPolicyField";
 import { BotList } from "./bots/BotList";
 import { BotEditorDialog } from "./bots/BotEditorDialog";
+import { ChatActivitySettings } from "./bots/ChatActivitySettings";
 import { MemorySettings } from "./bots/MemorySettings";
 import { ThreadModelDefaultSetting } from "./ThreadModelDefaultSetting";
 import type { BotDefinition, BotScope } from "@shared/types/bots/bots.types";
@@ -18,6 +22,8 @@ export function BotsSettingsSection() {
   const { boot, request } = useNativeRuntimePorts();
   const { state } = useThreadCenterPorts();
   const workspace = boot.workspaces.find((entry) => entry.id === state.layout.focusedWorkspaceId) ?? null;
+  const chatWorkspace = workspace ?? boot.workspaces[0];
+  const { provider } = useNoraChatProvider(chatWorkspace?.workspace ?? null);
   const [editor, setEditor] = useState<{ key: number; target: BotEditorTarget | null; scope: BotScope } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +67,14 @@ export function BotsSettingsSection() {
       <div><h2 id="bots-nora" className="text-sm font-medium">Nora</h2>
         <p className="text-sm text-muted-foreground">Your built-in app assistant. Its chat in the Bots sidebar hands work to ordinary Nora threads.</p></div>
       <ThreadModelDefaultSetting target="nora-chat" />
+      {chatWorkspace && provider && <SettingRow title="Nora’s approval mode"
+        description={`Choose when ${provider.label} asks for approval. Changes apply from your next message to Nora, including on existing tasks using this account.`}
+        control={<BotPermissionPolicyField target="nora" workspace={chatWorkspace.workspace} provider={provider}
+          value={noraChatPermission(boot.personalization, provider)?.policyId ?? null} disabled={busy}
+          onChange={policyId => void run(() => request({ kind: "set-nora-chat-permission", workspaceId: chatWorkspace.id,
+            permission: { kind: provider.kind, instanceId: provider.instanceId, policyId } }))} />} />}
     </section>
+    <ChatActivitySettings />
     <MemorySettings />
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {editor && <BotEditorDialog key={editor.key} target={editor.target} workspace={workspace} defaultScope={editor.scope}

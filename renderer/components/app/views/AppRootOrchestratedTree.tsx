@@ -6,13 +6,15 @@ import { useAppChromeComposition } from "@/components/app/hooks/useAppChromeComp
 import { useAppMainViewValue } from "@/components/app/hooks/useAppMainViewValue";
 import { useAppModalDialogsValue } from "@/components/app/hooks/useAppModalDialogsValue";
 import { useBotDirectMessageToasts } from "@/components/app/hooks/useBotDirectMessageToasts";
+import { useGitHubStarPrompt } from "@/components/app/hooks/useGitHubStarPrompt";
+import { useOpenAssistantChat } from "@/components/app/hooks/useOpenAssistantChat";
 import { useSettingsRuntimeValue } from "@/components/app/hooks/useSettingsRuntimeValue";
 import { StatusBarContext } from "@/components/app/logic/statusBarContext";
 import { AppMainView } from "@/components/app/views/AppMainView";
 import { AppModalDialogs } from "@/components/app/views/AppModalDialogs";
 import { AppToastRegions } from "@/components/app/views/AppToastRegions";
 import { useSignedInWorkspaceViewMount } from "@/components/app/views/signedInWorkspaceViewMount";
-import type { ReactElement } from "react";
+import { useCallback, type ReactElement } from "react";
 
 export function AppRootOrchestratedTree(): ReactElement {
   const chrome = useChromeShellPorts().compose;
@@ -29,8 +31,34 @@ export function AppRootOrchestratedTree(): ReactElement {
     dismissToast
   });
 
+  useGitHubStarPrompt({
+    showToast,
+    dismissToast
+  });
+
+  const handleOpenAssistantChatError = useCallback(
+    (message: string) => {
+      showToast({
+        variant: "error",
+        title: "Could not open Nora assistant",
+        description: message
+      });
+    },
+    [showToast]
+  );
+
+  const { openAssistantChat, assistantChatActive } = useOpenAssistantChat({
+    settingsOpen,
+    closeSettingsPage: settingsRuntimeValue.closeSettingsPage,
+    onError: handleOpenAssistantChatError
+  });
+
   const appChromeComposition = useAppChromeComposition({
-    titleBar: chrome.titleBar,
+    titleBar: {
+      ...chrome.titleBar,
+      onOpenAssistantChat: openAssistantChat,
+      assistantChatActive
+    },
     topBanners: chrome.topBanners,
     settings: {
       open: settingsOpen,

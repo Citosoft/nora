@@ -27,8 +27,11 @@ const QWEN_INSTALL_TEMPLATE =
     ? "powershell -Command \"Invoke-WebRequest 'https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen.bat' -OutFile (Join-Path $env:TEMP 'install-qwen.bat'); & (Join-Path $env:TEMP 'install-qwen.bat')\""
     : `${INSTALL_SCRIPT_SHELL} https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen.sh | bash`;
 
-type AgentDefinitionInput = Omit<AgentDefinition, "usageNotes" | "authFields" | "skillCatalog" | "executablePathCandidates" | "supportsUsageStatus" | "usageDashboardUrl" | "supportsAccountSwitch" | "npmPackage"> & {
+type AgentDefinitionInput = Omit<AgentDefinition, "selfUpdate" | "releases" | "installer" | "usageNotes" | "authFields" | "skillCatalog" | "executablePathCandidates" | "supportsUsageStatus" | "usageDashboardUrl" | "supportsAccountSwitch" | "npmPackage"> & {
   npmPackage?: string | null;
+  selfUpdate?: AgentDefinition["selfUpdate"];
+  releases?: AgentDefinition["releases"];
+  installer?: AgentDefinition["installer"];
   usageNotes?: string[];
   authFields?: AgentDefinition["authFields"];
   skillCatalog?: AgentDefinition["skillCatalog"];
@@ -69,6 +72,9 @@ function agent(input: AgentDefinitionInput): AgentDefinition {
     supportsAccountSwitch: input.supportsAccountSwitch ?? false,
     skillCatalog: input.skillCatalog ?? null,
     npmPackage: input.npmPackage ?? null,
+    selfUpdate: input.selfUpdate ?? null,
+    releases: input.releases ?? null,
+    installer: input.installer ?? null,
     executablePathCandidates: [
       ...standardExecutablePathCandidates(input.aliases),
       ...(input.executablePathCandidates || [])
@@ -116,6 +122,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["codex"],
     launchCommand: "codex --no-alt-screen",
     packageName: "@openai/codex",
+    selfUpdate: ["update"],
     description: "OpenAI coding agent CLI",
     supportsUsageStatus: true,
     supportsAccountSwitch: true,
@@ -137,6 +144,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["claude", "claude-code"],
     launchCommand: "claude",
     packageName: "@anthropic-ai/claude-code",
+    selfUpdate: ["update"],
     description: "Anthropic coding workflow CLI",
     supportsUsageStatus: true,
     supportsAccountSwitch: true,
@@ -170,6 +178,10 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: process.platform === "win32" ? ["cursor-agent.cmd", "cursor-agent", "agent.cmd", "agent"] : ["cursor-agent"],
     launchCommand: process.platform === "win32" ? `"${CURSOR_WINDOWS_ROOT}\\cursor-agent.cmd"` : "cursor-agent",
     installTemplate: CURSOR_INSTALL_TEMPLATE,
+    selfUpdate: ["update"],
+    releases: { url: "https://cursor.com/install", pattern: /downloads\.cursor\.com\/[^/\s]+\/(\d+\.\d+\.\d+)/, from: "text" },
+    // Older versions refuse to update themselves while signed out.
+    installer: { folder: "/.local/share/cursor-agent/", script: "curl -fsSL https://cursor.com/install | bash" },
     description: "Cursor agent shell entrypoint",
     usageDashboardUrl: "https://www.cursor.com/dashboard",
     supportsUsageStatus: true,
@@ -191,6 +203,8 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["goose"],
     launchCommand: "goose session",
     installTemplate: GOOSE_INSTALL_TEMPLATE,
+    selfUpdate: ["update"],
+    releases: { url: "https://github.com/aaif-goose/goose/releases/latest", pattern: /\/tag\/v(\d+\.\d+\.\d+)$/, from: "address" },
     description: "Open source local AI agent CLI from AAIF",
     usageNotes: [
       "Starts a Goose session in the active repository worktree.",
@@ -203,6 +217,7 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["qwen", "qwen-code"],
     launchCommand: "qwen-code",
     installTemplate: QWEN_INSTALL_TEMPLATE,
+    npmPackage: "@qwen-code/qwen-code",
     description: "Qwen Code terminal coding agent",
     usageNotes: [
       "Runs Qwen Code in the selected worktree.",
@@ -215,6 +230,8 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["opencode"],
     launchCommand: "opencode",
     installTemplate: OPENCODE_INSTALL_TEMPLATE,
+    npmPackage: "opencode-ai",
+    selfUpdate: ["upgrade"],
     description: "Open source terminal coding agent",
     usageNotes: [
       "Launches OpenCode's terminal interface in the selected worktree.",
@@ -230,6 +247,9 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["agy"],
     launchCommand: "agy",
     installTemplate: ANTIGRAVITY_INSTALL_TEMPLATE,
+    selfUpdate: ["update"],
+    // Each platform has its own list, all naming the same version.
+    releases: { url: "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json", pattern: /"version":\s*"(\d+\.\d+\.\d+)"/, from: "text" },
     description: "Antigravity CLI coding agent",
     supportsUsageStatus: true,
     usageNotes: [
@@ -243,6 +263,8 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["grok"],
     launchCommand: "grok",
     installTemplate: GROK_INSTALL_TEMPLATE,
+    selfUpdate: ["update"],
+    releases: { url: "https://x.ai/cli/stable", pattern: /^\s*(\d+\.\d+\.\d+)\s*$/, from: "text" },
     description: "xAI coding agent CLI",
     usageNotes: [
       "Runs Grok Build in the selected worktree.",
@@ -279,6 +301,8 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["amp"],
     launchCommand: "amp",
     installTemplate: AMP_INSTALL_TEMPLATE,
+    npmPackage: "@sourcegraph/amp",
+    selfUpdate: ["update"],
     description: "Amp terminal coding agent",
     usageNotes: [
       "Runs Amp interactively from the selected worktree.",
@@ -351,6 +375,9 @@ export const AGENT_DEFINITIONS: AgentDefinition[] = [
     aliases: ["kimi"],
     launchCommand: "kimi",
     installTemplate: KIMI_INSTALL_TEMPLATE,
+    releases: { url: "https://code.kimi.com/kimi-code/latest", pattern: /^\s*(\d+\.\d+\.\d+)\s*$/, from: "text" },
+    // `kimi upgrade` reports success without doing anything when nobody can answer it.
+    installer: { folder: "/.kimi-code/", script: "curl -fsSL https://code.kimi.com/kimi-code/install.sh | KIMI_NO_MODIFY_PATH=1 bash" },
     description: "Kimi CLI coding agent",
     usageNotes: [
       "Runs Kimi in the selected worktree.",

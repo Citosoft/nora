@@ -18,3 +18,9 @@ export function clerkFrontendHost(key: string): string | null {
   const hostname = host.slice(0, -1);
   return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(hostname) ? hostname : null;
 }
+
+/** The account service that signs this build's sessions, or null when sign-in is not configured. */
+export function clerkIssuer(key: string): string | null {
+  const host = clerkFrontendHost(key);
+  return host ? `https://${host}` : null;
+}

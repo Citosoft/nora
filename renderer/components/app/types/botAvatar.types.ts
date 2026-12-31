@@ -1,4 +1,4 @@
-import type { BotAvatarState, BotFaceEyes } from "@shared/types/bots/avatar.types";
+import type { BotAvatarState, BotFaceEyes, BotShapeGeometry } from "@shared/types/bots/avatar.types";
 import type { BotAvatar, BotAvatarEyes, BotAvatarPalette, BotAvatarShape } from "@shared/types/bots/bots.types";
 
 export interface BotAvatarProps {
@@ -9,7 +9,13 @@ export interface BotAvatarProps {
   label?: string;
   className?: string;
 }
-export interface BotFaceEyesProps { eyes: BotFaceEyes; }
+export interface BotBodyProps { geometry: BotShapeGeometry; palette: BotAvatarPalette; }
+export interface BotFaceEyesProps {
+  eyes: BotFaceEyes;
+  /** The eyes' colour, and that of the reflection in them. */
+  ink: string;
+  glint: string;
+}
 export interface BotAvatarStackProps {
   members: readonly { botId: string; avatar: BotAvatar }[];
   size: number;

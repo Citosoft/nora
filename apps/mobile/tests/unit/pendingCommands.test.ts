@@ -3,10 +3,10 @@ import { z } from "zod";
 import { buildCreateBotChat, buildCreateConversation, buildDecideAction, buildSendMessage } from "@/commands/commandBuilders";
 import { executePendingCommand } from "@/commands/executePendingCommand";
 import { createPendingCommandStore, PENDING_COMMANDS_STORAGE_KEY } from "@/commands/pendingCommandStore";
-import { createRuntimeClient } from "@/api/runtime/runtimeClient";
-import type { FetchLike } from "@/types/http.types";
+import { createRuntimeClient } from "@shared/remote-access/client/runtimeClient";
+import type { FetchLike } from "@shared/types/remote-access/client/http.types";
 import type { CommandFactoryDeps } from "@/types/pendingCommand.types";
-import { fakeFetch, json, networkError, type RecordedCall } from "./fixtures/fakeFetch";
+import { fakeFetch, json, networkError, type RecordedCall } from "../../../../tests/unit/shared/remote-access/client/fixtures/fakeFetch";
 import { memoryStorage } from "./fixtures/memoryStorage";
 
 function idSequence(): CommandFactoryDeps {

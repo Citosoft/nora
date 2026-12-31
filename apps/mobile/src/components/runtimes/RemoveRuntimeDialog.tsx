@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { NORA_RELAY_NAME } from "@shared/remote-access/constants";
 

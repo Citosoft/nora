@@ -45,9 +45,9 @@ export function ChatMessage({ connectors, entry, workThread, onOpenThread, onBra
         </span>}
       </p>}
       {body && <article aria-label={`${name} message`} className="native-prose max-w-full rounded-2xl rounded-tl-md bg-muted px-4 py-2">
-        <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions}>{body}</MarkdownRenderer>
+        <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions} renderHtml>{body}</MarkdownRenderer>
       </article>}
-      {entry.offers?.services.map(service => <ChatConnectorCard key={service.id} service={service} controls={connectors} />)}
+      {connectors && entry.offers?.services.map(service => <ChatConnectorCard key={service.id} service={service} controls={connectors} />)}
       {!entry.offers && quickActions && onQuickReply && <QuickConfirmActions actions={quickActions} onSelect={onQuickReply} />}
       {(entry.workThreadId || (onBranch && entry.author && entry.complete)) && <div className={cn("flex items-center gap-1", REPLY_DETAILS)}>
         {entry.workThreadId && <button type="button" onClick={() => entry.workThreadId && onOpenThread(entry.workThreadId)} className={ACTION}

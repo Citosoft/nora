@@ -10,7 +10,7 @@ export function personalizationErrorMessage(error: unknown, kind: Personalizatio
   if (kind === "boot") {
     return "Nora could not connect to its local execution host. Quit Nora and open it again.";
   }
-  if (kind === "install-provider") return "Nora could not install this model. Check your connection and disk space and try again.";
+  if (kind === "install-provider") return "Nora could not install it. Check the connection and disk space, then try again.";
   if (kind === "refresh-providers") {
     return "Nora could not check for newly installed coding agents. Try again, or restart Nora.";
   }

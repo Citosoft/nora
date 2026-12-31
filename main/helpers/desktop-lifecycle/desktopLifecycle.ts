@@ -11,11 +11,12 @@ import {
   shouldQuitWhenWindowsClosed,
   shouldStartHidden
 } from "./backgroundMode";
+import { shouldKeepAwake } from "./keepAwake";
 import { buildTrayMenu } from "./trayMenu";
 
 /**
  * Owns what happens around the main window and the OS session: whether closing the window keeps Nora running,
- * the tray/menu bar icon, and the login item. Background mode follows the user's setting and remote access.
+ * the tray/menu bar icon, the login item, and idle sleep. Background mode follows the user's setting and remote access.
  */
 export function createDesktopLifecycle(deps: DesktopLifecycleDeps): DesktopLifecycle {
   let started = false;
@@ -77,6 +78,14 @@ export function createDesktopLifecycle(deps: DesktopLifecycleDeps): DesktopLifec
     });
   };
 
+  const syncSleepBlocker = (): void => {
+    try {
+      deps.sleepBlocker.setActive(shouldKeepAwake(deps.readSettings(), deps.getRemoteAccess()?.view().status ?? null));
+    } catch (error) {
+      deps.log("Could not update whether the computer stays awake.", error);
+    }
+  };
+
   /** Without background mode nothing can bring a hidden window back, so show it (or reopen a closed one). */
   const revealRetainedWindow = (): void => {
     const window = deps.getMainWindow();
@@ -91,6 +100,7 @@ export function createDesktopLifecycle(deps: DesktopLifecycleDeps): DesktopLifec
     const wasBackground = backgroundMode;
     backgroundMode = effective();
     syncTray();
+    syncSleepBlocker();
     if (wasBackground && !backgroundMode) revealRetainedWindow();
   };
 
@@ -101,6 +111,7 @@ export function createDesktopLifecycle(deps: DesktopLifecycleDeps): DesktopLifec
       syncLoginItem();
       backgroundMode = effective();
       syncTray();
+      syncSleepBlocker();
       startHidden = shouldStartHidden(deps.loginItem.wasOpenedAtLogin(), backgroundMode)
         && (deps.platform === "darwin" || tray !== null);
     },
@@ -137,6 +148,7 @@ export function createDesktopLifecycle(deps: DesktopLifecycleDeps): DesktopLifec
       unsubscribeRemoteAccess = null;
       tray?.destroy();
       tray = null;
+      deps.sleepBlocker.setActive(false);
       started = false;
     }
   };

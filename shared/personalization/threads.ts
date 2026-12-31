@@ -3,7 +3,7 @@ import type { ThreadPreferences } from "@shared/types/personalization/threads.ty
 
 export const DEFAULT_THREAD_PREFERENCES: Readonly<ThreadPreferences> = {
   toolOutputBudget: "compact",
-  subagentModel: null, followUp: "queue", automaticTitles: true, automaticMemory: true, promptSuggestions: true, settleAfterDays: null, claudeAutoCompactTokens: null
+  subagentModel: null, followUp: "queue", automaticTitles: true, automaticMemory: true, promptSuggestions: true, settleAfterDays: null, hideActivityAfterDays: 7, claudeAutoCompactTokens: null
 };
 
 export function threadPreferences(settings: Personalization): ThreadPreferences {
@@ -16,6 +16,8 @@ export function threadPreferences(settings: Personalization): ThreadPreferences 
     automaticMemory: saved?.automaticMemory ?? DEFAULT_THREAD_PREFERENCES.automaticMemory,
     promptSuggestions: saved?.promptSuggestions ?? DEFAULT_THREAD_PREFERENCES.promptSuggestions,
     settleAfterDays: saved?.settleAfterDays ?? DEFAULT_THREAD_PREFERENCES.settleAfterDays,
+    // Null is a saved choice here (never hide), so only a missing value takes the default.
+    hideActivityAfterDays: saved?.hideActivityAfterDays === undefined ? DEFAULT_THREAD_PREFERENCES.hideActivityAfterDays : saved.hideActivityAfterDays,
     claudeAutoCompactTokens: saved?.claudeAutoCompactTokens ?? DEFAULT_THREAD_PREFERENCES.claudeAutoCompactTokens
   };
 }

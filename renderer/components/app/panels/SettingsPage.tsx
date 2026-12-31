@@ -1,4 +1,6 @@
 import { RemoteAccessSettingsSection } from "@/components/app/panels/settings/RemoteAccessSettingsSection";
+import { UpdatesSettingsSection } from "@/components/app/panels/settings/updates/UpdatesSettingsSection";
+import { DevicesSettingsSection } from "@/components/app/panels/settings/devices/DevicesSettingsSection";
 import { OrganizationsSettingsSection } from "@/components/app/panels/settings/OrganizationsSettingsSection";
 import { useSettingRowReveal } from "@/components/app/hooks/useSettingRowReveal";
 import { AiSettingsSection } from "@/components/app/panels/settings/AiSettingsSection";
@@ -25,14 +27,13 @@ import { AgentUsageStatsSection } from "@/components/app/panels/settings/AgentUs
 import { VoiceSettingsSection } from "@/components/app/panels/settings/VoiceSettingsSection";
 import { WorkbenchSettingsSection } from "@/components/app/panels/settings/WorkbenchSettingsSection";
 import { SettingsSidebar } from "@/components/app/panels/settings/SettingsSidebar";
-import { ConnectionsSettingsSection } from "@/components/app/panels/settings/ConnectionsSettingsSection";
 import type { SettingsGroup, SettingsPageProps } from "@/components/app/types/component.types";
 import type { SettingRowRevealTarget, SettingsSearchEntry } from "@/components/app/types/settingsSearch.types";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { trackAnalyticsEvent } from "@/lib/analytics";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
-export function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
+export const SettingsPage = memo(function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
   const initialGroup = typeof destination === "string" ? destination : destination?.group;
   const [group, setGroup] = useState<SettingsGroup>(initialGroup ?? "appearance");
   const previousDestination = useRef(destination);
@@ -67,7 +68,7 @@ export function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
       >
         <SettingsSidebar activeGroup={group} onSelectGroup={setGroup} onRevealSetting={revealSetting} />
 
-        <div ref={contentRef} className="min-h-0 overflow-y-auto px-8 py-6">
+        <div ref={contentRef} className="min-h-0 overflow-y-auto px-8 py-6 [contain:layout_paint_style]">
           <TabsContent value="appearance" className="mt-0">
             <AppearanceSettingsSection />
           </TabsContent>
@@ -140,10 +141,9 @@ export function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
             <IntegrationsSettingsSection />
           </TabsContent>
           <TabsContent value="organizations" className="mt-0"><OrganizationsSettingsSection /></TabsContent>
+          <TabsContent value="devices" className="mt-0"><DevicesSettingsSection onOpenRelaySettings={() => setGroup("remoteAccess")} onOpenUpdates={() => setGroup("updates")} /></TabsContent>
+          <TabsContent value="updates" className="mt-0"><UpdatesSettingsSection /></TabsContent>
           <TabsContent value="remoteAccess" className="mt-0"><RemoteAccessSettingsSection /></TabsContent>
-          <TabsContent value="connections" className="mt-0">
-            <ConnectionsSettingsSection />
-          </TabsContent>
 
           <TabsContent value="ai" className="mt-0">
             <AiSettingsSection />
@@ -170,4 +170,4 @@ export function SettingsPage({ initialGroup: destination }: SettingsPageProps) {
       </Tabs>
     </div>
   );
-}
+});

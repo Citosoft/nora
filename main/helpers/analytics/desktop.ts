@@ -8,7 +8,7 @@ import { createAnalyticsService } from "./service";
 /** Builds the analytics service from Electron's view of this run. Call after `app` is ready so the locale is known. */
 export function createDesktopAnalytics(options: DesktopAnalyticsOptions): AnalyticsService {
   return createAnalyticsService({
-    config: readAnalyticsConfig(path.join(options.distDirectory, "..", "runtime", "analytics-config.json")),
+    config: readAnalyticsConfig(options.configPath),
     statePath: path.join(app.getPath("userData"), "analytics-installation.json"),
     context: {
       appVersion: app.getVersion(),

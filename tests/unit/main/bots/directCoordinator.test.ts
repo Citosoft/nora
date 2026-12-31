@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DirectCoordinator } from "@main/bots/direct/coordinator";
+import { resolveNoraBinding } from "@main/bots/direct/binding";
+import { nativeCapabilities } from "@main/execution/providerCapabilities";
+import type { Personalization } from "@shared/types/personalization/roles.types";
 import { resolveDirectRoute, taskTitle } from "@main/bots/direct/routing";
 import { parseDirectRoute } from "@main/bots/direct/router";
 import { directPrompt } from "@main/bots/direct/prompt";
@@ -23,14 +26,25 @@ const message = (id: string, text: string, extra: Partial<Extract<TimelineItem, 
 const noraProvider: ProviderBinding = { kind: "claude", instanceId: "claude", model: "opus", reasoning: null, permissionPolicy: "default" };
 
 async function runChat(instruction: string, route: DirectRouter, setup?: (fake: ReturnType<typeof fakeHost>) => void, interruptAfterMs?: number, workspaceId?: string,
-  descriptor: DirectDescriptor = direct, selected: ProviderBinding | null = noraProvider) {
-  const fake = fakeHost([ada], () => instruction.includes("think forever") ? null : `done: ${instruction}`);
+  descriptor: DirectDescriptor = direct, selected: ProviderBinding | null = noraProvider, permission?: NonNullable<Personalization["noraChatPermissions"]>[number]) {
+  const fake = fakeHost([ada], () => instruction.includes("think forever") ? null
+    : instruction.includes("while signed out") ? new Error("Sign in to Claude", { cause: "authentication" }) : `done: ${instruction}`);
   const chat = conversation("dm", { title: descriptor.name, provider: { kind: "nora", instanceId: "direct", model: "direct", reasoning: null, permissionPolicy: "direct" }, direct: descriptor });
   fake.add(chat);
   setup?.(fake);
   let sequence = 0;
+  const account = selected ?? noraProvider;
   const coordinator = new DirectCoordinator({ host: fake.host, nextId: () => `id${++sequence}`, now: () => "2026-11-13T00:00:00.000Z",
-    bot: (workspaceId, botId) => botId === "ada" && workspaceId !== "hidden" ? ada : null, noraBinding: async () => selected ?? noraProvider, noraChatModel: () => selected, workspaces: () => workspaces, route });
+    bot: (workspaceId, botId) => botId === "ada" && workspaceId !== "hidden" ? ada : null, workspaces: () => workspaces, route,
+    noraBinding: (workspace, previous) => resolveNoraBinding({
+      settings: { noraChatModel: selected ?? undefined, noraChatPermissions: permission ? [permission] : [], threadModel: noraProvider },
+      providers: [{ kind: account.kind, instanceId: account.instanceId, label: "Test", reportsMcp: false }], subagentModel: null,
+      async catalog(kind, instanceId) {
+        return { status: "available", catalog: { kind, instanceId, authentication: "present", capabilities: nativeCapabilities,
+          models: [{ id: account.model, name: account.model, description: "", reasoningEfforts: [], defaultReasoningEffort: null }],
+          policies: [{ id: "default", label: "Ask" }, { id: "auto", label: "Automatic" }] } };
+      }
+    }, workspace, previous) });
   const updates: ProviderUpdate[] = [];
   const run = { id: "run", conversationId: "dm", instruction, state: "starting", attemptId: "a", ...(workspaceId ? { workspaceId } : {}) } as ConversationRun;
   const execution = { snapshot: { conversation: chat, runs: [run], items: [], requests: [] } as never, run };
@@ -39,9 +53,10 @@ async function runChat(instruction: string, route: DirectRouter, setup?: (fake: 
   await started;
   const items = updates.flatMap((update) => update.kind === "item" ? [update.item] : []);
   const replies = items.flatMap((item) => item.kind === "message" ? [[item.author?.name, item.text, item.workThreadId]] : []);
+  const milestones = items.filter((item) => item.kind === "milestone");
   const finished = updates.find((update) => update.kind === "finished");
   const threads = [...fake.conversations.values()].filter((entry) => entry.parentId === "dm");
-  return { fake, replies, threads, status: finished?.kind === "finished" ? finished.status : null };
+  return { fake, replies, milestones, threads, status: finished?.kind === "finished" ? finished.status : null, failure: finished?.kind === "finished" ? finished.failure : null };
 }
 
 test("a new task starts a write-enabled work thread in the routed workspace and links the reply to it", async () => {
@@ -54,6 +69,30 @@ test("a new task starts a write-enabled work thread in the routed workspace and 
 });
 
 const noraDirect: DirectDescriptor = { botId: NORA_CHAT.id, name: NORA_CHAT.name, role: NORA_CHAT.role, avatar: NORA_CHAT.avatar, scope: { kind: "global" }, workspaceId: "app", retiredAt: null };
+
+const automatic = { kind: noraProvider.kind, instanceId: noraProvider.instanceId, policyId: "auto" };
+
+test("Nora applies a supported approval mode to the inherited model without affecting another bot", async () => {
+  const route: DirectRouter = async () => ({ kind: "new", workspaceId: "app", title: "Check", done: null });
+  const start = async (descriptor: DirectDescriptor, permission: typeof automatic) =>
+    (await runChat("Check", route, undefined, undefined, undefined, descriptor, null, permission)).threads[0].provider.permissionPolicy;
+  assert.equal(await start(noraDirect, automatic), "auto");
+  assert.equal(await start(noraDirect, { ...automatic, instanceId: "other" }), "default");
+  assert.equal(await start(noraDirect, { ...automatic, kind: "codex" }), "default");
+  assert.equal(await start(noraDirect, { ...automatic, policyId: "removed" }), "default");
+  assert.equal(await start(direct, automatic), "default");
+});
+
+test("Nora changes and resets approval mode on the next submit without changing other model controls", async () => {
+  for (const policyId of ["auto", null]) {
+    const previous = { ...noraProvider, permissionPolicy: policyId ? "default" : "auto", reasoning: "high" };
+    const result = await runChat("Continue", async () => ({ kind: "continue", threadId: "task" }), fake => {
+      fake.add(conversation("task", { parentId: "dm", workspace: ref("app"), provider: previous }));
+    }, undefined, undefined, noraDirect, null, { ...automatic, policyId });
+    const submit = result.fake.commands.find(command => command.kind === "submit");
+    assert.deepEqual(submit?.providerChange, { expected: previous, next: { ...previous, permissionPolicy: policyId ?? "default" } });
+  }
+});
 
 test("consecutive Nora switches use the latest selection on each follow-up in the same task", async () => {
   let previous: ProviderBinding = { ...noraProvider, kind: "codex", instanceId: "local", model: "gpt-6.3-astra" };
@@ -156,6 +195,7 @@ test("a new task sees the chat so far; a continuing one only what is new since i
   assert.match(fresh, /taking on in App/);
   assert.match(fresh, /\[User\]: Hi Ada/);
   const continuing = directPrompt(direct, items, "task", "App");
+  for (const prompt of [fresh, continuing]) assert.match(prompt, /interactive question tool.*in this chat/);
   assert.doesNotMatch(continuing, /Hi Ada/);
   assert.doesNotMatch(directPrompt(direct, items, "task", "App", "Header fixed"), /Done means/, "a continuing thread already has its criteria");
   assert.match(continuing, /\[User\]: Now the header/);
@@ -190,4 +230,10 @@ test("a run pinned to a workspace the bot is not available in does not run elsew
   const result = await runChat("Routine", async () => null, undefined, undefined, "hidden");
   assert.equal(result.threads.length, 0);
   assert.equal(result.status, "completed");
+});
+
+test("a signed-out provider fails the chat so it can offer sign-in, instead of posting a notice", async () => {
+  const result = await runChat("Hello while signed out", async () => ({ kind: "new", workspaceId: "app", title: "Hello", done: null }));
+  assert.deepEqual([result.status, result.failure?.code], ["failed", "authentication"]);
+  assert.deepEqual([result.replies, result.milestones], [[], []]);
 });

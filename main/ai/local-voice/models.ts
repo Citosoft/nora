@@ -1,6 +1,6 @@
 import type { LocalVoiceModelSource } from "@main/types/localVoice.types";
 import type { LocalVoiceModelId, LocalVoiceModelStatus } from "@shared/appTypes";
-import { app } from "electron";
+import { getUserDataDirectory } from "@main/noraPaths";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -30,7 +30,7 @@ export const LOCAL_VOICE_MODEL_SOURCES: Readonly<Record<LocalVoiceModelId, Local
 };
 
 export function getLocalVoiceModelDirectory(modelId: LocalVoiceModelId): string {
-  return path.join(app.getPath("userData"), "voice-models", LOCAL_VOICE_MODEL_SOURCES[modelId].directory);
+  return path.join(getUserDataDirectory(), "voice-models", LOCAL_VOICE_MODEL_SOURCES[modelId].directory);
 }
 
 /** The files that make up an installed model, relative to its directory. */

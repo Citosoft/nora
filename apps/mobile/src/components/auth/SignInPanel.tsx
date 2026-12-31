@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { Banner } from "@/components/common/Banner";
 import { Button } from "@/components/common/Button";
 

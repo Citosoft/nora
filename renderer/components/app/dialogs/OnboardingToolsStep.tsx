@@ -1,9 +1,11 @@
-import { partitionOnboardingTools, summarizeOnboardingTools } from "@/components/app/logic/onboardingTools";
+import { onboardingToolsStatus, partitionOnboardingTools } from "@/components/app/logic/onboardingTools";
+import { useOnboardingSignIns } from "@/components/app/hooks/useOnboardingSignIns";
+import { ProviderSignInControl } from "@/components/app/panels/conversations/ProviderSignInControl";
 import { formatInstallLogText } from "@/components/app/logic/terminalLogText";
 import { formatDependencyLabel, getMissingInstallDependencies } from "@/components/app/logic/toolInstallDependencies";
 import { SettingsSwitch, ToggleButton } from "@/components/app/panels/settings/settingsUi";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
-import type { OnboardingToolsStepProps } from "@/components/app/types/onboardingTools.types";
+import type { FeaturedProviderStatusProps, OnboardingToolsStepProps } from "@/components/app/types/onboardingTools.types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentCatalogEntry } from "@shared/appTypes";
@@ -36,7 +38,7 @@ function getToolInstallMeta(
   };
 }
 
-function FeaturedProviderStatus({ tool, isInstalling }: { tool: AgentCatalogEntry; isInstalling: boolean }) {
+function FeaturedProviderStatus({ tool, isInstalling, signIn }: FeaturedProviderStatusProps) {
   if (isInstalling) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-foreground">
@@ -45,7 +47,22 @@ function FeaturedProviderStatus({ tool, isInstalling }: { tool: AgentCatalogEntr
       </span>
     );
   }
-  if (tool.detected && tool.enabled) {
+  if (signIn?.status === "signed-out") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+        Signed out
+      </span>
+    );
+  }
+  if (signIn?.status === "checking") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+        <LoaderCircle className="size-3 motion-safe:animate-spin" aria-hidden="true" />
+        Checking
+      </span>
+    );
+  }
+  if (signIn?.status === "ready") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
         <CheckCircle2 className="size-3" aria-hidden="true" />
@@ -78,7 +95,8 @@ export function OnboardingToolsStep({
   onGoToDependencies
 }: OnboardingToolsStepProps) {
   const partition = useMemo(() => partitionOnboardingTools(tools), [tools]);
-  const summary = useMemo(() => summarizeOnboardingTools(partition), [partition]);
+  const signIns = useOnboardingSignIns(partition.featured);
+  const installedExtras = partition.extras.filter((tool) => tool.detected).length;
   const hasInstallingExtra = partition.extras.some((tool) => tool.installStatus === "running");
   const [showExtras, setShowExtras] = useState(false);
 
@@ -93,11 +111,7 @@ export function OnboardingToolsStep({
     return partition.extras.length > 4 ? `${names.join(", ")}, and more` : names.join(", ");
   }, [partition.extras]);
 
-  const statusText = summary.totalReadyCount > 0
-    ? `${summary.totalReadyCount} ${summary.totalReadyCount === 1 ? "provider" : "providers"} ready in Nora`
-    : summary.totalDetectedCount > 0
-      ? `${summary.totalDetectedCount} detected — enable at least one to get started`
-      : "Install a provider below to start coding with agents";
+  const statusText = onboardingToolsStatus(partition, signIns);
 
   return (
     <div className="space-y-5">
@@ -116,7 +130,8 @@ export function OnboardingToolsStep({
         <div className="grid gap-3 md:grid-cols-3">
           {partition.featured.map((tool) => {
             const meta = getToolInstallMeta(tool, installCommandDrafts, dependencyReport);
-            const isReady = tool.detected && tool.enabled;
+            const signIn = signIns.get(tool.id) ?? null;
+            const isReady = signIn?.status === "ready";
             return (
               <div
                 key={tool.id}
@@ -130,7 +145,7 @@ export function OnboardingToolsStep({
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <AgentToolIcon toolId={tool.id} label={tool.label} className="size-10 shrink-0" />
-                    <FeaturedProviderStatus tool={tool} isInstalling={meta.isInstalling} />
+                    <FeaturedProviderStatus tool={tool} isInstalling={meta.isInstalling} signIn={signIn} />
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-base font-semibold text-foreground">{tool.label}</div>
@@ -144,6 +159,9 @@ export function OnboardingToolsStep({
                 </div>
 
                 <div className="space-y-2">
+                  {signIn?.status === "signed-out" ? (
+                    <ProviderSignInControl provider={signIn.provider} buttonClassName="w-full" />
+                  ) : null}
                   {tool.detected ? (
                     <ToggleButton
                       checked={tool.enabled}
@@ -209,9 +227,9 @@ export function OnboardingToolsStep({
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {summary.extrasDetectedCount > 0 ? (
+              {installedExtras > 0 ? (
                 <Badge variant="outline" className="border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                  {summary.extrasDetectedCount} installed
+                  {installedExtras} installed
                 </Badge>
               ) : null}
               <Badge variant="outline" className="text-muted-foreground">
@@ -232,7 +250,7 @@ export function OnboardingToolsStep({
                   ? "Installing…"
                   : tool.detected
                     ? tool.enabled
-                      ? "Ready in Nora"
+                      ? "Installed"
                       : "Installed · Disabled"
                     : meta.canInstall && meta.hasMissingInstallDependencies
                       ? `Requires ${meta.missingInstallDependencyLabel}`

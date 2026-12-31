@@ -12,8 +12,11 @@ import type {
   ForgeWorkItemAction,
   ForgeWorkItemKind,
   ForgeWorkItemSummary,
+  GitlabTokenVerificationRequest,
+  GitlabTokenVerificationResult,
   ProjectSummary
 } from "@shared/appTypes";
+import { normalizeGitlabHost, resolveGitlabHost } from "@shared/forgeHost";
 import { createEmptyForgeOverview } from "@shared/forgeOverview";
 import { isGitProject } from "@shared/projectVersionControl";
 import { ForgeRequestError } from "./forge-remote/responseError";
@@ -22,23 +25,8 @@ import type { ForgeHelperDeps, ForgeHelpers } from "../types/orchestratorForge.t
 
 const NO_REPO_ERROR = "No supported GitHub or GitLab origin remote was found for this workspace.";
 
-function normalizeGitlabHost(candidate: string | null | undefined): string | null {
-  const trimmed = candidate?.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const withScheme = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
-  try {
-    const parsed = new URL(withScheme);
-    return parsed.host || null;
-  } catch {
-    const host = trimmed.replace(/^https?:\/\//i, "").split("/")[0]?.trim();
-    return host || null;
-  }
-}
-
 function describeTriageFailure(error: unknown, repo: ForgeRepoSummary, tokenWithheld: boolean): string {
-  if (tokenWithheld) return `Set your GitLab host to ${repo.host} in Settings → Connections if your account is on that server.`;
+  if (tokenWithheld) return `Set your GitLab host to ${repo.host} in Settings → Integrations if your account is on that server.`;
   if (error instanceof ForgeRequestError) return error.message;
   console.warn("Failed to read repository for Home triage", error);
   return "Couldn't load repository activity. Try again later.";
@@ -317,6 +305,19 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     return deps.fetchForgeWorkItemDetail(repo, kind, number, options);
   }
 
+  async function verifyGitlabToken(request: GitlabTokenVerificationRequest): Promise<GitlabTokenVerificationResult> {
+    let host = normalizeGitlabHost(request.gitlabHost);
+    if (!host && request.projectId) {
+      const repo = await deps.resolveProjectSummaryById(request.projectId)
+        .then((project) => readProjectForgeRepo(project, { gitlabHost: request.gitlabHost }))
+        .catch(() => null);
+      if (repo?.provider === "gitlab") {
+        host = repo.host;
+      }
+    }
+    return deps.verifyGitlabToken(resolveGitlabHost(host), request.gitlabToken);
+  }
+
   return {
     getForgeOverview,
     getForgeTriage,
@@ -329,6 +330,7 @@ export function createForgeHelpers(deps: ForgeHelperDeps): ForgeHelpers {
     addForgeWorkItemComment,
     createForgePullRequest,
     createForgeIssue,
-    performForgeWorkItemAction
+    performForgeWorkItemAction,
+    verifyGitlabToken
   };
 }

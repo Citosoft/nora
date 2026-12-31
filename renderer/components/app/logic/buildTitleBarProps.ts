@@ -23,7 +23,7 @@ export const buildTitleBarProps = (d: TitleBarBuildDeps): TitleBarProps => ({
   sidebarsSwapped: d.sidebarsSwapped,
   onToggleWorkspaceSidebar: d.onToggleWorkspaceSidebar,
   onAddWorkspace: d.openAddWorkspace,
-  onAddRemoteWorkspace: d.onAddRemoteWorkspace,
+  onAddComputerWorkspace: d.onAddComputerWorkspace,
   onCloseWorkspace: d.onCloseWorkspace,
   onRefreshWorkspace: d.onRefreshWorkspace,
   onCreateTerminal: d.openCreateTerminal,
@@ -42,5 +42,7 @@ export const buildTitleBarProps = (d: TitleBarBuildDeps): TitleBarProps => ({
   onFocusNextSessionTab: d.focusNextSessionTab,
   onOpenStartupDependencies: d.openStartupDependencies,
   onOpenOnboarding: d.openOnboarding,
+  onOpenAssistantChat: d.onOpenAssistantChat,
+  assistantChatActive: d.assistantChatActive,
   workspaceQuickSearch: d.workspaceQuickSearch
 });

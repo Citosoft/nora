@@ -1,3 +1,4 @@
+import { useDiffAnnotations } from "@/components/app/context/diffAnnotationContext";
 import {
   readDiffAnnotationIntroSeen,
   writeDiffAnnotationIntroSeen
@@ -5,16 +6,17 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 export function useDiffAnnotationIntroDialog() {
+  const { annotationsEnabled } = useDiffAnnotations();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (readDiffAnnotationIntroSeen()) {
+    if (!annotationsEnabled || readDiffAnnotationIntroSeen()) {
       return;
     }
 
     writeDiffAnnotationIntroSeen();
     setOpen(true);
-  }, []);
+  }, [annotationsEnabled]);
 
   const onOpenChange = useCallback((nextOpen: boolean) => {
     setOpen(nextOpen);

@@ -30,21 +30,27 @@ export class ViewSubscriptions {
     let window = current;
     if (!window) {
       const onClosed = () => this.closeWindow(sender.id);
-      // Only the window's own navigation replaces its views; frames inside it (MCP App widgets) load without ending its watches.
-      window = { sender, watches: new Map(), onClosed, onNavigation: ({ isMainFrame }) => { if (isMainFrame) onClosed(); } };
+      // A started navigation may still be blocked (a clicked link, for example), and the page that stays is never told its
+      // watches ended. So a start only notes which watches belong to that page, and they end once another page replaces it.
+      const opened: WindowSubscriptions = { sender, watches: new Map(), leaving: new Set(), onClosed,
+        onNavigationStart: ({ isMainFrame, isSameDocument }) => { if (isMainFrame && !isSameDocument) opened.leaving = new Set(opened.watches.keys()); },
+        onNavigated: () => this.endWatches(sender.id, opened.leaving) };
+      window = opened;
       this.windows.set(sender.id, window);
       for (const signal of closeSignals) sender.once(signal, window.onClosed);
-      sender.on("did-start-navigation", window.onNavigation);
+      sender.on("did-start-navigation", window.onNavigationStart);
+      sender.on("did-navigate", window.onNavigated);
     }
     window.watches.set(key, { ...handle, fingerprint });
     return handle.receipt;
   }
   unwatch(senderId: number, request: UnwatchConversationRequest): void {
+    this.endWatches(senderId, [this.key(request)]);
+  }
+  private endWatches(senderId: number, keys: Iterable<string>): void {
     const window = this.windows.get(senderId);
-    const key = this.key(request);
-    const watch = window?.watches.get(key);
-    if (!window || !watch) return;
-    window.watches.delete(key); watch.cancel();
+    if (!window) return;
+    for (const key of keys) { window.watches.get(key)?.cancel(); window.watches.delete(key); }
     if (!window.watches.size) this.closeWindow(senderId);
   }
   private closeWindow(senderId: number): void {
@@ -53,7 +59,8 @@ export class ViewSubscriptions {
     this.windows.delete(senderId);
     for (const watch of window.watches.values()) watch.cancel();
     for (const signal of closeSignals) window.sender.removeListener(signal, window.onClosed);
-    window.sender.removeListener("did-start-navigation", window.onNavigation);
+    window.sender.removeListener("did-start-navigation", window.onNavigationStart);
+    window.sender.removeListener("did-navigate", window.onNavigated);
   }
   dispose(): void { for (const senderId of this.windows.keys()) this.closeWindow(senderId); }
 }

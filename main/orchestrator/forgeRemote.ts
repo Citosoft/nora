@@ -17,6 +17,7 @@ import type { CountDiffLinesFn, ForgeProviderRemoteAdapter } from "../types/forg
 import type { ForgeAttentionItem } from "../types/forgeTriage.types";
 import { createGithubForgeRemoteAdapter } from "./forge-remote/githubAdapter";
 import { createGitlabForgeRemoteAdapter } from "./forge-remote/gitlabAdapter";
+import { verifyGitlabPersonalAccessToken } from "./forge-remote/gitlabTokenVerification";
 
 export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
   const providerAdapters: Record<ForgeRepoSummary["provider"], ForgeProviderRemoteAdapter> = {
@@ -116,6 +117,10 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
     return getAdapterForRepo(repo).createIssueForRepo(repo, payload, options);
   }
 
+  async function verifyGitlabToken(host: string, token: string) {
+    return verifyGitlabPersonalAccessToken(host, token);
+  }
+
   return {
     fetchForgeOverviewForRepo,
     fetchForgeAttentionForRepo,
@@ -127,6 +132,7 @@ export function createForgeRemoteOps(countDiffLines: CountDiffLinesFn) {
     performForgeWorkItemActionForRepo,
     addForgeWorkItemCommentForRepo,
     createForgePullRequestForRepo,
-    createForgeIssueForRepo
+    createForgeIssueForRepo,
+    verifyGitlabToken
   };
 }

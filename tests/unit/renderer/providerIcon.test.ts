@@ -11,5 +11,6 @@ test("Claude subscription, API and unknown connections have distinct icons and a
   assert.match(api.label, /Console \/ API/);
   assert.match(unknown.label, /unavailable/);
   assert.deepEqual(providerIconPresentation("codex", "Codex", "api"), { variant: "provider", label: "Codex" });
+  assert.deepEqual(providerIconPresentation("claude", "", null), { variant: "provider", label: "" });
 });
 

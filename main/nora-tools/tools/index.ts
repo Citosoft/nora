@@ -6,10 +6,11 @@ import { registerAppBuilderTools } from "./apps";
 import { registerBrowserTools } from "./browser";
 import { registerComputerUseTools } from "./computerUse";
 import { registerConnectorTools } from "./connectors";
+import { registerDeviceTools } from "./devices";
 import { registerObsidianTools } from "./obsidian";
 import { registerBotTools, registerBotListTool } from "./bots";
 import { registerBotHomeTools } from "./botHome";
-import { registerAskBotTool, registerChatActivity, registerChatTools, registerMemoryTools } from "./conversation";
+import { registerAskBotTool, registerChatInteractions, registerChatTools, registerMemoryTools } from "./conversation";
 import { registerSecretTools } from "./secrets";
 import { registerRoutineListTool, registerRoutineTools } from "./routines";
 import { registerTaskImportSourceTools, registerTaskTools } from "./tasks";
@@ -43,9 +44,10 @@ export function registerNoraTools(server: McpServer, context: NoraToolContext, d
     }
     return;
   }
-  if (context.chat) registerChatActivity(server);
+  if (context.chat) registerChatInteractions(server, context, requestSignal);
   registerAskBotTool(server, context, deps, requestSignal);
   registerBotListTool(server, context, deps);
+  registerDeviceTools(server, context, deps);
   registerModelListTool(server, context, deps);
   registerWorkspaceListTool(server, context, deps);
   registerTaskTools(server, context, deps);

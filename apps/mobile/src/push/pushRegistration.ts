@@ -1,4 +1,4 @@
-import { RemoteRequestError, errorMessage } from "@/api/http/remoteRequestError";
+import { RemoteRequestError, errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import type { PushPermission, PushRegistration, PushRegistrationDeps, PushRegistrationStatus } from "@/types/pushNotifications.types";
 
 const permissionStatus = (permission: Exclude<PushPermission, "granted">): PushRegistrationStatus =>

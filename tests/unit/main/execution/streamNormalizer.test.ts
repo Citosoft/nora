@@ -77,3 +77,32 @@ test("Claude prompt suggestions normalize separately from assistant output and d
   assert.deepEqual(stream.accept({ ...suggestion, suggestion: " \n " }), []);
   assert.deepEqual(stream.accept({ ...suggestion, suggestion: "x".repeat(4001) }), []);
 });
+
+test("Claude's own signed-out notice is a sign-in failure, not a reply", () => {
+  const stream = new ClaudeStreamNormalizer();
+  const notice: SDKAssistantMessage = { ...finalBlock("Not logged in · Please run /login"), error: "authentication_failed" };
+  assert.deepEqual(stream.accept(notice), []);
+  const frames = stream.accept({ ...claudeResult("Not logged in · Please run /login"), is_error: true });
+  assert.equal(frames.some((frame) => frame.kind === "text"), false);
+  const finished = frames.find((frame) => frame.kind === "finished");
+  assert.equal(finished?.kind === "finished" && finished.failure?.code, "authentication");
+});
+
+test("Claude account problems that signing in again cannot fix say what is wrong", () => {
+  const turn = (error: SDKAssistantMessage["error"]) => {
+    const stream = new ClaudeStreamNormalizer();
+    const shown = stream.accept({ ...finalBlock("Details: https://example.test/appeal"), error });
+    const finished = stream.accept({ ...claudeResult(""), is_error: true }).find((frame) => frame.kind === "finished");
+    assert.ok(finished?.kind === "finished" && finished.failure);
+    return { shown: shown.length > 0, failure: finished.failure };
+  };
+  for (const [error, message, shown] of [["account_on_hold", /on hold/, true], ["verification_required", /verify/, true],
+    ["cloud_credential_error", /cloud provider/, true], ["oauth_org_not_allowed", /organization/, false]] as const) {
+    const result = turn(error);
+    assert.equal(result.failure.code, "provider", error);
+    assert.match(result.failure.message, message);
+    assert.equal(result.shown, shown, `${error} keeps Claude's text only when it says what to do`);
+  }
+  assert.equal(turn("server_error").failure.message, "Claude could not complete this turn");
+  assert.equal(turn("billing_error").failure.code, "usage-limit");
+});

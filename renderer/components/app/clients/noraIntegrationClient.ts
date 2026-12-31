@@ -9,6 +9,7 @@ import type {
   ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemKind,
+  GitlabTokenVerificationRequest,
   VercelRedeployPayload,
   VercelRuntimeLogStreamRequest
 } from "@shared/appTypes";
@@ -21,6 +22,7 @@ export const noraIntegrationClient: IntegrationGateway = {
   ...baseIntegrationClient,
   getForgeOAuthProviders: (): Promise<ForgeOAuthProviderConfig[]> => baseIntegrationClient.getForgeOAuthProviders(),
   startForgeOAuth: (provider: "github" | "gitlab" | "vercel") => baseIntegrationClient.startForgeOAuth(provider),
+  verifyGitlabToken: (request: GitlabTokenVerificationRequest) => baseIntegrationClient.verifyGitlabToken(request),
   getForgeOverview: (projectId: string, options: ForgeRequestOptions) => baseIntegrationClient.getForgeOverview(projectId, options),
   getForgeBranchPullRequestStatus: (projectId: string, branch: string, options: ForgeRequestOptions): Promise<ForgeBranchPullRequestStatus | null> =>
     baseIntegrationClient.getForgeBranchPullRequestStatus(projectId, branch, options),

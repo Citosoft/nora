@@ -1,3 +1,4 @@
+import type { ComputerWorkspaceDialogProps } from "@/components/app/types/remoteRuntimes.types";
 import type { KeyboardShortcutsDialogProps } from "@/components/app/dialogs/KeyboardShortcutsDialog";
 import type { OnboardingDialogProps } from "@/components/app/dialogs/OnboardingDialog";
 import type { StatusBarContextValue } from "@/components/app/logic/statusBarContext";
@@ -5,7 +6,6 @@ import type { AppMainChromeTopBannersProps } from "@/components/app/types/appMai
 import type {
   AboutDialogProps,
   AddWorkspaceDialogProps,
-  RemoteWorkspaceDialogProps,
   ResourceMonitorDialogProps,
   StartupDependenciesDialogProps,
   TitleBarProps
@@ -26,7 +26,7 @@ export type AppPreLaunchViewProps = {
   loadingActivity: ReactElement;
   onboardingActivity: ReactElement;
   addWorkspaceDialogProps: AddWorkspaceDialogProps;
-  remoteWorkspaceDialogProps: RemoteWorkspaceDialogProps;
+  computerWorkspaceDialogProps: ComputerWorkspaceDialogProps;
   keyboardShortcutsDialogProps: KeyboardShortcutsDialogProps;
   resourceMonitorDialogProps: ResourceMonitorDialogProps;
   aboutDialogProps: AboutDialogProps;

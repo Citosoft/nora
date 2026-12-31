@@ -18,6 +18,7 @@ type SessionLifecycleHelpers = ReturnType<
 export type SessionMainServiceDeps = {
   sessionCreation: SessionCreationHelpers;
   createWorktree: SessionService["createWorktree"];
+  listWorktreeBases: SessionService["listWorktreeBases"];
   localTerminal: LocalTerminalHelpers;
   sessionLifecycle: SessionLifecycleHelpers;
   getAgentTerminalActionDependencies: () => AgentTerminalActionDeps;

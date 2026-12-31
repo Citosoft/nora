@@ -1,3 +1,6 @@
+import { createReconnectingClient } from "@/components/app/logic/reconnectingClient";
+import type { ConversationWatcher } from "@main/types/execution/endpoint.types";
+import { createLocalEndpoint } from "@main/execution/localEndpoint";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -31,7 +34,7 @@ test("client and IPC replay more than one bounded page without gaps; closing a v
   const providers = new ProviderRegistry(); const provider = new ProviderDouble(); providers.register(provider);
   const host = new ExecutionHost({ store: f.store, providers, workspaces: workspaceAuthority, owner: { id: randomUUID(), processId: process.pid },
     isProcessAlive: () => true, now: () => "2026-10-21T10:00:00.000Z", nextId: randomUUID, onFailure() {} });
-  host.start(); const ipc = new GatewayFixture({ resolveHost: (environmentId) => environmentId === "local" ? host : null });
+  host.start(); const ipc = new GatewayFixture({ resolveEndpoint: (environmentId) => environmentId === "local" ? createLocalEndpoint(host) : null });
   const sender = new FixtureSubscriber(1); const client = createConversationClient(ipc.bridge(sender), "local");
   const errors: Error[] = []; const seen: number[] = [];
   try {
@@ -82,7 +85,7 @@ test("turn review patches cross the typed IPC/client boundary without exposing u
     owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true,
     now: () => "2026-11-09T10:00:00.000Z", nextId: randomUUID, onFailure(failure) { assert.fail(failure.message); },
     checkpoints: { ...noRestore, async capture() { return { status: "ready", snapshot: current }; }, compare: (_workspace, before, after) => compareSnapshots("git", ".", before, after) } });
-  host.start(); const ipc = new GatewayFixture({ resolveHost: () => host });
+  host.start(); const ipc = new GatewayFixture({ resolveEndpoint: () => createLocalEndpoint(host) });
   const client = createConversationClient(ipc.bridge(new FixtureSubscriber(1)), "local");
   const seen: ConversationEvent[] = []; const errors: Error[] = [];
   const close = client.subscribe({ after: host.eventCursor(), conversationId: "conversation",
@@ -139,4 +142,30 @@ test("ordinary conversation commands still reject a receipt for a different thre
   await assert.rejects(bridge.execute({ schemaVersion: 1, environmentId: "local", command: {
     kind: "submit", commandId: "send", conversationId: "expected-thread", runId: "run", instruction: "Continue"
   } }), /incompatible response/);
+});
+
+test("live updates that end on the host are reopened and catch up on what was missed", async (t) => {
+  const f = fixture(t); f.create();
+  const host = new ExecutionHost({ store: f.store, providers: new ProviderRegistry(), workspaces: workspaceAuthority,
+    owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true, now: () => "2026-11-09T10:00:00.000Z", nextId: randomUUID, onFailure() {} });
+  host.start();
+  const local = createLocalEndpoint(host); const watchers: ConversationWatcher[] = []; const retries: (() => void)[] = [];
+  const ipc = new GatewayFixture({ resolveEndpoint: () => ({ ...local, watch(watcher) { watchers.push(watcher); return local.watch(watcher); } }) });
+  const client = createReconnectingClient(createConversationClient(ipc.bridge(new FixtureSubscriber(1)), "local"),
+    { online: () => true, schedule(work) { retries.push(work); return () => {}; } });
+  const titles: string[] = []; const errors: Error[] = [];
+  const close = client.subscribe({ after: host.eventCursor(), excludeItems: true, onError: (error) => errors.push(error),
+    onEvent: ({ payload }) => { if (payload.kind === "conversation") titles.push(payload.conversation.title); } });
+  const rename = (title: string) => host.execute({ kind: "rename", commandId: randomUUID(), conversationId: "conversation", title });
+  try {
+    await until(() => watchers.length === 1);
+    watchers[0].onClosed();
+    await until(() => retries.length === 1);
+    await rename("While disconnected");
+    retries[0]();
+    await until(() => titles.includes("While disconnected"));
+    await rename("Live again");
+    await until(() => titles.includes("Live again"));
+    assert.deepEqual(errors, []);
+  } finally { close(); ipc.dispose(); await host.shutdown(); }
 });

@@ -9,7 +9,7 @@ import { hairline, layout, radii, spacing } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
 import { botChatHref } from "@/state/botChats";
 import { waitingRequestCount } from "@/state/chatSections";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useBotCards } from "@/hooks/useBotCards";
 import { useConversationList } from "@/hooks/useConversationList";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";

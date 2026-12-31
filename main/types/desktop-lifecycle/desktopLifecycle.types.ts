@@ -1,3 +1,4 @@
+import type { PowerSaveBlocker } from "electron";
 import type { AgentSession, DesktopLifecycleSettings } from "@shared/appTypes";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { IslandItem } from "@shared/types/island/island.types";
@@ -90,6 +91,15 @@ export interface LoginItemAdapter {
   wasOpenedAtLogin(): boolean;
 }
 
+/** Stops the computer going to sleep on its own; repeated calls with the same value do nothing. */
+export interface SleepBlocker {
+  setActive(active: boolean): void;
+}
+
+export interface SleepBlockerDeps {
+  powerSaveBlocker: Pick<PowerSaveBlocker, "start" | "stop">;
+}
+
 /** The parts of the main window lifecycle decisions need. */
 export interface LifecycleWindow {
   isDestroyed(): boolean;
@@ -109,13 +119,14 @@ export interface DesktopLifecycleDeps {
   quit(): void;
   createTray: TrayFactory;
   loginItem: LoginItemAdapter;
+  sleepBlocker: SleepBlocker;
   log(message: string, error?: unknown): void;
 }
 
 export interface DesktopLifecycle {
   /** Applies login-item state and creates the tray if needed; call once settings are loaded and before the first window. */
   start(): void;
-  /** Subscribes to remote access changes so the tray and background mode follow them. */
+  /** Subscribes to remote access changes so the tray, background mode and sleep blocking follow them. */
   attachRemoteAccess(service: RemoteAccessService): void;
   /** Re-evaluates the tray and login item after app settings were saved. */
   settingsChanged(): void;

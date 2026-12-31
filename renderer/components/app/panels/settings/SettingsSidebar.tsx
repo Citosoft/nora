@@ -6,10 +6,10 @@ import type { SettingsGroupItem, SettingsSearchEntry, SettingsSearchGroupResult 
 import { Input } from "@/components/ui/input";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Search } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { memo, useMemo, useState, type KeyboardEvent } from "react";
 
 const NAV_ITEM_CLASS_NAME =
-  "flex w-full items-center justify-start gap-2 rounded-[3px] px-3 py-2 text-sm transition hover:bg-accent/60 hover:text-foreground";
+  "flex w-full items-center justify-start gap-2 rounded-[3px] px-3 py-2 text-sm transition-colors duration-75 hover:bg-accent/60 hover:text-foreground";
 
 function GroupLabel({ item }: { item: SettingsGroupItem }) {
   const Icon = item.icon;
@@ -55,7 +55,7 @@ function SettingsSearchResults({
                   <button
                     type="button"
                     onClick={() => onRevealSetting(entry)}
-                    className="w-full truncate rounded-[3px] py-1.5 pl-9 pr-3 text-left text-xs text-muted-foreground transition hover:bg-accent/60 hover:text-foreground"
+                    className="w-full truncate rounded-[3px] py-1.5 pl-9 pr-3 text-left text-xs text-muted-foreground transition-colors duration-75 hover:bg-accent/60 hover:text-foreground"
                   >
                     {entry.title}
                   </button>
@@ -69,7 +69,7 @@ function SettingsSearchResults({
   );
 }
 
-export function SettingsSidebar({
+export const SettingsSidebar = memo(function SettingsSidebar({
   activeGroup,
   onSelectGroup,
   onRevealSetting
@@ -101,7 +101,7 @@ export function SettingsSidebar({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-3 overflow-y-auto border-r border-border/60 bg-card/40 px-4 py-5">
+    <div className="flex min-h-0 flex-col gap-3 overflow-y-auto border-r border-border/60 bg-card/40 px-4 py-5 [contain:layout_paint_style]">
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
@@ -143,4 +143,4 @@ export function SettingsSidebar({
       )}
     </div>
   );
-}
+});

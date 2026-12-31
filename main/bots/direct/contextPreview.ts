@@ -61,7 +61,7 @@ function section(id: string, label: string, placement: DirectContextSection["pla
 /** The work thread's request in the order providers assemble it: system guidance, the session so far, then this turn. */
 function workThreadRequest(deps: DirectContextPreviewDeps, direct: DirectDescriptor, thread: DirectPreviewThread, items: readonly TimelineItem[]): DirectContextModelRequest {
   const run = deps.runContext(thread.subject);
-  const tool = thread.provider ? questionToolOf(thread.provider.kind) : null;
+  const tool = thread.provider ? questionToolOf(thread.provider.kind, run.tools) : null;
   const hasNativeSystemPrompt = thread.provider ? !isAcpProviderKind(thread.provider.kind) && tool !== null : false;
   const runtime = thread.provider?.kind ?? "The runtime";
   const continuing = thread.id !== NEW_THREAD_ID;

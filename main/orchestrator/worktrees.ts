@@ -6,9 +6,11 @@ import type {
   SessionRecord,
   TerminalSession,
   WorkspaceSummary,
+  WorktreeBaseOptions,
   WorktreeRecord
 } from "@shared/appTypes";
 import { assertGitProject, isGitProject } from "@shared/projectVersionControl";
+import { buildWorktreeBaseOptions, CURRENT_WORKTREE_BASE, DEFAULT_WORKTREE_BASE, pickDefaultWorktreeBase } from "@shared/worktreeBase";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -22,6 +24,7 @@ type WorktreeHelperDeps = {
   execGit: (target: WorkspaceTarget, args: string[], maxBuffer?: number) => Promise<{ stdout: string; stderr: string }>;
   detectWorkspaceScripts: (target: WorkspaceTarget) => Promise<WorktreeRecord["scripts"]>;
   readCurrentBranch: (target: WorkspaceTarget) => Promise<string>;
+  readProjectBranches: (target: WorkspaceTarget) => Promise<string[]>;
   getProjectTarget: (project: ProjectSummary) => WorkspaceTarget;
   getWorktreeTarget: (project: ProjectSummary, worktree: Pick<WorktreeRecord, "path" | "location">) => WorkspaceTarget;
   findRemoteMountForPath: (projectPath: string, mounts: ActiveRemoteMount[]) => ActiveRemoteMount | null;
@@ -146,7 +149,7 @@ export function createWorktreeHelpers(deps: WorktreeHelperDeps) {
       path: workspace,
       location: project.location,
       branch,
-      createdFromRef: "HEAD",
+      createdFromRef: DEFAULT_WORKTREE_BASE,
       createdAt: deps.nowIso(),
       updatedAt: deps.nowIso(),
       lastUsedAt: deps.nowIso(),
@@ -155,6 +158,23 @@ export function createWorktreeHelpers(deps: WorktreeHelperDeps) {
       terminalSessionIds: [],
       scripts: []
     };
+  }
+
+  /** Turns a requested base into a verified ref. Unspecified requests start from main (or master), falling back to HEAD only when neither exists. */
+  async function resolveBaseRef(project: ProjectSummary, requested: string): Promise<string> {
+    const target = deps.getProjectTarget(project);
+    if (requested !== DEFAULT_WORKTREE_BASE) {
+      await deps.execGit(target, ["rev-parse", "--verify", "--quiet", `${requested}^{commit}`])
+        .catch(() => { throw new Error(`The base branch "${requested}" no longer exists. Choose another branch.`); });
+      return requested;
+    }
+    const branches = await deps.readProjectBranches(target).catch(() => []);
+    return pickDefaultWorktreeBase(branches) ?? CURRENT_WORKTREE_BASE;
+  }
+
+  async function listBaseOptions(project: ProjectSummary): Promise<WorktreeBaseOptions> {
+    assertGitProject(project);
+    return buildWorktreeBaseOptions(await deps.readProjectBranches(deps.getProjectTarget(project)));
   }
 
   async function createWorktree(
@@ -169,9 +189,11 @@ export function createWorktreeHelpers(deps: WorktreeHelperDeps) {
     if (project.location?.kind !== "ssh") {
       await fs.mkdir(path.dirname(worktree.path), { recursive: true });
     }
-    await deps.execGit(deps.getProjectTarget(project), ["worktree", "add", "-b", worktree.branch, worktree.path, "HEAD"]);
+    const baseRef = await resolveBaseRef(project, worktree.createdFromRef);
+    await deps.execGit(deps.getProjectTarget(project), ["worktree", "add", "-b", worktree.branch, worktree.path, baseRef]);
     const readyWorktree: WorktreeRecord = {
       ...worktree,
+      createdFromRef: baseRef,
       status: "ready",
       updatedAt: deps.nowIso(),
       lastUsedAt: deps.nowIso(),
@@ -279,6 +301,7 @@ export function createWorktreeHelpers(deps: WorktreeHelperDeps) {
     detachTerminalFromWorktree,
     getBranchCheckoutFailureTranscript,
     getOrCreateRootWorktree,
+    listBaseOptions,
     planManagedWorktree,
     upsertSession,
     upsertWorkspaceSummary,

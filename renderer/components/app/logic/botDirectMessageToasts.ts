@@ -1,6 +1,7 @@
 import { NORA_BOT_ID } from "@shared/bots/catalog";
 import { findChatBot } from "@shared/bots/noraChat";
 import type { NativeBoot } from "@shared/ipc/types/personalizationGateway.types";
+import type { PlacedInboxItem } from "@/components/app/types/inbox.types";
 import type { InboxItem, InboxOutcomeItem } from "@shared/types/inbox/inbox.types";
 import type { AppToast, AppToastIcon } from "@/components/app/types/appToast.types";
 
@@ -18,6 +19,11 @@ function isUnreadDirectMessageOutcome(item: InboxItem): item is InboxOutcomeItem
 /** Collects the ids of unread direct-message outcomes currently in the inbox, to seed arrival tracking on startup. */
 export function unreadDirectMessageOutcomeIds(items: readonly InboxItem[]): Set<string> {
   return new Set(items.filter(isUnreadDirectMessageOutcome).map((item) => item.id));
+}
+
+/** Unread bot messages on every device the Bots list can show; other devices' Noras are not in it. */
+export function countUnreadBotMessages(items: readonly PlacedInboxItem[]): number {
+  return items.filter(({ item, computer }) => isUnreadDirectMessageOutcome(item) && !(computer && item.conversation.direct?.botId === NORA_BOT_ID)).length;
 }
 
 /**

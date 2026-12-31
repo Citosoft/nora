@@ -13,7 +13,7 @@ import { DiffCounts } from "./DiffCounts";
 /** The thread checkout's branch diff against its default branch, and the PR/MR it would open. */
 export function ThreadBranchSection({ branch }: ThreadBranchSectionProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const openConnections = useOptionalWorkspaceSidebarPorts()?.onOpenConnectionsSettings;
+  const openIntegrations = useOptionalWorkspaceSidebarPorts()?.onOpenIntegrationsSettings;
   const centerDiff = useOptionalCenterDiffPorts();
   const diffTarget = branch.diffTarget;
   const { request, changes, create } = branch;
@@ -47,7 +47,7 @@ export function ThreadBranchSection({ branch }: ThreadBranchSectionProps) {
       {create.kind === "ready" && <Button size="sm" variant="outline" className="h-8 w-full gap-1.5 text-xs" onClick={() => setDialogOpen(true)}>
         <ForgeProviderIcon provider={create.provider} className="size-3.5 shrink-0" />Create {create.noun}<span className="truncate text-muted-foreground">into {create.baseBranch}</span></Button>}
       {create.kind === "blocked" && <p className="text-muted-foreground">{create.message}
-        {create.connect && openConnections && <Button variant="ghost" className="ml-1 h-auto p-0 text-xs underline-offset-2 hover:bg-transparent hover:underline" onClick={openConnections}>Open connections</Button>}</p>}
+        {create.connect && openIntegrations && <Button variant="ghost" className="ml-1 h-auto p-0 text-xs underline-offset-2 hover:bg-transparent hover:underline" onClick={openIntegrations}>Open integrations</Button>}</p>}
     </>}
     {create.kind === "ready" && <CreatePullRequestDialog open={dialogOpen} provider={create.provider} sourceBranch={create.branch} baseBranch={create.baseBranch}
       availableBranches={create.branches} onOpenChange={setDialogOpen} onCreate={async (payload) => { await branch.createChangeRequest(payload); setDialogOpen(false); }} />}

@@ -14,6 +14,8 @@ export interface RemoteAccessControls {
   refreshActivity(): Promise<void>;
 }
 
+export interface RelaySwitchProps { controls: RemoteAccessControls }
+
 export interface StatusPresentation {
   label: string;
   detail: string | null;
@@ -85,7 +87,7 @@ export interface MobileRemoteDemoBot {
   state: BotAvatarState;
 }
 
-/** One row of the Mobile page's device list, ready to render. */
+/** One row of the list of devices using this computer, ready to render. */
 export interface RemoteDeviceRow {
   id: string;
   label: string;
@@ -94,7 +96,11 @@ export interface RemoteDeviceRow {
   status: string;
 }
 
-export interface MobileRemoteDevicesProps {
+export interface DevicesSettingsSectionProps { onOpenRelaySettings(): void; onOpenUpdates(): void }
+export interface RemoteAccessControlsProps { controls: RemoteAccessControls }
+export interface ComputersCardProps extends DevicesSettingsSectionProps, RemoteAccessControlsProps {}
+export type ThisComputerRowProps = Omit<ComputersCardProps, "onOpenUpdates">;
+export interface RemoteDeviceListProps {
   devices: readonly RemoteDevice[];
   /** Disables Disconnect while another remote access change is running. */
   pending: boolean;

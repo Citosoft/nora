@@ -13,6 +13,8 @@ export type OrgRoute =
   | { readonly kind: "org-detail"; readonly rawOrgId: string }
   | { readonly kind: "rename-org"; readonly rawOrgId: string }
   | { readonly kind: "delete-org"; readonly rawOrgId: string }
+  /** The caller's own Nora Plus. */
+  | { readonly kind: "get-plus" | "open-plus-checkout" | "open-plus-portal" }
   | { readonly kind: "get-billing"; readonly rawOrgId: string }
   | { readonly kind: "open-checkout"; readonly rawOrgId: string }
   | { readonly kind: "open-billing-portal"; readonly rawOrgId: string }

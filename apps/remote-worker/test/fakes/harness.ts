@@ -1,8 +1,12 @@
+import { createAccountEvents } from "../../src/clerk/accountEvents";
+import type { PlusBilling } from "../../src/types/plan.types";
 import { SERVER_TOKEN_ISSUER } from "@shared/org-server/constants";
 import { PUSH_LIMITS } from "@shared/remote-access/push";
 import { createDirectoryStore } from "../../src/clerk/directoryStore";
 import { createPushDeviceStore } from "../../src/clerk/pushDeviceStore";
+import { createServerBotsTrialStore } from "../../src/clerk/serverBotsTrialStore";
 import { createDirectoryHandler } from "../../src/handler";
+import { createPlanService } from "../../src/plan/service";
 import { createProvisioningService } from "../../src/provisioning/service";
 import { createPushService } from "../../src/push/service";
 import type { SessionTokenVerifier, VerifiedSessionClaims } from "../../src/types/auth.types";
@@ -66,8 +70,12 @@ export function createFakeVerifier(): SessionTokenVerifier {
   };
 }
 
+/** Not a real secret: the signing key Clerk events are checked with here. */
+export const WEBHOOK_SECRET = `whsec_${btoa("nora-test-webhook-signing-key")}`;
+
 export function createHarness(options: { readonly maxRuntimesPerUser?: number; readonly expoConfigured?: boolean;
-  readonly signingKeyConfigured?: boolean; readonly serverTokenIssuer?: string } = {}): Harness {
+  readonly signingKeyConfigured?: boolean; readonly serverTokenIssuer?: string;
+  readonly serverBotsTrialDays?: number; readonly upgradeUrl?: string; readonly webhookSecretConfigured?: boolean } = {}): Harness {
   const clerk = new FakeClerkMetadata();
   const tunnels = new FakeTunnelProvider();
   const limiter = new FakeRateLimiter();
@@ -75,6 +83,21 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
   let randomCounter = 0;
   const expo = new FakeExpoPushClient();
   const directory = createDirectoryStore(clerk);
+  const plus = new Set<string>();
+  const billing = { failing: false, plus };
+  const answering = (): void => { if (billing.failing) throw new Error("billing is down"); };
+  const plusBilling: PlusBilling = {
+    standing: async (userId) => { answering(); return { active: plus.has(userId) }; },
+    close: async (userId) => { answering(); plus.delete(userId); }
+  };
+  const plans = createPlanService({
+    billing: plusBilling,
+    trials: createServerBotsTrialStore(clerk),
+    clock: { now: () => new Date(now) },
+    freeRuntimes: options.maxRuntimesPerUser ?? 3,
+    serverBotsTrialDays: options.serverBotsTrialDays ?? null,
+    upgradeUrl: options.upgradeUrl ?? null
+  });
   const service = createProvisioningService({
     store: directory,
     tunnels,
@@ -82,7 +105,8 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
     random: { bytes: (length) => new Uint8Array(length).fill(++randomCounter % 256) },
     hostnameSecret: HOSTNAME_SECRET,
     hostnameSuffix: SUFFIX,
-    maxRuntimesPerUser: options.maxRuntimesPerUser ?? 3
+    maxRuntimesPerUser: options.maxRuntimesPerUser ?? 3,
+    maxRuntimes: plans.maxRuntimes
   });
   const push = createPushService({
     devices: createPushDeviceStore(clerk),
@@ -96,7 +120,9 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
     serverSignInOrigins: [ADMIN_ORIGIN],
     verifier: createFakeVerifier(),
     rateLimiter: limiter,
+    accountEvents: createAccountEvents({ signingSecret: options.webhookSecretConfigured === false ? null : WEBHOOK_SECRET, billing: plusBilling }),
     service,
+    plans,
     push,
     serverTokens: createServerTokenService({
       issuer: options.serverTokenIssuer ?? SERVER_TOKEN_ISSUER,
@@ -105,7 +131,7 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
       clock: { now: () => new Date(now) }
     })
   });
-  return { clerk, tunnels, limiter, expo, service, handle, tick: () => { now += 1000; } };
+  return { clerk, tunnels, limiter, expo, service, handle, billing, tick: (ms = 1000) => { now += ms; } };
 }
 
 export function apiRequest(

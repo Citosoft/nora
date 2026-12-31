@@ -1,5 +1,5 @@
 import { readCheckoutModelCatalog } from "../modelCatalogStore";
-import { inheritedModelId, inheritedNativeProvider, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
+import { findInheritedProvider, inheritedModelId, inheritedPolicyId, inheritedReasoning, inheritedSubagentModel, resolveModelBinding, selectedNativeModel } from "@/components/app/logic/modelBinding";
 import type { OpenThreadDraft, ThreadWorkspaceStore } from "@/components/app/types/thread-workspace/state.types";
 import { threadPreferences } from "@shared/personalization/threads";
 import { previousWorkspaceProvider } from "./previousProvider";
@@ -16,11 +16,12 @@ export async function launchThreadDraft(store: ThreadWorkspaceStore, input: Open
   const previous = input.provider || input.direct || input.group || input.source?.kind === "app"
     ? null
     : previousWorkspaceProvider(snapshot, input.workspaceId);
+  const source = { client: store.client, workspace: workspace.workspace };
   const provider = input.provider
     ? boot.providers.find((entry) => entry.kind === input.provider?.kind && entry.instanceId === input.provider.instanceId)
-    : inheritedNativeProvider(boot.providers, boot.personalization.threadModel ?? null, previous);
+    : await findInheritedProvider(boot.providers, boot.personalization.threadModel ?? null, previous, (entry) => readCheckoutModelCatalog(source, entry));
   if (!provider) throw new Error("Choose a configured provider before starting. Your draft has been retained.");
-  const catalog = await readCheckoutModelCatalog({ client: store.client, workspace: workspace.workspace }, provider);
+  const catalog = await readCheckoutModelCatalog(source, provider);
   const modelId = inheritedModelId(catalog, provider, boot.personalization.threadModel ?? null, previous);
   const model = selectedNativeModel(catalog, modelId);
   const resolution = resolveModelBinding({

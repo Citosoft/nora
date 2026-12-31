@@ -6,7 +6,7 @@ import { mobileRemoteSetupMessage, mobileRemoteSetupStep } from "@/components/ap
 import type { MobileRemoteSetupProps } from "@/components/app/types/remoteAccess.types";
 import { Button } from "@/components/ui/button";
 import { MobileAppDownloadLinks } from "./MobileAppDownloadLinks";
-import { MobileRemoteDevices } from "./MobileRemoteDevices";
+import { RemoteDeviceList } from "./RemoteDeviceList";
 
 /** The Mobile page's call to action: where to get the app, one button for the next setup step, then which computer to choose on the phone. */
 export function MobileRemoteSetup({ controls, onOpenSettings }: MobileRemoteSetupProps) {
@@ -46,7 +46,10 @@ export function MobileRemoteSetup({ controls, onOpenSettings }: MobileRemoteSetu
     </div>
     <p role="status" aria-live="polite" className={`text-sm ${step.kind === "attention" ? "text-destructive" : "text-muted-foreground"} ${message ? "" : "sr-only"}`}>{message}</p>
     {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-    {controls.view?.enabled ? <MobileRemoteDevices devices={controls.view.devices} pending={controls.pending}
-      onDisconnect={(deviceId) => { void controls.request({ kind: "disconnect-device", deviceId }); }} /> : null}
+    {controls.view?.enabled ? <section aria-labelledby="mobile-remote-devices" className="space-y-1.5 border-t border-border/60 pt-3">
+      <h3 id="mobile-remote-devices" className="text-xs font-medium text-muted-foreground">Connected devices</h3>
+      <RemoteDeviceList devices={controls.view.devices} pending={controls.pending}
+        onDisconnect={(deviceId) => { void controls.request({ kind: "disconnect-device", deviceId }); }} />
+    </section> : null}
   </section>;
 }

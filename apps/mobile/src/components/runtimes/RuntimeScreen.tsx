@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ScreenProps } from "@/types/navigationUi.types";
-import type { ConnectedRuntime } from "@/types/runtimeSession.types";
+import type { ConnectedRuntime } from "@/types/connectedRuntime.types";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
 import { SidebarFrame } from "@/components/sidebar/SidebarFrame";
 import { Screen } from "@/components/common/Screen";

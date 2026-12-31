@@ -1,3 +1,4 @@
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
 import { memo } from "react";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
@@ -5,10 +6,11 @@ import { ChatMessage } from "./ChatMessage";
 import type { ChatTranscriptProps } from "@/components/app/types/chatPanels.types";
 
 export const ChatTranscript = memo(function ChatTranscript({ entries, workThreads, onOpenThread, onBranch, onQuickReply, onLinkClick, mentions }: ChatTranscriptProps) {
-  const connectors = useNoraConnectors(entries.some(entry => entry.kind === "message" && !!entry.offers));
+  const remoteHost = useRemoteHost();
+  const connectors = useNoraConnectors(!remoteHost && entries.some(entry => entry.kind === "message" && !!entry.offers));
   const lastMessageId = entries.filter((entry) => entry.kind === "message").at(-1)?.id ?? null;
   return <div className="text-[14px]">{entries.map((entry) => {
-    if (entry.kind === "message") return <ChatMessage connectors={connectors} key={entry.id} entry={entry}
+    if (entry.kind === "message") return <ChatMessage connectors={remoteHost ? null : connectors} key={entry.id} entry={entry}
       workThread={entry.workThreadId ? workThreads.get(entry.workThreadId) ?? null : null}
       onOpenThread={onOpenThread} onBranch={onBranch}
       onQuickReply={entry.id === lastMessageId ? onQuickReply : undefined}

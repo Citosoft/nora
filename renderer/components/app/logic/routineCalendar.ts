@@ -1,5 +1,4 @@
-import type { RoutineCalendar } from "@shared/types/bots/routines.types";
-import type { CalendarDay, RoutineCalendarDayEntry, RoutineCalendarSpan, RoutineCalendarView } from "@/components/app/types/routineCalendar.types";
+import type { CalendarDay, PlacedRoutineCalendar, RoutineCalendarDayEntry, RoutineCalendarSpan, RoutineCalendarView } from "@/components/app/types/routineCalendar.types";
 
 /**
  * Calendar arithmetic on the viewer's own clock. Days are "YYYY-MM-DD" strings so they compare and key maps without timezone
@@ -71,17 +70,20 @@ export function entryTime(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 }
 
-/** Entries grouped by the local day they fall on, each with its routine; entries of routines no longer listed are dropped. */
-export function entriesByDay(calendar: RoutineCalendar | null): Map<CalendarDay, RoutineCalendarDayEntry[]> {
+/** Every computer's entries grouped by the local day they fall on, in time order, each with its routine; entries of routines no longer listed are dropped. */
+export function entriesByDay(calendars: readonly PlacedRoutineCalendar[]): Map<CalendarDay, RoutineCalendarDayEntry[]> {
+  const placed = calendars.flatMap(({ computer, calendar }) => {
+    const routines = new Map(calendar?.routines.map((entry) => [entry.routine.id, entry]));
+    return (calendar?.entries ?? []).flatMap((entry): RoutineCalendarDayEntry[] => {
+      const routine = routines.get(entry.routineId);
+      return routine ? [{ key: `${computer.id}/${entry.id}`, computer, entry, routine }] : [];
+    });
+  }).sort((first, second) => Date.parse(first.entry.at) - Date.parse(second.entry.at));
   const byDay = new Map<CalendarDay, RoutineCalendarDayEntry[]>();
-  if (!calendar) return byDay;
-  const routines = new Map(calendar.routines.map((entry) => [entry.routine.id, entry]));
-  for (const entry of calendar.entries) {
-    const routine = routines.get(entry.routineId);
-    if (!routine) continue;
-    const day = calendarDayOf(new Date(entry.at));
+  for (const item of placed) {
+    const day = calendarDayOf(new Date(item.entry.at));
     const list = byDay.get(day);
-    if (list) list.push({ entry, routine }); else byDay.set(day, [{ entry, routine }]);
+    if (list) list.push(item); else byDay.set(day, [item]);
   }
   return byDay;
 }

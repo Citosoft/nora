@@ -1,3 +1,4 @@
+import type { ProviderSignIn } from "@main/types/execution/signIn.types";
 import { isReadOnlyToolScope, threadLoadsAccountExtras, threadToolScope } from "@main/execution/toolScope";
 import { isBotOrChatThread } from "@shared/conversations/accountExtras";
 import { buildProviderTurnInput, encodedImages } from "@main/execution/turnInput";
@@ -62,6 +63,8 @@ export class ClaudeAdapter implements ExecutionProvider {
     return this.options.skills ? this.options.skills(workspace.path)
       : { kind: "unavailable", message: "This Claude runtime does not expose skill discovery." };
   }
+
+  get signIn(): ProviderSignIn | undefined { return this.options.signIn; }
 
   async account(action: ProviderAccountAction): Promise<ProviderAccountResult> {
     return this.options.account ? this.options.account(action)

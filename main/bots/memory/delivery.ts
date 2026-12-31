@@ -22,15 +22,15 @@ function frozenGuidance(digest: BotMemoryDigest | null): string | null {
   return `Your saved notes (${LABEL}):\n${digest.notes.map(noteLine).join("\n")}${more}`;
 }
 
-/** Notes added or edited since the thread froze its notes, and frozen notes no longer among the current ones. */
+/** Notes added, edited, or re-scoped since the thread froze its notes, and frozen notes no longer among the current ones. */
 function changesSince(frozen: ReadonlyMap<string, string>, current: readonly BotMemoryEntry[]): string | null {
-  const changed = current.filter((note) => frozen.get(note.id) !== note.text);
+  const changed = current.filter((note) => frozen.get(note.id) !== noteLine(note));
   const currentIds = new Set(current.map((note) => note.id));
   const gone = [...frozen.keys()].filter((id) => !currentIds.has(id));
   if (!changed.length && !gone.length) return null;
   return [UPDATE_START, `Your saved notes changed since this thread began (${LABEL}).`,
     ...(changed.length ? ["Added or changed:", ...changed.map(noteLine)] : []),
-    ...(gone.length ? [`No longer among your newest notes (forgotten, or older than those shown; recall searches all of them): ${gone.map((id) => `[${id}]`).join(", ")}`] : []),
+    ...(gone.length ? [`No longer among your newest notes (forgotten, moved to another workspace, or older than those shown; recall searches all applicable notes): ${gone.map((id) => `[${id}]`).join(", ")}`] : []),
     UPDATE_END].join("\n");
 }
 
@@ -47,7 +47,7 @@ export function createMemoryDelivery(): MemoryDelivery {
     if (!known) {
       const guidance = frozenGuidance(digest);
       return { delivery: { guidance, turnNotes: null },
-        state: { frozen: new Map((digest?.notes ?? []).map((note) => [note.id, note.text])), guidance, lastSent: null } };
+        state: { frozen: new Map((digest?.notes ?? []).map((note) => [note.id, noteLine(note)])), guidance, lastSent: null } };
     }
     const changes = changesSince(known.frozen, digest?.notes ?? []);
     const turnNotes = changes === known.lastSent ? null

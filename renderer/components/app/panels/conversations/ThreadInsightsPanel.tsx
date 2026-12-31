@@ -1,14 +1,18 @@
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useExperience } from "@/components/app/hooks/useExperience";
 import { bindingModelName } from "@shared/providers/modelName";
-import { ChevronDown, ChevronUp, FileCode2, GitBranch } from "lucide-react";
+import { ChevronDown, ChevronUp, GitBranch, Info } from "lucide-react";
 import { formatChangeTotals } from "@/components/app/logic/thread-workspace/insights";
 import { formatAgentMode } from "@/components/app/logic/utils";
 import type { ThreadInsightsPanelProps } from "@/components/app/types/threadInsights.types";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useId } from "react";
 import { ThreadAccessBadge } from "../threads/ThreadAccessBadge";
 import { ThreadIdePicker } from "./ThreadIdePicker";
+import { ThreadRunSection } from "./ThreadRunSection";
 import { DiffCounts } from "./DiffCounts";
+import { ThreadComputer } from "./ThreadComputer";
 import { ThreadConnectors } from "./ThreadConnectors";
 import { NoraThreadConnectors } from "./NoraThreadConnectors";
 import { connectorSubjectOf } from "@shared/connectors/access";
@@ -22,8 +26,9 @@ import { ThreadInsightsSectionsContextMenu } from "./ThreadInsightsSectionsConte
 import { ThreadInsightsSectionsDropdown } from "./ThreadInsightsSectionsDropdown";
 import { useThreadInsightsSections } from "@/components/app/hooks/useThreadInsightsSections";
 
-export function ThreadInsightsPanel({ header, providerLabel, connectors, skills, changes, subagents, outputs, webSources, branch, pins, expanded, busy, canSettle, hasOlderHistory, onToggle, onLoadHistory, onOpenOutput, onSettleChange, accessToggle }: ThreadInsightsPanelProps) {
+export function ThreadInsightsPanel({ header, providerLabel, connectors, skills, changes, subagents, outputs, webSources, branch, pins, expanded, compact = false, busy, canSettle, hasOlderHistory, onToggle, onLoadHistory, onOpenOutput, onSettleChange, accessToggle }: ThreadInsightsPanelProps) {
   const work = useExperience() === "work";
+  const remoteHost = useRemoteHost();
   const detailsId = useId();
   const sections = useThreadInsightsSections();
   const show = sections.isVisible;
@@ -37,16 +42,35 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
     : changes.status === "ready" && changes.scope === "turn" && changes.additions !== null && changes.deletions !== null
     ? formatChangeTotals({ files: changes.files, additions: changes.additions, deletions: changes.deletions }, changes.partial)
     : "Thread details";
-  return <ThreadInsightsSectionsContextMenu visibility={sections}><aside className="thread-insights mx-4 mt-3 w-72 max-w-[calc(100%-2rem)] shrink-0 self-end rounded-lg border border-border/70 bg-card/95 shadow-lg backdrop-blur" aria-label="Thread details">
-    <div className="flex items-center gap-0.5 pr-1.5">
-      <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-3 pl-3.5 pr-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onToggle} aria-expanded={expanded} aria-controls={detailsId}>
-        <FileCode2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate text-xs font-medium">{expanded ? "Thread details" : `${accessLabel} · ${compactSummary}`}</span>
+  const compactTrigger = compact && !expanded;
+  return <ThreadInsightsSectionsContextMenu visibility={sections}><aside
+    className={cn(
+      "thread-insights flex max-w-[calc(100%-2rem)] shrink-0 flex-col self-end rounded-lg border border-border/70 bg-card/95 shadow-lg backdrop-blur",
+      compactTrigger ? "w-auto" : "w-72"
+    )}
+    aria-label="Thread details"
+    data-compact={compact ? "true" : undefined}
+    onKeyDown={(event) => {
+      if (compact && expanded && event.key === "Escape") {
+        event.preventDefault();
+        onToggle();
+      }
+    }}>
+    <div className={cn("flex shrink-0 items-center gap-0.5", compactTrigger ? "pr-0" : "pr-1.5")}>
+      <button type="button" className={cn(
+        "flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        compactTrigger ? "px-2.5 py-2" : "py-3 pl-3.5 pr-1.5"
+      )} onClick={onToggle} aria-expanded={expanded} aria-controls={detailsId}
+        aria-label={compactTrigger ? "Show thread details" : undefined}
+        title={compactTrigger ? `${accessLabel} · ${compactSummary}${remoteHost ? ` · On ${remoteHost.name}` : ""}` : undefined}>
+        <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">{expanded ? "Thread details" : compact ? "Details" : `${accessLabel} · ${compactSummary}`}</span>
         {expanded ? <ChevronUp className="size-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />}
       </button>
-      <ThreadInsightsSectionsDropdown visibility={sections} />
+      {!compactTrigger && <ThreadInsightsSectionsDropdown visibility={sections} />}
     </div>
-    {expanded && <div id={detailsId} className="thin-scrollbar max-h-[min(70vh,44rem)] space-y-3 overflow-y-auto border-t border-border/50 px-3.5 pb-3.5 pt-3 text-xs [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+    {expanded && <div id={detailsId} className="thin-scrollbar min-h-0 max-h-[min(70vh,44rem)] flex-1 space-y-3 overflow-y-auto border-t border-border/50 px-3.5 pb-3.5 pt-3 text-xs [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0">
+      <ThreadComputer />
       {show("overview") && <div className="space-y-1">
         <p className="truncate font-medium" title={conversation.title}>{conversation.title}</p>
         <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground">
@@ -57,7 +81,8 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
         {!work && conversation.workspace.branch && <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground"><GitBranch className="size-3 shrink-0" aria-hidden="true" /><span className="truncate" title={conversation.workspace.branch}>{conversation.workspace.branch}</span></p>}
       </div>}
       {show("pinned") && <ThreadPinnedMessages pins={pins} />}
-      {!work && show("ide") &&<ThreadIdePicker key={conversation.id} workspace={conversation.workspace} />}
+      {!work && !remoteHost && show("ide") &&<ThreadIdePicker key={conversation.id} workspace={conversation.workspace} />}
+      {!work && !remoteHost && show("run") && <ThreadRunSection key={conversation.id} workspace={conversation.workspace} />}
       {show("subagents") && subagents.agents.length > 0 && <ThreadSubagents summary={subagents} />}
       {!work && show("changes") && <div className="space-y-2 border-t border-border/50 pt-3">
         <p className="font-medium">Reviewed changes</p>
@@ -72,7 +97,7 @@ export function ThreadInsightsPanel({ header, providerLabel, connectors, skills,
       {!work && show("branch") && <ThreadBranchSection branch={branch} />}
       {show("connectors") && connectors && <ThreadConnectors connectors={connectors} />}
       {/* Group and direct chats run on Nora's coordinators, which get no connectors. */}
-      {show("nora-connectors") && !conversation.group && !conversation.direct && <NoraThreadConnectors subject={connectorSubjectOf(conversation)} />}
+      {!remoteHost && show("nora-connectors") && !conversation.group && !conversation.direct && <NoraThreadConnectors subject={connectorSubjectOf(conversation)} />}
       {show("skills") && skills && <ThreadSkills skills={skills} />}
       <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3 text-[9px] text-muted-foreground"><span className="truncate">{providerLabel} · {conversation.provider.permissionPolicy}</span><Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" disabled={busy || !canSettle} onClick={onSettleChange}>{conversation.archivedAt ? "Reopen" : "Settle"}</Button></div>
     </div>}

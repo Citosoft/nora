@@ -13,6 +13,8 @@ import {
   Mic2,
   MessagesSquare,
   Monitor,
+  CircleArrowUp,
+  MonitorSmartphone,
   Palette,
   PanelTop,
   Plug,
@@ -54,9 +56,8 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     ]
   },
   {
-    label: "Connections & tools",
+    label: "Tools & devices",
     items: [
-      { value: "connections", label: "Connections", icon: Server },
       { value: "integrations", label: "Integrations", icon: Plug },
       { value: "mcp", label: "MCP Servers", icon: Server },
       { value: "skills", label: "Skills", icon: ScrollText },
@@ -64,6 +65,8 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
       { value: "obsidian", label: "Obsidian", icon: BookOpen },
       { value: "computerUse", label: "Computer Use", icon: Monitor },
       { value: "organizations", label: "Organisations", icon: Building2 },
+      { value: "devices", label: "Devices", icon: MonitorSmartphone },
+      { value: "updates", label: "Updates", icon: CircleArrowUp },
       { value: "remoteAccess", label: "Nora Relay", icon: Smartphone }
     ]
   },

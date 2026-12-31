@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { RegisterPushDeviceRequest } from "@shared/types/remote-access/push.types";
 import { createDirectoryClient } from "@/api/directory/directoryClient";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import { createPushDeviceStore } from "@/push/pushDeviceStore";
 import { createPushRegistration } from "@/push/pushRegistration";
 import { pushTapHref } from "@/push/pushTaps";
 import { presentPushStatus, shouldOfferPushPrompt } from "@/state/pushNotificationStatus";
 import type { PushNotificationsPlatform, PushPermission } from "@/types/pushNotifications.types";
 import type { KeyValueStorage } from "@/types/storage.types";
-import { fakeFetch, json } from "./fixtures/fakeFetch";
+import { fakeFetch, json } from "../../../../tests/unit/shared/remote-access/client/fixtures/fakeFetch";
 import { memoryStorage } from "./fixtures/memoryStorage";
 
 const INSTALL = "install-1111111111111111";

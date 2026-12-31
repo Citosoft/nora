@@ -1,10 +1,11 @@
 import { normalizeGlassIntensity } from "@shared/appearance/glassIntensity";
+import type { WindowState } from "@shared/ipc/types/systemGateway.types";
 import type { WindowAppearancePayload, WindowAppearanceResult } from "@shared/types/appearance/glassIntensity.types";
 import { ipcMain, type BrowserWindow } from "electron";
 
 interface RegisterWindowIpcDeps {
   getMainWindow: () => BrowserWindow | null;
-  getWindowState: () => { isMaximized: boolean; platform: NodeJS.Platform };
+  getWindowState: () => WindowState;
   applyWindowAppearance: (payload: WindowAppearancePayload) => WindowAppearanceResult;
 }
 
@@ -64,7 +65,9 @@ export function registerWindowIpc({ getMainWindow, getWindowState, applyWindowAp
       return getWindowState();
     }
 
-    if (mainWindow.isMaximized()) {
+    if (mainWindow.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+    } else if (mainWindow.isMaximized()) {
       mainWindow.unmaximize();
     } else {
       mainWindow.maximize();

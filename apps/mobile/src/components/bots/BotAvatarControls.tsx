@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BOT_AVATAR_EYES, BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "@shared/bots/avatarOptions";
+import { BOT_AVATAR_SURFACES } from "@shared/bots/avatar/palettes";
 import { randomBotAvatarSeed, resolveBotAvatar } from "@shared/bots/avatar/resolve";
 import type { BotAvatarPickerProps } from "@/types/bot.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, radii, spacing, type } from "@/theme/tokens";
-import { botTint, paletteColor } from "@/state/botAppearance";
+import { botTint } from "@/state/botAppearance";
 import { haptics } from "@/platform/haptics";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
@@ -27,14 +28,13 @@ export function BotAvatarStage({ avatar, name, onChange }: BotAvatarPickerProps)
 /** Every colour, shape and pair of eyes to tap; the shapes and eyes are drawn on the bot itself. */
 export function BotAvatarOptions({ avatar, onChange }: Omit<BotAvatarPickerProps, "name">) {
   const styles = useThemedStyles(createStyles);
-  const { scheme } = useTheme();
   const current = resolveBotAvatar(avatar);
   const pick = (part: Partial<typeof current>): void => { haptics.select(); onChange({ ...avatar, ...part }); };
   return (
     <View style={styles.root}>
       <Group label="Colour">
         {BOT_AVATAR_PALETTES.map((palette) => <Option key={palette} label={palette} selected={palette === current.palette} onPress={() => pick({ palette })}>
-          <View style={[styles.swatch, { backgroundColor: paletteColor(palette, scheme) }]} /></Option>)}
+          <View style={[styles.swatch, { backgroundColor: BOT_AVATAR_SURFACES[palette].body }]} /></Option>)}
       </Group>
       <Group label="Shape">
         {BOT_AVATAR_SHAPES.map((shape) => <Option key={shape} label={shape} selected={shape === current.shape} onPress={() => pick({ shape })}>

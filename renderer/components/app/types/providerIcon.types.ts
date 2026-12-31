@@ -4,7 +4,8 @@ import type { ProviderConnectionKind } from "@shared/types/provider/account.type
 export interface AgentToolIconProps {
   toolId: string;
   label: string;
-  connection?: ProviderConnectionKind;
+  /** Null names the provider only, with no word on how it is signed in. */
+  connection?: ProviderConnectionKind | null;
   className?: string;
   imageClassName?: string;
 }

@@ -1,7 +1,7 @@
 import type { LoopRun } from "@shared/types/loop.types";
-import type { DesktopInboxDeps, InboxHost, InboxService, InboxServiceDeps } from "./inbox.types";
+import type { DesktopInbox, DesktopInboxDeps, InboxHost, InboxService, InboxServiceDeps } from "./inbox.types";
 
-export interface InboxRuntimeDeps extends Omit<DesktopInboxDeps, "inbox"> {
+export interface StoredInboxDeps {
   host: InboxHost;
   stateDirectory: string;
   /** Shell projects whose workflow runs the inbox follows. */
@@ -14,4 +14,5 @@ export interface InboxRuntimeDeps extends Omit<DesktopInboxDeps, "inbox"> {
   orgApprovals?: InboxServiceDeps["orgApprovals"];
   orgThreads?: InboxServiceDeps["orgThreads"];
 }
-export interface InboxRuntime { service: InboxService; stop(): void; }
+export interface InboxRuntimeDeps extends StoredInboxDeps, Omit<DesktopInboxDeps, "inbox"> {}
+export interface InboxRuntime extends DesktopInbox { service: InboxService }

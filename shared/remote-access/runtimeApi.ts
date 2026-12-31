@@ -1,10 +1,11 @@
 import { REMOTE_ATTACHMENT_ROUTE } from "./attachments";
+import { WORKBENCH_ROUTE } from "./workbench";
 import { z } from "zod";
 import { catalogResultSchema } from "@shared/conversations/catalog";
 import { botAvatarSchema, botIdSchema, BOT_NAME_MAX, BOT_ROLE_MAX } from "@shared/bots/contracts";
 import { messageAttachmentsShape } from "@shared/conversations/messageAttachments";
 import { submitConversationCommandSchema, commandReceiptSchema, conversationEventSchema, providerBindingSchema, requestResponseSchema, runSchema } from "@shared/conversations/contracts";
-import { conversationSummarySchema, eventPageSchema, headerSchema, timelinePageSchema } from "@shared/conversations/gateway";
+import { conversationSummarySchema, eventPageSchema, headerSchema, readResultSchema, timelinePageSchema } from "@shared/conversations/gateway";
 import { REMOTE_LIMITS } from "./constants";
 import { providerKindSchema } from "@shared/providers/providerKinds";
 import { inboxCommandSchema, inboxSnapshotSchema } from "@shared/inbox/contracts";
@@ -23,7 +24,7 @@ const id = z.string().min(1).max(512);
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const RUNTIME_CAPABILITIES = ["conversations.read", "conversations.create", "messages.send", "actions.decide",
-  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments", "conversations.update", "providers.usage", "bots.routines", "bots.notifications"] as const;
+  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments", "conversations.update", "providers.usage", "bots.routines", "bots.notifications", "threads.control", "workspaces.add", "agents.sign-in", "workspace.files", "workspace.terminals", "bots.definitions", "routines.manage", "bots.allowance", "software.update"] as const;
 /** Unknown capabilities from newer runtimes are tolerated by clients; they only act on the ones they know. */
 export const runtimeCapabilitySchema = z.string().min(1).max(64);
 
@@ -101,6 +102,11 @@ export const updateConversationRequestSchema = z.object({ commandId: id, change:
 ]) }).strict();
 export const cancelTaskRequestSchema = z.object({ commandId: id, conversationId: id }).strict();
 export const commandResponseSchema = z.object({ receipt: commandReceiptSchema }).strict();
+/**
+ * Reply to `POST /v1/threads/read`. That route and `POST /v1/threads/execute` take the conversation gateway's own read and
+ * execute requests, so another desktop controls threads as this one does; sent only to runtimes that list `threads.control`.
+ */
+export const threadReadResponseSchema = z.object({ result: readResultSchema }).strict();
 
 export const remoteTaskSchema = z.object({
   conversationId: id,
@@ -191,6 +197,17 @@ export const RUNTIME_ROUTES = Object.freeze({
   decision: (requestId: string) => `/v1/actions/${encodeURIComponent(requestId)}/decision`,
   cancel: (runId: string) => `/v1/tasks/${encodeURIComponent(runId)}/cancel`,
   tasks: "/v1/tasks",
+  workspaces: "/v1/workspaces",
+  botDefinitions: "/v1/bots/definitions",
+  computerRoutines: "/v1/bots/routines",
+  botAllowance: "/v1/bots/allowance",
+  workbench: WORKBENCH_ROUTE,
+  terminalStream: "/v1/terminals/stream",
+  agentAccounts: "/v1/agents/accounts",
+  software: "/v1/software",
+  threadHost: "/v1/threads/host",
+  threadExecute: "/v1/threads/execute",
+  threadRead: "/v1/threads/read",
   inbox: "/v1/inbox",
   inboxOrgApproval: "/v1/inbox/org-approval",
   inboxOrgThread: "/v1/inbox/org-thread",

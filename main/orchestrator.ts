@@ -130,9 +130,6 @@ import { OrchestratorWorkspaceReadSurface } from "./orchestrator/workspaceReadSu
 import { createTerminalStateHelpers } from "./orchestrator/terminalState";
 import { TerminalMutationFacade } from "./orchestrator/terminalMutationFacade";
 import { createToolingHelpers } from "./orchestrator/tooling";
-import { createProviderUpdateChecker } from "./provider-updates/checkProviderUpdates";
-import { readCliVersion } from "./provider-updates/cliVersion";
-import { createNpmLatestVersionReader } from "./provider-updates/npmRegistry";
 import { getAntigravityUsageStatus } from "./agent-usage/antigravityUsageStatus";
 import { getClaudeUsageStatus } from "./agent-usage/claudeUsageStatus";
 import { getCodexUsageStatus } from "./agent-usage/codexUsageStatus";
@@ -144,10 +141,12 @@ import { createWorkspaceMutationHelpers } from "./orchestrator/workspaceMutation
 import { createWorkspaceNavigationHelpers } from "./orchestrator/workspaceNavigation";
 import { createWorkspaceRefreshHelpers } from "./orchestrator/workspaceRefresh";
 import { createWorktreeHelpers } from "./orchestrator/worktrees";
+import { listWorkspaceWorktreeBases } from "./orchestrator/listWorkspaceWorktreeBases";
 import { createWorktreeLifecycleScriptRunner } from "./helpers/worktreeLifecycleScripts";
 import type { RunWorktreeLifecycleScripts } from "./types/worktreeLifecycleScripts.types";
 import { createWorktreeSelectionHelpers } from "./orchestrator/worktreeSelection";
-import { findSshExecutable, readActiveRemoteMounts, resolveRemotePayload } from "./remoteMounts";
+import { resolveAndVerifyRemoteDirectory } from "./helpers/remoteSsh";
+import { findSshExecutable, readActiveRemoteMounts } from "./remoteMounts";
 
 import {
   addForgeWorkItemCommentForRepo,
@@ -174,6 +173,7 @@ import {
   fetchForgeWorkflowRunDetailForRepo,
   fetchForgeWorkflowJobLogForRepo,
   fetchGitlabUserMergeRequests,
+  verifyGitlabToken,
   getProjectMetadata,
   getWorkspaceForgeRepo,
   getWorkspaceImageMimeType,
@@ -294,6 +294,7 @@ export class Orchestrator implements OrchestratorFacade {
       execGit,
       detectWorkspaceScripts,
       readCurrentBranch,
+      readProjectBranches,
       getProjectTarget: (project) => this.getProjectTarget(project),
       getWorktreeTarget: (project, worktree) => this.getWorktreeTarget(project, worktree),
       findRemoteMountForPath,
@@ -311,7 +312,7 @@ export class Orchestrator implements OrchestratorFacade {
       openProject: (projectTarget) => this.openProject(projectTarget),
       getProjectTarget: (project) => this.getProjectTarget(project),
       loadIndexedProjects: () => this.projectIndexStore.load(),
-      resolveRemotePayload
+      resolveAndVerifyRemoteDirectory
     });
     this.worktreeSelectionHelpers = createWorktreeSelectionHelpers({
       nowIso,
@@ -649,13 +650,7 @@ export class Orchestrator implements OrchestratorFacade {
         this.toolingState.setToolConfigs(configs);
       },
       getCliToolStatus: (tool) => this.toolStatusHelpers.getCliToolStatus(tool) as Promise<ToolUsageInfo>,
-      searchAgentSkills: (toolId, query) => searchAgentSkills(toolId, query),
-      checkProviderUpdates: createProviderUpdateChecker({
-        definitions: AGENT_DEFINITIONS,
-        readInstalledVersion: readCliVersion,
-        fetchLatestVersion: createNpmLatestVersionReader()
-      })
-
+      searchAgentSkills: (toolId, query) => searchAgentSkills(toolId, query)
     });
     this.toolingMainService = new ToolingMainService(this.toolingHelpers);
     this.forgeHelpers = createForgeHelpers({
@@ -673,6 +668,7 @@ export class Orchestrator implements OrchestratorFacade {
       createForgePullRequestForRepo,
       createForgeIssueForRepo,
       performForgeWorkItemActionForRepo,
+      verifyGitlabToken,
       getSnapshot: () => this.getSnapshot(),
       getActiveChangesRoot,
       hasRemoteTrackingBranchForTarget: async (target) => {
@@ -926,6 +922,10 @@ export class Orchestrator implements OrchestratorFacade {
         persistBackgroundWorktree: (worktree) => this.sessionIndexStore.saveWorktree(worktree),
         persistWorkspaceState: (state) => this.persistenceHelpers.persistWorkspaceState(state),
         refreshProjectState: () => this.refreshProjectState()
+      }),
+      listWorktreeBases: (projectId) => listWorkspaceWorktreeBases(projectId, {
+        getSnapshot: () => this.getSnapshot(),
+        listBaseOptions: (project) => this.worktreeHelpers.listBaseOptions(project)
       }),
       sessionCreation: this.sessionCreationHelpers,
       localTerminal: this.localTerminalHelpers,

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import type { EditableResource, EditableResourceOptions } from "@/types/loadState.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { useSessionResource } from "./useSessionResource";
 
 /** A runtime value the user changes in place: the change shows at once and is undone if the computer refuses it. */

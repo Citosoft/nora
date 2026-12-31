@@ -124,3 +124,10 @@ test("ProviderCatalogCache updates account metadata in place and discards invali
   assert.equal(fresh.status, "available");
   if (fresh.status === "available") assert.equal(fresh.catalog.connection, "api");
 });
+
+test("ProviderCatalogCache checks a signed-out provider again instead of repeating it", async () => {
+  const cache = new ProviderCatalogCache({ freshTtlMs: 60_000, now: () => 1_000 });
+  await cache.get("claude", "local", async () => ({ status: "available", catalog: makeCatalog({ authentication: "required" }) }));
+  const next = await cache.get("claude", "local", async () => ({ status: "available", catalog: makeCatalog() }));
+  assert.equal(next.status === "available" && next.catalog.authentication, "present");
+});

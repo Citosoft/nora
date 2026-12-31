@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { installationIdSchema } from "@shared/remote-access/directory";
 import { inboxCommandSchema, inboxSnapshotSchema, inboxTargetSchema } from "./contracts";
 
 export const inboxChannel = "inbox:request";
@@ -15,4 +16,5 @@ export const inboxReplySchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), snapshot: inboxSnapshotSchema }).strict(),
   z.object({ ok: z.literal(false), message: z.string().min(1) }).strict()
 ]);
-export const inboxOpenSchema = inboxTargetSchema;
+/** `runtimeId` names the computer the target is on; null for this one. */
+export const inboxOpenSchema = z.object({ runtimeId: installationIdSchema.nullable(), target: inboxTargetSchema }).strict();

@@ -1,15 +1,13 @@
 import {
-  hasStoredUiLayout,
   readStoredLastSeenAppVersion,
-  readStoredOnboardingCompleted,
   writeStoredLastSeenAppVersion
 } from "@/components/app/logic/appPersistence";
 import {
   getBundledReleaseNotes,
   hasReleaseNotesContent,
-  shouldSeedLastSeenAppVersion,
   shouldShowPostUpdateReleaseNotes
 } from "@/components/app/logic/releaseNotes";
+import { isExistingInstall } from "@/components/app/logic/firstInstallVersion";
 import type { ReleaseNotesState } from "@/components/app/types/releaseNotes.types";
 import { APP_VERSION } from "@shared/appMeta";
 import { useCallback, useEffect, useState } from "react";
@@ -19,20 +17,14 @@ const HAS_BUNDLED_RELEASE_NOTES = hasReleaseNotesContent(BUNDLED_RELEASE_NOTES);
 
 /**
  * Automatically shows the bundled changelog once after Nora updates to a newer version.
- * Fresh installs quietly record the current version without interrupting onboarding.
+ * Fresh installs never see it: `recordFirstInstallVersion` saves the current version before onboarding starts.
  */
 export function usePostUpdateReleaseNotes(blocked: boolean): ReleaseNotesState {
   const [initialInstallState] = useState(() => ({
     lastSeenVersion: readStoredLastSeenAppVersion(),
-    isExistingInstall: readStoredOnboardingCompleted() || hasStoredUiLayout()
+    isExistingInstall: isExistingInstall()
   }));
   const [dismissed, setDismissed] = useState(false);
-
-  useEffect(() => {
-    if (shouldSeedLastSeenAppVersion(initialInstallState)) {
-      writeStoredLastSeenAppVersion(APP_VERSION);
-    }
-  }, [initialInstallState]);
 
   const shouldOpen = shouldShowPostUpdateReleaseNotes({
     currentVersion: APP_VERSION,

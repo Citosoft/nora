@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, ExternalLink, FileText, Maximize2, UserCheck, X } from "lucide-react";
-import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { openWebLink } from "@/components/app/logic/openWebLink";
 import { useOptionalOrganizationPorts } from "@/components/app/hooks/useOrganizationPorts";
 import { ThreadAge } from "@/components/app/panels/threads/ThreadAge";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
@@ -15,17 +15,6 @@ import { InboxOrgApprovalReviewDialog } from "./InboxOrgApprovalReviewDialog";
 
 const LONG_MESSAGE_CHARS = 420;
 const LONG_MESSAGE_LINES = 6;
-
-function openSafeExternalUrl(url: string): void {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      void noraSystemClient.openExternalUrl(parsed.toString()).catch(() => undefined);
-    }
-  } catch {
-    // Ignore malformed URLs.
-  }
-}
 
 /** An organisation workflow approval answered directly from the Inbox, with Markdown and attachment review. */
 export function InboxOrgApprovalRow({ item, now, actions }: InboxOrgApprovalRowProps) {
@@ -90,7 +79,7 @@ export function InboxOrgApprovalRow({ item, now, actions }: InboxOrgApprovalRowP
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <ThreadAge updatedAt={item.occurredAt} now={Date.parse(now)} />
-          <InboxItemMenu item={item} now={now} actions={actions} />
+          <InboxItemMenu item={item} computer={null} now={now} actions={actions} />
         </div>
       </div>
 
@@ -99,7 +88,6 @@ export function InboxOrgApprovalRow({ item, now, actions }: InboxOrgApprovalRowP
           <div className={`relative rounded-md border border-border/50 bg-muted/35 px-3 py-2.5 ${isLong ? "max-h-44 overflow-hidden" : ""}`}>
             <MarkdownRenderer
               allowHtml={false}
-              onLinkClick={openSafeExternalUrl}
               className="text-xs [&_h1]:mt-2 [&_h1]:text-sm [&_h2]:mt-2 [&_h2]:text-xs [&_h3]:mt-2 [&_h3]:text-xs [&_h4]:mt-2 [&_h4]:text-xs [&_ol]:mt-1.5 [&_ol]:text-xs [&_ol]:leading-5 [&_p]:mt-1.5 [&_p]:text-xs [&_p]:leading-5 [&_pre]:mt-2 [&_pre]:px-2.5 [&_pre]:py-2 [&_ul]:mt-1.5 [&_ul]:text-xs [&_ul]:leading-5"
             >
               {trimmedMessage}
@@ -139,7 +127,7 @@ export function InboxOrgApprovalRow({ item, now, actions }: InboxOrgApprovalRowP
             <button
               key={link.url}
               type="button"
-              onClick={() => openSafeExternalUrl(link.url)}
+              onClick={() => openWebLink(link.url)}
               className="inline-flex max-w-[260px] items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs text-foreground hover:bg-muted/60"
               title={link.url}
             >
@@ -204,7 +192,7 @@ export function InboxOrgApprovalRow({ item, now, actions }: InboxOrgApprovalRowP
         error={error}
         canRespond={orgs !== null}
         onRespond={respond}
-        onOpenLink={openSafeExternalUrl}
+        onOpenLink={openWebLink}
         onClose={() => setReviewOpen(false)}
       />
     </li>

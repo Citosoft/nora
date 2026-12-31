@@ -1,3 +1,4 @@
+import type { ItemComputer } from "./remoteRuntimes.types";
 import type { ReactNode } from "react";
 import type { Conversation, RequestResponse, RuntimeRequest } from "@shared/types/conversation/contracts.types";
 import type { AttentionNotice } from "@shared/types/conversation/attention.types";
@@ -16,6 +17,8 @@ export interface AttentionTrayProps {
   excludedWorkspaceId?: string | null;
 }
 export interface AttentionTrayRowProps {
+  /** Where the request is, when that is not this computer. While it is offline the request is shown but cannot be answered. */
+  computer?: ItemComputer | null;
   toast: AttentionToast;
   onRespond(response: RequestResponse): Promise<void>;
   onOpen(): void;

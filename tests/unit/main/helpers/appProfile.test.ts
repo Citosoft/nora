@@ -1,5 +1,5 @@
 import { applyAppProfile, resolveAppProfile } from "@main/helpers/appProfile";
-import { configureNoraRoot, getNoraRoot, getStateDir } from "@main/noraPaths";
+import { configureNoraRoot, getNoraRoot, getStateDir, getUserDataDirectory } from "@main/noraPaths";
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -31,6 +31,7 @@ test("applying a profile redirects state paths and only moves userData for devel
   const dev = fakeApp(false);
   applyAppProfile(dev.app, { homeDirectory: home, productName: "Nora" });
   assert.equal(getStateDir(), path.join(home, ".nora-dev", "state"));
+  assert.equal(getUserDataDirectory(), appData);
   assert.deepEqual(dev.set, [["userData", path.join(appData, "Nora Development")]]);
 
   const installed = fakeApp(true);

@@ -19,7 +19,6 @@ export function buildSideChatContextPrompt(
   parentTitle: string | null,
   recentMessages: readonly SideChatExcerpt[]
 ): string {
-  const question = prompt.trim();
   const excerpts = recentMessages
     .filter((entry) => entry.text.trim().length > 0)
     .slice(-MAX_EXCERPTS)
@@ -29,7 +28,7 @@ export function buildSideChatContextPrompt(
       return `${entry.role === "user" ? "User" : "Assistant"}: ${clipped}`;
     });
 
-  if (!excerpts.length && !parentTitle) return question;
+  if (!excerpts.length && !parentTitle) return prompt;
 
   const headerLines = [
     "Ephemeral side-chat question (read-only tangent; do not modify files unless explicitly asked).",
@@ -47,5 +46,5 @@ export function buildSideChatContextPrompt(
   const contextBlock = included.length
     ? `${headerLines.join("\n")}\n\nRecent main thread context:\n${included.join("\n\n")}`
     : headerLines.join("\n");
-  return `${contextBlock}\n\nSide question:\n${question}`;
+  return `${contextBlock}\n\nSide question:\n${prompt}`;
 }

@@ -22,8 +22,10 @@ export const NORA_TOOLS = {
   remember: {
     audience: ["nora", "bot", "worker"],
     title: "Remember something",
-    description: "Save a short durable note (preference, decision, project fact). Pass memory_id to correct or merge a note you saved. "
-      + "Newest notes appear in later threads; older ones via recall. Do not store secrets."
+    description: "Save a short durable note that a later thread will need and could not look up: a user preference, a decision and its reason, or a non-obvious fact. "
+      + "Do not save what a tool or record already shows (bots, settings, threads, tasks, tickets, code), progress or completed work, or secrets. "
+      + "Use scope \"workspace\" (default) for anything about one project or customer; use scope \"bot\" only for user-wide preferences or facts that apply across workspaces. "
+      + "Pass memory_id to correct, merge, or re-scope a note; if a note is stale and no longer needed, forget it instead of rewriting it."
   },
   recall: {
     audience: ["nora", "bot", "worker"],
@@ -65,6 +67,11 @@ export const NORA_TOOLS = {
     audience: ["nora", "bot", "worker"],
     title: "Delete a saved secret",
     description: "Delete a saved secret by name and scope (from list_secrets) when the user asks or it is invalid."
+  },
+  ask_user: {
+    audience: ["member"],
+    title: "Ask a question in chat",
+    description: "Show selectable options in the user's chat and wait for their answer. Use for question mode and clarification with choices. Never request passwords, keys or other secrets."
   },
   report_activity: {
     audience: ["member"],
@@ -182,6 +189,12 @@ export const NORA_TOOLS = {
     title: "Paste into a terminal",
     description: "Paste text into an open terminal by id without pressing Enter, so the user can review and run it."
   },
+  list_devices: {
+    audience: ["nora", "bot"],
+    title: "List the user's devices",
+    description: "List the user's computers and servers that run Nora: this one and the others on their account, with id, whether each is available, and its workspaces, providers and bots. "
+      + "Pass a device to list_workspaces, list_models, list_threads, read_thread or start_thread to use it."
+  },
   list_models: {
     audience: ["nora", "bot"],
     title: "List providers and models",
@@ -205,6 +218,7 @@ export const NORA_TOOLS = {
       + "Works in this thread's workspace unless you pass another workspace from list_workspaces. "
       + "Defaults to your bot/model; or pass provider/model or a bot from list_bots. "
       + "Write workers in Git get an isolated worktree by default (isolation shared uses the existing checkout). "
+      + "Pass a device from list_devices to run it there instead: it uses that device's files, sign-ins and default permissions, in its existing checkout. "
       + "Read workers share the checkout under the provider's read-only sandbox. Collect reports with wait_for_threads."
   },
   message_thread: {

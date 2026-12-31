@@ -1,4 +1,4 @@
-import type { ChangeEntry } from "@shared/appTypes";
+import type { ChangeEntry, CommitHistoryEntry } from "@shared/appTypes";
 
 /** Single-letter git status shown beside a changed file. */
 export function changeGlyph(status: ChangeEntry["status"]): string {
@@ -38,3 +38,13 @@ export function splitChangePath(path: string): { name: string; directory: string
   const index = target.lastIndexOf("/");
   return index < 0 ? { name: target, directory: "" } : { name: target.slice(index + 1), directory: target.slice(0, index) };
 }
+
+export function discardChangePrompt({ path, status }: Pick<ChangeEntry, "path" | "status">): string {
+  return status.trim() === "??" ? `Delete the untracked file "${path}"? This cannot be undone.` : `Discard all changes in "${path}" and restore it from HEAD?`;
+}
+
+export const formatCommitTimestamp = (timestamp: string): string =>
+  new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(timestamp));
+
+export const commitSubtitle = ({ author, authoredAt, shortHash }: Pick<CommitHistoryEntry, "author" | "authoredAt" | "shortHash">): string =>
+  `${author} · ${formatCommitTimestamp(authoredAt)} · ${shortHash}`;

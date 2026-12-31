@@ -18,7 +18,8 @@ export interface BotMemoryStore {
   get(id: string): BotMemoryEntry | null;
   /** Saves a note; an identical note for the same bot and scope is returned instead of a duplicate. */
   add(input: NewBotMemory): BotMemoryEntry;
-  update(id: string, text: string): BotMemoryEntry;
+  /** Updates a note's text and, when `workspaceId` is passed, moves it to that scope; omitting `workspaceId` keeps its current scope. */
+  update(id: string, text: string, workspaceId?: string | null): BotMemoryEntry;
   remove(id: string): void;
   /** Full-text search over the applicable notes, best match first; an empty query lists the newest. */
   search(botId: string, workspaceId: string | null, query: string, limit: number): BotMemoryEntry[];

@@ -4,7 +4,7 @@ import { isBackgroundModeEffective, resolveWindowCloseBehavior, shouldQuitWhenWi
 
 test("background mode follows the preference or remote opt-in", () => {
   for (const preference of [false, true]) for (const remote of [false, true]) {
-    assert.equal(isBackgroundModeEffective({ keepRunningInBackground: preference, launchAtLogin: false }, remote), preference || remote);
+    assert.equal(isBackgroundModeEffective({ keepRunningInBackground: preference, launchAtLogin: false, keepAwakeWithRelay: true }, remote), preference || remote);
   }
 });
 test("close preserves default shutdown and uses safe platform fallbacks", () => {

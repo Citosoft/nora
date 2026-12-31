@@ -3,6 +3,13 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { WorkspaceTarget } from "../types/internal.types";
+import {
+  buildSshBaseArgs,
+  formatSshDestination,
+  normalizeRemoteShellPath,
+  renderRemoteShellPath,
+  shellQuote
+} from "../helpers/remoteSsh";
 import { detectDirectSshSupport, findSshExecutable, resolveRemotePayload } from "../remoteMounts";
 import type { detectRemoteAgentCatalog } from "./environmentDetection";
 
@@ -40,13 +47,7 @@ export function normalizeWorkspaceRelativePath(relativePath: string): string {
   return normalized;
 }
 
-export function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\"'\"'`)}'`;
-}
-
-export function normalizeRemoteShellPath(value: string): string {
-  return value.startsWith("~/") ? `$HOME/${value.slice(2)}` : value;
-}
+export { normalizeRemoteShellPath, renderRemoteShellPath, shellQuote };
 
 export function wrapRemoteLoginShellCommand(command: string): string {
   const bootstrap = [
@@ -125,23 +126,20 @@ export function createRemoteGitHelpers(deps: RemoteGitDependencies) {
         alias: location.alias || undefined,
         connectionMode: "ssh"
       });
-      const args = [
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "StrictHostKeyChecking=accept-new",
-        "-o",
-        "ConnectTimeout=15"
-      ];
       const controlPath = await getSshControlSocketPath(location);
-      if (controlPath) {
-        args.push("-o", "ControlMaster=auto", "-o", "ControlPersist=60", "-o", `ControlPath=${controlPath}`);
-      }
-      if (resolved.port) {
-        args.push("-p", String(resolved.port));
-      }
-      const destinationHost = location.alias?.trim() || resolved.host;
-      args.push(resolved.user ? `${resolved.user}@${destinationHost}` : destinationHost, command);
+      const args = [
+        ...buildSshBaseArgs({
+          port: resolved.port ?? location.port ?? null,
+          connectTimeoutSeconds: 15,
+          controlPath
+        }),
+        formatSshDestination({
+          host: resolved.host,
+          user: resolved.user || location.user,
+          alias: location.alias || resolved.alias || null
+        }),
+        command
+      ];
       return await deps.execFileAsync(sshExecutable, args, {
         windowsHide: true,
         maxBuffer: 16 * 1024 * 1024,
@@ -206,9 +204,8 @@ export function createRemoteGitHelpers(deps: RemoteGitDependencies) {
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
       const remotePath = path.posix.join(target.path.replace(/\\/g, "/"), relativePath.replace(/\\/g, "/"));
-      const normalizedPath = normalizeRemoteShellPath(remotePath);
       try {
-        await runRemoteSshCommand(target, `test -f ${normalizedPath.startsWith("$HOME/") ? normalizedPath : shellQuote(normalizedPath)}`);
+        await runRemoteSshCommand(target, `test -f ${renderRemoteShellPath(remotePath)}`);
         return true;
       } catch {
         return false;

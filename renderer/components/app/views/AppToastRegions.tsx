@@ -13,6 +13,7 @@ import {
   Info,
   LoaderCircle,
   RefreshCw,
+  Star,
   X
 } from "lucide-react";
 
@@ -188,7 +189,9 @@ const ToastActionButton = ({ toast, density }: { toast: AppToast; density: AppTo
     >
       {action.pending ? (
         <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden />
-      ) : action.icon === "none" ? null : (
+      ) : action.icon === "none" ? null : action.icon === "star" ? (
+        <Star className="size-3.5 shrink-0 opacity-90" aria-hidden />
+      ) : (
         <RefreshCw className="size-3.5 shrink-0 opacity-90" aria-hidden />
       )}
       {action.label}

@@ -3,7 +3,7 @@ import type { ConversationSummary } from "@shared/types/conversation/queries.typ
 import type { BotCard } from "@/types/bot.types";
 import type { SessionResource } from "@/types/loadState.types";
 import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { botCards } from "@/state/botCards";
 import { useBots } from "./useBots";
 

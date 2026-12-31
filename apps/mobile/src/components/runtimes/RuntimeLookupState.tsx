@@ -1,4 +1,4 @@
-import type { RuntimeSessionLookup } from "@/types/runtimeSession.types";
+import type { RuntimeSessionLookup } from "@/types/connectedRuntime.types";
 import { StateView } from "@/components/common/StateView";
 
 /** What a runtime screen shows before its computer resolves: a spinner, or why the computer isn't available. */

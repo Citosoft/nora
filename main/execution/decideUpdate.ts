@@ -1,3 +1,4 @@
+import { promptTitle } from "@shared/conversations/messageAttachments";
 import type { Decision, DecisionContext } from "@main/types/execution/decisions.types";
 import type { ProviderUpdate } from "@main/types/execution/provider.types";
 import type { EventPayload } from "@shared/types/conversation/contracts.types";
@@ -117,7 +118,7 @@ export function decideUpdate(snapshot: ConversationState, update: ProviderUpdate
       if (!normalized || snapshot.conversation.title === normalized) break;
       // Only adopt an agent-suggested title while the thread still carries its initial prompt-derived title.
       const firstRun = snapshot.runs[0];
-      const promptDerivedTitle = firstRun?.instruction.trim().slice(0, 100) ?? "";
+      const promptDerivedTitle = firstRun ? promptTitle(firstRun.instruction) : "";
       if (snapshot.conversation.title !== promptDerivedTitle) break;
       add({ kind: "conversation", conversation: { ...snapshot.conversation, title: normalized } });
       break;

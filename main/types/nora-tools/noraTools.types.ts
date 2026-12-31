@@ -2,6 +2,7 @@ import type { AppIcon } from "@shared/types/apps/apps.types";
 import type { UpdateAppInput } from "@main/types/apps/apps.types";
 import type { AgentSettings, AgentSettingsPatch } from "@shared/types/nora-tools/settings.types";
 import type { Conversation, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { ChatQuestionHandler } from "@main/types/execution/provider.types";
 import type { ConnectorSubject } from "@shared/types/connectors/connectors.types";
 import type { NoraToolAudience } from "@shared/types/nora-tools/noraTools.types";
 import type { AskBotWait } from "@shared/nora-tools/askBot";
@@ -55,7 +56,7 @@ import type {
 } from "@main/types/obsidian/obsidian.types";
 
 /** Where a runtime reaches Nora's own tools for one conversation; the token identifies that conversation. */
-export interface NoraToolEndpoint { url: string; token: string; }
+export interface NoraToolEndpoint { url: string; token: string; questionTool?: "ask_user"; }
 /** Null for conversations that do not get Nora's tools (group and direct chats, which run on Nora's coordinators). */
 export type NoraToolEndpointResolver = (conversation: Conversation) => Promise<NoraToolEndpoint | null>;
 /**
@@ -103,7 +104,12 @@ export interface NoraRunContextSource {
   preview(subject: RunContextSubject): NoraRunContextPreview;
 }
 /** The calling thread and which tool set it gets; `chat` is the group or direct chat a bot thread answers in. */
-export interface NoraToolContext { conversation: Conversation; audience: Exclude<NoraToolAudience, "member">; chat?: Conversation; }
+export interface NoraToolContext {
+  conversation: Conversation;
+  audience: Exclude<NoraToolAudience, "member">;
+  chat?: Conversation;
+  askUser?: ChatQuestionHandler;
+}
 
 export interface BotModelInput { provider?: string; model?: string; }
 /** A bot's optional extra model choices and run guardrails; on update `null` clears one and omitting it keeps it. */
@@ -137,7 +143,7 @@ export interface NoraBotOperations {
 }
 
 export interface NoraWorkspaceInfo { id: string; name: string; kind: string; path: string; branch: string | null; current: boolean; }
-export interface NoraProviderModels { readOnlyCommands: boolean; kind: string; instanceId: string; label: string; models: readonly string[]; unavailable: string | null; }
+export interface NoraProviderModels { readOnlyCommands: boolean; kind: string; instanceId: string; label: string; models: readonly { id: string; name: string }[]; unavailable: string | null; }
 export interface NoraSettingsOperations {
   read(): Promise<AgentSettings>;
   update(patch: AgentSettingsPatch): Promise<AgentSettings>;
@@ -275,11 +281,17 @@ export interface NoraWorkflowOperations {
 /** A worker runs as a saved bot (`bot`) or on a provider and model from list_models; both default to the calling thread's. */
 export interface StartWorkerToolInput extends BotModelInput { title: string; prompt: string; done?: string; bot?: string;
   /** Id or name of the open workspace to work in; the caller's own when omitted. */
-  workspace?: string; access?: "read" | "write"; isolation?: "worktree" | "shared"; }
-export interface NoraWorkerStart { workspace: WorkspaceRef; id: string; title: string; runsAs: string; access: "read" | "write"; }
+  workspace?: string; access?: "read" | "write"; isolation?: "worktree" | "shared";
+  /** Another of the user's devices to run on (id or name); this one when omitted. */
+  device?: string; }
+export interface NoraWorkerStart { workspace: WorkspaceRef; id: string; title: string; runsAs: string; access: "read" | "write";
+  /** Set when it runs on another device. */
+  device?: string; }
 /** Where a worker stands: still working, stopped on the user, paused, or finished its latest turn (or never started one: ready). */
-export type NoraWorkerStatus = "running" | "needs-approval" | "needs-input" | "paused" | "completed" | "failed" | "interrupted" | "ready";
-export interface NoraWorkerReport { id: string; title: string; status: NoraWorkerStatus; report: string | null; failure: string | null; }
+export type NoraWorkerStatus = "running" | "needs-approval" | "needs-input" | "paused" | "completed" | "failed" | "interrupted" | "ready"
+  /** On another device that cannot be reached now. */
+  | "unreachable";
+export interface NoraWorkerReport { id: string; title: string; status: NoraWorkerStatus; report: string | null; failure: string | null; device?: string; }
 export interface WaitForWorkersInput { ids?: readonly string[]; mode: "all" | "any"; timeoutMs: number; }
 /** Worker threads a Nora thread starts and collects; every operation is scoped to the caller's own workers. */
 export interface NoraWorkerOperations {
@@ -299,8 +311,10 @@ export interface NoraAskOperations {
    */
   ask(bot: string, message: string, wait: AskBotWait, context: NoraToolContext, signal: AbortSignal): Promise<AskBotResult>;
 }
-/** A new note in a scope, or a correction of one of the thread's own saved notes by id. */
-export type RememberInput = { kind: "add"; text: string; scope: "bot" | "workspace" } | { kind: "update"; memoryId: string; text: string };
+/** A new note in a scope, or a correction/re-scoping of one of the thread's own saved notes by id. */
+export type RememberInput =
+  | { kind: "add"; text: string; scope: "bot" | "workspace" }
+  | { kind: "update"; memoryId: string; text?: string; scope?: "bot" | "workspace" };
 export interface NoraMemoryOperations {
   remember(input: RememberInput, context: NoraToolContext): { note: BotMemoryEntry; updated: boolean };
   recall(query: string, context: NoraToolContext): BotMemoryEntry[];
@@ -507,6 +521,7 @@ export interface NoraToolDeps {
   bots: NoraBotOperations;
   botHome: NoraBotHomeOperations;
   app: NoraAppOperations;
+  devices: import("./devices.types").NoraDeviceOperations;
   settings: NoraSettingsOperations;
   threads: NoraThreadOperations;
   chats: NoraChatOperations;

@@ -1,5 +1,6 @@
 import { App } from "@/App";
 import { AppErrorBoundary } from "@/components/app/views/AppErrorBoundary";
+import { recordFirstInstallVersion } from "@/components/app/logic/firstInstallVersion";
 import { AccountProvider } from "@/components/app/views/account/AccountProvider";
 import type { AccountConfig } from "@shared/types/account/account.types";
 import { observeWindowErrors } from "@/lib/analytics";
@@ -14,6 +15,7 @@ if (!rootElement) {
 }
 
 observeWindowErrors();
+recordFirstInstallVersion();
 const root = createRoot(rootElement);
 const render = (config: AccountConfig): void => root.render(
   <StrictMode>

@@ -54,8 +54,9 @@
       "d1_databases": [{ "binding": "DIRECTORY", "database_name": "nora-org-directory", "database_id": "9c329810-5f36-47ed-a31d-110310350bf9", "migrations_dir": "directory/migrations" }],
       // Keyed by verified Nora user ID; abuse protection, not exact accounting.
       "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4201", "simple": { "limit": 120, "period": 60 } }],
-      // Nora's private billing service, reachable only over this binding.
-      "services": [{ "binding": "BILLING", "service": "nora-billing", "entrypoint": "BillingService" }]
+      // Nora's private billing service and its account service, reachable only over these bindings.
+      "services": [{ "binding": "BILLING", "service": "nora-billing", "entrypoint": "BillingService" }, { "binding": "PLUS", "service": "nora-billing", "entrypoint": "PlusService" },
+        { "binding": "ACCOUNT_PLANS", "service": "nora-remote-api", "entrypoint": "AccountPlans" }]
     },
     "dev": {
       "name": "nora-org-api-dev",
@@ -76,8 +77,9 @@
       // The operator's list of organisations, created with `wrangler d1 migrations apply DIRECTORY --env dev --remote`.
       "d1_databases": [{ "binding": "DIRECTORY", "database_name": "nora-org-directory-dev", "database_id": "113148f1-2e61-4d7e-9fe7-6936ec98b2c1", "migrations_dir": "directory/migrations" }],
       "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "4211", "simple": { "limit": 120, "period": 60 } }],
-      // Nora's private billing service, reachable only over this binding.
-      "services": [{ "binding": "BILLING", "service": "nora-billing-dev", "entrypoint": "BillingService" }]
+      // Nora's private billing service and its account service, reachable only over these bindings.
+      "services": [{ "binding": "BILLING", "service": "nora-billing-dev", "entrypoint": "BillingService" }, { "binding": "PLUS", "service": "nora-billing-dev", "entrypoint": "PlusService" },
+        { "binding": "ACCOUNT_PLANS", "service": "nora-remote-api-dev", "entrypoint": "AccountPlans" }]
     }
   }
 }

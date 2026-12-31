@@ -15,7 +15,7 @@ export function AssistantHero({ card, unread, onOpen, onOpenProfile }: { card: B
     <View style={styles.hero}>
       <Pressable accessibilityRole="button" accessibilityLabel={[bot.name, bot.role, shown?.label, unread ? "Unread" : null].filter(Boolean).join(", ")}
         accessibilityHint="Opens the chat. Long press for the profile." onPress={onOpen} onLongPress={onOpenProfile} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-        <SpeakerAvatar botId={bot.id} avatar={bot.avatar} name={bot.name} size={92} state={face} solid />
+        <SpeakerAvatar botId={bot.id} avatar={bot.avatar} name={bot.name} size={92} state={face} />
         <View style={styles.label}>
           <Text style={styles.name}>{bot.name}</Text>
           {unread ? <StatusDot tone="active" size={9} /> : null}

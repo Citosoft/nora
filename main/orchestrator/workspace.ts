@@ -19,6 +19,7 @@ import {
   buildUnversionedGrepPathspecs,
   walkLocalWorkspaceFiles
 } from "./unversionedWorkspaceFiles";
+import { renderRemoteShellPath } from "../helpers/remoteSsh";
 import { normalizeWorkspaceTaskBoard, WORKSPACE_TASK_BOARD_PATH } from "../taskBoardStore";
 import type { WorkspaceTarget } from "../types/internal.types";
 import { normalizeWorkspaceSplitViewCollection } from "../workspaceSplitViewStore";
@@ -39,6 +40,10 @@ type WorkspaceOpsDeps = {
 const WORKSPACE_FILE_LIST_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 
 export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
+  function renderRemotePath(remotePath: string): string {
+    return renderRemoteShellPath(deps.normalizeRemoteShellPath(remotePath));
+  }
+
   function getStatePath(target: WorkspaceTarget, projectId: string, relativePath: string, storageMode = loadWorkspaceStateStorageMode()): string {
     return getWorkspaceStateAbsolutePath(target, projectId, storageMode, relativePath);
   }
@@ -50,10 +55,8 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
   async function statePathExists(target: WorkspaceTarget, absolutePath: string): Promise<boolean> {
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const renderedPath = normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath);
       try {
-        await deps.runRemoteSshCommand(target, `test -e ${renderedPath}`);
+        await deps.runRemoteSshCommand(target, `test -e ${renderRemotePath(absolutePath)}`);
         return true;
       } catch {
         return false;
@@ -121,8 +124,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveExistingWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const command = `cat ${normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath)}`;
+      const command = `cat ${renderRemotePath(absolutePath)}`;
       return (await deps.runRemoteSshCommand(target, command)).stdout;
     }
     return fs.readFile(absolutePath, "utf8");
@@ -133,8 +135,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveExistingWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const command = `base64 -w 0 ${normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath)}`;
+      const command = `base64 -w 0 ${renderRemotePath(absolutePath)}`;
       const { stdout } = await deps.runRemoteSshCommand(target, command);
       return Buffer.from(stdout.trim(), "base64");
     }
@@ -230,10 +231,8 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const normalizedParent = deps.normalizeRemoteShellPath(path.posix.dirname(absolutePath));
-      const renderedPath = normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath);
-      const renderedParent = normalizedParent.startsWith("$HOME/") ? normalizedParent : deps.shellQuote(normalizedParent);
+      const renderedPath = renderRemotePath(absolutePath);
+      const renderedParent = renderRemotePath(path.posix.dirname(absolutePath));
       const encoded = Buffer.from(content, "utf8").toString("base64");
       await deps.runRemoteSshCommand(
         target,
@@ -254,10 +253,8 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const normalizedParent = deps.normalizeRemoteShellPath(path.posix.dirname(absolutePath));
-      const renderedPath = normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath);
-      const renderedParent = normalizedParent.startsWith("$HOME/") ? normalizedParent : deps.shellQuote(normalizedParent);
+      const renderedPath = renderRemotePath(absolutePath);
+      const renderedParent = renderRemotePath(path.posix.dirname(absolutePath));
       const encoded = content.toString("base64");
       await deps.runRemoteSshCommand(
         target,
@@ -278,9 +275,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const renderedPath = normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath);
-      await deps.runRemoteSshCommand(target, `mkdir -p ${renderedPath}`);
+      await deps.runRemoteSshCommand(target, `mkdir -p ${renderRemotePath(absolutePath)}`);
       return;
     }
 
@@ -300,12 +295,9 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
       const absoluteFromPath = getRepoAbsolutePath(target, safeFromPath);
       const absoluteToPath = getRepoAbsolutePath(target, safeToPath);
       if (location.kind === "ssh") {
-        const remoteFromPath = deps.normalizeRemoteShellPath(absoluteFromPath);
-        const remoteToPath = deps.normalizeRemoteShellPath(absoluteToPath);
-        const remoteParent = deps.normalizeRemoteShellPath(path.posix.dirname(absoluteToPath));
-        const renderedFrom = remoteFromPath.startsWith("$HOME/") ? remoteFromPath : deps.shellQuote(remoteFromPath);
-        const renderedTo = remoteToPath.startsWith("$HOME/") ? remoteToPath : deps.shellQuote(remoteToPath);
-        const renderedParent = remoteParent.startsWith("$HOME/") ? remoteParent : deps.shellQuote(remoteParent);
+        const renderedFrom = renderRemotePath(absoluteFromPath);
+        const renderedTo = renderRemotePath(absoluteToPath);
+        const renderedParent = renderRemotePath(path.posix.dirname(absoluteToPath));
         await deps.runRemoteSshCommand(target, `mkdir -p ${renderedParent} && mv ${renderedFrom} ${renderedTo}`);
         return;
       }
@@ -322,12 +314,10 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
       : getStatePath(target, projectId, "").replace(/\\/g, "/").replace(/\/$/, "");
 
     if (location.kind === "ssh") {
-      const remoteToPath = deps.normalizeRemoteShellPath(path.posix.join(sourceRoot, safeToPath));
-      const remoteFromPath = deps.normalizeRemoteShellPath(absoluteFromPath);
-      const remoteParent = deps.normalizeRemoteShellPath(path.posix.dirname(remoteToPath));
-      const renderedFrom = remoteFromPath.startsWith("$HOME/") ? remoteFromPath : deps.shellQuote(remoteFromPath);
-      const renderedTo = remoteToPath.startsWith("$HOME/") ? remoteToPath : deps.shellQuote(remoteToPath);
-      const renderedParent = remoteParent.startsWith("$HOME/") ? remoteParent : deps.shellQuote(remoteParent);
+      const targetToPath = path.posix.join(sourceRoot, safeToPath);
+      const renderedFrom = renderRemotePath(absoluteFromPath);
+      const renderedTo = renderRemotePath(targetToPath);
+      const renderedParent = renderRemotePath(path.posix.dirname(targetToPath));
       await deps.runRemoteSshCommand(target, `mkdir -p ${renderedParent} && mv ${renderedFrom} ${renderedTo}`);
       return;
     }
@@ -343,9 +333,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const location = deps.getWorkspaceLocation(target);
 
     if (location.kind === "ssh") {
-      const remotePath = deps.normalizeRemoteShellPath(absolutePath);
-      const renderedPath = remotePath.startsWith("$HOME/") ? remotePath : deps.shellQuote(remotePath);
-      await deps.runRemoteSshCommand(target, `rm -rf ${renderedPath}`);
+      await deps.runRemoteSshCommand(target, `rm -rf ${renderRemotePath(absolutePath)}`);
       return;
     }
 
@@ -366,8 +354,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
   }
 
   function renderRemoteWorkspaceRoot(target: WorkspaceTarget): string {
-    const normalizedRoot = deps.normalizeRemoteShellPath(target.path.replace(/\\/g, "/"));
-    return normalizedRoot.startsWith("$HOME/") ? normalizedRoot : deps.shellQuote(normalizedRoot);
+    return renderRemotePath(target.path.replace(/\\/g, "/"));
   }
 
   function toRemoteWorkspaceRelativePaths(target: WorkspaceTarget, stdout: string): string[] {
@@ -462,8 +449,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const absolutePath = await resolveExistingWorkspaceAbsolutePath(target, projectId, safeRelativePath);
     const location = deps.getWorkspaceLocation(target);
     if (location.kind === "ssh") {
-      const normalizedPath = deps.normalizeRemoteShellPath(absolutePath);
-      const rendered = normalizedPath.startsWith("$HOME/") ? normalizedPath : deps.shellQuote(normalizedPath);
+      const rendered = renderRemotePath(absolutePath);
       const { stdout } = await deps.runRemoteSshCommand(
         target,
         `if [ -f ${rendered} ]; then echo file; elif [ -d ${rendered} ]; then echo directory; else echo missing; fi`
@@ -573,8 +559,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const location = deps.getWorkspaceLocation(target);
 
     if (location.kind === "ssh") {
-      const remoteRoot = deps.normalizeRemoteShellPath(absoluteRoot);
-      const renderedRoot = remoteRoot.startsWith("$HOME/") ? remoteRoot : deps.shellQuote(remoteRoot);
+      const renderedRoot = renderRemotePath(absoluteRoot);
       const command = [`if [ ! -d ${renderedRoot} ]; then`, "  exit 0", "fi", `find ${renderedRoot} -type f \\( -name '*.md' -o -name '*.markdown' \\) | sort`].join("\n");
       const { stdout } = await deps.runRemoteSshCommand(target, command);
       return stdout
@@ -639,8 +624,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const location = deps.getWorkspaceLocation(target);
 
     if (location.kind === "ssh") {
-      const remoteRoot = deps.normalizeRemoteShellPath(absoluteRoot);
-      const renderedRoot = remoteRoot.startsWith("$HOME/") ? remoteRoot : deps.shellQuote(remoteRoot);
+      const renderedRoot = renderRemotePath(absoluteRoot);
       const command = [`if [ ! -d ${renderedRoot} ]; then`, "  exit 0", "fi", `find ${renderedRoot} -type f \\( -name '*.md' -o -name '*.markdown' \\) | sort`].join("\n");
       const { stdout } = await deps.runRemoteSshCommand(target, command);
       return stdout
@@ -702,8 +686,7 @@ export function createWorkspaceOperations(deps: WorkspaceOpsDeps) {
     const location = deps.getWorkspaceLocation(target);
 
     if (location.kind === "ssh") {
-      const remoteRoot = deps.normalizeRemoteShellPath(absoluteRoot);
-      const renderedRoot = remoteRoot.startsWith("$HOME/") ? remoteRoot : deps.shellQuote(remoteRoot);
+      const renderedRoot = renderRemotePath(absoluteRoot);
       const command = [`if [ ! -d ${renderedRoot} ]; then`, "  exit 0", "fi", `find ${renderedRoot} -type f \\( -name '*.md' -o -name '*.markdown' \\) | sort`].join("\n");
       const { stdout } = await deps.runRemoteSshCommand(target, command);
       return stdout

@@ -4,38 +4,30 @@ import { REALTIME_CLOSE_CODES, REMOTE_LIMITS } from "@shared/remote-access/const
 import type { RemoteIdentity } from "@main/types/remote-access/auth.types";
 import type { RuntimeApiOptions, RealtimePeer, RealtimeTickets } from "@main/types/remote-access/http/runtime.types";
 import { requireRemoteConversation } from "./readRoutes";
+import { createSocketAuth } from "./socketAuth";
 
 /** Read-only event transport; mutations always use authenticated, idempotent HTTP commands. */
 export function attachRuntimeRealtime(options: RuntimeApiOptions, tickets: RealtimeTickets, peer: RealtimePeer, initial: RemoteIdentity): void {
-  let identity = initial;
   let unsubscribe = (): void => {};
   let closed = false;
   let lastCursor = options.host.eventCursor();
   let messages = 0;
   let windowStart = options.now();
-  let deadline: ReturnType<typeof setTimeout> | null = null;
-  const allowed = () => options.permits(identity) && identity.expiresAt > options.now();
   const close = (code: number): void => {
     if (closed) return;
     closed = true; unsubscribe();
-    if (deadline) clearTimeout(deadline);
+    auth.stop();
     peer.close(code);
   };
-  const armDeadline = (): string => {
-    if (deadline) clearTimeout(deadline);
-    const expiresAt = Math.min(identity.expiresAt, options.now() + REMOTE_LIMITS.realtimeAuthDeadlineMs);
-    deadline = setTimeout(() => close(REALTIME_CLOSE_CODES.authExpired), Math.max(1, expiresAt - options.now()));
-    deadline.unref();
-    return new Date(expiresAt).toISOString();
-  };
+  const auth = createSocketAuth({ options, tickets, identity: initial, onExpired: () => close(REALTIME_CLOSE_CODES.authExpired) });
   const resync = (): void => {
     peer.send({ type: "resync", cursor: lastCursor });
     close(REALTIME_CLOSE_CODES.overloaded);
   };
-  peer.onClose(() => { closed = true; unsubscribe(); if (deadline) clearTimeout(deadline); });
+  peer.onClose(() => { closed = true; unsubscribe(); auth.stop(); });
   peer.onMessage((text) => {
     if (closed) return;
-    if (!allowed()) { close(REALTIME_CLOSE_CODES.authExpired); return; }
+    if (!auth.allowed()) { close(REALTIME_CLOSE_CODES.authExpired); return; }
     if (options.now() - windowStart >= 60_000) { messages = 0; windowStart = options.now(); }
     if (++messages > 120) { close(REALTIME_CLOSE_CODES.overloaded); return; }
     try {
@@ -44,10 +36,9 @@ export function attachRuntimeRealtime(options: RuntimeApiOptions, tickets: Realt
       switch (message.type) {
         case "ping": if (!peer.send({ type: "pong" })) resync(); return;
         case "auth": {
-          const next = tickets.consume(message.ticket);
-          if (!next || !options.permits(next) || next.userId !== identity.userId || next.sessionId !== identity.sessionId) { close(REALTIME_CLOSE_CODES.forbidden); return; }
-          identity = next;
-          if (!peer.send({ type: "authenticated", authExpiresAt: armDeadline() })) resync();
+          const authExpiresAt = auth.renew(message.ticket);
+          if (!authExpiresAt) { close(REALTIME_CLOSE_CODES.forbidden); return; }
+          if (!peer.send({ type: "authenticated", authExpiresAt })) resync();
           return;
         }
         case "subscribe":
@@ -60,7 +51,7 @@ export function attachRuntimeRealtime(options: RuntimeApiOptions, tickets: Realt
           unsubscribe = options.host.subscribe({ after: message.after, ...(message.conversationId ? { conversationId: message.conversationId } : {}),
             onEvent: (event) => {
               if (closed) return;
-              if (!allowed()) { close(REALTIME_CLOSE_CODES.authExpired); return; }
+              if (!auth.allowed()) { close(REALTIME_CLOSE_CODES.authExpired); return; }
               if (!peer.send({ type: "event", event: remoteEvent(event) })) { resync(); return; }
               lastCursor = event.cursor;
             }, onError: resync });
@@ -69,6 +60,6 @@ export function attachRuntimeRealtime(options: RuntimeApiOptions, tickets: Realt
       }
     } catch { peer.send({ type: "error", code: "invalid", message: "This realtime message is invalid. Refresh the runtime state and retry." }); }
   });
-  if (!allowed()) { close(REALTIME_CLOSE_CODES.forbidden); return; }
-  if (!peer.send({ type: "ready", cursor: options.host.eventCursor(), authExpiresAt: armDeadline() })) resync();
+  if (!auth.allowed()) { close(REALTIME_CLOSE_CODES.forbidden); return; }
+  if (!peer.send({ type: "ready", cursor: options.host.eventCursor(), authExpiresAt: auth.arm() })) resync();
 }

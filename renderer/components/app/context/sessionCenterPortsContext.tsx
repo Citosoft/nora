@@ -7,7 +7,7 @@ export const SessionCenterPortsProvider = ({
   value,
   children
 }: {
-  value: SessionCenterPorts;
+  value: SessionCenterPorts | null;
   children: ReactNode;
 }): ReactElement => <SessionCenterPortsContext.Provider value={value}>{children}</SessionCenterPortsContext.Provider>;
 
