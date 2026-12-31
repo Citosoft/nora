@@ -1,3 +1,4 @@
+import type { ProviderSignInOptions } from "@main/types/execution/signIn.types";
 import { withModelNames } from "@shared/providers/modelName";
 import { captureProviderConnection } from "./providerConnection";
 import type { ExternalSessionsResult } from "@shared/types/conversation/externalSessions.types";
@@ -431,6 +432,18 @@ export class ExecutionHost {
       });
     }
     return result;
+  }
+
+  /** Whether this provider can be signed in from another device. */
+  canSignIn(kind: ProviderBinding["kind"], instanceId: string): boolean {
+    return this.provider(kind, instanceId)?.signIn !== undefined;
+  }
+
+  async signIn(kind: ProviderBinding["kind"], instanceId: string, options: ProviderSignInOptions): Promise<void> {
+    const provider = this.provider(kind, instanceId);
+    if (this.lifecycle !== "running" || !provider?.signIn) throw new ExecutionCommandError("unavailable", "This provider cannot be signed in from another device");
+    try { await provider.signIn(options); }
+    finally { this.catalogCache.invalidate(kind, instanceId); }
   }
 
   private schedule(): void {

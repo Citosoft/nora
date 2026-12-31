@@ -5,6 +5,7 @@ export const THREAD_INSIGHTS_SECTIONS: readonly ThreadInsightsSectionDefinition[
   { id: "overview", label: "Overview" },
   { id: "pinned", label: "Pinned messages" },
   { id: "ide", label: "Open in IDE" },
+  { id: "run", label: "Run dev server" },
   { id: "subagents", label: "Subagents" },
   { id: "changes", label: "Reviewed changes" },
   { id: "outputs", label: "Outputs" },

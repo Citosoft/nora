@@ -4,7 +4,7 @@ import type { Conversation, WorkspaceRef } from "@shared/types/conversation/cont
 import type { NoraToolOperationOptions } from "@main/types/nora-tools/operations.types";
 
 /** The open workspace a tool call names, by id or (case-insensitively) by name. Names can repeat, so an ambiguous one asks for the id. */
-function findWorkspace(workspaces: readonly NativeWorkspace[], target: string): NativeWorkspace {
+export function findWorkspace(workspaces: readonly NativeWorkspace[], target: string): NativeWorkspace {
   const wanted = target.trim();
   const byId = workspaces.find((entry) => entry.id === wanted);
   if (byId) return byId;

@@ -122,3 +122,57 @@ test("localProjectFolderExists distinguishes existing and deleted local folders"
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test("createGetProjectMetadata never names an SSH project '.' and keeps location.remotePath synced", async () => {
+  const sshLocation = {
+    kind: "ssh" as const,
+    host: "10.0.0.5",
+    user: "alice",
+    port: 22,
+    remotePath: "/home/alice/dev/sub",
+    alias: "devbox"
+  };
+
+  const getGitMetadata = createGetProjectMetadata({
+    execGit: async (_target, args) => {
+      if (args.join(" ") === "rev-parse --show-toplevel") {
+        return { stdout: "/home/alice/dev\n", stderr: "" };
+      }
+      if (args.join(" ") === "rev-parse --abbrev-ref HEAD") {
+        return { stdout: "main\n", stderr: "" };
+      }
+      if (args.join(" ") === "rev-parse --git-common-dir") {
+        return { stdout: ".git\n", stderr: "" };
+      }
+      throw new Error(`Unexpected git command: ${args.join(" ")}`);
+    },
+    getGitProgressCommand: async (_target, args) => `ssh alice@devbox git ${args.join(" ")}`,
+    nowIso: () => "2026-06-05T00:00:00.000Z",
+    detectWorkspaceFramework: async () => null,
+    detectWorkspaceInstructionFile: async () => null,
+    computeWorkspaceProjectId: () => "dev-1",
+    getWorkspaceLocation: () => sshLocation,
+    projectFolderExists: async () => true
+  });
+
+  const gitProject = await getGitMetadata({ path: "/home/alice/dev/sub", location: sshLocation });
+  assert.equal(gitProject.name, "dev");
+  assert.equal(gitProject.rootPath, "/home/alice/dev");
+  assert.deepEqual(gitProject.location, { ...sshLocation, remotePath: "/home/alice/dev" });
+
+  const getRootMetadata = createGetProjectMetadata({
+    execGit: async () => {
+      throw new Error("fatal: not a git repository");
+    },
+    getGitProgressCommand: async (_target, args) => `ssh alice@devbox git ${args.join(" ")}`,
+    nowIso: () => "2026-06-05T00:00:00.000Z",
+    detectWorkspaceFramework: async () => null,
+    detectWorkspaceInstructionFile: async () => null,
+    computeWorkspaceProjectId: () => "devbox-1",
+    getWorkspaceLocation: () => ({ ...sshLocation, remotePath: "/" }),
+    projectFolderExists: async () => true
+  });
+
+  const rootProject = await getRootMetadata({ path: "/", location: { ...sshLocation, remotePath: "/" } });
+  assert.equal(rootProject.name, "devbox");
+});

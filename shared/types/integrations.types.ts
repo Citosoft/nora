@@ -21,6 +21,18 @@ export interface ForgeOAuthDevicePrompt {
   verificationUri: string;
 }
 
+export interface GitlabTokenVerificationRequest {
+  gitlabToken: string;
+  gitlabHost?: string | null;
+  projectId?: string | null;
+}
+
+export type GitlabTokenVerificationResult =
+  | { status: "valid"; host: string; accountLabel: string | null }
+  | { status: "expired"; host: string; message: string }
+  | { status: "invalid"; host: string; message: string }
+  | { status: "unreachable"; host: string; message: string };
+
 export interface ForgeRepoSummary {
   provider: ForgeProvider;
   host: string;

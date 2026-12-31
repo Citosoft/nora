@@ -4,10 +4,11 @@ import { useMemo, useRef } from "react";
 import { ArrowDown, SquareArrowOutUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useChatModel } from "@/components/app/hooks/useChatModel";
+import { useComposerTagSource } from "@/components/app/hooks/useComposerTagSource";
 import { useNativeConversationPorts } from "@/components/app/hooks/useNativeConversationPorts";
 import { useNativeConversation } from "@/components/app/hooks/useNativeConversation";
 import { useThreadLinks } from "@/components/app/hooks/useThreadLinks";
-import { useTranscriptFollow } from "@/components/app/hooks/useTranscriptFollow";
+import { useChatTranscript } from "@/components/app/hooks/useChatTranscript";
 import { buildBranchTimeline } from "@/components/app/logic/chatBranchTimeline";
 import { willSteerFollowUp } from "@/components/app/logic/followUpSteering";
 import { threadPreferences } from "@shared/personalization/threads";
@@ -42,9 +43,10 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
   const branchModel = thread ? modelName(thread.model, thread.providerKind) : draftModel;
   const author = useMemo(() => ({ kind: "bot" as const, botId: bot.botId, name: bot.name, avatar: bot.avatar }), [bot]);
   const entries = useMemo(() => buildBranchTimeline(view?.items ?? [], author), [view?.items, author]);
-  const transcript = useTranscriptFollow(view?.items);
+  const { transcript, requests } = useChatTranscript(view, chatId, conversationId);
   const threadLinks = useThreadLinks(workspace.workspace.path);
   const input = useRef<ComposerEditorHandle>(null);
+  const tagSource = useComposerTagSource();
   const active = view?.header.activeRuns[0];
   const steerFollowUp = willSteerFollowUp({
     followUp: threadPreferences(state.personalization).followUp,
@@ -78,13 +80,13 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
         {view?.nextBefore && <div className="mt-4 flex justify-center"><Button variant="ghost" size="sm" onClick={() => void older()}>Load earlier messages</Button></div>}
         {conversationId && !view && !loadError && <p className="mt-4 text-muted-foreground">Loading…</p>}
         <ChatTranscript entries={entries} workThreads={NO_THREADS} onOpenThread={onOpenThread} onLinkClick={onLinkClick ?? threadLinks} mentions={mentions}
-          onQuickReply={view?.header && !working && !settled && !busy && !composer.pending && !view.header.pendingRequests.length && !view.header.queuedRuns.length
+          onQuickReply={view?.header && !working && !settled && !busy && !composer.pending && !requests.toasts.length && !view.header.pendingRequests.length && !view.header.queuedRuns.length
             ? async (reply) => {
               transcript.jumpToLatest();
               await client.execute({ kind: "submit", commandId: crypto.randomUUID(), conversationId: view.header.conversation.id, runId: crypto.randomUUID(), instruction: reply });
             } : undefined} />
-        {chatId && conversationId && <ChatRequests conversationId={chatId} threadId={conversationId} />}
-        {working && <ChatTyping bot={bot} thread={thread} view={view} />}
+        <ChatRequests {...requests} />
+        {working && !requests.toasts.length && <ChatTyping bot={bot} thread={thread} view={view} />}
       </div>
     </div>
     </TranscriptHistory>
@@ -110,7 +112,7 @@ export function ChatBranchView({ target, bot, chatId, composer, onComposerChange
         execute={async (command) => { await client.execute(command); }} />}
       {!hasProviders
         ? <ProviderSetupPanel setup={providerSetup} visible={visible} translucent={false} />
-        : <ChatComposer inputRef={input} value={composer.text} disabled={busy || !!composer.pending || settled} canSend={canSend}
+        : <ChatComposer tagSource={tagSource} inputRef={input} value={composer.text} disabled={busy || !!composer.pending || settled} canSend={canSend}
           placeholder={settled ? "This thread is settled" : `Message ${bot.name} in this ${thread && !thread.branch ? "task" : "branch"}`}
           sendLabel={composer.pending ? "Retry message" : active ? steerFollowUp ? "Steer message" : "Queue message" : "Send message"}
           pending={composer.pending ? { busy, onDiscard: discard } : null} stop={stop}

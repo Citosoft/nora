@@ -22,7 +22,9 @@ function setup(t: TestContext) {
   const runs: RoutineRun[] = [];
   const muted = new Set<string>();
   const started: string[] = [];
+  const unused = () => { throw new Error("Phones do not use this"); };
   f.options.routines = {
+    calendar: unused, create: unused, update: unused, remove: unused,
     list: (botId) => ({ routines: routines.filter((entry) => entry.botId === botId), runs }),
     setActive(id, active) {
       if (id === "once" && active) throw new RoutineScheduleError("Choose a date and time in the future first.");

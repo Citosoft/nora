@@ -5,7 +5,7 @@ import { TURN_WAITING_PHRASES } from "@shared/conversations/turnWaitingPhrases";
 import { summarizeToolHistory } from "@shared/conversations/toolHistory";
 import { buildTimelineEntries, timelineEntryKey } from "@/state/timelineEntries";
 import { conversationTurnStatus } from "@/state/turnStatus";
-import { at, header, message, run } from "./fixtures/conversationFixtures";
+import { at, header, message, run } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const tool = (id: string, state: ToolActivity["state"] = "completed", runId = "r"): ToolActivity =>
   ({ id, kind: "tool", runId, createdAt: at, label: id, state, output: "" });

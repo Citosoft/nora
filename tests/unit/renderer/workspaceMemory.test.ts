@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { notesForMemoryScope, resolveMemoryWorkspace } from "@/components/app/logic/workspaceMemory";
+import { memoryScopeOptionsForNote, notesForMemoryScope, resolveMemoryWorkspace } from "@/components/app/logic/workspaceMemory";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { BotMemoryEntry } from "@shared/types/bots/bots.types";
 
@@ -37,4 +37,17 @@ test("Personal shows Nora's everywhere memories even without Personal-specific n
   const notes = [note("global", null), note("project-only", workspace.id)];
   assert.deepEqual(notesForMemoryScope(notes, { kind: "workspace", workspace: personal }), [notes[0]]);
   assert.deepEqual(notesForMemoryScope([], { kind: "workspace", workspace: personal }), []);
+});
+
+test("memoryScopeOptionsForNote offers Everywhere, visible workspaces, and preserves a removed workspace", () => {
+  assert.deepEqual(memoryScopeOptionsForNote({ kind: "workspace", workspace }, null), [
+    { value: "", label: "Everywhere" },
+    { value: workspace.id, label: "Only in Project" }
+  ]);
+  assert.deepEqual(memoryScopeOptionsForNote({ kind: "all", workspaces: [workspace, other], currentWorkspace: workspace }, "gone-ws"), [
+    { value: "", label: "Everywhere" },
+    { value: workspace.id, label: "Only in Project" },
+    { value: other.id, label: "Only in Project" },
+    { value: "gone-ws", label: "A removed workspace" }
+  ]);
 });

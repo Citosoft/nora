@@ -1,4 +1,4 @@
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { presentBotNotifications } from "@/state/botProfile";
 import { useBotNotifications } from "@/hooks/useBotNotifications";
 import { usePushNotifications } from "@/hooks/usePushNotifications";

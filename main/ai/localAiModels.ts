@@ -1,5 +1,5 @@
 import type { LocalAiModelStatus, LocalLlmModelId } from "@shared/appTypes";
-import { app } from "electron";
+import { getUserDataDirectory } from "@main/noraPaths";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 
@@ -26,7 +26,7 @@ const LOCAL_LLM_MODELS: Record<LocalLlmModelId, LocalLlmModelDefinition> = {
 
 export function getLocalLlmModelPath(modelId: LocalLlmModelId): string {
   const model = LOCAL_LLM_MODELS[modelId];
-  return path.join(app.getPath("userData"), "ai-models", "llm", model.fileName);
+  return path.join(getUserDataDirectory(), "ai-models", "llm", model.fileName);
 }
 
 export async function getLocalAiModelStatus(modelId: LocalLlmModelId): Promise<LocalAiModelStatus> {

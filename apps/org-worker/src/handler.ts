@@ -64,6 +64,7 @@ import { z } from "zod";
 import { extractBearerToken } from "./auth/serverTokenVerifier";
 import { OrgFailure } from "./core/orgFailure";
 import { readJsonBody, readQuery, pathId } from "./http/body";
+import { plusBillingResponse, plusCheckoutResponse, plusPortalResponse } from "./http/plus";
 import { billingCheckoutResponse, billingPortalResponse, closeBilling, loadBilling, requireBilling } from "./http/billing";
 import { canonicalJson, sha256Hex } from "./http/canonicalJson";
 import { approvePageResponse } from "./http/approvePage";
@@ -191,6 +192,12 @@ async function dispatch(route: Exclude<OrgRoute, { kind: "discovery" | "join-pag
     case "delete-org":
       if (deps.billing !== null) await closeBilling(deps.billing, await billedOrg(route.rawOrgId));
       return contractResponse(deleteOrgResponseSchema, await call(route.rawOrgId, { kind: "delete" }));
+    case "get-plus":
+      return plusBillingResponse(requireBilling(deps.plus), deps.accountPlans, actor);
+    case "open-plus-checkout":
+      return plusCheckoutResponse(requireBilling(deps.plus), actor, deps.publicOrigin);
+    case "open-plus-portal":
+      return plusPortalResponse(requireBilling(deps.plus), actor, deps.publicOrigin);
     case "get-billing": {
       const billing = await loadBilling(requireBilling(deps.billing), await billedOrg(route.rawOrgId));
       // An owner coming back from paying lands here, so this is where a read-only organisation is released.

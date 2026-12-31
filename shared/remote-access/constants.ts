@@ -33,6 +33,8 @@ export const REMOTE_LIMITS = Object.freeze({
   /** A realtime socket must present a fresh ticket before this deadline or it is closed with `authExpired`. */
   realtimeAuthDeadlineMs: 5 * 60_000,
   maxRealtimeSockets: 16,
+  /** Counted apart from the event streams, so open terminals never stop a phone connecting. */
+  maxTerminalSockets: 32,
   /** Longest excerpt of a bot's newest message in the bot list. */
   botPreviewLength: 280,
   eventPageLimit: 200,

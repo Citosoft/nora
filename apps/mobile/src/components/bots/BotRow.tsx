@@ -28,7 +28,7 @@ export function BotRow({ card, workspaceName, unread, now, onOpen, onOpenProfile
     <Pressable accessibilityRole="button" accessibilityHint="Opens the chat. Long press for the profile."
       accessibilityLabel={[bot.name, unread ? "Unread" : null, workspaceName, card.preview, card.at ? relativeTime(card.at, now) : null].filter(Boolean).join(", ")}
       onPress={onOpen} onLongPress={onOpenProfile} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <SpeakerAvatar botId={bot.id} avatar={bot.avatar} name={bot.name} size={46} state={card.face} solid />
+      <SpeakerAvatar botId={bot.id} avatar={bot.avatar} name={bot.name} size={46} state={card.face} />
       <View style={styles.texts}>
         <View style={styles.top}>
           <Text style={styles.name} numberOfLines={1}>{bot.name}{workspaceName ? <Text style={styles.workspace}>  {workspaceName}</Text> : null}</Text>

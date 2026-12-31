@@ -1,4 +1,4 @@
-import { noraRemoteWorkspaceClient } from "@/components/app/clients/noraRemoteWorkspaceClient";
+import type { ComputerWorkspaceDialogProps } from "@/components/app/types/remoteRuntimes.types";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import type { KeyboardShortcutsDialogProps } from "@/components/app/dialogs/KeyboardShortcutsDialog";
 import type { AppUiCommands } from "@/components/app/hooks/useAppUiCommands";
@@ -8,7 +8,6 @@ import type { CommonPreLaunchTitleBarInput } from "@/components/app/types/appPre
 import type {
   AboutDialogProps,
   AddWorkspaceDialogProps,
-  RemoteWorkspaceDialogProps,
   ResourceMonitorDialogProps,
   StartupDependenciesDialogProps,
   TitleBarProps
@@ -32,7 +31,7 @@ export function buildPreLaunchTitleBarCommonInput(args: {
   isLoadingInstalledIdes: boolean;
   defaultIdeId: string | null;
   onAddWorkspace: () => void;
-  onAddRemoteWorkspace: () => void;
+  onAddComputerWorkspace: () => void;
   onOpenStartupDependencies: () => void;
   onOpenOnboarding: () => void;
 }): CommonPreLaunchTitleBarInput {
@@ -51,7 +50,7 @@ export function buildPreLaunchTitleBarCommonInput(args: {
     isLoadingInstalledIdes: args.isLoadingInstalledIdes,
     defaultIdeId: args.defaultIdeId,
     onAddWorkspace: args.onAddWorkspace,
-    onAddRemoteWorkspace: args.onAddRemoteWorkspace,
+    onAddComputerWorkspace: args.onAddComputerWorkspace,
     onOpenStartupDependencies: args.onOpenStartupDependencies,
     onOpenOnboarding: args.onOpenOnboarding
   };
@@ -121,7 +120,7 @@ export function buildPreLaunchAddWorkspaceDialogProps(args: {
     preferredAgentToolId: null,
     onOpenChange: args.uiCommands.setAddWorkspaceDialogOpen,
     onChooseLocal: args.onChooseLocalWorkspace,
-    onChooseRemote: args.uiCommands.openRemoteWorkspaceDialog,
+    onChooseComputer: args.uiCommands.openComputerWorkspaceDialog,
     onWorkspaceCloned: (nextState) => {
       const next = args.normalizeSnapshot(nextState);
       args.setUiState((current) => ({
@@ -134,30 +133,14 @@ export function buildPreLaunchAddWorkspaceDialogProps(args: {
   };
 }
 
-export function buildPreLaunchRemoteWorkspaceDialogProps(args: {
+export function buildPreLaunchComputerWorkspaceDialogProps(args: {
   uiState: UiState;
-  setUiState: Dispatch<SetStateAction<UiState>>;
-  normalizeSnapshot: (next: AppState) => AppState;
-  dismissWorkspaceLoading: () => void;
   uiCommands: AppUiCommands;
-}): RemoteWorkspaceDialogProps {
+}): ComputerWorkspaceDialogProps {
   return {
-    open: args.uiState.showRemoteWorkspaceModal,
-    onOpenChange: args.uiCommands.setRemoteWorkspaceDialogOpen,
-    onConnect: async (payload) => {
-      args.uiCommands.closeWorkspaceDialogStack();
-      try {
-        const next = args.normalizeSnapshot(await noraRemoteWorkspaceClient.openRemoteWorkspace(payload));
-        args.setUiState((current) => ({
-          ...current,
-          activeErrorMessage: next.errorMessage || current.activeErrorMessage,
-          snapshot: next
-        }));
-      } catch (error) {
-        args.dismissWorkspaceLoading();
-        throw error;
-      }
-    }
+    open: args.uiState.showComputerWorkspaceModal,
+    onOpenChange: args.uiCommands.setComputerWorkspaceDialogOpen,
+    onBack: args.uiCommands.openAddWorkspaceDialog
   };
 }
 

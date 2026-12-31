@@ -22,6 +22,10 @@ export type WorkspaceFileTreeProps = {
   searchEnabled: boolean;
 };
 
+export type SearchFiles = (query: string, caseSensitive: boolean) => Promise<WorkspaceSearchResult[]>;
+
+export type SearchableFileTreeProps = Omit<WorkspaceFileTreeProps, "searchEnabled"> & { search: WorkspaceFileSearch };
+
 export type WorkspaceFileSearch = {
   query: string;
   results: WorkspaceSearchResult[];

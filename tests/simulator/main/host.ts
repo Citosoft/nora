@@ -12,6 +12,7 @@ import { createThreadReferenceWriter } from "@main/execution/thread-references/w
 import { createMcpAppFrames } from "@main/helpers/mcpAppFrames";
 export { registerConversationIpc } from "@main/ipc/registerConversationIpc";
 export { registerSecretIpc } from "@main/ipc/registerSecretIpc";
+export { registerHtmlPreviewIpc } from "@main/ipc/registerHtmlPreviewIpc";
 export { registerSlashCommandsIpc } from "@main/ipc/registerSlashCommandsIpc";
 export { simulatedSlashCommands } from "../scenarios";
 export { secretPromptsChangedChannel, secretVaultChangedChannel } from "@shared/secrets/gateway";

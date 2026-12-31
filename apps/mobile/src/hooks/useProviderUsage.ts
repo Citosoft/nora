@@ -1,6 +1,6 @@
 import type { ProviderUsageResponse } from "@shared/types/remote-access/runtimeApi.types";
 import type { SessionResource } from "@/types/loadState.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { useSessionResource } from "./useSessionResource";
 
 const never = (): boolean => false;

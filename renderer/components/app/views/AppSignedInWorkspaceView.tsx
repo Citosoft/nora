@@ -1,3 +1,5 @@
+import { useWorkspaceComputer } from "@/components/app/hooks/useWorkspaceComputer";
+import { RemoteChangesColumn } from "@/components/app/panels/remote-workbench/RemoteChangesColumn";
 import { ChangesPanelSection } from "@/components/app/panels/ChangesPanelSection";
 import { WorkspaceSessionLoadingOverlay } from "@/components/app/chrome/WorkspaceSessionLoadingOverlay";
 import { AppMainCenterContentProvider } from "@/components/app/context/appMainCenterContentContext";
@@ -40,6 +42,7 @@ export function AppSignedInWorkspaceView() {
     onStartChangesSidebarResize
   } = useAppSignedInWorkspaceView();
   const titleBarLayout = useTitleBarLayout();
+  const { host, features } = useWorkspaceComputer();
   // Sidebars keep their expanded content (at full width, clipped by the shrinking track) until the slide finishes.
   const isWorkspaceSidebarSettledCollapsed = useSettledCollapse(isWorkspaceSidebarCollapsed, SIDEBAR_SLIDE_DURATION_MS);
   const isChangesSidebarSettledCollapsed = useSettledCollapse(isChangesSidebarCollapsed, SIDEBAR_SLIDE_DURATION_MS);
@@ -67,7 +70,9 @@ export function AppSignedInWorkspaceView() {
     <div className={isChangesSidebarSettledCollapsed ? "invisible min-h-0 overflow-hidden" : `relative flex min-h-0 min-w-0 flex-col overflow-hidden ${areSidebarsSwapped ? "items-start" : "items-end"}`} style={{ gridColumn: areSidebarsSwapped ? 1 : 3, gridRow: 1 }}>
       {/* Fixed width, anchored to the outer edge, so the panel slides rather than reflowing as the track animates. */}
       <div className="flex min-h-0 flex-1 flex-col" style={{ width: changesSidebarWidth }}>
-        <ChangesPanelSection {...changesPanelSectionProps} />
+        {/* This computer's stays mounted, so an unfinished commit message survives a visit to another one. */}
+        <div className={host ? "hidden" : "contents"}><ChangesPanelSection {...changesPanelSectionProps} /></div>
+        {host && features.changes && <RemoteChangesColumn key={host.runtime.runtimeId} host={host} collapsed={isChangesSidebarSettledCollapsed} />}
       </div>
       {!isChangesSidebarCollapsed && <div role="separator" aria-label="Resize changes sidebar" aria-orientation="vertical"
         className={`absolute inset-y-0 z-20 w-1.5 cursor-col-resize bg-transparent transition hover:bg-border/60 ${areSidebarsSwapped ? "right-0" : "left-0"}`} onPointerDown={onStartChangesSidebarResize} />}
@@ -81,7 +86,7 @@ export function AppSignedInWorkspaceView() {
       <div className="min-h-0 flex-1 overflow-hidden">
         <AppMainCenterContent />
       </div>
-      {hasActiveWorkspace ? <RunningProjectFloatingToolbar /> : null}
+      {hasActiveWorkspace && !host ? <RunningProjectFloatingToolbar /> : null}
       <WorkspaceSessionLoadingOverlay {...workspaceSessionLoadingOverlayProps} />
     </div>
   );
@@ -107,9 +112,10 @@ export function AppSignedInWorkspaceView() {
           width={workspaceSidebarWidth}
           isSidebarCollapsed={isWorkspaceSidebarCollapsed}
         />
-        <MobileRemoteOverlay edge={edge} />
+        {!host && <MobileRemoteOverlay edge={edge} />}
         <LocalTerminalDockProvider value={localTerminalDockProps}>
-          <AppLocalTerminalDock />
+          {/* Hidden rather than closed: its shell keeps running, but it must not look like the other computer's. */}
+          <div className={features.terminalDock ? "contents" : "hidden"}><AppLocalTerminalDock /></div>
         </LocalTerminalDockProvider>
       </div>
     </SidebarHoverPreviewProvider>

@@ -3,10 +3,15 @@ import test from "node:test";
 import { questionGuidance, questionToolOf } from "@main/execution/questionGuidance";
 import { ACP_PROVIDER_KINDS } from "@shared/providers/providerKinds";
 
-test("questionToolOf names each native runtime's question tool and routes every ACP agent through elicitation", () => {
+test("chat tools provide ask_user to ACP agents and preserve native Codex and Claude tools", () => {
   assert.equal(questionToolOf("claude"), "AskUserQuestion");
   assert.equal(questionToolOf("codex"), "request_user_input");
-  for (const kind of ACP_PROVIDER_KINDS) assert.equal(questionToolOf(kind), "acp-elicitation", kind);
+  assert.equal(questionToolOf("claude", true), "AskUserQuestion");
+  assert.equal(questionToolOf("codex", true), "request_user_input");
+  for (const kind of ACP_PROVIDER_KINDS) {
+    assert.equal(questionToolOf(kind), "acp-elicitation", kind);
+    assert.equal(questionToolOf(kind, true), "ask_user", kind);
+  }
   assert.equal(questionToolOf("nora"), null);
   assert.equal(questionToolOf("unknown-runtime"), null);
 });

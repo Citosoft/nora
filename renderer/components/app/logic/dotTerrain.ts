@@ -1,4 +1,4 @@
-import type { DotTerrainCell, DotTerrainFrame, DotTerrainGlows, DotTerrainGrid, DotTerrainLook, ThreadBackdropLook, ThreadBackdropVariant } from "@/components/app/types/dotTerrain.types";
+import type { DotTerrainCell, DotTerrainElementLike, DotTerrainFrame, DotTerrainGlows, DotTerrainGrid, DotTerrainHostLike, DotTerrainLook, ThreadBackdropLook, ThreadBackdropVariant } from "@/components/app/types/dotTerrain.types";
 
 // Kept in step with the withnora.run hero so the app and the website share one pixel language.
 const CELL = 7;
@@ -149,4 +149,20 @@ export function drawDotTerrainGlows(context: CanvasRenderingContext2D, glows: Do
     context.fill();
   }
   context.globalAlpha = 1;
+}
+
+const MODAL_OCCLUSION_SELECTOR = '[data-aria-hidden="true"], [inert]';
+const DIALOG_TARGET_SELECTOR = '[role="dialog"], [role="alertdialog"]';
+
+/** True when a modal dialog (such as Settings) has hidden or made the canvas's root inert. */
+export function isDotTerrainOccludedByModal(element: DotTerrainElementLike | null): boolean {
+  return Boolean(element?.closest(MODAL_OCCLUSION_SELECTOR));
+}
+
+/** True only when a pointer event targets the terrain's own pane rather than an overlapping dialog or sibling surface. */
+export function isDotTerrainPointerInsideHost(host: DotTerrainHostLike | null, target: EventTarget | null): boolean {
+  if (!host || !target || typeof target !== "object") return false;
+  const candidate = target as Partial<DotTerrainElementLike>;
+  if (typeof candidate.closest === "function" && candidate.closest(DIALOG_TARGET_SELECTOR)) return false;
+  return host.contains(target as Node);
 }

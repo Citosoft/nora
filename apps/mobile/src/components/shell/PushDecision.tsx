@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Alert } from "react-native";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
 import type { PendingPushDecision } from "@/types/pushNotifications.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 
 /** Resolve the notification against the signed-in computer's current inbox, never trust a pushed server or approver. */
 async function respond(client: RuntimeClient, request: PendingPushDecision) {

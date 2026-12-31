@@ -1,8 +1,8 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
-import type { LoadState } from "@/types/loadState.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
 import type { RuntimeDirectoryApi, RuntimeDirectoryView } from "@/types/runtimeDirectory.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { usePreferencesStore } from "@/hooks/usePreferences";
 import { useRemoteAccess } from "@/hooks/useRemoteAccess";
 

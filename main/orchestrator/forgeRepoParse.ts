@@ -1,19 +1,7 @@
 import type { ForgeRepoSummary } from "@shared/appTypes";
+import { normalizeGitlabHost } from "@shared/forgeHost";
 
 export const normalizeForgeRemoteUrl = (remoteUrl: string): string => remoteUrl.trim().replace(/\.git$/i, "");
-
-function normalizeForgeHost(candidate: string | null | undefined): string | null {
-  const trimmed = candidate?.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const withScheme = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
-  try {
-    return new URL(withScheme).host.toLowerCase() || null;
-  } catch {
-    return trimmed.replace(/^https?:\/\//i, "").split("/")[0]?.trim().toLowerCase() || null;
-  }
-}
 
 export const parseForgeRepoSummary = (
   remoteUrl: string,
@@ -42,7 +30,7 @@ export const parseForgeRepoSummary = (
   }
 
   const host = url.host.toLowerCase();
-  const configuredGitlabHost = normalizeForgeHost(options.gitlabHost);
+  const configuredGitlabHost = normalizeGitlabHost(options.gitlabHost);
   const name = segments[segments.length - 1];
   const owner = segments.slice(0, -1).join("/");
   const fullName = `${owner}/${name}`;

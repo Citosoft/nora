@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { spacing } from "@/theme/tokens";
 import { filterConversations } from "@/state/conversationSearch";
 import { useConversationList } from "@/hooks/useConversationList";

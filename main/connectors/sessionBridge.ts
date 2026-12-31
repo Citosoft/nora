@@ -1,4 +1,5 @@
 import type { GatewaySessionBridge } from "@main/types/connectors/gatewaySession.types";
+import { GATEWAY_CLIENT_INFO } from "./modern/protocol";
 
 const JSON_HEADERS = { "content-type": "application/json", accept: "application/json, text/event-stream" } as const;
 
@@ -12,7 +13,7 @@ export function createSessionBridge(fetchFn: typeof fetch): GatewaySessionBridge
   async function open(url: string, auth: Record<string, string>, protocolVersion: string, signal: AbortSignal): Promise<string | null | undefined> {
     const initialize = await fetchFn(url, { method: "POST", signal, headers: { ...JSON_HEADERS, ...auth },
       body: JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize",
-        params: { protocolVersion, capabilities: {}, clientInfo: { name: "nora-gateway", version: "1.0.0" } } }) });
+        params: { protocolVersion, capabilities: {}, clientInfo: GATEWAY_CLIENT_INFO } }) });
     await initialize.body?.cancel();
     // Not cached: a failed handshake (for example a rejected token) is tried again on the next call.
     if (!initialize.ok) return undefined;

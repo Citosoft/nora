@@ -7,7 +7,7 @@ export const WorkspaceSidebarPortsProvider = ({
   value,
   children
 }: {
-  value: WorkspaceSidebarPorts;
+  value: WorkspaceSidebarPorts | null;
   children: ReactNode;
 }): ReactElement => (
   <WorkspaceSidebarPortsContext.Provider value={value}>{children}</WorkspaceSidebarPortsContext.Provider>

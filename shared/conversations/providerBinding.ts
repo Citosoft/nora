@@ -11,7 +11,7 @@ export function sameProviderBinding(left: ProviderBinding, right: ProviderBindin
 /** Shared catalog validation for draft choices and host-side session transitions. */
 export function providerBindingProblem(binding: ProviderBinding, catalog: ProviderCatalog): string | null {
   if (catalog.kind !== binding.kind || catalog.instanceId !== binding.instanceId) return "The model catalog does not match this conversation's provider.";
-  if (catalog.authentication === "required") return "Sign in using this provider's CLI, then refresh its models. Your draft is preserved.";
+  if (catalog.authentication === "required") return "This agent is signed out. Sign in from the model picker, then send. Your draft is preserved.";
   const model = catalog.models.find((entry) => entry.id === binding.model);
   if (!model) return catalog.models.length ? "The selected model is unavailable. Choose an available model before sending." : "This runtime has no available models.";
   if (!catalog.policies.some((entry) => entry.id === binding.permissionPolicy)) return "Choose a supported permission policy in the permissions picker before sending.";

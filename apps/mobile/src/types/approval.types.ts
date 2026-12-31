@@ -1,6 +1,6 @@
 import type { ApprovalRequest, RuntimeRequest } from "@shared/types/conversation/contracts.types";
 import type { CommandRunner } from "./pendingCommand.types";
-import type { CapabilityGate } from "./runtimeSession.types";
+import type { CapabilityGate } from "@shared/types/remote-access/client/runtimeSession.types";
 
 export type ApprovalOption = ApprovalRequest["options"][number];
 

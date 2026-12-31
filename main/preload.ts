@@ -16,12 +16,15 @@ import { createAppsBridge } from "./preload/createAppsBridge";
 import { createAccountBridge } from "./preload/createAccountBridge";
 import { exposeAccountSession } from "./preload/exposeAccountSession";
 import { createSettingsSyncBridge } from "./preload/createSettingsSyncBridge";
+import { createSoftwareBridge } from "./preload/createSoftwareBridge";
+import { createRemoteRuntimesBridge } from "./preload/createRemoteRuntimesBridge";
 import { createRemoteAccessBridge } from "./preload/createRemoteAccessBridge";
 import { createOrganizationBridge } from "./preload/createOrganizationBridge";
 import { createKeybindingsBridge } from "./preload/createKeybindingsBridge";
 import { createIslandBridge } from "./preload/createIslandBridge";
 import { createAppImportBridge } from "./preload/createAppImportBridge";
 import { createTaskImportBridge } from "./preload/createTaskImportBridge";
+import { createHtmlPreviewBridge } from "./preload/createHtmlPreviewBridge";
 import { createSlashCommandsBridge } from "./preload/createSlashCommandsBridge";
 import { createComputerUseBridge } from "./preload/createComputerUseBridge";
 import { createObsidianBridge } from "./preload/createObsidianBridge";
@@ -51,12 +54,15 @@ const noraApi: NoraBridge = {
   inbox: createInboxBridge(),
   apps: createAppsBridge(),
   remoteAccess: createRemoteAccessBridge(),
+  remoteRuntimes: createRemoteRuntimesBridge(),
+  software: createSoftwareBridge(),
   organizations: createOrganizationBridge(),
   keybindings: createKeybindingsBridge(),
   island: createIslandBridge(),
   appImport: createAppImportBridge(),
   taskImports: createTaskImportBridge(),
   slashCommands: createSlashCommandsBridge(),
+  htmlPreviews: createHtmlPreviewBridge(),
   computerUse: createComputerUseBridge(),
   obsidian: createObsidianBridge(),
   ...createAppBridge(),

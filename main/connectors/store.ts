@@ -7,6 +7,8 @@ import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthTo
 import { connectorAccessSchema, connectorIdSchema, connectorServerNameSchema } from "@shared/connectors/contracts";
 import { CONNECTOR_ACCESS_ALL } from "@shared/connectors/access";
 import { isNodeError } from "@main/nodeErrors";
+import { connectorSecretProtection } from "./secretProtection";
+import type { SecretCodec } from "@main/types/secretEncryption.types";
 import type { ConnectorSecrets, ConnectorStore, ConnectorStoreOptions, StoredConnector } from "@main/types/connectors/connectors.types";
 
 const storedConnectorSchema = z.object({ id: connectorIdSchema, name: z.string(), serverName: connectorServerNameSchema, url: z.string(),
@@ -42,11 +44,16 @@ function compact(secrets: ConnectorSecrets): ConnectorSecrets {
     ...(client ? { client } : {}), ...(tokens ? { tokens } : {}), ...(discovery ? { discovery } : {}), ...(requiresSignIn ? { requiresSignIn } : {}) };
 }
 
+/** Nothing secret to keep: a connector that never signed in, or one that needs to sign in again. */
+const nothingToProtect = (secrets: ConnectorSecrets): boolean => Object.keys(secrets).every((key) => key === "requiresSignIn");
+const errorMessage = (error: unknown): string => error instanceof Error && error.message ? error.message : "Sign in to this connector again.";
+
 /**
  * Connectors live in one JSON file in Nora's state directory. Configuration is stored in the clear; everything secret
  * (header values, OAuth clients and tokens) is one encrypted value per connector. Writes replace the file atomically.
+ * Strictly protected secrets (`connectorSecretProtection`) are only ever written through the keychain-only codec.
  */
-export function openConnectorStore({ path, codec, mailCodec = codec }: ConnectorStoreOptions): ConnectorStore {
+export function openConnectorStore({ path, codec, strictCodecs = {} }: ConnectorStoreOptions): ConnectorStore {
   let records = read();
 
   function read(): StoredRecord[] {
@@ -63,16 +70,27 @@ export function openConnectorStore({ path, codec, mailCodec = codec }: Connector
     renameSync(temporary, path);
     records = next;
   }
-  const encode = (secrets: ConnectorSecrets): string => {
-    const encryption = secrets.imapPassword || secrets.microsoftCache ? mailCodec : codec;
-    return encryption.encrypt(JSON.stringify(secrets));
+  const strictCodecFor = (url: string, secrets?: ConnectorSecrets): SecretCodec | undefined => {
+    const protection = connectorSecretProtection(url, secrets);
+    return protection === "standard" ? undefined : strictCodecs[protection];
   };
-  function decode(stored: string): ConnectorSecrets {
-    const plain = codec.decrypt(stored);
+  /** Strict secrets with nothing to protect are kept as an empty value, so a connector can be added and signed out without a keychain. */
+  const encode = (url: string, secrets: ConnectorSecrets): string => {
+    const strict = strictCodecFor(url, secrets);
+    if (strict && nothingToProtect(secrets)) return "";
+    return (strict ?? codec).encrypt(JSON.stringify(secrets));
+  };
+  const parse = (plain: string): ConnectorSecrets => {
     if (!plain) return {};
-    try {
-      return compact(secretsSchema.parse(JSON.parse(plain)));
-    } catch { return {}; }
+    try { return compact(secretsSchema.parse(JSON.parse(plain))); } catch { return {}; }
+  };
+  /** A strict value that cannot be read (keychain locked, or saved unencrypted before) costs that connector a sign-in, never the store. */
+  function decode({ url, secrets: stored }: StoredRecord): { secrets: ConnectorSecrets; problem?: string } {
+    const strict = strictCodecFor(url);
+    if (!strict) return { secrets: parse(codec.decrypt(stored)) };
+    if (!stored) return { secrets: {} };
+    try { return { secrets: parse(strict.decrypt(stored)) }; }
+    catch (error) { return { secrets: { requiresSignIn: true }, problem: errorMessage(error) }; }
   }
   const strip = ({ secrets: _secrets, access, ...connector }: StoredRecord): StoredConnector => ({ ...connector, access: access ?? CONNECTOR_ACCESS_ALL });
   const replace = (id: string, change: (record: StoredRecord) => StoredRecord): void => {
@@ -83,13 +101,20 @@ export function openConnectorStore({ path, codec, mailCodec = codec }: Connector
   return {
     list: () => records.map(strip),
     get(id) { const record = records.find((entry) => entry.id === id); return record ? strip(record) : undefined; },
-    add(connector, secrets) { write([...records, { ...connector, secrets: encode(secrets) }]); },
+    add(connector, secrets) { write([...records, { ...connector, secrets: encode(connector.url, compact(secrets)) }]); },
     update(id, patch) { replace(id, (record) => ({ ...record, ...patch })); },
     remove(id) { write(records.filter((record) => record.id !== id)); },
-    secrets(id) { const record = records.find((entry) => entry.id === id); return record ? decode(record.secrets) : {}; },
+    secrets(id) { const record = records.find((entry) => entry.id === id); return record ? decode(record).secrets : {}; },
+    secretsProblem(id) { const record = records.find((entry) => entry.id === id); return record ? decode(record).problem : undefined; },
     updateSecrets(id, patch) {
       replace(id, (record) => {
-        return { ...record, secrets: encode(compact({ ...decode(record.secrets), ...patch })) };
+        const next = compact({ ...decode(record).secrets, ...patch });
+        try { return { ...record, secrets: encode(record.url, next) }; }
+        catch (error) {
+          // Without a keychain nothing strict can be saved, but a needed sign-in can always be recorded: by forgetting the secrets.
+          if (patch.requiresSignIn && strictCodecFor(record.url)) return { ...record, secrets: "" };
+          throw error;
+        }
       });
     }
   };

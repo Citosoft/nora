@@ -1,6 +1,7 @@
 import { createClaudeExternalSessions } from "@main/providers/claude/externalSessions";
 import { randomUUID } from "node:crypto";
 import { AcpAdapter } from "@main/providers/acp/adapter";
+import { createClaudeSignIn } from "@main/providers/claude/signIn";
 import { createClaudeAccount } from "@main/providers/claude/account";
 import { ClaudeAdapter } from "@main/providers/claude/adapter";
 import { createClaudeDiscovery } from "@main/providers/claude/discovery";
@@ -27,7 +28,7 @@ export function createExecutionProvider(instance: NativeInstance, { now, prefere
       autoCompactTokens: () => preferences?.().claudeAutoCompactTokens ?? null,
       promptSuggestions: () => (preferences?.() ?? DEFAULT_THREAD_PREFERENCES).promptSuggestions,
       externalSessions: createClaudeExternalSessions(instance.instanceId), open: createClaudeOpener(instance.runtime, { directory: toolOutputDirectory, enabled: compactToolOutput }), discover: createClaudeDiscovery(instance.runtime), mcp: createClaudeMcp(instance.runtime, createClaudeMcpLoginRunner(instance.runtime), accountConnectors), readMcpAppResource: createClaudeMcpAppReader(instance.runtime), skills: createClaudeSkills(instance.runtime),
-      account: createClaudeAccount(instance.runtime), readContext: createClaudeContextReader(createClaudeContextWindowReader(instance.runtime)),
+      account: createClaudeAccount(instance.runtime), signIn: createClaudeSignIn(instance.runtime), readContext: createClaudeContextReader(createClaudeContextWindowReader(instance.runtime)),
       now, nextId: randomUUID, runContext, attachments });
     }
     case "acp": return new AcpAdapter({ ...instance.options, now, runContext, attachments });

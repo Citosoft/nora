@@ -1,3 +1,4 @@
+import { SIDEBAR_MODE_STRIP_WIDTH } from "@/components/app/constants/uiLayout";
 import { StatusBarContext } from "@/components/app/logic/statusBarContext";
 import type { AppBootstrapShellProps } from "@/components/app/types/appBootstrapShell.types";
 
@@ -16,7 +17,7 @@ export function AppBootstrapShell({
         {topBanners}
         {activity}
         <div className="flex min-h-0 flex-1 overflow-hidden border-t border-border/60">
-          <aside aria-label="App utilities" className="flex w-12 shrink-0 flex-col justify-end border-r border-border/50 p-1 pb-3">{appTools}</aside>
+          <aside aria-label="App utilities" style={{ width: SIDEBAR_MODE_STRIP_WIDTH }} className="flex shrink-0 flex-col items-center justify-end border-r border-border/50 py-3">{appTools}</aside>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{mainContent}</div>
         </div>
       </div>

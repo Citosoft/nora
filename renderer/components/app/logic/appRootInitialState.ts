@@ -1,3 +1,4 @@
+import { detectRendererPlatform } from "@/components/app/logic/windowPlatform";
 import type { UiState, WindowUiState } from "@/components/app/types";
 
 export const appRootInitialUiState: UiState = {
@@ -5,7 +6,7 @@ export const appRootInitialUiState: UiState = {
   snapshot: null,
   activeErrorMessage: null,
   showAddWorkspaceModal: false,
-  showRemoteWorkspaceModal: false,
+  showComputerWorkspaceModal: false,
   showCreateTerminalModal: false,
   createTerminalDefaults: null,
   showAboutDialog: false,
@@ -24,5 +25,7 @@ export const appRootInitialUiState: UiState = {
 
 export const appRootInitialWindowUiState: WindowUiState = {
   isMaximized: false,
-  platform: "win32"
+  isFullScreen: false,
+  platform: detectRendererPlatform(),
+  cornerMode: "none"
 };

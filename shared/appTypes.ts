@@ -24,4 +24,4 @@ export * from "./types/voice.types";
 export * from "./types/workspace.types";
 export * from "./types/workspaceSetupScript.types";
 
-export type { CreateWorktreePayload } from "./types/worktreeCreation.types";
+export type { CreateWorktreePayload, WorktreeBaseOptions } from "./types/worktreeCreation.types";

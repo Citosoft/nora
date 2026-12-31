@@ -1,6 +1,6 @@
 import type { LocalVoiceRuntimeStatus } from "@shared/appTypes";
 import type { LocalVoiceEngine, SherpaOnnxModelSource } from "@main/types/localVoice.types";
-import { app } from "electron";
+import { getUserDataDirectory } from "@main/noraPaths";
 import { execFile } from "node:child_process";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
@@ -29,7 +29,7 @@ export function buildSherpaOnnxRuntimeDirectory(userDataPath: string): string {
 
 /** The archive keeps bin/ and lib/ side by side; the binary finds its libraries through @loader_path/../lib. */
 function sherpaOnnxExecutablePath(): string {
-  return path.join(buildSherpaOnnxRuntimeDirectory(app.getPath("userData")), "bin", platformExecutableName("sherpa-onnx-offline"));
+  return path.join(buildSherpaOnnxRuntimeDirectory(getUserDataDirectory()), "bin", platformExecutableName("sherpa-onnx-offline"));
 }
 
 async function getSherpaOnnxRuntimeStatus(): Promise<LocalVoiceRuntimeStatus> {
@@ -49,7 +49,7 @@ async function installSherpaOnnxRuntime(): Promise<LocalVoiceRuntimeStatus> {
     throw new Error("sherpa-onnx has no build for this computer, so Parakeet models can't run here.");
   }
 
-  const runtimeDirectory = buildSherpaOnnxRuntimeDirectory(app.getPath("userData"));
+  const runtimeDirectory = buildSherpaOnnxRuntimeDirectory(getUserDataDirectory());
   const tempDirectory = await fsPromises.mkdtemp(path.join(os.tmpdir(), "nora-sherpa-onnx-"));
   try {
     const archivePath = path.join(tempDirectory, asset);

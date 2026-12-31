@@ -44,6 +44,8 @@ export default {
       publicOrigin: config.publicOrigin,
       webAdmin: cloudflareWebAdmin(env, config),
       billing: env.BILLING ?? null,
+      plus: env.PLUS ?? null,
+      accountPlans: env.ACCOUNT_PLANS ?? null,
       verifier: verifierFor(config.tokenIssuer, config.publicOrigin, config.jwksUrl),
       rateLimiter: bindingRateLimiter(env.RATE_LIMITER),
       orgs: (orgId) => cloudflareOrgHub(env, orgId),

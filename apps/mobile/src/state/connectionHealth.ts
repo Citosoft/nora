@@ -1,8 +1,8 @@
 import type { ConnectionHealth } from "@/types/connectionNotice.types";
 import type { StatusTone } from "@/types/conversationState.types";
-import type { LoadState } from "@/types/loadState.types";
-import type { RuntimeReachability } from "@/types/reachability.types";
-import type { RuntimeSession, RuntimeSessionSnapshot } from "@/types/runtimeSession.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
+import type { RuntimeReachability } from "@shared/types/remote-access/client/reachability.types";
+import type { RuntimeSession, RuntimeSessionSnapshot } from "@shared/types/remote-access/client/runtimeSession.types";
 
 /** Phones lose sockets for a second all the time, so a problem is only shown once the first reconnect has failed too. */
 const QUIET_ATTEMPTS = 1;

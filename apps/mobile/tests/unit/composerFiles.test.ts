@@ -3,8 +3,8 @@ import { base64FileBytes, validateComposerFiles } from "@/state/composerFiles";
 import { COMPOSER_ATTACHMENT_MAX_BYTES } from "@shared/composerAttachments";
 import { buildSendMessage } from "@/commands/commandBuilders";
 import { pendingCommandSchema } from "@/commands/pendingCommandSchema";
-import { createRuntimeClient } from "@/api/runtime/runtimeClient";
-import { fakeFetch, json } from "./fixtures/fakeFetch";
+import { createRuntimeClient } from "@shared/remote-access/client/runtimeClient";
+import { fakeFetch, json } from "../../../../tests/unit/shared/remote-access/client/fixtures/fakeFetch";
 
 const selected = { name: "notes.txt", uri: "file:///notes.txt", mimeType: "text/plain", size: 12 };
 const RECEIPT = { commandId: "id-2", conversationId: "chat", cursor: 1, acceptedAt: "2026-11-24T00:00:00.000Z" };

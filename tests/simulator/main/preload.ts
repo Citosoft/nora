@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { createConversationBridge } from "@main/preload/createConversationBridge";
 import { createSecretBridge } from "@main/preload/createSecretBridge";
+import { createHtmlPreviewBridge } from "@main/preload/createHtmlPreviewBridge";
 import { createSlashCommandsBridge } from "@main/preload/createSlashCommandsBridge";
 import { nativeBootSchema } from "@shared/personalization/gateway";
 import type { SimulatorBridge } from "../types/bridge.types";
@@ -18,6 +19,7 @@ contextBridge.exposeInMainWorld("noraChatSimulator", bridge);
 contextBridge.exposeInMainWorld("nora", {
   secrets: createSecretBridge(),
   slashCommands: createSlashCommandsBridge(),
+  htmlPreviews: createHtmlPreviewBridge(),
   connectors: {
     async request() { return []; },
     onChanged() { return () => {}; },

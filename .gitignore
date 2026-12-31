@@ -2,6 +2,8 @@ node_modules/
 workspaces/
 dist/
 dist-tests/
+dist-server/
+server-natives/
 dist-native/
 .DS_Store
 out/

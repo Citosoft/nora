@@ -1,6 +1,8 @@
 import { modelName } from "@shared/providers/modelName";
 import * as Dialog from "@radix-ui/react-dialog";
 import { MessageSquarePlus, Pencil, Trash2, X } from "lucide-react";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
+import { routinesProblem } from "@/components/app/logic/routines/computers";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,8 @@ function detailsOf(info: BotInfo): readonly (readonly [string, string])[] {
 
 export function BotInfoPanel({ info, workspace, workspaces, now, onStart, onOpen, openerFor, onTogglePin, onEdit, onDelete, onClose }: BotInfoPanelProps) {
   const { item } = info;
+  // Home files, skills and notes are read from this computer.
+  const remote = useRemoteHost();
   const details = detailsOf(info);
   const threadRow = (row: (typeof item.threads)[number]) => <ThreadRow key={row.id} row={row} now={now} workspace={null} request={null} onOpen={onOpen} onTogglePin={onTogglePin} />;
   return <Dialog.Root open modal={false} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -61,16 +65,18 @@ export function BotInfoPanel({ info, workspace, workspaces, now, onStart, onOpen
               {details.map(([label, value]) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
             </dl>
           </BotInfoSection>
-          {info.kind === "bot" && <section className="border-t px-5 py-4">
+          {!remote && info.kind === "bot" && <section className="border-t px-5 py-4">
             <BotHomeFilesSection botId={info.bot.bot.id} workspaceId={workspace?.id ?? null} />
           </section>}
-          {info.kind === "bot" && <section className="border-t px-5 py-4">
+          {!remote && info.kind === "bot" && <section className="border-t px-5 py-4">
             <BotSkillsSection botId={info.bot.bot.id} workspaceId={workspace?.id ?? null} />
           </section>}
-          {info.kind === "bot" && <BotRoutinesSection bot={info.bot.bot} workspaces={workspaces} currentWorkspace={workspace} openerFor={openerFor} />}
-          <section className="border-t px-5 py-4">
+          {info.kind === "bot" && (remote && !remote.offers.routines
+            ? <BotInfoSection title="Routines"><p className="text-xs text-muted-foreground">{routinesProblem(remote)}</p></BotInfoSection>
+            : <BotRoutinesSection bot={info.bot.bot} workspaces={workspaces} currentWorkspace={workspace} openerFor={openerFor} />)}
+          {!remote && <section className="border-t px-5 py-4">
             <BotMemorySection botId={item.id} botName={item.name} scope={{ kind: "all", workspaces, currentWorkspace: workspace }} disabled={false} />
-          </section>
+          </section>}
           <BotInfoSection title={info.kind === "nora" ? "Recent threads" : "Recent work"}>
             {item.threads.length ? <div className="space-y-0.5">{item.threads.slice(0, RECENT_THREADS).map((row) => threadRow({ ...row, bot: null, providerKind: null }))}</div>
               : <p className="text-sm text-muted-foreground">No threads with {item.name} yet.</p>}

@@ -7,7 +7,7 @@ import { useComposerVoiceInput } from "@/components/app/hooks/useComposerVoiceIn
 import { VoiceInputButton } from "@/components/app/panels/conversations/VoiceInputButton";
 
 /** A messaging-app composer: just the message, voice input, Send (or Stop) and, for a direct chat, where it works. */
-export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, stop, pending, sendLabel, mentions, footer, onChange, onSubmit }: ChatComposerProps) {
+export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, stop, pending, sendLabel, mentions, tagSource, footer, onChange, onSubmit }: ChatComposerProps) {
   const voice = useComposerVoiceInput({ value, disabled, inputRef, onChange });
   const send = (): void => {
     if (!canSend) return;
@@ -17,7 +17,7 @@ export function ChatComposer({ inputRef, value, placeholder, disabled, canSend, 
   return <form className="min-w-0 rounded-2xl border bg-card px-3 py-2 shadow-sm focus-within:ring-1 focus-within:ring-ring/30"
     onSubmit={(event) => { event.preventDefault(); send(); }}>
     <NativeComposerInput layout="chat" inputRef={inputRef} value={value} disabled={disabled} placeholder={placeholder} suggestion={null}
-      onChange={onChange} onSubmit={send} mentions={mentions} />
+      onChange={onChange} onSubmit={send} mentions={mentions} tagSource={tagSource} />
     <div className="mt-1 flex flex-wrap items-center gap-2">
       {footer && <div className="min-w-0 flex-1 basis-28">{footer}</div>}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">

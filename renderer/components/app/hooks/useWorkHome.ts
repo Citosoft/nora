@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useBotsHome } from "./useBotsHome";
+import { useWorkspaceBots } from "./useWorkspaceBots";
 import { useInbox } from "./useInbox";
 import { useThreadTime } from "./useThreadTime";
 import { useUserDisplayName } from "./useUserDisplayName";
@@ -17,7 +17,7 @@ export function useWorkHome(home: WorkspaceHomeProps, workspace: NativeWorkspace
   const { state } = useInbox();
   const actions = useWorkActions(workspace.id, projectId);
   const loops = useWorkspaceLoops(projectId);
-  const bots = useBotsHome();
+  const bots = useWorkspaceBots();
   const displayName = useUserDisplayName();
   const time = useThreadTime();
   const now = useMemo(() => new Date(time), [time]);
@@ -25,7 +25,7 @@ export function useWorkHome(home: WorkspaceHomeProps, workspace: NativeWorkspace
   const needsYou = useMemo(() => buildNeedsYou(inboxItemsForWorkspace(inboxItems, workspace.id), home.activity.needsYou, now.toISOString()),
     [inboxItems, workspace.id, home.activity.needsYou, now]);
   const working = useMemo(() => buildWorkingNow(home.activity.inProgress, loops.runs), [home.activity.inProgress, loops.runs]);
-  const commandBar = useMemo(() => ({ bots: bots.items, definitions: loops.definitions }), [bots.items, loops.definitions]);
+  const commandBar = useMemo(() => ({ bots, definitions: loops.definitions }), [bots, loops.definitions]);
   return {
     greeting: buildGreeting(now, displayName),
     needsYou, working, commandBar,

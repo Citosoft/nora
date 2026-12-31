@@ -66,6 +66,11 @@ const updateConsent = createAppUpdateConsent({
   }
 });
 
+/** Looks for a new release now; the outcome shows in the status. */
+export async function checkForAppUpdate(): Promise<void> {
+  if (isAutoUpdateSupported() && !isSimulationActive()) await updateConsent.check();
+}
+
 export function downloadAppUpdate(): void {
   updateConsent.download();
 }

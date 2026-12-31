@@ -9,8 +9,44 @@ permissions:
   contents: write
 
 jobs:
+  # Every desktop build carries the Linux server package, so the terminal module it needs is compiled first, once per
+  # processor and against glibc 2.31 so that it loads on older distributions.
+  server_natives:
+    name: Build the server terminal module (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: linux-x64
+          - os: ubuntu-24.04-arm
+            artifact: linux-arm64
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile node-pty
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "${PWD}:/work" -w /work node:22-bullseye \
+            sh -c "npm ci --ignore-scripts && npm rebuild node-pty --foreground-scripts"
+          mkdir -p "server-natives/${{ matrix.artifact }}"
+          cp node_modules/node-pty/build/Release/pty.node "server-natives/${{ matrix.artifact }}/pty.node"
+
+      - name: Check it supports glibc 2.31
+        run: node scripts/release/check-linux-glibc.mjs server-natives 31
+
+      - name: Upload the module
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: server-natives/${{ matrix.artifact }}/pty.node
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     name: Build ${{ matrix.target_name }}
+    needs: server_natives
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
@@ -67,6 +103,9 @@ jobs:
 
       - name: Check Nora bridge usage
         run: npm run check:nora-bridge-usage
+
+      - name: Check the runtime loads without Electron
+        run: npm run check:runtime-imports
 
       - name: Run unit tests
         run: npm run test:unit
@@ -127,8 +166,15 @@ jobs:
           security find-identity -v -p codesigning "${KEYCHAIN_PATH}"
           security find-identity -v -p codesigning "${KEYCHAIN_PATH}" | grep -F "${NORA_MAC_CODESIGN_IDENTITY}"
 
+      - name: Download the server terminal modules
+        uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          path: server-natives
+
       - name: Make distributables
         env:
+          NORA_REQUIRE_SERVER_NATIVES: "1"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           NORA_CLERK_PUBLISHABLE_KEY: ${{ secrets.NORA_CLERK_PUBLISHABLE_KEY }}
           NORA_REQUIRE_ACCOUNT_CONFIG: "1"
@@ -150,6 +196,11 @@ jobs:
       - name: Check Linux binaries support glibc 2.31
         if: runner.os == 'Linux'
         run: node scripts/release/check-linux-glibc.mjs out/Nora-linux-x64 31
+
+      # Published with the release, for installing the server without the desktop app.
+      - name: Add the server package to the Linux artifacts
+        if: runner.os == 'Linux'
+        run: cp dist-server/nora-server-*.tar.gz out/make/
 
       - name: Notarize and staple macOS DMG
         if: runner.os == 'macOS'

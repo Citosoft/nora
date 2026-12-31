@@ -1,17 +1,13 @@
 import type { ActiveRemoteMount, WorkspaceLocation } from "@shared/appTypes";
 import { isPathWithinComparableRoot, normalizeComparablePath } from "@shared/pathComparison";
 import path from "node:path";
+import { formatSshDestination, renderRemoteShellPath, shellQuote } from "../helpers/remoteSsh";
 import { readActiveRemoteMounts } from "../remoteMounts";
 import type { WorkspaceTarget } from "../types/internal.types";
 import { isWindows } from "./shell";
 
 const getWorkspaceLocation = (target: WorkspaceTarget): WorkspaceLocation =>
   target.location || { kind: "local" };
-
-const shellQuote = (value: string): string => `'${value.replace(/'/g, `'\"'\"'`)}'`;
-
-const normalizeRemoteShellPath = (value: string): string =>
-  value.startsWith("~/") ? `$HOME/${value.slice(2)}` : value;
 
 export const normalizeLocalPath = (value: string): string =>
   normalizeComparablePath(path.resolve(value), { windows: isWindows() });
@@ -102,13 +98,11 @@ export const resolveMountedGitTarget = async (
 };
 
 export const buildGitCommand = (target: WorkspaceTarget, args: string[]): string => {
-  const normalizedPath = normalizeRemoteShellPath(target.path);
-  const renderedPath = normalizedPath.startsWith("$HOME/") ? normalizedPath : shellQuote(normalizedPath);
+  const renderedPath = renderRemoteShellPath(target.path);
   const renderedArgs = args
-    .map((arg) => {
-      const normalizedArg = normalizeRemoteShellPath(arg);
-      return normalizedArg.startsWith("$HOME/") ? normalizedArg : shellQuote(normalizedArg);
-    })
+    .map((arg) => (arg === "~" || arg.startsWith("~/") || arg === "$HOME" || arg.startsWith("$HOME/")
+      ? renderRemoteShellPath(arg)
+      : shellQuote(arg)))
     .join(" ");
   return `git -C ${renderedPath} ${renderedArgs}`;
 };
@@ -116,7 +110,7 @@ export const buildGitCommand = (target: WorkspaceTarget, args: string[]): string
 export const getGitProgressCommand = async (target: WorkspaceTarget, args: string[]): Promise<string> => {
   const location = getWorkspaceLocation(target);
   if (location.kind === "ssh") {
-    const destination = `${location.user}@${location.host}`;
+    const destination = formatSshDestination(location);
     return `ssh ${destination}${location.port ? ` -p ${location.port}` : ""} ${buildGitCommand(target, args)}`;
   }
 

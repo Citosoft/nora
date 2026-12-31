@@ -19,6 +19,8 @@ export interface BotConversationHost {
 }
 /** Which of a bot's model choices a thread prefers: `routine` tries `routineBinding` before the primary binding. */
 export type BotModelTier = "default" | "routine";
+/** Enough to choose a bot's model, on this computer or another. */
+export interface BotCatalogDeps { host: Pick<BotConversationHost, "catalog">; }
 export interface BotRunnerDeps { host: BotConversationHost; nextId(): string; }
 export interface BotThreadOptions {
   initialInstruction?: InitialInstruction;
@@ -43,6 +45,8 @@ export interface BotReply {
   /** The run's final assistant message, when it wrote one. */
   text: string | null;
   failure: string | null;
+  /** Set when the provider needs signing in, which the user can put right from the chat. */
+  needsSignIn: boolean;
 }
 /** `attachments` and `threadReferences` are the user's own, passed on so the bot's thread receives them natively. */
 export interface BotAskInput extends MessageAttachments {

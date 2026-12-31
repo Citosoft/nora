@@ -1,7 +1,7 @@
 import type { RemoteProviderUsage } from "@shared/types/remote-access/runtimeApi.types";
 import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import type { UsageTone } from "@shared/types/usage.types";
-import type { RuntimeSession } from "./runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 
 export type UsageWindow = RemoteProviderUsage["windows"][number];
 

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BOT_AVATAR_SHAPES } from "@shared/bots/contracts";
+import { BOT_AVATAR_PALETTES, BOT_AVATAR_SHAPES } from "@shared/bots/contracts";
+import { BOT_BODY_COVER, botBodyPaint } from "@shared/bots/avatar/body";
+import { BOT_AVATAR_SURFACES } from "@shared/bots/avatar/palettes";
 import { botShapeGeometry } from "@shared/bots/avatar/shapes";
 import { botFaceStyle, resolveBotAvatar } from "@shared/bots/avatar/resolve";
 import { botFaceEyes } from "@shared/bots/avatar/face";
@@ -36,7 +38,7 @@ test("active states keep open eyes while failed and settled draw lines", () => {
   for (const state of ["idle", "thinking", "working", "searching", "speaking", "waiting"] as const) {
     const eyes = botFaceEyes(style, state);
     assert.equal(eyes.kind, "open", state);
-    assert.deepEqual(eyes.kind === "open" && eyes.eyes.map((eye) => eye.kind === "circle" && eye.cx), [39, 61]);
+    assert.deepEqual(eyes.kind === "open" && eyes.eyes.map((eye) => eye.shape.kind === "circle" && eye.shape.cx), [39, 61]);
   }
   const failed = botFaceEyes(style, "failed"), settled = botFaceEyes(style, "settled");
   assert.ok(failed.kind === "line" && failed.paths.every((path) => path.endsWith("h10")));
@@ -69,12 +71,36 @@ test("botConversationState and thread status distinguish searching, working, thi
 
 test("each eye style draws its own open shape, centred on the eye position", () => {
   const centre = (eyes: ReturnType<typeof botFaceEyes>): number[] => eyes.kind === "open"
-    ? eyes.eyes.map((eye) => eye.kind === "circle" ? eye.cx : eye.x + eye.width / 2) : [];
+    ? eyes.eyes.map(({ shape }) => shape.kind === "circle" ? shape.cx : shape.x + shape.width / 2) : [];
   const oval = botFaceEyes({ eyes: "oval", gap: 10 }, "idle"), pupil = botFaceEyes({ eyes: "pupil", gap: 10 }, "idle");
-  assert.ok(oval.kind === "open" && oval.eyes[0].kind === "rect" && oval.eyes[0].height > oval.eyes[0].width);
-  assert.ok(pupil.kind === "open" && pupil.eyes[0].kind === "rect" && pupil.eyes[0].width > pupil.eyes[0].height);
+  assert.ok(oval.kind === "open" && oval.eyes[0].shape.kind === "rect" && oval.eyes[0].shape.height > oval.eyes[0].shape.width);
+  assert.ok(pupil.kind === "open" && pupil.eyes[0].shape.kind === "rect" && pupil.eyes[0].shape.width > pupil.eyes[0].shape.height);
   assert.deepEqual(centre(oval), [40, 60]);
   assert.deepEqual(centre(pupil), [40, 60]);
   const style = botFaceStyle(resolveBotAvatar({ seed: 7 }));
   assert.ok(style.gap >= 10 && style.gap <= 13 && style.blinkDelaySeconds >= 0 && style.blinkDelaySeconds < 4);
+});
+
+test("the lit body covers every shape at any angle, so none shows a gap while it spins", () => {
+  for (const shape of BOT_AVATAR_SHAPES) {
+    const points = botShapeGeometry(shape).path.slice(1, -1).split("L").map((point) => point.split(",").map(Number));
+    assert.ok(points.every(([x = 0, y = 0]) => Math.hypot(x - BOT_BODY_COVER.cx, y - BOT_BODY_COVER.cy) < BOT_BODY_COVER.r), shape);
+  }
+});
+
+test("a body is lit across its own bounds, however narrow the shape", () => {
+  const pill = botShapeGeometry("pill"), egg = botShapeGeometry("egg");
+  assert.ok(pill.bounds.width > pill.bounds.height && egg.bounds.height > egg.bounds.width);
+  const { x, y, width, height } = pill.bounds;
+  assert.equal(botBodyPaint(pill, "teal").gradientTransform, `translate(${x} ${y}) scale(${width} ${height})`);
+});
+
+test("eyes stand out from the body in every colour", () => {
+  const luminance = (hex: string): number => [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
+    .map((value) => value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * ([0.2126, 0.7152, 0.0722][index] ?? 0), 0);
+  for (const palette of BOT_AVATAR_PALETTES) {
+    const { body, ink } = BOT_AVATAR_SURFACES[palette];
+    assert.ok((luminance(body) + 0.05) / (luminance(ink) + 0.05) >= 4.5, palette);
+  }
 });

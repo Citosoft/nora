@@ -4,12 +4,12 @@ import type { HomeActivity } from "@/components/app/types/workspace-home/home.ty
 /** Per-section caps keep the home a glanceable summary; the sidebar always holds the full list. */
 export const HOME_SECTION_LIMITS = { needsYou: 6, inProgress: 6, recent: 8 } as const;
 
-const newestFirst = (a: ThreadNavigationRow, b: ThreadNavigationRow) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id);
+const newestFirst = (a: ThreadNavigationRow, b: ThreadNavigationRow): number => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id);
 const needsYou = (row: ThreadNavigationRow) => row.attention || Boolean(row.waitingOn);
 const inProgress = (row: ThreadNavigationRow) => row.active || row.working;
 
 /** Dashboard counts and drill-downs use the same uncapped rows, including drafts. */
-export function dashboardThreads(rows: readonly ThreadNavigationRow[]) {
+export function dashboardThreads<Row extends ThreadNavigationRow>(rows: readonly Row[]) {
   const all = rows.filter((row) => !row.settled).sort(newestFirst);
   return {
     all,

@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { botRoutineClient } from "@/components/app/clients/botRoutineClient";
 import type { BotRoutineRequest } from "@shared/ipc/types/botRoutineGateway.types";
 import type { Routine, RoutineActivityStats, RoutineRun } from "@shared/types/bots/routines.types";
 import type { BotRoutinesState } from "@/components/app/types/botRoutines.types";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
+import { useRemoteHost } from "./useRemoteHost";
+import { useRoutineSource } from "./useRoutineSource";
 
-/** A bot's routines and recent runs as stored in main; it reloads whenever main reports a change, including scheduled runs. */
+/** A bot's routines and recent runs on the computer that has the bot; it reloads whenever they may have changed, including after scheduled runs. */
 export function useBotRoutines(botId: string): BotRoutinesState {
+  const source = useRoutineSource();
+  const remote = useRemoteHost();
+  const connected = !remote || remote.connection.status === "online";
   const [routines, setRoutines] = useState<readonly Routine[]>([]);
   const [runs, setRuns] = useState<readonly RoutineRun[]>([]);
   const [stats, setStats] = useState<RoutineActivityStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async (request: BotRoutineRequest): Promise<void> => {
-    const list = await botRoutineClient.request(request);
-    setRoutines(list.routines); setRuns(list.runs); setStats(list.stats ?? null);
-  }, []);
+    const list = await source.request(request);
+    setRoutines(list.routines); setRuns(list.runs); setStats(list.stats ?? null); setLoadError(null);
+  }, [source]);
   const run = useCallback(async (request: BotRoutineRequest): Promise<boolean> => {
     setBusy(true); setError(null);
     try { await load(request); return true; }
@@ -24,16 +29,18 @@ export function useBotRoutines(botId: string): BotRoutinesState {
     finally { setBusy(false); }
   }, [load]);
   useEffect(() => {
+    // Nothing can be read until it reconnects; what it last said stays on screen.
+    if (!connected) { setLoading(false); return; }
     let current = true;
     const refresh = (): void => {
-      void load({ kind: "list", botId }).catch((cause: unknown) => { if (current) setError(readIpcErrorMessage(cause, "Routines could not be loaded.")); })
+      void load({ kind: "list", botId }).catch((cause: unknown) => { if (current) setLoadError(readIpcErrorMessage(cause, "Routines could not be loaded.")); })
         .finally(() => { if (current) setLoading(false); });
     };
     setLoading(true); refresh();
-    const unsubscribe = botRoutineClient.onChanged((change) => { if (change.botId === botId) refresh(); });
+    const unsubscribe = source.follow(botId, refresh);
     return () => { current = false; unsubscribe(); };
-  }, [load, botId]);
-  return { routines, runs, stats, loading, busy, error,
+  }, [load, source, botId, connected]);
+  return { routines, runs, stats, loading, busy, error: error ?? loadError,
     create: (routine) => run({ kind: "create", routine }),
     update: (id, routine) => run({ kind: "update", botId, id, routine }),
     setActive: (id, active) => run({ kind: "set-active", botId, id, active }),

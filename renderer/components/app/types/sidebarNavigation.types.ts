@@ -1,6 +1,7 @@
 import type { PointerEvent, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { KeybindingCommandId } from "@shared/types/keybindings/keybindings.types";
+import type { RemoteHost } from "./remoteRuntimes.types";
 import type { SidebarMode, WorkspaceSidebarView, WorkspaceToolId } from "./workspaceNavigation.types";
 
 export interface SidebarIconButtonProps {
@@ -57,6 +58,26 @@ export interface SidebarHoverPreviewOverlayProps {
 export interface WorkspaceSidebarProps {
   /** When set, renders this mode/tool in expanded layout as a hover preview without altering navigation state. */
   previewView?: WorkspaceSidebarView;
+}
+
+export interface SidebarThreadsProps {
+  /** The computer the workspace is on, when that is not this one. */
+  remote: RemoteHost | null;
+  workspaceId: string | null;
+  query: string;
+  collapsed: boolean;
+  onExpandSidebar?(): void;
+  onNavigate?(): void;
+}
+
+export interface SidebarBotsProps extends Pick<SidebarThreadsProps, "remote"> {
+  /** This computer's workspace, or null when it is not registered for threads. */
+  workspaceId: string | null;
+  query: string;
+  collapsed: boolean;
+  /** Counts the times New bot was chosen, so each opens a fresh editor; 0 while it is closed. */
+  newBot: number;
+  onNewBotClose(): void;
 }
 
 export interface WorkspaceSidebarCellProps {

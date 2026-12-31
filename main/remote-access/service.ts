@@ -103,7 +103,8 @@ export function createRemoteAccessService(options: RemoteCoordinatorOptions): Re
       let token: string | null = null;
       // Old installations may have expired while this machine was away. Provision before using a cached token.
       const registrationAge = local.runtime ? (options.now ?? Date.now)() - Date.parse(local.runtime.registeredAt) : 0;
-      if (registrationAge >= RELAY_RETENTION.runtimeExpiryMs) recover = true;
+      // A server cannot register itself, and its always-open tunnel does not expire, so it keeps the one it was given.
+      if (options.environment === "desktop" && registrationAge >= RELAY_RETENTION.runtimeExpiryMs) recover = true;
       if (!recover && !rotate && local.connectorSecret && local.runtime) {
         try { token = options.store.decrypt(local.connectorSecret); } catch { /* Re-provision recovers a lost OS keychain entry. */ }
       }
@@ -192,6 +193,16 @@ export function createRemoteAccessService(options: RemoteCoordinatorOptions): Re
         local.name = validated; await save(); notify(); return view();
       });
     },
+    adoptName(name) {
+      const epoch = generation;
+      return enqueue(async () => {
+        assertCurrent(epoch);
+        const local = loaded();
+        if (!local.runtime || local.name === name) return;
+        local.runtime = { ...local.runtime, name };
+        local.name = name; await save(); notify();
+      });
+    },
     disconnectDevice(deviceId) {
       const local = loaded();
       if (!local.enabled) return Promise.reject(new Error(`${NORA_RELAY_NAME} is off, so no devices are connected.`));
@@ -207,6 +218,7 @@ export function createRemoteAccessService(options: RemoteCoordinatorOptions): Re
       return { kind: "sent", delivered };
     },
     view,
+    installationIds: () => state ? [state.installationId, ...state.cleanup.map((entry) => entry.installationId)] : [],
     isEnabled: () => state?.enabled ?? false,
     activity: options.activity,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },

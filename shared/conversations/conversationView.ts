@@ -44,9 +44,10 @@ export function applyConversationEvent(view: ConversationView, event: Conversati
       const run = payload.run;
       view = { ...view, runHistory: { ...view.runHistory, runs: mergeRunHistory(view.runHistory.runs, [run]) } };
       header.activeRuns = header.activeRuns.filter((entry) => entry.id !== run.id);
-      header.queuedRuns = header.queuedRuns.filter((entry) => entry.id !== run.id);
-      if (run.state === "queued") header.queuedRuns.push(run);
-      else if (!settledRunStates.has(run.state)) header.activeRuns.push(run);
+      // An edited message keeps its place in the queue.
+      header.queuedRuns = run.state === "queued" ? mergeById(header.queuedRuns, [run]) : header.queuedRuns.filter((entry) => entry.id !== run.id);
+      if (run.state === "queued") break;
+      if (!settledRunStates.has(run.state)) header.activeRuns.push(run);
       break;
     }
     case "remove-run":

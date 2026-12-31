@@ -1,0 +1,24 @@
+import type { z } from "zod";
+import type { remoteBotsReplySchema, remoteRoutinesReplySchema, remoteWorkbenchReplySchema, remoteTerminalActionSchema, remoteTerminalReplySchema, remoteTerminalEventSchema, remoteTerminalUpdateSchema, remoteBootReplySchema, remoteWorkspacesReplySchema, remoteAgentsReplySchema, remoteRuntimeConnectionSchema, remoteRuntimeSchema, remoteRuntimesReplySchema, remoteRuntimesRequestSchema, remoteRuntimesViewSchema, sshServerTargetSchema, remoteServersReplySchema, remoteServersRequestSchema, serverSetupOutcomeSchema, serverSetupRequestSchema, serverUpdateSchema } from "@shared/remote-access/remoteRuntimes";
+
+export type RemoteRuntimeConnection = z.infer<typeof remoteRuntimeConnectionSchema>;
+export type RemoteRuntime = z.infer<typeof remoteRuntimeSchema>;
+export type RemoteRuntimesView = z.infer<typeof remoteRuntimesViewSchema>;
+export type RemoteRuntimesRequest = z.infer<typeof remoteRuntimesRequestSchema>;
+export type RemoteRuntimesReply = z.infer<typeof remoteRuntimesReplySchema>;
+export type RemoteBootReply = z.infer<typeof remoteBootReplySchema>;
+export type SshServerTarget = z.infer<typeof sshServerTargetSchema>;
+export type RemoteWorkspacesReply = z.infer<typeof remoteWorkspacesReplySchema>;
+export type RemoteRoutinesReply = z.infer<typeof remoteRoutinesReplySchema>;
+export type RemoteBotsReply = z.infer<typeof remoteBotsReplySchema>;
+export type RemoteAgentsReply = z.infer<typeof remoteAgentsReplySchema>;
+export type ServerUpdate = z.infer<typeof serverUpdateSchema>;
+export type ServerSetupRequest = z.infer<typeof serverSetupRequestSchema>;
+export type ServerSetupOutcome = z.infer<typeof serverSetupOutcomeSchema>;
+export type RemoteServersRequest = z.infer<typeof remoteServersRequestSchema>;
+export type RemoteServersReply = z.infer<typeof remoteServersReplySchema>;
+export type RemoteWorkbenchReply = z.infer<typeof remoteWorkbenchReplySchema>;
+export type RemoteTerminalAction = z.infer<typeof remoteTerminalActionSchema>;
+export type RemoteTerminalReply = z.infer<typeof remoteTerminalReplySchema>;
+export type RemoteTerminalEvent = z.infer<typeof remoteTerminalEventSchema>;
+export type RemoteTerminalUpdate = z.infer<typeof remoteTerminalUpdateSchema>;

@@ -19,9 +19,12 @@ export const providerAccountSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("signed-out") }).strict(),
   z.object({ state: z.literal("unknown") }).strict()
 ]);
+/** How the latest sign-in started from Nora ended, or that it is still open in the browser. */
+export const providerLoginStateSchema = z.enum(["pending", "completed", "failed"]);
 export const providerAccountResultSchema = z.discriminatedUnion("kind", [
   /** `loginMethods` lists the sign-ins the client may offer; empty means a single default sign-in. */
-  z.object({ kind: z.literal("account"), connection: providerConnectionSchema.optional(), account: providerAccountSchema, loginMethods: z.array(providerLoginMethodSchema).max(8) }).strict(),
+  z.object({ kind: z.literal("account"), connection: providerConnectionSchema.optional(), account: providerAccountSchema, loginMethods: z.array(providerLoginMethodSchema).max(8),
+    login: providerLoginStateSchema.optional() }).strict(),
   /** The runtime started a browser sign-in the client must open. */
   z.object({ kind: z.literal("login"), authorizationUrl: z.url().refine((value) => ["https:", "http:"].includes(new URL(value).protocol)) }).strict(),
   /** The runtime opened its own browser sign-in; the client should re-read the account. */

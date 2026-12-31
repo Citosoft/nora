@@ -34,7 +34,7 @@ export const NativeMessage = memo(function NativeMessage({ item, onLinkClick, me
     {/* A message of only attachments has no text to show. */}
     {(!isUser || item.text.trim()) && <article aria-label={item.author ? `${item.author.name} message` : `${item.role} message`}
       className={isUser ? "max-w-[85%] rounded-lg bg-muted px-4 py-3" : "native-prose"}>
-      <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions}>{item.text}</MarkdownRenderer>
+      <MarkdownRenderer className="min-w-0 break-words" onLinkClick={onLinkClick} showLinkIcons mentions={mentions} renderHtml={!isUser}>{item.text}</MarkdownRenderer>
     </article>}
     {quickActions && onQuickReply && <QuickConfirmActions actions={quickActions} onSelect={onQuickReply} />}
     {showActions && <NativeMessageActions item={item} placement={actions} pin={pin} fork={forkAction} />}

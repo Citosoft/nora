@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { useWorkspaceSidebarActions, useWorkspaceSidebarRuntime } from "@/components/app/context/workspaceSidebarContext";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
+import { useRemoteRuntimesStore } from "@/components/app/hooks/useRemoteRuntimes";
 import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { useWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
@@ -16,9 +17,10 @@ export function ProjectSelectorScreen() {
   const actions = useWorkspaceSidebarActions();
   const { removingWorkspaceRoots } = useWorkspaceSidebarRuntime();
   const { preferences, closeGlobalHome } = useWorkspaceNavigation();
-  const { onOpenConnectionsSettings } = useWorkspaceSidebarPorts();
-  // Connector setup lives with the workspace session; without one, fall back to the general connections settings.
-  const onConnect = useOptionalSessionCenterPorts()?.onOpenConnectorSettings ?? onOpenConnectionsSettings;
+  const { close: leaveRemote } = useRemoteRuntimesStore();
+  const { onOpenIntegrationsSettings } = useWorkspaceSidebarPorts();
+  // Connector setup lives with the workspace session; without one, fall back to the integrations settings.
+  const onConnect = useOptionalSessionCenterPorts()?.onOpenConnectorSettings ?? onOpenIntegrationsSettings;
 
   const workspaces = useMemo<NoWorkspaceHomeItem[]>(() => {
     const groups = buildWorkspaceGroups(snapshot, new Set(removingWorkspaceRoots));
@@ -57,8 +59,8 @@ export function ProjectSelectorScreen() {
       <NoWorkspaceHome
         workspaces={workspaces}
         recentWorkspaces={recentWorkspaces}
-        onOpenWorkspace={(projectId) => { closeGlobalHome(); actions.onFocusWorkspace(projectId); }}
-        onOpenRecent={(rootPath) => { closeGlobalHome(); onSelectRecent(rootPath); }}
+        onOpenWorkspace={(projectId) => { leaveRemote(); closeGlobalHome(); actions.onFocusWorkspace(projectId); }}
+        onOpenRecent={(rootPath) => { leaveRemote(); closeGlobalHome(); onSelectRecent(rootPath); }}
         onConnect={onConnect ?? undefined}
         onAddWorkspace={onChooseProject}
         calendarWorkspaceId={snapshot.project?.id ?? workspaces[0]?.id ?? null}

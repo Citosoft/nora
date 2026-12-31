@@ -1,9 +1,13 @@
 import {
   FEATURED_ONBOARDING_TOOL_IDS,
   partitionOnboardingTools,
-  summarizeOnboardingTools
+  onboardingSignIns,
+  onboardingToolsStatus
 } from "@/components/app/logic/onboardingTools";
 import type { AgentCatalogEntry } from "@shared/appTypes";
+import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import type { ModelCatalogState } from "@/components/app/types/modelPicker.types";
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -35,6 +39,10 @@ function createTool(overrides: Partial<AgentCatalogEntry> & { id: string }): Age
     ...overrides
   };
 }
+
+const claude: NativeProvider = { kind: "claude", instanceId: "claude", label: "Claude", reportsMcp: true };
+const codex: NativeProvider = { kind: "codex", instanceId: "codex", label: "Codex", reportsMcp: true };
+const catalog = (authentication: "required" | "present") => ({ status: "available", catalog: { authentication } }) as ModelCatalogState;
 
 test("partitionOnboardingTools puts Claude, Codex, and Antigravity in featured order", () => {
   const tools = [
@@ -76,25 +84,27 @@ test("partitionOnboardingTools floats detected extras ahead of uninstalled extra
   );
 });
 
-test("summarizeOnboardingTools counts featured and extra detected/ready providers accurately", () => {
-  const tools = [
+test("only signed-in providers count as ready", () => {
+  const providers = [claude, codex];
+  const partition = partitionOnboardingTools([
     createTool({ id: "claude", detected: true, enabled: true }),
-    createTool({ id: "codex", detected: true, enabled: false }),
-    createTool({ id: "antigravity", detected: false, enabled: false }),
-    createTool({ id: "cursor", detected: true, enabled: true }),
-    createTool({ id: "opencode", detected: true, enabled: false }),
-    createTool({ id: "grok", detected: false, enabled: false })
-  ];
+    createTool({ id: "codex", detected: true, enabled: true }),
+    createTool({ id: "cursor", detected: true, enabled: true })
+  ]);
+  const read = (states: Partial<Record<string, ModelCatalogState>>) =>
+    onboardingSignIns(partition.featured, providers, (key) => states[key] ?? { status: "idle" });
+  const claudeKey = nativeProviderKey(claude), codexKey = nativeProviderKey(codex);
 
-  const summary = summarizeOnboardingTools(partitionOnboardingTools(tools));
+  assert.equal(onboardingToolsStatus(partition, read({})), "Checking which providers are signed in…");
+  const signedOut = read({ [claudeKey]: catalog("required"), [codexKey]: catalog("required") });
+  assert.deepEqual(signedOut.get("claude"), { status: "signed-out", provider: claude });
+  assert.equal(onboardingToolsStatus(partition, signedOut), "Sign in to at least one provider to get started");
+  assert.equal(onboardingToolsStatus(partition, read({ [claudeKey]: catalog("present"), [codexKey]: catalog("required") })), "1 provider ready in Nora");
+  assert.equal(onboardingToolsStatus(partition, onboardingSignIns(partition.featured, [], () => ({ status: "idle" }))), "3 providers installed",
+    "agents Nora has not connected yet are installed, not ready");
+});
 
-  assert.deepEqual(summary, {
-    featuredReadyCount: 1,
-    featuredDetectedCount: 2,
-    featuredTotalCount: 3,
-    extrasDetectedCount: 2,
-    extrasReadyCount: 1,
-    totalDetectedCount: 4,
-    totalReadyCount: 2
-  });
+test("setup asks for an install or an enabled provider before any sign-in", () => {
+  assert.match(onboardingToolsStatus(partitionOnboardingTools([createTool({ id: "claude", detected: false, enabled: false })]), new Map()), /^Install a provider/);
+  assert.match(onboardingToolsStatus(partitionOnboardingTools([createTool({ id: "claude", detected: true, enabled: false })]), new Map()), /^1 detected/);
 });

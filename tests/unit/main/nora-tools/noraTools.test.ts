@@ -65,7 +65,7 @@ test("app tools describe workspaces and every provider's models", async () => {
   const workspaces = f.deps.app.workspaces(contextOf(f));
   assert.deepEqual(workspaces.map((entry) => [entry.name, entry.current, entry.branch]), [["Web", true, "main"], ["Personal", false, null]]);
   const models = await f.deps.app.models(contextOf(f));
-  assert.deepEqual(models.map((entry) => [entry.kind, entry.models, entry.unavailable]), [["claude", [], "offline"], ["codex", ["gpt-6"], null]]);
+  assert.deepEqual(models.map((entry) => [entry.kind, entry.models, entry.unavailable]), [["claude", [], "offline"], ["codex", [{ id: "gpt-6", name: "GPT-6" }], null]]);
 });
 
 test("thread tools list this workspace's open threads and read final messages without tool output", () => {
@@ -119,6 +119,7 @@ test("Nora and specialist chat threads can report a short activity through MCP",
     const client = new Client({ name: "test", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(endpoint.url), { requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } } }));
     t.after(() => client.close());
+    assert.ok(!(await client.listTools()).tools.some(({ name }) => name === "ask_user"), "the provider already has its own question tool");
     const call = (activity: string) => client.callTool({ name: "report_activity", arguments: { activity } });
     assert.deepEqual((await call("Looking up train times")).content, [{ type: "text", text: "Looking up train times" }]);
     assert.equal((await call("first line\nsecond line")).isError, true);
@@ -162,16 +163,82 @@ test("a thread corrects and forgets only its own owner's saved notes, never the 
   const ada = contextOf(f, "bot");
   const saved = f.deps.memory.remember({ kind: "add", text: "Ship on Tuesdays", scope: "bot" }, ada).note;
   const corrected = f.deps.memory.remember({ kind: "update", memoryId: saved.id, text: "Ship on Wednesdays" }, ada);
-  assert.deepEqual([corrected.updated, corrected.note.id, corrected.note.text], [true, saved.id, "Ship on Wednesdays"]);
+  assert.deepEqual([corrected.updated, corrected.note.id, corrected.note.text, corrected.note.workspaceId], [true, saved.id, "Ship on Wednesdays", null]);
+  const rescoped = f.deps.memory.remember({ kind: "update", memoryId: saved.id, scope: "workspace" }, ada);
+  assert.deepEqual([rescoped.updated, rescoped.note.id, rescoped.note.text, rescoped.note.workspaceId], [true, saved.id, "Ship on Wednesdays", "w"]);
+  const keptLocal = f.deps.memory.remember({ kind: "update", memoryId: saved.id, text: "Ship on Thursdays" }, ada);
+  assert.equal(keptLocal.note.workspaceId, "w", "correcting text preserves workspace scope");
   const userNote = f.memory.add({ botId: "ada", workspaceId: null, text: "Call me Dan", source: { kind: "user" } });
   assert.throws(() => f.deps.memory.remember({ kind: "update", memoryId: userNote.id, text: "x" }, ada), /only they can change it/);
   assert.throws(() => f.deps.memory.forget(userNote.id, ada), /only they can change it/);
   const elsewhere = f.memory.add({ botId: "ada", workspaceId: "personal", text: "Personal fact", source: { kind: "bot", conversationId: "c" } });
   assert.throws(() => f.deps.memory.forget(elsewhere.id, ada), /No note with id/);
   assert.throws(() => f.deps.memory.forget(saved.id, contextOf(f)), /No note with id/);
-  assert.equal(f.deps.memory.forget(saved.id, ada).text, "Ship on Wednesdays");
+  assert.equal(f.deps.memory.forget(saved.id, ada).text, "Ship on Thursdays");
   assert.equal(f.memory.get(saved.id), null);
   assert.throws(() => f.deps.memory.forget(saved.id, ada), /No note with id/);
+});
+
+test("remember defaults new notes to workspace, keeps project notes out of other workspaces, and lets misfiled notes be re-scoped in place", async (t) => {
+  const f = noraFixture();
+  const wsA = { projectId: "alpha", environmentId: "local", checkoutId: "alpha", path: "/alpha", branch: "main", access: "write" as const };
+  const wsB = { projectId: "beta", environmentId: "local", checkoutId: "beta", path: "/beta", branch: "main", access: "write" as const };
+  f.conversations.set("alpha-thread", conversation("alpha-thread", { workspace: wsA }));
+  f.conversations.set("beta-thread", conversation("beta-thread", { workspace: wsB }));
+  const server = createNoraToolServer(f.deps);
+  t.after(() => server.close());
+  const connect = async (id: string) => {
+    const endpoint = await server.resolve(f.conversations.get(id) as Conversation);
+    assert.ok(endpoint);
+    const client = new Client({ name: `test-${id}`, version: "1.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(endpoint.url), { requestInit: { headers: { Authorization: `Bearer ${endpoint.token}` } } }));
+    t.after(() => client.close());
+    return client;
+  };
+  const alpha = await connect("alpha-thread");
+  const beta = await connect("beta-thread");
+  const textOf = (result: Awaited<ReturnType<typeof alpha.callTool>>) =>
+    (result.content as Array<{ type: string; text?: string }>).map((part) => part.text ?? "").join("\n");
+
+  const localSave = await alpha.callTool({ name: "remember", arguments: { text: "Alpha deploys via Fly.io" } });
+  assert.notEqual(localSave.isError, true);
+  assert.match(textOf(localSave), /for this workspace/);
+
+  const globalSave = await alpha.callTool({ name: "remember", arguments: { text: "Prefers British spelling", scope: "bot" } });
+  assert.notEqual(globalSave.isError, true);
+  assert.match(textOf(globalSave), /for every workspace/);
+
+  const misfiledSave = await alpha.callTool({ name: "remember", arguments: { text: "Alpha customer billing uses Stripe", scope: "bot" } });
+  const misfiledId = /Saved note (\S+)/.exec(textOf(misfiledSave))?.[1];
+  assert.ok(misfiledId);
+
+  const alphaRecall = textOf(await alpha.callTool({ name: "recall", arguments: { query: "" } }));
+  assert.match(alphaRecall, /Alpha deploys via Fly\.io \(this workspace\)/);
+  assert.match(alphaRecall, /Prefers British spelling \(global\)/);
+  assert.match(alphaRecall, /Alpha customer billing uses Stripe \(global\)/);
+
+  const betaRecallBefore = textOf(await beta.callTool({ name: "recall", arguments: { query: "" } }));
+  assert.doesNotMatch(betaRecallBefore, /Alpha deploys via Fly\.io/);
+  assert.match(betaRecallBefore, /Prefers British spelling \(global\)/);
+  assert.match(betaRecallBefore, /Alpha customer billing uses Stripe \(global\)/);
+
+  // Move the misfiled global note into alpha without rewriting or losing it.
+  const moved = await alpha.callTool({ name: "remember", arguments: { memory_id: misfiledId, scope: "workspace" } });
+  assert.notEqual(moved.isError, true);
+  assert.match(textOf(moved), new RegExp(`Updated note ${misfiledId} for this workspace`));
+
+  const betaRecallAfter = textOf(await beta.callTool({ name: "recall", arguments: { query: "" } }));
+  assert.doesNotMatch(betaRecallAfter, /Alpha customer billing uses Stripe/);
+  assert.match(betaRecallAfter, /Prefers British spelling \(global\)/);
+
+  // Correcting text without scope keeps the moved note local to alpha.
+  const corrected = await alpha.callTool({ name: "remember", arguments: { memory_id: misfiledId, text: "Alpha customer billing uses Stripe Connect" } });
+  assert.match(textOf(corrected), new RegExp(`Updated note ${misfiledId} for this workspace`));
+  assert.doesNotMatch(textOf(await beta.callTool({ name: "recall", arguments: { query: "Stripe" } })), /Stripe/);
+  assert.match(textOf(await alpha.callTool({ name: "recall", arguments: { query: "Stripe" } })), /Stripe Connect \(this workspace\)/);
+
+  assert.equal((await alpha.callTool({ name: "remember", arguments: { scope: "workspace" } })).isError, true);
+  assert.equal((await alpha.callTool({ name: "remember", arguments: { memory_id: misfiledId } })).isError, true);
 });
 
 test("a bot lists and reads only its own threads; Nora sees every thread", () => {
@@ -247,7 +314,7 @@ test("the loopback server serves every catalog tool only to the thread its token
   assert.ok(changeSettings);
   assert.doesNotMatch(JSON.stringify(changeSettings.inputSchema), /apiKeys|githubToken|gitlabToken|vercelToken/);
   assert.equal(f.settings.ai.apiKeys.openai, "private-mcp-fixture");
-  assert.equal((await f.deps.settings.read()).appearance.themeMode, "dark");
+  assert.equal((await f.deps.settings.read()).appearance?.themeMode, "dark");
   assert.equal(f.settings.confirmSplitViewDelete, false);
   assert.equal(f.settings.personalization.threads?.automaticTitles, false);
   const setChatModel = (model: string) => client.callTool({ name: "update_settings", arguments: {
@@ -306,6 +373,7 @@ test("worker threads are not served the orchestration tools, so delegation never
   const botWorker = await names("bot-worker");
   for (const name of orchestration) { assert.ok(plain.includes(name)); assert.ok(botTools.includes(name)); assert.ok(!worker.includes(name)); assert.ok(!botWorker.includes(name)); }
   assert.ok(plain.includes("list_workspaces") && botTools.includes("list_workspaces") && !worker.includes("list_workspaces"));
+  assert.ok(plain.includes("list_devices") && botTools.includes("list_devices") && !worker.includes("list_devices"));
   assert.ok(worker.includes("list_threads"));
   assert.ok(worker.includes("remember") && worker.includes("list_tasks"));
   // Plain workers stay off Nora admin catalogues (apps, workflows, settings, terminals, bot CRUD).

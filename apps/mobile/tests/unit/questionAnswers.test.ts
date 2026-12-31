@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { QuestionRequest } from "@shared/types/conversation/contracts.types";
 import { answersTo, buildAnswers, canLeaveQuestion, emptyDraft, toggleOption, toggleOther, typeOther } from "@/state/questionAnswers";
-import { at } from "./fixtures/conversationFixtures";
+import { at } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const request: QuestionRequest = { id: "req", runId: "run", attemptId: "a", nativeId: "n", status: "pending", createdAt: at, expiresAt: at, title: "Choices",
   kind: "question", questions: [

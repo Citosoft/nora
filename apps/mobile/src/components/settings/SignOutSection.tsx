@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAppAccount } from "@/hooks/useAppAccount";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { useRemoteAccess } from "@/hooks/useRemoteAccess";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ListRow } from "@/components/common/ListRow";

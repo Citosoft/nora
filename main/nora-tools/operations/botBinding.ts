@@ -4,7 +4,8 @@ import type { BotModelInput } from "@main/types/nora-tools/noraTools.types";
 import type { BotBindingFallback, NoraToolOperationOptions } from "@main/types/nora-tools/operations.types";
 
 /** Explicit provider/model is checked against the provider's catalog; otherwise the fallback (the thread's or the bot's own model) is kept. */
-export async function resolveBotBinding(input: BotModelInput, fallback: BotBindingFallback, workspace: WorkspaceRef, options: NoraToolOperationOptions): Promise<BotBinding> {
+export async function resolveBotBinding(input: BotModelInput, fallback: BotBindingFallback, workspace: WorkspaceRef,
+  options: Pick<NoraToolOperationOptions, "boot"> & { host: Pick<NoraToolOperationOptions["host"], "catalog"> }): Promise<BotBinding> {
   if (!input.provider && !input.model) return { ...fallback };
   const providers = options.boot().providers;
   const provider = input.provider

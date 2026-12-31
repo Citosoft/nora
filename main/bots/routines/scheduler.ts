@@ -11,6 +11,7 @@ import { createDueTimer, defaultSchedule } from "@main/scheduling/dueTimer";
 import { isDue, dueAtMs } from "@main/scheduling/item";
 import { settleMissedOccurrences } from "@main/scheduling/missed";
 import { routineTarget } from "./dispatch";
+import { RoutineRequestError } from "./errors";
 import { routinePrompt } from "./prompt";
 
 const RUN_TIMEOUT_MS = 12 * 60 * 60_000;
@@ -56,7 +57,7 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
 
   const required = (id: string): Routine => {
     const routine = deps.store.get(id);
-    if (!routine) throw new Error("This routine no longer exists.");
+    if (!routine) throw new RoutineRequestError("This routine no longer exists.");
     return routine;
   };
 
@@ -110,19 +111,19 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
   /** Checks an editor or tool input against the bot, workspace, trigger and schedule rules before anything is stored. */
   const validate = (input: RoutineInput, editingId: string | null = null): void => {
     const workspace = deps.workspaces().find((entry) => entry.id === input.workspaceId);
-    if (!workspace) throw new Error("Choose a workspace that is open in Nora.");
+    if (!workspace) throw new RoutineRequestError("Choose a workspace that is open in Nora.");
     const bot = deps.bot(input.workspaceId, input.botId);
-    if (!bot) throw new Error(`This bot is not available in ${workspace.name}.`);
+    if (!bot) throw new RoutineRequestError(`This bot is not available in ${workspace.name}.`);
     validateRoutineSchedule(input.schedule, input.timezone);
     if (input.trigger?.kind === "after-routine") {
       const source = deps.store.get(input.trigger.sourceRoutineId);
-      if (!source) throw new Error("Choose an existing source routine to chain after.");
-      if (editingId && source.id === editingId) throw new Error("A routine cannot trigger itself.");
-      if (detectChainCycle(editingId, source.id)) throw new Error("Chaining these routines would form a cycle.");
+      if (!source) throw new RoutineRequestError("Choose an existing source routine to chain after.");
+      if (editingId && source.id === editingId) throw new RoutineRequestError("A routine cannot trigger itself.");
+      if (detectChainCycle(editingId, source.id)) throw new RoutineRequestError("Chaining these routines would form a cycle.");
     } else if (input.trigger?.kind === "connector-poll") {
       const { connectorId } = input.trigger;
       if (!deps.connectorTools?.available({ workspaceId: input.workspaceId, botId: input.botId }).some((connector) => connector.id === connectorId)) {
-        throw new Error("Choose a connector this bot can use in the routine's workspace.");
+        throw new RoutineRequestError("Choose a connector this bot can use in the routine's workspace.");
       }
     } else if ((!input.trigger || input.trigger.kind === "schedule") && input.active && input.schedule.kind === "once" && !nextRunAt(input)) {
       throw new RoutineScheduleError("Choose a date and time in the future.");
@@ -180,8 +181,13 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
     }
   };
 
-  /** Returns `"run"`, `"defer"`, or `"skip"` based on the bot's quiet hours and daily run cap. */
+  /** Returns `"run"`, `"defer"`, or `"skip"` based on whether routines may run at all, then the bot's quiet hours and daily run cap. */
   const checkGuardrailsBeforeRun = (routine: Routine, now: Date, allowDefer: boolean): "run" | "defer" | "skip" => {
+    const paused = deps.paused?.() ?? null;
+    if (paused !== null) {
+      newRun(routine, "scheduled", now.toISOString(), "cancelled", { error: paused });
+      return "skip";
+    }
     const bot = deps.bot(routine.workspaceId, routine.botId);
     const guardrails = bot?.guardrails;
     if (!guardrails) return "run";
@@ -206,7 +212,7 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
     for (const input of inputs) {
       const count = (additions.get(input.botId) ?? 0) + 1;
       additions.set(input.botId, count);
-      if (deps.store.count(input.botId) + count > ROUTINES_PER_BOT_MAX) throw new Error(`A bot can have at most ${ROUTINES_PER_BOT_MAX} routines.`);
+      if (deps.store.count(input.botId) + count > ROUTINES_PER_BOT_MAX) throw new RoutineRequestError(`A bot can have at most ${ROUTINES_PER_BOT_MAX} routines.`);
       validate(input);
     }
     const at = nowIso();
@@ -417,7 +423,7 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
     createMany,
     update(id, input) {
       const current = required(id);
-      if (current.botId !== input.botId) throw new Error("A routine cannot move to another bot.");
+      if (current.botId !== input.botId) throw new RoutineRequestError("A routine cannot move to another bot.");
       validate(input, id);
       // A new place or workspace starts a fresh routine thread.
       const threadId = current.runIn === input.runIn && current.workspaceId === input.workspaceId ? current.threadId : null;
@@ -450,7 +456,9 @@ export function createRoutineScheduler(deps: RoutineSchedulerDeps): RoutineSched
     },
     runNow(id) {
       const routine = required(id);
-      if (deps.store.unfinishedRuns(id).length) throw new Error("This routine is already running.");
+      const paused = deps.paused?.() ?? null;
+      if (paused !== null) throw new RoutineRequestError(paused);
+      if (deps.store.unfinishedRuns(id).length) throw new RoutineRequestError("This routine is already running.");
       const run = newRun(routine, "manual", nowIso(), "queued");
       dispatch(routine, run);
       return run;

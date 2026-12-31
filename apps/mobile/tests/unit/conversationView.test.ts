@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyEvents, prependOlder, viewFromDetail } from "@/state/conversationViewState";
-import { detail, event, message, run } from "./fixtures/conversationFixtures";
+import { detail, event, message, run } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 describe("conversation view wiring", () => {
   it("applies realtime events through the shared reducer and ignores replays", () => {

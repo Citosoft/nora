@@ -126,7 +126,6 @@ export const buildModalClusterPorts = (modalDialogs: AppModalDialogsBuildDeps): 
 });
 
 export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemblySources, chrome: AppChromeShellComposeSlice, threadForge: ThreadForgeClient, forgeCredentials: ForgeCredentials): WorkspaceSidebarPorts => {
-  const onOpenConnectionsSettings = () => a.core.openSettingsPage("connections");
   return {
     onError: a.core.captureError,
     sidebarBuild: assembleSignedInWorkspaceSidebarBuild(a),
@@ -141,10 +140,11 @@ export const buildWorkspaceSidebarPortsFromAssembly = (a: AppShellSignedInAssemb
     forgeCredentials,
     recentWorkspaces: chrome.titleBar.recentWorkspaces,
     onOpenRecentWorkspace: chrome.titleBar.handleOpenRecentWorkspace,
-    onOpenConnectionsSettings,
+    onOpenIntegrationsSettings: () => a.core.openSettingsPage("integrations"),
     onOpenHomeTriageSettings: () => a.core.openSettingsPage(HOME_TRIAGE_SETTING.group, HOME_TRIAGE_SETTING.title),
     onOpenRemoteAccessSettings: () => a.core.openSettingsPage("remoteAccess"),
-    onAddRemoteWorkspace: a.core.openAddRemoteWorkspaceModal
+    onOpenDevicesSettings: (title) => a.core.openSettingsPage("devices", title),
+    onOpenUpdatesSettings: () => a.core.openSettingsPage("updates")
   };
 };
 

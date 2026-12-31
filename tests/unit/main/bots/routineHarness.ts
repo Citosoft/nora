@@ -21,6 +21,7 @@ export interface RoutineHarnessOptions {
   /** Overrides the "ada" bot, e.g. to add guardrails. */
   bot?: BotDefinition;
   connectorTools?: ConnectorToolAccess;
+  paused?: () => string | null;
 }
 
 /** A routine scheduler on an in-memory store, a fake conversation host and a hand-driven clock and timer list. */
@@ -44,6 +45,7 @@ export function setup(start: string, options: RoutineHarnessOptions = {}) {
     schedule: (callback, delayMs) => { const timer = { callback, at: now + delayMs }; timers.push(timer); return () => { timers.splice(timers.indexOf(timer), 1); }; },
     // Runs that never answer time out quickly so a pending run cannot keep the test process alive.
     runTimeoutMs: 200, onChanged: (botId) => changed.push(botId), onError: (error) => errors.push(error),
+    ...(options.paused ? { paused: options.paused } : {}),
     ...(options.connectorTools ? { connectorTools: options.connectorTools } : {}) });
   return { fake, store, scheduler, timers, changed, errors, advance(to: string) { now = Date.parse(to); }, get now() { return now; } };
 }

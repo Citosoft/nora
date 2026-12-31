@@ -1,7 +1,7 @@
 import { useWorkspaceSessionPanelActions, useWorkspaceSessionPanelData } from "@/components/app/context/workspaceSessionPanelContext";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
 import { homeFocusClient } from "@/components/app/clients/homeFocusClient";
-import { buildFocusList } from "@/components/app/logic/workspace-home/focus";
+import { buildHomeFocusList } from "@/components/app/logic/workspace-home/focus";
 import { reviewSources, suggestedItems } from "@/components/app/logic/workspace-home/review";
 import { useWorkspaceSidebarPorts } from "./useWorkspaceSidebarPorts";
 import { useInbox } from "./useInbox";
@@ -9,13 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HomeFocus, HomeFocusCommand } from "@shared/types/focus/home.types";
 import type { HomeFocusInput, HomeFocusState } from "@/components/app/types/workspace-home/focus.types";
 
-export function useHomeFocus({ rows, names, now, agenda }: HomeFocusInput): HomeFocusState {
+export function useHomeFocus({ rows, names, now, agenda, elsewhere }: HomeFocusInput): HomeFocusState {
   const { homeMailSources, homeTriageEnabled: enabled, homeTriageLimits: limits } = useWorkspaceSessionPanelData().appSettings.ai;
   const { onCreateWorkspaceTaskFromSelection } = useWorkspaceSessionPanelActions();
   const { forgeCredentials } = useWorkspaceSidebarPorts();
   const { taskCenterProps: { workspaceTasks, onOpenTask } } = useAppMainCenterContent();
   const { state } = useInbox();
-  const local = useMemo(() => buildFocusList({ rows, names, now }, state.snapshot.items, enabled), [rows, names, now, state.snapshot.items, enabled]);
+  const local = useMemo(() => buildHomeFocusList({ rows, names, now, elsewhere }, state.snapshot.items, enabled), [rows, names, now, elsewhere, state.snapshot.items, enabled]);
   const data = useMemo(() => enabled ? reviewSources(local, workspaceTasks, agenda.rows, names) : null,
     [enabled, local, workspaceTasks, agenda.rows, names]);
   const [review, setReview] = useState<HomeFocus | null>(null);

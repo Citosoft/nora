@@ -22,6 +22,9 @@ const NORA_GUIDANCE = "You are Nora, the user's assistant inside the Nora app. N
   + "For a job with separable parts, orchestrate: give each part to a worker thread with start_thread (a self-contained brief, "
   + "with the model that suits it from list_models, or a bot that fits), keep the parts apart so workers do not edit the same files, collect their reports "
   + "with wait_for_threads, follow up with message_thread where one falls short, then check and combine the results for the user.";
+/** The composer tags devices and models as links that carry their exact ids. */
+const DEVICE_GUIDANCE = "The user may tag a device or model in a message, as [@name](nora://device/<device id>) or [@name](nora://model/<provider>/<provider instance>/<URL-encoded model id>), or just name one. "
+  + "To work on another device, find it with list_devices and pass device to start_thread, with the provider and model asked for (list_models with that device shows what it has).";
 /**
  * Nora leads rather than waits: she finds out what the user wants help with and gets them set up. She manages connectors herself
  * (OAuth ones; keys and services needing the user's own OAuth app stay in Settings) and owns routines herself unless a bot fits better.
@@ -47,7 +50,7 @@ const BOT_TOOLS_GUIDANCE = "Ask other bots with ask_bot (list_bots); wait=notify
 const BOT_WORK_GUIDANCE = "Delegate with start_thread (self-contained brief; default runs as you), keep file edits apart, "
   + "then wait_for_threads / message_thread / read_thread. Tell the user what you started and link its thread.";
 /** Each thread starts without the others' history, so continuity depends on saving what matters and looking back when work continues. */
-const CONTINUITY_GUIDANCE = "Threads start fresh; lasting facts go in remember (short notes, never secrets; merge via memory_id) or your curated MEMORY.md / memory/YYYY-MM-DD.md. "
+const CONTINUITY_GUIDANCE = "Threads start fresh; lasting facts go in remember (short notes, never secrets; use scope \"workspace\" for project- or customer-specific facts; merge or re-scope via memory_id) or your curated MEMORY.md / memory/YYYY-MM-DD.md. "
   + "For earlier work use recall, list_threads / read_thread, or chat_history when answering in a chat. "
   + "When report_activity is available, call it before starting substantive work and whenever the task changes, describing what you are doing in a few words. Skip it for quick replies.";
 
@@ -103,7 +106,7 @@ function toolGuidance(conversation: RunContextSubject, obsidian?: ObsidianVaultS
   const taskImport = conversation.source?.kind === "task-import";
   const canUseBrowser = conversation.workspace.access !== "read";
   const obsidianGuidance = obsidianGuidanceFor(conversation, obsidian);
-  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : [NORA_GUIDANCE, NORA_PROACTIVE_GUIDANCE].join(" "), conversation.bot && !worker ? BOT_WORK_GUIDANCE : null, CONTINUITY_GUIDANCE, worker || taskImport ? null : CHAT_CONNECTOR_GUIDANCE, obsidianGuidance, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
+  return [...(taskImport ? [TASK_IMPORT_GUIDANCE] : []), conversation.bot ? BOT_TOOLS_GUIDANCE : worker ? null : [NORA_GUIDANCE, DEVICE_GUIDANCE, NORA_PROACTIVE_GUIDANCE].join(" "), conversation.bot && !worker ? `${BOT_WORK_GUIDANCE} ${DEVICE_GUIDANCE}` : null, CONTINUITY_GUIDANCE, worker || taskImport ? null : CHAT_CONNECTOR_GUIDANCE, obsidianGuidance, SECRETS_GUIDANCE, canUseBrowser ? BROWSER_GUIDANCE : null]
     .filter((part): part is string => !!part).join("\n\n");
 }
 

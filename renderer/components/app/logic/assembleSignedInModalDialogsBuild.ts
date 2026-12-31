@@ -17,7 +17,7 @@ export const assembleSignedInModalDialogsBuild = (s: SignedInModalDialogsAssembl
     workspaceTasks: workspaceCatalog.workspaceTasks,
     forgeOverview: forge.forgeOverview,
     handleCreateForgePullRequest,
-    openAddRemoteWorkspaceModal: core.openAddRemoteWorkspaceModal,
+    openComputerWorkspaceModal: core.openComputerWorkspaceModal,
     activeBranch: gitBranches.activeBranch,
     parentRepoBranch: gitBranches.parentRepoBranch
   };

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { AlarmClock, BellDot, Inbox, ShieldQuestion } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { inboxViewCounts } from "@/components/app/logic/inbox/sections";
-import { useInbox } from "@/components/app/hooks/useInbox";
+import { useInboxItems } from "@/components/app/hooks/useInboxItems";
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
@@ -12,11 +12,11 @@ const VIEW_ICONS: Readonly<Record<InboxView, LucideIcon>> = { all: Inbox, "needs
 
 /** The inbox's views, each with its count; choosing one shows it in the center. */
 export function InboxSidebar({ collapsed }: InboxSidebarProps) {
-  const { state } = useInbox();
+  const items = useInboxItems();
   const navigation = useWorkspaceNavigation();
   const { showHome } = useThreadNavigationPorts();
   const time = useThreadTime();
-  const counts = useMemo(() => inboxViewCounts(state.snapshot.items, null, new Date(time).toISOString()), [state.snapshot.items, time]);
+  const counts = useMemo(() => inboxViewCounts(items, null, new Date(time).toISOString()), [items, time]);
   const select = (inboxView: InboxView): void => { navigation.closeTool(); navigation.setPreferences((current) => ({ ...current, sidebarMode: "inbox", inboxView })); showHome(); };
   if (collapsed) return <div className="min-h-0 flex-1" />;
   return <nav aria-label="Inbox views" className="min-h-0 flex-1 overflow-y-auto px-3">

@@ -1,5 +1,5 @@
 import type { ConnectionNotice } from "@/types/connectionNotice.types";
-import type { RuntimeSessionSnapshot } from "@/types/runtimeSession.types";
+import type { RuntimeSessionSnapshot } from "@shared/types/remote-access/client/runtimeSession.types";
 import { connectionHealth } from "./connectionHealth";
 
 /**

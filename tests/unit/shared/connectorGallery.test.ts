@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CONNECTOR_GALLERY, CONNECTOR_GALLERY_CATEGORIES, galleryEntriesNotAdded } from "@shared/connectors/gallery";
 import { connectorInputSchema } from "@shared/connectors/contracts";
+import { bundledFamilyFor } from "@shared/connectors/bundledClients";
 
 test("every remote gallery entry supports OAuth and every built-in inbox has a distinct local address", () => {
   const ids = new Set<string>(), urls = new Set<string>();
@@ -30,4 +31,33 @@ test("entries already added by URL are left out, whatever their trailing slash o
   const ids = remaining.map((entry) => entry.id);
   assert.ok(!ids.includes("notion") && !ids.includes("linear"));
   assert.equal(remaining.length, CONNECTOR_GALLERY.length - 2);
+});
+
+const GOOGLE_AUTH = "https://www.googleapis.com/auth/";
+const PINNED_GOOGLE_SCOPES: Record<string, readonly string[]> = {
+  "gmail": ["gmail.modify", "gmail.settings.filters"],
+  "google-calendar": ["calendar.events", "calendar.calendarlist.readonly"],
+  "google-drive": ["drive.readonly", "drive.file"],
+  "google-docs": ["documents"],
+  "google-sheets": ["spreadsheets"],
+  "google-slides": ["presentations"],
+  "google-chat": ["chat.messages.readonly", "chat.messages.create", "chat.messages.reactions.create", "chat.spaces.readonly",
+    "chat.spaces.create", "chat.memberships", "chat.users.readstate", "chat.users.spacesettings"]
+};
+const googleEntries = () => CONNECTOR_GALLERY.filter((entry) => bundledFamilyFor(entry.url)?.id === "google");
+
+test("each Google Workspace connector pins the narrowest scopes its tools need", () => {
+  assert.deepEqual(googleEntries().map((entry) => entry.id).sort(), Object.keys(PINNED_GOOGLE_SCOPES).sort());
+  for (const entry of googleEntries()) {
+    assert.deepEqual(entry.scope?.split(" "), PINNED_GOOGLE_SCOPES[entry.id]?.map((name) => GOOGLE_AUTH + name), entry.id);
+  }
+});
+
+test("no Google connector falls back to every scope its server advertises or to full mail and Drive access", () => {
+  for (const entry of googleEntries()) {
+    assert.ok(entry.scope, `${entry.id} would request every advertised scope`);
+    const scopes = entry.scope.split(" ");
+    assert.ok(!scopes.includes("https://mail.google.com/"), entry.id);
+    assert.ok(!scopes.includes(`${GOOGLE_AUTH}drive`), entry.id);
+  }
 });

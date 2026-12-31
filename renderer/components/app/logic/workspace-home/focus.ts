@@ -33,6 +33,9 @@ function fromInbox(item: InboxItem, review: boolean): ReviewItem | null {
   }
 }
 
+const byUrgency = (review: boolean) => (a: ReviewItem, b: ReviewItem): number =>
+  a.priority - b.priority || (review ? b.at.localeCompare(a.at) : a.at.localeCompare(b.at)) || a.id.localeCompare(b.id);
+
 export function buildFocusList({ rows, names, now }: Pick<HomeFocusInput, "rows" | "names" | "now">, inbox: readonly InboxItem[], review = false): ReviewItem[] {
   const items: ReviewItem[] = [];
   const previews = new Map<string, string>();
@@ -63,5 +66,14 @@ export function buildFocusList({ rows, names, now }: Pick<HomeFocusInput, "rows"
     items.push({ category: "thread", id: `thread:${row.id}:${row.updatedAt}`, title: row.title, reason, at: row.updatedAt, priority,
       workspaceId: row.workspaceId, source: names.get(row.workspaceId) ?? "Thread", target: { kind: "row", row } });
   }
-  return items.sort((a, b) => a.priority - b.priority || (review ? b.at.localeCompare(a.at) : a.at.localeCompare(b.at)) || a.id.localeCompare(b.id));
+  return items.sort(byUrgency(review));
+}
+
+/** This computer's list together with those of the account's other computers. */
+export function buildHomeFocusList({ rows, names, now, elsewhere }: Omit<HomeFocusInput, "agenda">, inbox: readonly InboxItem[], review = false): ReviewItem[] {
+  const here = buildFocusList({ rows, names, now }, inbox, review);
+  if (!elsewhere.length) return here;
+  const remote = elsewhere.flatMap(({ computer, ...input }) => buildFocusList({ ...input, now }, input.inbox, review)
+    .map(({ workspaceId: _workspaceId, ...item }): ReviewItem => ({ ...item, id: `${computer.runtimeId}/${item.id}`, computer })));
+  return [...here, ...remote].sort(byUrgency(review));
 }

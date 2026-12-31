@@ -1,3 +1,4 @@
+import { retryCommands } from "@/components/app/logic/retryRun";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import { applyThreadSettlement } from "./settlement";
@@ -6,6 +7,7 @@ import type { ThreadDocumentRuntime, ThreadLayout, ThreadWorkspaceStore } from "
 import { createDraftIntent, deliverDraftIntent } from "@/components/app/logic/nativeDraftIntent";
 import { compactContextCommand } from "@/components/app/logic/contextUsage";
 import { ConversationAccessError } from "@shared/conversations/errors";
+import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { directDraft } from "@/components/app/logic/directChats";
 import { workspaceForThread } from "./checkouts";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
@@ -93,7 +95,7 @@ export function reconcileDocumentWorkspaces(
 }
 
 /** Persist exact command identities before IPC, retaining them after uncertain or lost replies. */
-export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "discardPending" | "execute" | "quickReply" | "compact"> {
+export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick<ThreadWorkspaceStore, "submit" | "discardPending" | "execute" | "quickReply" | "retryRun" | "handoverProvider" | "compact"> {
   const { deps } = internal;
   return {
     async submit(id) {
@@ -182,6 +184,51 @@ export function createThreadSubmission(internal: ThreadWorkspaceInternals): Pick
       }
       catch (cause) { internal.setRuntime(id, { error: readIpcErrorMessage(cause, "Could not send reply.") }); }
       finally { internal.setRuntime(id, { busy: false }); }
+    },
+    async retryRun(id, run, hasQueued) {
+      const document = internal.snapshot().layout.documents.find((entry) => entry.id === id);
+      if (document?.target.kind !== "thread" || document.target.conversationId !== run.conversationId || document.pending || internal.runtime(id).busy) return;
+      internal.setRuntime(id, { busy: true, error: null });
+      try {
+        for (const command of retryCommands(run, hasQueued, deps.nextId)) await deps.client.execute(command);
+      }
+      catch (cause) { internal.setRuntime(id, { error: readIpcErrorMessage(cause, "The message could not be sent again.") }); }
+      finally { internal.refresh(); internal.setRuntime(id, { busy: false }); }
+    },
+    /** Hands an idle thread over to a different provider and submits a continuation turn without disturbing unsent draft text. */
+    async handoverProvider(id, expectedProvider, nextProvider, instruction) {
+      const text = instruction.trim();
+      const document = internal.snapshot().layout.documents.find((entry) => entry.id === id);
+      if (!text || !document || document.target.kind !== "thread" || document.pending || internal.runtime(id).busy) {
+        throw new Error("This thread is not ready to hand over right now.");
+      }
+      if (sameProviderBinding(expectedProvider, nextProvider)) {
+        throw new Error("Choose a different provider to hand over to.");
+      }
+      internal.setRuntime(id, { busy: true, error: null });
+      try {
+        await deps.client.execute({
+          kind: "submit",
+          commandId: deps.nextId(),
+          conversationId: document.target.conversationId,
+          runId: deps.nextId(),
+          instruction: text,
+          providerChange: { expected: expectedProvider, next: nextProvider }
+        });
+        const latest = internal.snapshot();
+        internal.save({
+          ...latest.layout,
+          documents: latest.layout.documents.map((entry) => entry.id === id
+            ? { ...entry, provider: nextProvider, updatedAt: deps.now() } : entry)
+        });
+        internal.refresh();
+      } catch (cause) {
+        const message = readIpcErrorMessage(cause, "Could not hand over to the selected provider.");
+        internal.setRuntime(id, { error: message });
+        throw new Error(message);
+      } finally {
+        internal.setRuntime(id, { busy: false });
+      }
     },
     /** Queues a context compaction run; it carries no draft text, so it bypasses the saved-instruction flow. */
     async compact(id) {

@@ -30,7 +30,7 @@ export function BotAccountConnectorFields({ selected, state, disabled, onChange 
           <PopoverTrigger asChild><Button type="button" variant="outline" className="shrink-0 gap-2" disabled={disabled} aria-label={`Choose account connectors, ${selected.length} selected`}>
             {selected.length ? `${selected.length} selected` : "None"}<ChevronDown className="size-4" aria-hidden="true" />
           </Button></PopoverTrigger>
-          <PopoverContent align="end" collisionPadding={12} className="z-[31000] flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden">
+          <PopoverContent align="end" collisionPadding={12} className="flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-[min(23rem,calc(100vw-2rem))] flex-col gap-3 overflow-hidden">
             <h3 className="text-sm font-medium">Choose account connectors</h3>
             <Input type="search" aria-label="Search account connectors" placeholder="Search account connectors…" value={query} onChange={(event) => setQuery(event.target.value)} />
             <div className="flex items-center justify-between text-xs text-muted-foreground">

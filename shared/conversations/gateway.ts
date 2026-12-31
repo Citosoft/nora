@@ -36,7 +36,8 @@ export const readRequestSchema = z.discriminatedUnion("kind", [
 export const outputRequestSchema = z.object({ ...routed, conversationId: id, itemId: id, path: z.string().min(1).max(32_768) }).strict();
 export const watchRequestSchema = z.object({ ...routed, watchId: id, conversationId: id.optional(), excludeItems: z.boolean().optional() }).strict();
 export const unwatchRequestSchema = z.object({ ...routed, watchId: id }).strict();
-export const cursorHintSchema = z.object({ ...routed, watchId: id, cursor }).strict();
+/** `closed` says the watch ended on the host and will report nothing further, so the view must watch again. */
+export const cursorHintSchema = z.object({ ...routed, watchId: id, cursor, closed: z.literal(true).optional() }).strict();
 export const watchReceiptSchema = z.object({ watchId: id, cursor }).strict();
 export const headerSchema = z.object({ schemaVersion: z.literal(1), cursor, conversation: conversationSchema,
   activeRuns: z.array(runSchema), queuedRuns: z.array(runSchema), pendingRequests: z.array(requestSchema),

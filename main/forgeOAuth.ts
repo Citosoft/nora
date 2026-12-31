@@ -4,53 +4,41 @@ import { readOAuthConfigValue } from "./helpers/oauthBuildConfig";
 import type { ProviderRuntimeConfig } from "./types/internal.types";
 
 function getProviderRuntimeConfig(provider: OAuthProvider): ProviderRuntimeConfig | null {
-  if (provider === "github") {
-    const host = readOAuthConfigValue("NORA_GITHUB_OAUTH_HOST") || "github.com";
-    const clientId = readOAuthConfigValue("NORA_GITHUB_CLIENT_ID");
-    return clientId
-      ? {
-          provider,
-          label: "GitHub",
-          host,
-          clientId,
-          tokenUrl: `https://${host}/login/oauth/access_token`,
-          scopes: ["repo", "read:user"],
-          userUrl: "https://api.github.com/user"
-        }
-      : null;
+  if (provider !== "github") {
+    return null;
   }
 
-  const host = readOAuthConfigValue("NORA_GITLAB_OAUTH_HOST") || "gitlab.com";
-  const clientId = readOAuthConfigValue("NORA_GITLAB_CLIENT_ID");
+  const host = readOAuthConfigValue("NORA_GITHUB_OAUTH_HOST") || "github.com";
+  const clientId = readOAuthConfigValue("NORA_GITHUB_CLIENT_ID");
   return clientId
     ? {
         provider,
-        label: "GitLab",
+        label: "GitHub",
         host,
         clientId,
-        tokenUrl: `https://${host}/oauth/token`,
-        scopes: ["read_api"],
-        userUrl: `https://${host}/api/v4/user`
+        tokenUrl: `https://${host}/login/oauth/access_token`,
+        scopes: ["repo", "read:user"],
+        userUrl: "https://api.github.com/user"
       }
     : null;
 }
 
 export function getForgeOAuthProviderConfigs(): ForgeOAuthProviderConfig[] {
-  return (["github", "gitlab"] as const).map((provider) => {
-    const runtime = getProviderRuntimeConfig(provider);
-    return {
-      provider,
-      label: provider === "github" ? "GitHub" : "GitLab",
-      host: runtime?.host || (provider === "github" ? "github.com" : "gitlab.com"),
+  const runtime = getProviderRuntimeConfig("github");
+  return [
+    {
+      provider: "github",
+      label: "GitHub",
+      host: runtime?.host || "github.com",
       clientIdConfigured: !!runtime?.clientId
-    };
-  });
+    }
+  ];
 }
 
 async function startDeviceOAuth(
   runtime: ProviderRuntimeConfig,
   deviceAuthorizeUrl: string,
-  providerLabel: "GitHub" | "GitLab",
+  providerLabel: "GitHub",
   onDevicePrompt?: (payload: ForgeOAuthDevicePrompt) => void
 ): Promise<string> {
   const deviceCodeResponse = await fetch(deviceAuthorizeUrl, {
@@ -192,26 +180,20 @@ export async function startForgeOAuth(
   provider: OAuthProvider,
   onDevicePrompt?: (payload: ForgeOAuthDevicePrompt) => void
 ): Promise<ForgeOAuthResult> {
+  if (provider === "gitlab") {
+    throw new Error("GitLab does not use OAuth in this app. Paste a personal access token in Settings → Integrations.");
+  }
+
   if (provider === "vercel") {
     throw new Error("Vercel does not use OAuth in this app. Paste a personal access token in Settings → Integrations.");
   }
 
   const runtime = getProviderRuntimeConfig(provider);
   if (!runtime) {
-    throw new Error(`${provider === "github" ? "GitHub" : "GitLab"} OAuth is not configured. Set the client ID env var first.`);
+    throw new Error("GitHub OAuth is not configured. Set the client ID env var first.");
   }
 
-  if (provider === "github") {
-    const accessToken = await startDeviceOAuth(runtime, `https://${runtime.host}/login/device/code`, "GitHub", onDevicePrompt);
-    const accountLabel = await resolveAccountLabel(runtime, accessToken);
-    return {
-      provider,
-      accessToken,
-      accountLabel
-    };
-  }
-
-  const accessToken = await startDeviceOAuth(runtime, `https://${runtime.host}/oauth/authorize_device`, "GitLab", onDevicePrompt);
+  const accessToken = await startDeviceOAuth(runtime, `https://${runtime.host}/login/device/code`, "GitHub", onDevicePrompt);
   const accountLabel = await resolveAccountLabel(runtime, accessToken);
   return {
     provider,

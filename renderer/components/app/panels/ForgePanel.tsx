@@ -403,13 +403,22 @@ export function ForgePanel(props: ForgePanelProps) {
                 )
               ) : (
                 <>
+                  {gitlabUserMergeRequestsErrorMessage ? (
+                    <ForgeOverviewError
+                      message={gitlabUserMergeRequestsErrorMessage}
+                      reconnectProvider="gitlab"
+                      isLoading={isLoading}
+                      layout="sidebar"
+                      onRetry={onRefresh}
+                      onReconnect={onReconnect}
+                    />
+                  ) : null}
                   <ForgeWorkItemList
                     items={gitlabUserMergeRequests}
                     emptyLabel="No open merge requests for your GitLab user."
                     kind="pull_request"
                     onOpenItem={onOpenItem}
                   />
-                  {gitlabUserMergeRequestsErrorMessage ? <p className="px-2 text-xs text-destructive">{gitlabUserMergeRequestsErrorMessage}</p> : null}
                 </>
               )}
             </div>

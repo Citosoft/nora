@@ -15,7 +15,7 @@ export function BotRoutinePresets({ template, selectedIds, workspaces, workspace
       <PopoverTrigger asChild><Button type="button" variant="outline" className="w-full justify-start gap-2" disabled={disabled}>
         <CalendarClock className="size-4" aria-hidden="true" />{selectedIds.length} {selectedIds.length === 1 ? "routine" : "routines"} · added paused<ChevronDown className="ml-auto size-4" aria-hidden="true" />
       </Button></PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="z-[31000] max-h-[min(30rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-2rem))] space-y-3 overflow-y-auto">
+      <PopoverContent align="end" collisionPadding={12} className="max-h-[min(30rem,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-2rem))] space-y-3 overflow-y-auto">
         <h3 className="text-sm font-medium">Include routine presets</h3>
         <ul className="space-y-4">{routines.map((routine) => <li key={routine.id} className="flex items-start gap-2">
           <input type="checkbox" className="mt-1 accent-primary" aria-label={`Include ${routine.name}`} checked={selectedIds.includes(routine.id)} disabled={disabled}

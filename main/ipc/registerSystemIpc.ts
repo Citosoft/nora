@@ -42,6 +42,7 @@ import {
   installDownloadedUpdate,
   simulateAutoUpdateStatus
 } from "@main/autoUpdates";
+import type { WindowState } from "@shared/ipc/types/systemGateway.types";
 import { detectUserIdentity } from "@main/userIdentity";
 import { getStartupDependencyReport, installStartupDependency } from "@main/startupDependencies";
 import { getRemoteConnectionOptions } from "@main/remoteMounts";
@@ -53,7 +54,7 @@ interface RegisterSystemIpcDeps {
   parseAllowedExternalUrl: (value: string) => URL;
   showProjectPicker: () => Promise<AppState>;
   showProjectPickerAtPath: (defaultPath: string, title?: string) => Promise<AppState>;
-  getWindowState: () => { isMaximized: boolean; platform: NodeJS.Platform };
+  getWindowState: () => WindowState;
   openLocalTerminal: () => Promise<{ id: string }>;
   sendTerminalInput: (sessionId: string, input: string) => Promise<void>;
   getAppSettings: () => AppSettings;

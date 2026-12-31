@@ -1,10 +1,11 @@
+import type { ProviderSignIn } from "./signIn.types";
 import type { z } from "zod";
 import type { providerUpdateSchema } from "@main/execution/providerUpdateSchema";
 import type { ContextReading, Conversation, ConversationRun, ProviderBinding, RequestResponse, RuntimeRequest } from "@shared/types/conversation/contracts.types";
 import type { ExecutionState } from "./store.types";
 import type { ProviderCapabilities } from "@shared/types/provider/capabilities.types";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
-import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { RequestQuestion, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { SteeringResult } from "./steering.types";
 import type { UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 import type { ExternalSessionReader } from "./externalSessions.types";
@@ -22,7 +23,11 @@ import type { SkillsResult } from "@shared/types/provider/skills.types";
 import type { ProviderAccountAction, ProviderAccountResult } from "@shared/types/provider/account.types";
 import type { ProviderMcpAppAction, ProviderMcpAppResult } from "./mcpApp.types";
 
+export type ChatQuestionHandler = (question: RequestQuestion, signal: AbortSignal) => Promise<string[] | null>;
+
 export interface ExecutionProvider {
+  /** A question tool for chat runtimes without a standard model-facing tool. */
+  chatQuestionFor?(conversationId: string): ChatQuestionHandler | undefined;
   readonly externalSessions?: ExternalSessionReader;
   /** Turns the runtime starts by itself; the host queues each as a `background-task` run that `start` then attaches to. */
   readonly followUps?: ProviderFollowUpSource;
@@ -37,6 +42,8 @@ export interface ExecutionProvider {
   skills?(workspace: WorkspaceRef, refresh: boolean): Promise<SkillsResult>;
   /** Reads or starts sign-in for the runtime's own account, through the runtime's API where it offers one. */
   account?(action: ProviderAccountAction): Promise<ProviderAccountResult>;
+  /** Signs in with a browser on any device; absent when the runtime needs one on this computer. */
+  readonly signIn?: ProviderSignIn;
   readonly kind: ProviderBinding["kind"];
   readonly instanceId: string;
   readonly capabilities: ProviderCapabilities;

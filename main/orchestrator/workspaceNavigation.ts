@@ -78,28 +78,25 @@ export function createWorkspaceNavigationHelpers(deps: WorkspaceNavigationDeps):
     remotePath: string;
     alias?: string;
   }) {
-    const resolved = await deps.resolveRemotePayload({
-      ...payload,
-      connectionMode: "ssh"
+    const verified = await deps.resolveAndVerifyRemoteDirectory({
+      host: payload.host,
+      user: payload.user,
+      port: payload.port ?? null,
+      remotePath: payload.remotePath,
+      alias: payload.alias
     });
-    const user = (resolved.user || "").trim();
-    if (!user) {
-      throw new Error("A remote SSH user is required for direct SSH workspaces.");
-    }
 
-    return deps.openProject(
-      {
-        path: resolved.remotePath.trim() || ".",
-        location: {
-          kind: "ssh",
-          host: resolved.host.trim(),
-          user,
-          port: resolved.port ?? null,
-          remotePath: resolved.remotePath.trim() || ".",
-          alias: payload.alias || null
-        }
+    return deps.openProject({
+      path: verified.resolvedPath,
+      location: {
+        kind: "ssh",
+        host: verified.host,
+        user: verified.user,
+        port: verified.port,
+        remotePath: verified.resolvedPath,
+        alias: verified.alias
       }
-    );
+    });
   }
 
   return {

@@ -62,9 +62,12 @@ export function openBotMemoryStore(path: string, deps: { now(): string; nextId()
         .run(entry.id, entry.botId, entry.workspaceId, entry.text, JSON.stringify(entry.source), entry.createdAt, entry.updatedAt);
       return entry;
     },
-    update(id, text) {
-      const next = botMemoryEntrySchema.parse({ ...existing(id), text, updatedAt: deps.now() });
-      database.prepare("UPDATE bot_memories SET text = ?, updated_at = ? WHERE id = ?").run(next.text, next.updatedAt, id);
+    update(id, text, workspaceId) {
+      const current = existing(id);
+      const nextWorkspaceId = workspaceId === undefined ? current.workspaceId : workspaceId;
+      const next = botMemoryEntrySchema.parse({ ...current, text, workspaceId: nextWorkspaceId, updatedAt: deps.now() });
+      database.prepare("UPDATE bot_memories SET text = ?, workspace_id = ?, updated_at = ? WHERE id = ?")
+        .run(next.text, next.workspaceId, next.updatedAt, id);
       return next;
     },
     remove(id) { database.prepare("DELETE FROM bot_memories WHERE id = ?").run(id); },

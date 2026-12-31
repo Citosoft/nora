@@ -1,10 +1,14 @@
 import { useWorkspaceFileSearch } from "@/components/app/hooks/useWorkspaceFileSearch";
 import { FileTreePanel } from "@/components/app/panels/FileTreePanel";
-import type { WorkspaceFileTreeProps } from "@/components/app/types/workspaceFiles.types";
+import type { SearchableFileTreeProps, WorkspaceFileTreeProps } from "@/components/app/types/workspaceFiles.types";
 
 /** The workspace file tree with its own content search, used by the changes column and the Files sidebar. */
 export function WorkspaceFileTree({ files, activePath, searchEnabled }: WorkspaceFileTreeProps) {
-  const search = useWorkspaceFileSearch(searchEnabled);
+  return <SearchableFileTree files={files} activePath={activePath} search={useWorkspaceFileSearch(searchEnabled)} />;
+}
+
+/** A workspace's file tree, on this computer or another. */
+export function SearchableFileTree({ files, activePath, search }: SearchableFileTreeProps) {
   return (
     <FileTreePanel
       files={files.paths}

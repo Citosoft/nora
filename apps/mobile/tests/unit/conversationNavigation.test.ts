@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filterByProject, filterConversations } from "@/state/conversationSearch";
 import { titleFromInstruction } from "@/state/conversationTitle";
-import { conversation, summary } from "./fixtures/conversationFixtures";
+import { conversation, summary } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const summaries = [
   summary({ conversation: conversation("first", "Fix mobile chat layout") }),

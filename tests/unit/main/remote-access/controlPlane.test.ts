@@ -67,3 +67,17 @@ test("control plane issues org-server tokens for one audience", async () => {
   assert.deepEqual(await client.issueServerToken(session, "https://teams.withnora.run", new AbortController().signal),
     { token: "server-jwt", expiresAt: "2026-12-11T16:00:00.000Z" });
 });
+
+test("control plane lists the account's computers and rejects an entry it does not recognise", async () => {
+  const runtime = { installationId: "installation-123456", name: "Studio", environment: "desktop", hostname: "studio.remote.withnora.run", tunnelId: "tunnel", registeredAt: "2026-12-01T00:00:00.000Z" };
+  let runtimes: object[] = [runtime];
+  const client = createRemoteControlPlane({ origin: "https://remote-api.withnora.run", sessionToken: async () => "session-jwt", fetch: async (input, init) => {
+    const request = new Request(input, init);
+    assert.equal(request.method, "GET"); assert.equal(new URL(request.url).pathname, "/v1/runtimes");
+    return Response.json({ runtimes });
+  } });
+  const list = () => client.list(session, new AbortController().signal);
+  assert.deepEqual(await list(), [runtime]);
+  runtimes = [{ ...runtime, connectorToken: "secret" }];
+  await assert.rejects(list());
+});

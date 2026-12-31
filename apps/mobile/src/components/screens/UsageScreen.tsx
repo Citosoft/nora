@@ -1,5 +1,5 @@
 import { RefreshControl } from "react-native";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { routes } from "@/navigation/routes";
 import { useNow } from "@/hooks/useNow";
 import { useProviderUsage } from "@/hooks/useProviderUsage";

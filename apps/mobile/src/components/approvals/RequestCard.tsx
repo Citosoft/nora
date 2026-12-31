@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import type { RuntimeRequest } from "@shared/types/conversation/contracts.types";
 import type { RequestCardFold } from "@/types/approval.types";
-import type { CapabilityGate } from "@/types/runtimeSession.types";
+import type { CapabilityGate } from "@shared/types/remote-access/client/runtimeSession.types";
 import type { CommandRunner } from "@/types/pendingCommand.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, layout, radii, spacing, type } from "@/theme/tokens";

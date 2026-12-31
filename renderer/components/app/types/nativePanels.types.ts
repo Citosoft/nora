@@ -1,3 +1,4 @@
+import type { HTMLAttributes } from "react";
 import type { ComposerSuggestionOption } from "./composerInput.types";
 import type { TurnUndoControls } from "@/components/app/types/turnUndo.types";
 import type { ThreadBackdropSettings } from "@shared/types/threadBackdrop.types";
@@ -128,6 +129,9 @@ export interface NativeConversationPorts {
   discardPending(): void;
   execute(command: ConversationCommand): Promise<void>;
   quickReply(instruction: string): Promise<void>;
+  /** Sends a failed run's message again, ahead of anything queued behind it. */
+  retryRun(run: ConversationRun, hasQueued: boolean): Promise<void>;
+  handoverProvider(expectedProvider: ProviderBinding, nextProvider: ProviderBinding, instruction: string): Promise<void>;
   compact(): Promise<void>;
   selectWorkspace(workspaceId: string): void;
   /** The workspace as registered, listing every checkout; `workspace` is the checkout this thread runs in. */
@@ -136,7 +140,7 @@ export interface NativeConversationPorts {
   /** Updates the additional directory roots attached to a draft before creation. */
   setAdditionalDirectories(directories: readonly string[]): void;
   /** Creates a worktree and runs this draft in it; null where the workspace isn't an open Git project. */
-  createWorktree: ((branch: string) => Promise<void>) | null;
+  createWorktree: ((branch: string, baseRef: string | null) => Promise<void>) | null;
   /** Null where the view is hosted outside the session center, such as the app builder drawer. */
   threadBackdrop: ThreadBackdropSettings | null;
   /** Null outside the session center; the setup panel then offers no Settings link. */
@@ -178,6 +182,23 @@ export interface NativeQueueProps {
 export interface QueuedInstructionRowProps extends Pick<NativeQueueProps, "conversationId" | "busy" | "execute" | "steerTarget" | "canForceSteer" | "priorityRunId"> {
   run: ConversationRun;
   position: number;
+  /** Absent when this message cannot be moved. */
+  reorder?: QueuedRunReorderProps;
+}
+export interface QueuedRunReorderProps {
+  disabled: boolean;
+  dragging: boolean;
+  /** The side of this row the dragged message would land on. */
+  dropEdge: "before" | "after" | null;
+  handle: Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd" | "onKeyDown">;
+  row: Pick<HTMLAttributes<HTMLElement>, "onDragOver" | "onDrop">;
+}
+export interface QueueReorder {
+  /** The queue in the order it will run. */
+  ordered: readonly ConversationRun[];
+  reorderProps(runId: string): QueuedRunReorderProps | undefined;
+  error: string | null;
+  announcement: string;
 }
 /** A starting binding for the model picker, such as a bot's saved model. */
 export type ProviderBindingSeed = Omit<ProviderBinding, "permissionPolicy"> & { permissionPolicy: string | null };

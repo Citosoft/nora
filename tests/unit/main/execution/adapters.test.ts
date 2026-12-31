@@ -19,6 +19,14 @@ import type { ConversationEngine } from "@main/execution/engine";
 import { fixture, provider } from "./fixture";
 import { questionGuidance } from "@main/execution/questionGuidance";
 import { snapshotBot } from "@shared/bots/snapshot";
+import { DIRECT_BINDING } from "@shared/bots/chats";
+import { bot } from "../../shared/bots/fixtures";
+import { readRequestSources } from "@main/inbox/sources";
+import { projectInbox } from "@shared/inbox/projection";
+import { buildAttentionToasts, waitingResponse } from "@/components/app/logic/attentionToasts";
+import { buildChatWorkThreads, chatRequestFilter } from "@/components/app/logic/chatWorkThreads";
+import { selectQuestionOption } from "@/components/app/logic/nativeQuestionAnswers";
+import { normalizeQuestionAnswers } from "@shared/conversations/questionAnswers";
 
 const server = join(process.cwd(), "tests/unit/main/execution/fixtures/codexServer.cjs");
 const now = () => "2026-10-21T10:00:00.000Z";
@@ -294,6 +302,42 @@ test("Codex RPC correlates replies, preserves split UTF-8 and rejects malformed 
   } finally { rpc.close(); }
 });
 
+test("a bot chat selection resolves the originating Codex work thread through the inbox", async (t) => {
+  const f = fixture(t);
+  const ada = bot("ada", { kind: "global" }, { binding: provider });
+  const workspace = { environmentId: "local", projectId: "project", checkoutId: "c", path: "/test/c", branch: "main", access: "write" as const };
+  const direct = { botId: ada.id, workspaceId: workspace.projectId };
+  f.engine.execute({ kind: "create", commandId: "chat", conversationId: "chat", title: ada.name, parentId: null, workspace, provider: DIRECT_BINDING, direct },
+    { direct: { ...direct, name: ada.name, role: ada.role, avatar: ada.avatar, scope: { kind: "global" }, retiredAt: null } });
+  f.engine.execute({ kind: "create", commandId: "task", conversationId: "conversation", title: "Task", parentId: "chat", workspace, provider, botId: ada.id },
+    { bot: snapshotBot(ada) });
+  const adapter = new CodexAdapter({ attachments: noAttachments, instanceId: provider.instanceId, executable: process.execPath, arguments: [server],
+    environment: { NORA_CODEX_FIXTURE_MODE: "question", NORA_CODEX_EXPECT_CHOICE: "B" },
+    policies: { "native-default": { approvalPolicy: "on-request", sandbox: "workspace-write" } }, now });
+  const registry = new ProviderRegistry(); registry.register(adapter);
+  t.after(() => registry.close());
+  const worker = new EffectWorker(f.engine, registry);
+  f.submit("Ask me to pick one");
+  const waiting = waitFor(f.engine, "awaiting-input");
+  await worker.runNext(); await waiting;
+  const summaries = f.store.summaries();
+  const { snapshot } = projectInbox({ summaries, requests: readRequestSources(f.store, summaries), workflows: [], connectors: [], alerts: [], previews: new Map() },
+    { version: 1, baselineAt: now(), marks: {} }, now());
+  const threads = buildChatWorkThreads(summaries, "chat", []);
+  const [toast] = buildAttentionToasts(snapshot.items, chatRequestFilter(threads, "chat"), new Set());
+  assert.equal(toast.conversation.bot?.botId, ada.id);
+  assert.ok(toast.request.kind === "question");
+  const [question] = toast.request.questions;
+  assert.deepEqual(question.options, ["A", "B"]);
+  const answers = normalizeQuestionAnswers([question], { [question.id]: selectQuestionOption(question, [], "B", true) });
+  const completed = waitFor(f.engine, "completed");
+  f.command(waitingResponse(toast, { kind: "question", answers }));
+  await worker.runNext(); await completed;
+  assert.equal(f.snapshot().requests[0].status, "resolved");
+  assert.deepEqual(f.snapshot("chat").requests, []);
+  assert.deepEqual(readRequestSources(f.store, f.store.summaries()), []);
+});
+
 for (const mode of ["approval", "question"]) {
   test(`Codex native ${mode}, streaming, final deduplication and confirmed completion`, async (t) => {
     const f = fixture(t); f.create(); f.submit();
@@ -339,7 +383,7 @@ for (const [optionId, action] of [["accept", "accept"], ["decline", "decline"]] 
       const request = f.snapshot().requests[0];
       assert.equal(request.kind, "approval");
       assert.match(request.title, /add_connector/);
-      assert.deepEqual(request.kind === "approval" ? request.options.map((option) => option.id) : [], ["accept", "decline"]);
+      assert.deepEqual(request.kind === "approval" ? request.options.map((option) => option.id) : [], ["accept", "decline", "cancel"]);
       const completed = waitFor(f.engine, "completed");
       f.command({ kind: "respond", commandId: "answer", conversationId: "conversation", requestId: request.id, response: { kind: "approval", optionId } });
       await worker.runNext(); await completed;

@@ -3,7 +3,9 @@ import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { AppMark } from "@/components/app/shared/AppMark";
 import { ThreadAge } from "@/components/app/panels/threads/ThreadAge";
 import { Button } from "@/components/ui/button";
-import { outcomeLabel, presentInboxEntry } from "@/components/app/logic/inbox/presentation";
+import { RemoteComputerBadge } from "@/components/app/panels/remote-runtimes/RemoteComputerBadge";
+import { inboxTarget } from "@shared/inbox/projection";
+import { canOpenInboxItem, outcomeLabel, presentInboxEntry } from "@/components/app/logic/inbox/presentation";
 import type { InboxEntryMarkProps, InboxEntryRowProps } from "@/components/app/types/inbox.types";
 import { InboxItemMenu } from "./InboxItemMenu";
 
@@ -25,23 +27,30 @@ function OutcomeIcon({ item }: InboxEntryMarkProps) {
 }
 
 /** A finished thread, a workflow run or a connector: who or what, the news beneath, opened by clicking anywhere on the row. */
-export function InboxEntryRow({ item, now, actions }: InboxEntryRowProps) {
+export function InboxEntryRow({ item, computer, now, actions }: InboxEntryRowProps) {
+  const offline = computer?.online === false;
+  const badge = computer && <RemoteComputerBadge name={computer.name} offline={!computer.online} />;
   if (item.kind === "workflow" && item.decision) {
     const request = item.decision;
     const answer = (approved: boolean) => actions.execute({ kind: "workflow-decision", requestId: request.id, approved });
     return <li className="space-y-2 px-3 py-3">
-      <p className="text-xs text-muted-foreground">{item.workflowName} · Expires {new Date(request.expiresAt).toLocaleString()}</p>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{item.workflowName} · Expires {new Date(request.expiresAt).toLocaleString()}{badge}</p>
       <h3 className="text-sm font-medium">{request.title}</h3>
       <p className="whitespace-pre-wrap break-words text-sm">{request.message}</p>
-      <div className="flex gap-2"><Button size="sm" onClick={() => void answer(true)}>Approve</Button>
-        <Button size="sm" variant="outline" onClick={() => void answer(false)}>Reject</Button></div>
+      <div className="flex gap-2"><Button size="sm" disabled={offline} onClick={() => void answer(true)}>Approve</Button>
+        <Button size="sm" variant="outline" disabled={offline} onClick={() => void answer(false)}>Reject</Button></div>
     </li>;
   }
   const entry = presentInboxEntry(item);
+  const openable = canOpenInboxItem(item, computer);
+  // Workflows and connections on another computer are dealt with there.
+  const elsewhere = computer && inboxTarget(item).kind !== "thread" ? `Open Nora on ${computer.name} to see this` : undefined;
+  const detail = [entry.detail, elsewhere].filter(Boolean).join(" · ");
   const unread = !item.readAt && item.kind !== "connector" && !(item.kind === "workflow" && item.status === "paused") && !(item.kind === "alert" && item.tier === "needs-you");
   return <li className="group flex items-center gap-2.5 px-3 py-2 hover:bg-muted/40">
-    <button type="button" data-inbox-row onClick={() => actions.open(item)} aria-label={`${entry.title}${unread ? ", unread" : ""}`}
-      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <button type="button" data-inbox-row aria-disabled={!openable} onClick={() => { if (openable) actions.open(item); }}
+      aria-label={`${entry.title}${computer ? `, on ${computer.name}` : ""}${unread ? ", unread" : ""}`}
+      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left aria-disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <EntryMark item={item} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
@@ -49,11 +58,12 @@ export function InboxEntryRow({ item, now, actions }: InboxEntryRowProps) {
           <span className={`truncate text-[12px] ${unread ? "font-semibold" : "font-medium"}`} title={entry.title}>{entry.title}</span>
           <OutcomeIcon item={item} />
         </span>
-        {entry.detail && <span className={`block truncate text-xs ${TONE_CLASS[entry.tone]}`} title={entry.detail}>{entry.detail}</span>}
+        {detail && <span className={`block truncate text-xs ${TONE_CLASS[entry.tone]}`} title={detail}>{detail}</span>}
       </span>
+      {badge && <span className="min-w-0 max-w-[30%] shrink-0">{badge}</span>}
       <ThreadAge updatedAt={item.occurredAt} now={Date.parse(now)} />
     </button>
-    {entry.actionLabel !== "Open" && <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => actions.open(item)}>{entry.actionLabel}</Button>}
-    <InboxItemMenu item={item} now={now} actions={actions} />
+    {openable && entry.actionLabel !== "Open" && <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => actions.open(item)}>{entry.actionLabel}</Button>}
+    <InboxItemMenu item={item} computer={computer} now={now} actions={actions} />
   </li>;
 }

@@ -11,6 +11,7 @@ import type { AccountState } from "@shared/types/account/account.types";
 import type { AccountRuntime, AccountRuntimeOptions } from "@main/types/account/runtime.types";
 import { clerkFrontendHost, readAccountConfig } from "./config";
 import { accountOrigin, resolveAccountScheme } from "./assets";
+import { isBlockedHostedFrameNavigation } from "@main/helpers/hostedFrameNavigation";
 import { registerAccountProtocol } from "./protocol";
 import { restoreStorage } from "./restoreStorage";
 import { createClerkSyncClient } from "@main/settings-sync/clerkClient";
@@ -45,6 +46,9 @@ export function createAccountRuntime(options: AccountRuntimeOptions): AccountRun
     async load(window) {
       window.webContents.on("will-navigate", (event) => event.preventDefault());
       window.webContents.on("will-redirect", (event) => { if (event.isMainFrame) event.preventDefault(); });
+      window.webContents.on("will-frame-navigate", (event) => {
+        if (!event.isMainFrame && isBlockedHostedFrameNavigation(event.frame?.url ?? "", event.url, scheme)) event.preventDefault();
+      });
       window.webContents.setWindowOpenHandler(({ url }) => {
         if (url.startsWith("https://")) void shell.openExternal(url);
         return { action: "deny" };

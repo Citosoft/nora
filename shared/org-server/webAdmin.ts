@@ -7,6 +7,9 @@ export const WEB_ADMIN_CONFIG_PATH = `${WEB_ADMIN_PATH}/config.json`;
 /** Files under here carry a content hash in their name, so they never change. */
 export const WEB_ADMIN_ASSETS_PATH = `${WEB_ADMIN_PATH}/assets`;
 
+/** Where someone subscribes to Nora Plus for themselves. It needs no organisation. */
+export const WEB_ADMIN_PLUS_PATH = `${WEB_ADMIN_PATH}/plus`;
+
 /** Where an invite is accepted in the browser. The page moves the code out of the address before anything else loads. */
 export const WEB_ADMIN_JOIN_PATH = `${WEB_ADMIN_PATH}/join`;
 

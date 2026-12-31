@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { prepareProviderTransition } from "@main/execution/provider-transition/prepare";
+import { resolveNoraBinding } from "@main/bots/direct/binding";
 import { createThreadReferenceWriter } from "@main/execution/thread-references/writeSnapshot";
 import { EffectWorker } from "@main/execution/effectWorker";
 import { ExecutionHost } from "@main/execution/host";
@@ -31,7 +32,8 @@ async function transitionFixture(t: TestContext) {
     }, async close() {}, async interrupt() {}, async reconcile() {}, async respond() {} };
   const replacement: ExecutionProvider = { ...original, kind: "claude", instanceId: next.instanceId,
     async catalog() { return { status: "available", catalog: { kind: "claude", instanceId: next.instanceId, capabilities: nativeCapabilities, authentication: "present",
-      models: [{ id: next.model, name: "Next", description: "", reasoningEfforts: [], defaultReasoningEffort: null }], policies: [{ id: "read", label: "Read" }] } }; },
+      models: [{ id: next.model, name: "Next", description: "", reasoningEfforts: [], defaultReasoningEffort: null }],
+      policies: [{ id: "read", label: "Read" }, { id: "auto", label: "Automatic" }] } }; },
     async start(execution, emit) {
       starts.push(execution);
       const base = { conversationId: execution.run.conversationId, runId: execution.run.id, attemptId: execution.run.attemptId };
@@ -79,6 +81,26 @@ test("provider change is durable, keeps visible history, and starts a fresh sess
   f.submit("follow-up"); const newWorker = new EffectWorker(f.engine, deps.providers);
   while (await newWorker.runNext()) { /* A normal continuation must not reattach the handoff. */ }
   assert.equal(starts.at(-1)?.run.instruction, "follow-up");
+});
+
+test("a Nora approval-only change and reset reach the execution provider on successive turns", async t => {
+  const { f, deps, worker, starts, replacement } = await transitionFixture(t);
+  const account = { kind: next.kind, instanceId: next.instanceId };
+  f.create("nora", "nora", next);
+  for (const policyId of ["auto", null]) {
+    const { provider: expected, workspace } = f.snapshot("nora").conversation;
+    const binding = await resolveNoraBinding({
+      settings: { noraChatPermissions: [{ ...account, policyId }] }, subagentModel: null,
+      providers: [{ ...account, label: "Claude", reportsMcp: false }],
+      catalog: (_kind, _instance, at) => replacement.catalog(at)
+    }, workspace, expected);
+    const id = policyId ?? "reset";
+    const submit = { ...command, commandId: id, runId: id, conversationId: "nora", providerChange: { expected, next: binding } };
+    const providerTransition = await prepareProviderTransition(submit, deps);
+    f.engine.execute(submit, { steerFollowUp: "none", providerTransition });
+    while (await worker.runNext()) { /* Drain the turn and review. */ }
+  }
+  assert.deepEqual(starts.map(start => start.snapshot.conversation.provider.permissionPolicy), ["auto", "read"]);
 });
 
 test("switch admission rejects active work, stale snapshots, unsupported settings and unprepared commands without changing provider", async (t) => {

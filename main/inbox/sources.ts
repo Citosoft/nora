@@ -7,7 +7,7 @@ import type { InboxHost } from "@main/types/inbox/inbox.types";
 const PREVIEW_SCAN_LIMIT = 40;
 
 /** Pending requests with their thread and, for a delegated or group thread, the thread it works for. */
-export function readRequestSources(host: InboxHost, summaries: readonly ConversationSummary[]): InboxRequestSource[] {
+export function readRequestSources(host: Pick<InboxHost, "header">, summaries: readonly ConversationSummary[]): InboxRequestSource[] {
   const conversations = new Map(summaries.map(({ conversation }) => [conversation.id, conversation]));
   return conversationsWithRequests(summaries).flatMap((conversationId) => {
     const header = host.header(conversationId);

@@ -4,7 +4,7 @@ import { HEARTBEAT_OK_TOKEN, isHeartbeatOkReply } from "@shared/bots/heartbeat";
 import { isBotIntroPrompt, stripBotIntroMarker } from "@shared/bots/intro";
 import { askBotThread, authorOf } from "@main/bots/conversations/runner";
 import { chatBotFor } from "@shared/bots/noraChat";
-import { directModelChange, directWorker } from "./worker";
+import { directBindingChange, directWorker } from "./worker";
 import { reconcileChatRun, startChatRun } from "@main/bots/chats/chatRun";
 import { directPrompt } from "./prompt";
 import { resolveDirectRoute } from "./routing";
@@ -13,7 +13,7 @@ import { directRouterRecent } from "./router";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { DirectCoordinatorOptions } from "@main/types/bots/chats.types";
-import { describeMessage, pickMessageAttachments } from "@shared/conversations/messageAttachments";
+import { messageLabel, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const REPLY_TIMEOUT_MS = 15 * 60_000;
 
@@ -53,7 +53,7 @@ export class DirectCoordinator implements ExecutionProvider {
       const threads = openDirectThreads(this.options.host.summaries(), conversation, workspaces);
       const page = this.options.host.conversationHistory({ conversationId: conversation.id, scope: "timeline", limit: 200 });
       const items = page.scope === "timeline" ? page.items : [];
-      const message = describeMessage(execution.run.instruction, execution.run);
+      const message = messageLabel(execution.run.instruction, execution.run);
       const isIntro = isBotIntroPrompt(execution.run.instruction);
       const proposal = isIntro ? null : await this.options.route({ message, bot: direct, signal: controller.signal,
         recent: directRouterRecent(items), threads, workspaces, defaultWorkspaceId }).catch(() => null);
@@ -68,11 +68,14 @@ export class DirectCoordinator implements ExecutionProvider {
       const defaultAccess = bot.capabilities?.defaultAccess ?? "write";
       const threadId = route.kind === "continue" ? route.threadId
         : await worker.start(conversation, { ...workspace.workspace, access: defaultAccess }, route.title, route.done ? { done: route.done } : {});
-      const providerChange = route.kind === "continue" ? await directModelChange(this.options, bot.id, threadId) : undefined;
+      const providerChange = route.kind === "continue" ? await directBindingChange(this.options, bot.id, threadId) : undefined;
       const reply = await askBotThread(this.options, { conversationId: threadId, providerChange, signal: controller.signal, timeoutMs: this.options.replyTimeoutMs ?? REPLY_TIMEOUT_MS,
         instruction: isIntro ? stripBotIntroMarker(execution.run.instruction) : directPrompt(direct, items, threadId, workspace.name, route.kind === "new" ? route.done : null),
         ...(!isIntro && execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run),
         onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });
+      if (reply.needsSignIn && !controller.signal.aborted) {
+        chat.finish("failed", `${bot.name} could not reply: ${reply.failure ?? "its provider is signed out"}`, "authentication"); return;
+      }
       const quietHeartbeatOk = execution.run.instruction.includes(HEARTBEAT_OK_TOKEN) && isHeartbeatOkReply(reply.text);
       if (reply.text && !quietHeartbeatOk) chat.reply(authorOf({ botId: bot.id, name: bot.name, avatar: bot.avatar }), reply.text, threadId);
       else if (!quietHeartbeatOk && reply.status !== "interrupted") chat.milestone(`${bot.name} could not reply${reply.failure ? `: ${reply.failure}` : reply.status === "timed-out" ? " in time" : ""}.`);

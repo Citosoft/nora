@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RemoteSettings } from "@shared/types/remote-access/management.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import type { ThreadPreferencesState } from "@/types/threadPreferences.types";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { useSessionResource } from "./useSessionResource";
 
 /** A computer's thread preferences. A change shows at once, is saved in the order it was made, and is undone if saving fails. */

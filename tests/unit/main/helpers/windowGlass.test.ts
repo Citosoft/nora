@@ -51,7 +51,7 @@ test("createWindowGlassController toggles macOS vibrancy once across slider drag
     setThemeSource: (source) => { themeSources.push(source); }
   });
   const { window, calls } = createFakeWindow();
-  controller.registerWindow(window, false);
+  controller.registerWindow(window, { initiallyTransparent: false });
 
   assert.deepEqual(
     controller.applyAppearance(window, {
@@ -94,7 +94,7 @@ test("createWindowGlassController flags Linux relaunch only when crossing the st
 
   // Started opaque at 0%: enabling glass needs a restart, sliding back to 0% clears the requirement.
   const opaqueStart = createFakeWindow();
-  controller.registerWindow(opaqueStart.window, false);
+  controller.registerWindow(opaqueStart.window, { initiallyTransparent: false });
   assert.deepEqual(
     controller.applyAppearance(opaqueStart.window, {
       glassIntensity: 40,
@@ -114,9 +114,9 @@ test("createWindowGlassController flags Linux relaunch only when crossing the st
     { requiresRestart: false }
   );
 
-  // Started transparent at >0%: adjusting intensity stays live; sliding to 0% restores opaque fill and asks to restart.
+  // Started transparent at >0% without preserved backing: adjusting intensity stays live; sliding to 0% restores opaque fill and asks to restart.
   const transparentStart = createFakeWindow();
-  controller.registerWindow(transparentStart.window, true);
+  controller.registerWindow(transparentStart.window, { initiallyTransparent: true });
   assert.deepEqual(
     controller.applyAppearance(transparentStart.window, {
       glassIntensity: 80,
@@ -136,6 +136,29 @@ test("createWindowGlassController flags Linux relaunch only when crossing the st
     { requiresRestart: true }
   );
   assert.deepEqual(transparentStart.calls, ["bg:#00000000", "bg:#ffffff"]);
+
+  // Composited Linux window preserving transparent backing for rounded corners keeps #00000000 at 0% glass with no restart required.
+  const roundedLinux = createFakeWindow();
+  controller.registerWindow(roundedLinux.window, { initiallyTransparent: true, preserveTransparentBacking: true });
+  assert.deepEqual(
+    controller.applyAppearance(roundedLinux.window, {
+      glassIntensity: 0,
+      themeMode: "light",
+      resolvedTheme: "light",
+      hardwareAccelerationEnabled: true
+    }),
+    { requiresRestart: false }
+  );
+  assert.deepEqual(
+    controller.applyAppearance(roundedLinux.window, {
+      glassIntensity: 60,
+      themeMode: "dark",
+      resolvedTheme: "dark",
+      hardwareAccelerationEnabled: true
+    }),
+    { requiresRestart: false }
+  );
+  assert.deepEqual(roundedLinux.calls, ["bg:#00000000", "bg:#00000000"]);
 });
 
 test("createWindowGlassController ignores destroyed windows and swallows unsupported Windows material errors", () => {
@@ -157,7 +180,7 @@ test("createWindowGlassController ignores destroyed windows and swallows unsuppo
   assert.deepEqual(destroyed.calls, []);
 
   const legacyWin = createFakeWindow({ throwOnMaterial: true });
-  controller.registerWindow(legacyWin.window, false);
+  controller.registerWindow(legacyWin.window, { initiallyTransparent: false });
   assert.deepEqual(
     controller.applyAppearance(legacyWin.window, {
       glassIntensity: 60,

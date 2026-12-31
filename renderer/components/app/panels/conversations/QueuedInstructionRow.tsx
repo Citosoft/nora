@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, CornerDownRight, LoaderCircle, Pencil, Trash2, X, Zap } from "lucide-react";
+import { AlertTriangle, Check, CornerDownRight, GripVertical, LoaderCircle, Pencil, Trash2, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ComposerEditor } from "./ComposerEditor";
 import { cn } from "@/lib/utils";
 import type { QueuedInstructionRowProps } from "@/components/app/types/nativePanels.types";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
-import { describeMessage, hasMessageAttachments } from "@shared/conversations/messageAttachments";
+import { messageLabel, hasMessageAttachments } from "@shared/conversations/messageAttachments";
 
-export function QueuedInstructionRow({ run, position, conversationId, busy, execute, steerTarget, canForceSteer, priorityRunId }: QueuedInstructionRowProps) {
+export function QueuedInstructionRow({ run, position, conversationId, busy, execute, steerTarget, canForceSteer, priorityRunId, reorder }: QueuedInstructionRowProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  const label = describeMessage(run.instruction, run);
+  const label = messageLabel(run.instruction, run);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -42,8 +42,15 @@ export function QueuedInstructionRow({ run, position, conversationId, busy, exec
     } catch (cause) { setError(readIpcErrorMessage(cause, "The queued message could not be updated.")); }
     finally { setSubmitting(false); }
   };
-  return <li className={cn("group/queued px-3 py-1 transition-colors hover:bg-muted/30", isPriority && "bg-amber-500/5")} aria-label={`Queued message ${position}`}>
+  return <li {...reorder?.row} className={cn("group/queued px-3 py-1 transition-colors hover:bg-muted/30", isPriority && "bg-amber-500/5",
+    reorder?.dragging && "opacity-50", reorder?.dropEdge === "before" && "shadow-[inset_0_2px_0_0_hsl(var(--primary))]",
+    reorder?.dropEdge === "after" && "shadow-[inset_0_-2px_0_0_hsl(var(--primary))]")} aria-label={`Queued message ${position}`}>
     {draft === null ? <div className="flex min-h-7 min-w-0 items-center gap-2">
+      {reorder && <button type="button" {...reorder.handle} aria-disabled={reorder.disabled}
+        className="-ml-1.5 -mr-1 inline-flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing aria-disabled:cursor-default"
+        aria-label={`Reorder queued message ${position}. Use the up and down arrow keys`} title="Drag to reorder, or use the arrow keys">
+        <GripVertical className="size-3.5" aria-hidden="true" />
+      </button>}
       <span className={cn("inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium tabular-nums",
         isPriority ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-muted text-muted-foreground")} aria-hidden="true">
         {run.steering === "pending" ? <LoaderCircle className="size-2.5 motion-safe:animate-spin" />
@@ -85,7 +92,7 @@ export function QueuedInstructionRow({ run, position, conversationId, busy, exec
         </Button>
       </div>
     </div> : <form className="flex items-start gap-2 py-1" onSubmit={(event) => { event.preventDefault(); void commit("edit-queued"); }}>
-      <Textarea autoFocus aria-label={`Queued message ${position} text`} className="min-h-16 max-h-32 resize-y text-xs" value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)}
+      <ComposerEditor autoFocus placeholder="Edit queued message" aria-label={`Queued message ${position} text`} className="min-h-16 max-h-32 resize-y border px-2 text-xs focus-visible:ring-1 focus-visible:ring-ring" value={draft} disabled={disabled} onValueChange={setDraft}
         onKeyDown={(event) => { if (event.key === "Escape" && !disabled) { event.preventDefault(); closeEditor(); }
           else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); void commit("edit-queued"); } }} />
       <div className="flex shrink-0 gap-0.5"><Button type="submit" variant="ghost" size="icon" className="size-7" disabled={disabled || !draft.trim()} aria-label={`Save queued message ${position}`}><Check className="size-3.5" aria-hidden="true" /></Button>

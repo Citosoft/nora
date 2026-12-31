@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { buildInboxSections, inboxViewCounts, unreadUpdateIds } from "@/components/app/logic/inbox/sections";
 import { useInbox } from "./useInbox";
+import { useInboxItems } from "./useInboxItems";
 import { useInboxActions } from "./useInboxActions";
 import { useNativeRuntimePorts } from "./useNativeRuntimePorts";
 import { useThreadTime } from "./useThreadTime";
@@ -11,6 +12,7 @@ import type { InboxPageModel, InboxView } from "@/components/app/types/inbox.typ
 /** Everything the Inbox page shows and does: the chosen view, scope and search, its sections, and the item actions. */
 export function useInboxView(): InboxPageModel {
   const { state } = useInbox();
+  const items = useInboxItems();
   const native = useNativeRuntimePorts();
   const threads = useThreadWorkspaceSnapshot(native.store);
   const navigation = useWorkspaceNavigation();
@@ -22,16 +24,17 @@ export function useInboxView(): InboxPageModel {
   const focusedId = threads.layout.focusedWorkspaceId;
   const workspace = native.boot.workspaces.find((entry) => entry.id === focusedId) ?? null;
   const workspaceId = workspaceOnly && workspace ? workspace.id : null;
-  const items = state.snapshot.items;
   const sections = useMemo(() => buildInboxSections(items, { view, workspaceId, query }, now), [items, view, workspaceId, query, now]);
   const counts = useMemo(() => inboxViewCounts(items, workspaceId, now), [items, workspaceId, now]);
-  const { actions, execute, actionError } = useInboxActions();
+  const { actionsFor, actionError } = useInboxActions();
   const unread = useMemo(() => unreadUpdateIds(sections), [sections]);
   return {
-    view, counts, sections, now, actions, query, setQuery,
+    view, counts, sections, now, actionsFor, query, setQuery,
     setView: (next: InboxView) => navigation.setPreferences((current) => ({ ...current, inboxView: next })),
     scope: workspace ? { workspaceName: workspace.name, workspaceOnly, setWorkspaceOnly } : null,
     loading: state.loading, error: actionError ?? state.error,
-    markAllRead: unread.length ? () => { void execute({ kind: "mark-read", itemIds: unread.slice(0, 500) }).catch(() => { /* Shown as the page error. */ }); } : null
+    markAllRead: unread.size ? () => {
+      for (const [runtimeId, itemIds] of unread) void actionsFor(runtimeId).execute({ kind: "mark-read", itemIds: itemIds.slice(0, 500) }).catch(() => { /* Shown as the page error. */ });
+    } : null
   };
 }

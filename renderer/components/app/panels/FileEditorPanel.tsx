@@ -22,12 +22,16 @@ import {
   readWorkspaceRelativePathFromDataTransfer
 } from "@/components/app/logic/workspacePathDrag";
 import { isWorkspaceNoteMarkdownPath, isWorkspaceSpecMarkdownPath } from "@/components/app/logic/workspaceNoraPaths";
+import { resolveDefaultMarkdownView, resolveMarkdownPreviewContent } from "@/components/app/logic/fileEditorMarkdownView";
+import type { MarkdownEditorTabView } from "@/components/app/types/fileEditor.types";
 import {
   buildMonacoModelPath,
   configureMonacoTypeScript,
   resolveFileEditorMonacoTheme,
   resolveMonacoLanguageId
 } from "@/components/app/logic/fileEditorMonaco";
+import { codeEditorOptions } from "@/components/app/logic/codeEditorOptions";
+import { usePaneVisible } from "@/components/app/hooks/usePaneVisible";
 import { CodeEditor } from "@/components/app/panels/file-editor/CodeEditor";
 import { ExternalFilePlaceholder } from "@/components/app/panels/file-editor/ExternalFilePlaceholder";
 import { DelimitedTableView } from "@/components/app/panels/file-editor/DelimitedTableView";
@@ -45,8 +49,6 @@ import type { editor } from "monaco-editor";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from "react";
 
 type FileEditorPanelContextProps = Partial<FileEditorPanelProps>;
-
-type MarkdownEditorTabView = "preview" | "edit" | "hybrid";
 
 function getMultiSelectionText(ed: editor.ICodeEditor): string | null {
   const model = ed.getModel();
@@ -137,33 +139,20 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
     () => resolveFileEditorMonacoTheme(fileEditorThemeId, resolvedTheme),
     [fileEditorThemeId, resolvedTheme]
   );
-  const editorOptions = useMemo<editor.IStandaloneEditorConstructionOptions>(
-    () => ({
-      automaticLayout: true,
-      minimap: { enabled: false },
-      fontSize: 12,
-      scrollBeyondLastLine: false,
-      wordWrap: "on",
-      smoothScrolling: true,
-      cursorBlinking: "smooth",
-      // Top padding starts the first lines below the floating file toolbar.
-      padding: { top: 56, bottom: 16 },
-      renderLineHighlight: "gutter",
-      renderValidationDecorations: "off",
-      // No hint kinds are configured, so these would be empty but still cost a TypeScript pass on every keystroke.
-      inlayHints: { enabled: "off" },
-      tabSize: 2,
-      readOnly: isReadOnlyTab
-    }),
-    [isReadOnlyTab]
-  );
+  const editorOptions = useMemo(() => codeEditorOptions(isReadOnlyTab), [isReadOnlyTab]);
 
+  const defaultMarkdownView = resolveDefaultMarkdownView(pathName, props.defaultMarkdownView);
   const markdownView = useMemo<MarkdownEditorTabView>(() => {
     if (!isMarkdownFile || isReadOnlyTab) {
       return "edit";
     }
-    return markdownViewByTabPath[pathName] ?? "edit";
-  }, [isMarkdownFile, isReadOnlyTab, markdownViewByTabPath, pathName]);
+    return markdownViewByTabPath[pathName] ?? defaultMarkdownView;
+  }, [defaultMarkdownView, isMarkdownFile, isReadOnlyTab, markdownViewByTabPath, pathName]);
+
+  const previewContent = useMemo(
+    () => (isMarkdownFile ? resolveMarkdownPreviewContent(pathName, content) : content),
+    [content, isMarkdownFile, pathName]
+  );
 
   const setMarkdownView = useCallback(
     (mode: MarkdownEditorTabView) => {
@@ -322,11 +311,13 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
     };
   }, [isTextTab, monacoEditor, onExitFileEditorForAgentHandoff, sendTargetsKey]);
 
+  // Another computer's editor may be on screen in front of this one.
+  const paneVisible = usePaneVisible();
   const saveFromShortcut = useCallback(() => {
-    if (!isLoading && !isSaving && isTextTab && !isReadOnlyTab) {
+    if (paneVisible && !isLoading && !isSaving && isTextTab && !isReadOnlyTab) {
       onSave();
     }
-  }, [isTextTab, isLoading, isReadOnlyTab, isSaving, onSave]);
+  }, [paneVisible, isTextTab, isLoading, isReadOnlyTab, isSaving, onSave]);
   useWindowKeybinding("save-document", saveFromShortcut);
 
   const monacoFileEditor = (
@@ -488,7 +479,7 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
             <DelimitedTableView content={content} delimiter={delimiter} />
           ) : isMarkdownFile && (isReadOnlyTab || markdownView === "preview") ? (
             <div className="thin-scrollbar h-full min-h-0 overflow-auto px-4 pb-4 pt-16">
-              <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{content}</MarkdownRenderer>
+              <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{previewContent}</MarkdownRenderer>
             </div>
           ) : isMarkdownFile && markdownView === "hybrid" ? (
             <div className="flex h-full min-h-0 flex-row">
@@ -500,7 +491,7 @@ export function FileEditorPanel(props: FileEditorPanelContextProps) {
                 {monacoFileEditor}
               </div>
               <div className="thin-scrollbar min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-4 pt-16">
-                <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{content}</MarkdownRenderer>
+                <MarkdownRenderer onLinkClick={handleMarkdownLinkClick}>{previewContent}</MarkdownRenderer>
               </div>
             </div>
           ) : (

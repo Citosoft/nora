@@ -19,7 +19,7 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
   target.focus();
 }
 
-export function InboxSectionList({ sections, now, actions, emptyMessage }: InboxSectionListProps) {
+export function InboxSectionList({ sections, now, actionsFor, emptyMessage }: InboxSectionListProps) {
   const filled = sections.filter((section) => section.items.length);
   if (!filled.length) return <div role="status" className="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
     <CheckCheck className="size-6" aria-hidden="true" /><p className="font-medium text-foreground">You're all caught up</p><p>{emptyMessage}</p></div>;
@@ -28,11 +28,12 @@ export function InboxSectionList({ sections, now, actions, emptyMessage }: Inbox
       <h2 id={`inbox-${section.id}`} className="mb-2 flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {section.title}<span className="tabular-nums">{section.items.length}</span></h2>
       <ul data-inbox-list className="divide-y overflow-hidden rounded-lg border bg-card">
-        {section.items.map((item) => item.kind === "request"
-          ? <InboxRequestRow key={item.id} item={item} now={now} actions={actions} />
-          : item.kind === "org-approval"
-            ? <InboxOrgApprovalRow key={item.id} item={item} now={now} actions={actions} />
-            : <InboxEntryRow key={item.id} item={item} now={now} actions={actions} />)}
+        {section.items.map(({ key, item, computer }) => {
+          const actions = actionsFor(computer?.runtimeId ?? null);
+          return item.kind === "request" ? <InboxRequestRow key={key} item={item} computer={computer} now={now} actions={actions} />
+            : item.kind === "org-approval" ? <InboxOrgApprovalRow key={key} item={item} now={now} actions={actions} />
+              : <InboxEntryRow key={key} item={item} computer={computer} now={now} actions={actions} />;
+        })}
       </ul>
     </section>)}
   </div>;

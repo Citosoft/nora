@@ -5,6 +5,7 @@ import { useAppCenterContentValue } from "@/components/app/hooks/useAppCenterCon
 import { useSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
 import { useChangesPanelSectionValue } from "@/components/app/hooks/useChangesPanelSectionValue";
 import { useWorkspaceSidebarValue } from "@/components/app/hooks/useWorkspaceSidebarValue";
+import { useWorkspaceComputer } from "@/components/app/hooks/useWorkspaceComputer";
 import { AppSignedInWorkspaceView } from "@/components/app/views/AppSignedInWorkspaceView";
 import { useMemo, type PointerEvent, type ReactElement } from "react";
 
@@ -14,6 +15,7 @@ import { useMemo, type PointerEvent, type ReactElement } from "react";
  */
 export function useSignedInWorkspaceViewMount(): ReactElement | null {
   const layout = useAppShellLayoutSlice();
+  const { features } = useWorkspaceComputer();
   const sessionCenter = useSessionCenterPorts();
   const workspaceSidebarContextValue = useWorkspaceSidebarValue();
   const changesPanelSectionProps = useChangesPanelSectionValue();
@@ -25,9 +27,11 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
     }
 
     const workspaceTrack = `${SIDEBAR_MODE_STRIP_WIDTH + (layout.isWorkspaceSidebarCollapsed ? COLLAPSED_SIDEBAR_WIDTH : layout.workspaceSidebarWidth)}px`;
+    // Collapsed for a computer whose changes cannot be shown, without touching the saved choice for this one.
+    const isChangesSidebarCollapsed = layout.isChangesSidebarCollapsed || !features.changes;
     // A collapsed changes sidebar is fully hidden; the title bar toggle reopens it.
     const changesTrack =
-      layout.hasActiveWorkspace && !layout.isChangesSidebarCollapsed ? `${layout.changesSidebarWidth}px` : "0px";
+      layout.hasActiveWorkspace && !isChangesSidebarCollapsed ? `${layout.changesSidebarWidth}px` : "0px";
     const gridTemplateColumns = layout.sidebarsSwapped
       ? `${changesTrack} minmax(0, 1fr) ${workspaceTrack}`
       : `${workspaceTrack} minmax(0, 1fr) ${changesTrack}`;
@@ -65,7 +69,7 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
       },
       hasActiveWorkspace: layout.hasActiveWorkspace,
       changesPanelSectionProps,
-      isChangesSidebarCollapsed: layout.isChangesSidebarCollapsed,
+      isChangesSidebarCollapsed,
       changesSidebarWidth: layout.changesSidebarWidth,
       onStartChangesSidebarResize: (event: PointerEvent<HTMLDivElement>) =>
         layout.startSidebarResize("right", event)
@@ -77,6 +81,7 @@ export function useSignedInWorkspaceViewMount(): ReactElement | null {
       </AppSignedInWorkspaceViewProvider>
     );
   }, [
+    features,
     appMainCenterContentValue,
     sessionCenter.resolvedTheme,
     sessionCenter.terminalFontId,

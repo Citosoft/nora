@@ -158,6 +158,7 @@ test("buildChangesPanelSectionProps reconnects the forge account that failed", (
   );
 
   props.forge.onReconnect("github");
+  props.forge.onReconnect("gitlab");
 
-  assert.deepEqual(providers, ["github"]);
+  assert.deepEqual(providers, ["github", "gitlab"]);
 });

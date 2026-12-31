@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { COMPOSER_ATTACHMENT_MAX_COUNT, composerAttachmentSchema } from "@shared/composerAttachments";
+import { plainComposerTags } from "./composerTags";
 import { THREAD_REFERENCE_LIMIT, threadReferenceSchema } from "./references";
 import type { MessageAttachments, UserMessageInput } from "@shared/types/conversation/messageAttachments.types";
 
@@ -24,10 +25,18 @@ export function pickMessageAttachments(message: MessageAttachments): MessageAtta
     ...(message.threadReferences?.length ? { threadReferences: message.threadReferences } : {}) };
 }
 
-/** One line for labels, titles and routing: the user's words, or what they attached when they wrote nothing. */
+/** The user's words, or what they attached when they wrote nothing. */
 export function describeMessage(text: string, message: MessageAttachments): string {
   const words = text.trim();
   if (words) return words;
   const names = [...(message.attachments ?? []).map((file) => file.name), ...(message.threadReferences ?? []).map((reference) => reference.title)];
   return names.length ? `Attached ${names.join(", ")}` : "";
 }
+
+/** `describeMessage` as it reads on screen, for labels, titles and routing. */
+export function messageLabel(text: string, message: MessageAttachments): string {
+  return plainComposerTags(describeMessage(text, message));
+}
+
+/** The title a thread has until its agent names it. */
+export function promptTitle(instruction: string): string { return plainComposerTags(instruction).trim().slice(0, 100); }

@@ -4,6 +4,7 @@ import { organizationClient } from "@/components/app/clients/organizationClient"
 import { SharedThreadViewerDialog } from "@/components/app/dialogs/SharedThreadViewerDialog";
 import { isChat } from "@/components/app/logic/directChats";
 import type { LocalSharedThreadTarget } from "@/components/app/types/sharedThreads.types";
+import { useOpenRemoteThread } from "@/components/app/hooks/useOpenRemoteThread";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkflowLaunch } from "@/components/app/hooks/useWorkflowLaunch";
@@ -16,11 +17,12 @@ export const InboxOpenContext = createContext<InboxOpenValue | null>(null);
 
 export function InboxOpenProvider({ children }: InboxOpenProviderProps) {
   const { store } = useNativeRuntimePorts();
+  const openRemoteThread = useOpenRemoteThread();
   const { closeTool, setPreferences } = useWorkspaceNavigation();
   const { openRun } = useWorkflowLaunch();
   const onOpenConnectorSettings = useOptionalSessionCenterPorts()?.onOpenConnectorSettings;
   const [activeSharedThread, setActiveSharedThread] = useState<LocalSharedThreadTarget | null>(null);
-  const open = useCallback((target: InboxTarget): void => {
+  const openHere = useCallback((target: InboxTarget): void => {
     switch (target.kind) {
       case "thread": {
         closeTool();
@@ -52,7 +54,12 @@ export function InboxOpenProvider({ children }: InboxOpenProviderProps) {
     }
   }, [closeTool, store, openRun, onOpenConnectorSettings, setPreferences]);
   // A clicked inbox notification shows its item, even a thread hidden from the sidebar.
-  useEffect(() => inboxClient.onOpen(open), [open]);
+  const open = useCallback((target: InboxTarget, runtimeId: string | null = null): void => {
+    if (runtimeId === null) { openHere(target); return; }
+    const shown = target.kind === "thread" ? openRemoteThread(runtimeId, target.conversationId) : Promise.resolve(false);
+    void shown.catch(() => false).then((opened) => { if (!opened) openHere({ kind: "inbox" }); });
+  }, [openHere, openRemoteThread]);
+  useEffect(() => inboxClient.onOpen(({ target, runtimeId }) => open(target, runtimeId)), [open]);
   const value = useMemo<InboxOpenValue>(() => ({ open }), [open]);
   return (
     <InboxOpenContext.Provider value={value}>

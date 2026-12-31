@@ -1,12 +1,25 @@
+import type { ItemComputer } from "../remoteRuntimes.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { ThreadNavigationRow } from "../thread-workspace/ports.types";
 import type { WorkspaceToolId, WorkspaceToolItem } from "../workspaceNavigation.types";
 import type { ReactNode } from "react";
+import type { ProjectSummary } from "@shared/appTypes";
+import type { SshWorkspaceLocation } from "@shared/types/workspace.types";
 import type { AttentionToastsState } from "../attentionToasts.types";
+
+export interface RemoteWorkspaceHomeProps { project: ProjectSummary; location: SshWorkspaceLocation; }
 
 export interface WorkspaceHomeCommandsProps { projectId: string; }
 
 /** A workspace's threads split by the next thing the user would do with them. */
+/** A thread on the global home, which lists every computer's together. Thread IDs can repeat between computers; `key` cannot. */
+export interface HomeThreadRow extends ThreadNavigationRow {
+  key: string;
+  /** Null for this computer. */
+  computer: ItemComputer | null;
+  workspaceName?: string;
+  providerLabel?: string;
+}
 export interface HomeActivity {
   /** Waiting on an approval, an answer, or a look at a failed or unconfirmed run. */
   needsYou: ThreadNavigationRow[];
@@ -54,6 +67,8 @@ export interface WorkspaceHomeThreadSectionProps {
 }
 
 export interface WorkspaceHomeThreadRowProps {
+  /** The computer the thread is on, when that is not this one. */
+  computer?: ItemComputer | null;
   row: ThreadNavigationRow;
   providerLabel?: string;
   workspaceName?: string;

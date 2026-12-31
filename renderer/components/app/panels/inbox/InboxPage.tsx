@@ -38,7 +38,7 @@ export function InboxPage() {
       </div>
       {model.error && <p role="alert" className="text-sm text-destructive">{model.error}</p>}
       {model.loading ? <p role="status" className="text-sm text-muted-foreground">Loading your inbox…</p>
-        : <InboxSectionList sections={model.sections} now={model.now} actions={model.actions} emptyMessage={EMPTY_MESSAGES[model.view]} />}
+        : <InboxSectionList sections={model.sections} now={model.now} actionsFor={model.actionsFor} emptyMessage={EMPTY_MESSAGES[model.view]} />}
       <SharedThreadsSection />
     </div>
   </section>;

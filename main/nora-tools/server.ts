@@ -82,14 +82,15 @@ export function createNoraToolServer(deps: NoraToolDeps, onStarted?: () => void)
 
   return {
     async resolve(conversation) {
-      if (!deps.context(conversation.id)) return null;
+      const context = deps.context(conversation.id);
+      if (!context) return null;
       const { url } = await start();
       let token = byConversation.get(conversation.id);
       if (!token) {
         token = randomBytes(32).toString("base64url");
         tokens.set(token, conversation.id); byConversation.set(conversation.id, token);
       }
-      return { url, token };
+      return { url, token, ...(context.askUser ? { questionTool: "ask_user" as const } : {}) };
     },
     running: () => isRunning,
     async close() {

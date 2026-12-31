@@ -5,6 +5,7 @@ import type { BotAvatarPart } from "./botAvatar.types";
 import type { BotAvatar, BotCapabilities, BotDefinition, BotScope, BotTemplate, EffectiveBot } from "@shared/types/bots/bots.types";
 import type { ThreadModelDefault } from "@shared/types/personalization/threadModel.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { BotGuardrailsDraft } from "./botGuardrails.types";
 
@@ -38,8 +39,19 @@ export interface BotEditorDialogProps {
   takenIds: ReadonlySet<string>;
   /** Prefills a new bot; ignored when editing. */
   template?: BotTemplate | null;
+  /** Lets a new bot be moved to another device; without it the bot is made on the device the editor is for. */
+  device?: BotEditorDeviceChoice;
   onClose(): void;
 }
+/** An unfinished new bot on its way to another device, with the model its own device had suggested. */
+export interface MovedBotDraft { draft: BotEditorDraft; suggestedModel: ThreadModelDefault | null; }
+export interface BotEditorDeviceChoice {
+  /** What was filled in before the device changed; null when the editor has just opened. */
+  moved: MovedBotDraft | null;
+  /** Reopens the editor on another device; null is this computer. */
+  onChange(runtimeId: string | null, moved: MovedBotDraft): void;
+}
+export interface BotDeviceFieldProps { id: string; disabled: boolean; onChange(runtimeId: string | null): void; }
 export interface BotAvatarOptionLabelProps { part: BotAvatarPart; label: string; }
 export interface BotAvatarEditorProps { avatar: BotAvatar; disabled: boolean; onChange(avatar: BotAvatar): void; }
 export interface BotScopeFieldsProps { scope: BotScope; workspace: NativeWorkspace | null; botId: string | null; disabled: boolean; onChange(scope: BotScope): void; }
@@ -103,11 +115,12 @@ export interface BotModelTiersFieldsProps {
   onChange(patch: Pick<BotEditorDraft, "fallbackModel"> | Pick<BotEditorDraft, "routineModel">): void;
 }
 
-export interface BotPermissionPolicyFieldProps {
+export type BotPermissionPolicyFieldProps = {
   workspace: WorkspaceRef;
-  model: ThreadModelDefault | null;
-  access: BotCapabilities["defaultAccess"];
   value: string | null;
   disabled: boolean;
   onChange(permissionPolicy: string | null): void;
-}
+} & (
+  | { target: "bot"; model: ThreadModelDefault | null; access: BotCapabilities["defaultAccess"] }
+  | { target: "nora"; provider: NativeProvider }
+);

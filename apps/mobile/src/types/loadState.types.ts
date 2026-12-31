@@ -1,11 +1,6 @@
 import type { ConversationEvent } from "@shared/types/conversation/contracts.types";
-import type { RuntimeClient } from "./runtimeClient.types";
-
-/** A remote value's lifecycle; `stale` keeps the last good value visible while a refresh failed. */
-export type LoadState<T> =
-  | { status: "loading" }
-  | { status: "ready"; value: T; refreshing: boolean }
-  | { status: "error"; message: string; stale: T | null };
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 
 /** A refreshable remote value as hooks hand it to screens. */
 export interface SessionResource<T> {

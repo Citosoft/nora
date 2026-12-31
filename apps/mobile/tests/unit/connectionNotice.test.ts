@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RuntimeInfo } from "@shared/types/remote-access/runtimeApi.types";
-import type { RealtimeStatus } from "@/types/realtime.types";
-import type { RuntimeSession, RuntimeSessionSnapshot } from "@/types/runtimeSession.types";
+import type { RealtimeStatus } from "@shared/types/remote-access/client/realtime.types";
+import type { RuntimeSession, RuntimeSessionSnapshot } from "@shared/types/remote-access/client/runtimeSession.types";
 import { connectionTone, currentReachability, onReconnected, stateAfterFailure } from "@/state/connectionHealth";
 import { connectionNotice } from "@/state/connectionNotice";
 

@@ -296,6 +296,8 @@ export interface DesktopLifecycleSettings {
   /** Closing the window hides Nora to the tray/menu bar instead of stopping it. Remote access forces this on. */
   keepRunningInBackground: boolean;
   launchAtLogin: boolean;
+  /** Stops the computer going to sleep on its own while Nora Relay is active. Has no effect when it is off. */
+  keepAwakeWithRelay: boolean;
 }
 
 export interface AppSettings {
@@ -311,6 +313,8 @@ export interface AppSettings {
   confirmSplitViewDelete: boolean;
   showWorkspaceSessionTabs: boolean;
   agentCompletionNotificationsEnabled: boolean;
+  /** Also notify on this computer when one of the account's other computers needs the user. Kept on this computer, not synced. */
+  otherComputerNotificationsEnabled: boolean;
   /** Push to the user's phones (through the control plane) when a thread finishes or needs them. */
   phonePushNotificationsEnabled: boolean;
   /** Opt-in to detailed analytics. Only the user may change it; agents can read it but not set it. */
@@ -342,7 +346,7 @@ export interface AppSettings {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   personalization: { defaultRole: null, workspaceRoles: {} },
-  lifecycle: { keepRunningInBackground: false, launchAtLogin: false },
+  lifecycle: { keepRunningInBackground: false, launchAtLogin: false, keepAwakeWithRelay: true },
   hardwareAccelerationEnabled: true,
   workspaceStateStorageMode: "repo",
   defaultAgentLaunchTarget: "new",
@@ -353,6 +357,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   confirmSplitViewDelete: true,
   showWorkspaceSessionTabs: true,
   agentCompletionNotificationsEnabled: true,
+  otherComputerNotificationsEnabled: true,
   phonePushNotificationsEnabled: true,
   analyticsConsentStatus: "unknown",
   usageStatisticsEnabled: true,

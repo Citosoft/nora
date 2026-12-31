@@ -16,7 +16,7 @@ export function PopoverMenu({ trigger, label, children, align = "end", widthClas
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align={align} sideOffset={6} aria-label={label} className={cn("z-[10000] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto", menuSurfaceClass, widthClassName)}>
+      <PopoverContent align={align} sideOffset={6} aria-label={label} className={cn("max-h-[var(--radix-popover-content-available-height)] overflow-y-auto", menuSurfaceClass, widthClassName)}>
         <PopoverMenuContext.Provider value={{ close: () => setOpen(false) }}>{children}</PopoverMenuContext.Provider>
       </PopoverContent>
     </Popover>

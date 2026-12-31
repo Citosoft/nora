@@ -11,6 +11,8 @@ export interface Harness {
   readonly expo: FakeExpoPushClient;
   readonly service: ProvisioningService;
   readonly handle: (request: Request) => Promise<Response>;
+  /** Who has Nora Plus, and whether asking fails. */
+  readonly billing: { failing: boolean; readonly plus: Set<string> };
   /** Moves the fake clock forward so registrations get distinct timestamps. */
-  readonly tick: () => void;
+  readonly tick: (ms?: number) => void;
 }

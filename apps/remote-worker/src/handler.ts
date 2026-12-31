@@ -16,6 +16,7 @@ import {
   sendPushRequestSchema,
   sendPushResponseSchema
 } from "@shared/remote-access/push";
+import { accountPlanSchema } from "@shared/remote-access/plan";
 import { SERVER_TOKEN_LIMITS, SERVER_TOKEN_ROUTE } from "@shared/org-server/constants";
 import { issueServerTokenRequestSchema, issueServerTokenResponseSchema, serverTokenJwksSchema } from "@shared/org-server/serverTokens";
 import type { z } from "zod";
@@ -28,12 +29,14 @@ import { matchRoute } from "./router";
 import type { VerifiedSessionClaims } from "./types/auth.types";
 import type { DirectoryHandlerDeps } from "./types/handler.types";
 import type { RateLimitScope } from "./types/rateLimit.types";
-import type { DirectoryRoute } from "./types/router.types";
+import type { SessionRoute } from "./types/router.types";
 
 /** Request bodies here are tiny; anything larger is refused before parsing. */
 const MAX_BODY_BYTES = 4 * 1024;
 /** A push batch carries up to 10 notifications with titles, bodies and IDs at their contract limits. */
 const MAX_PUSH_SEND_BODY_BYTES = 16 * 1024;
+/** Clerk sends whole user records for some events. */
+const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 export function createDirectoryHandler(deps: DirectoryHandlerDeps): (request: Request) => Promise<Response> {
   return async (request) => {
@@ -58,6 +61,7 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
   }
 
   if (match.route.kind === "jwks") return jwksResponse(deps);
+  if (match.route.kind === "clerk-webhook") return answering(() => clerkWebhook(request, deps));
 
   // Pushes are started only by the desktop runtime, never by a browser, even one on an allowed origin.
   if (match.route.kind === "push-send" && request.headers.get("Origin") !== null) {
@@ -76,12 +80,27 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
     if (!(await deps.rateLimiter.allow(scope, userId))) return errorResponse("rate-limited", "Too many requests. Try again shortly.");
   }
 
+  const { route } = match;
+  return answering(() => dispatch(route, request, session, deps));
+}
+
+async function answering(work: () => Promise<Response>): Promise<Response> {
   try {
-    return await dispatch(match.route, request, session, deps);
+    return await work();
   } catch (error) {
     if (error instanceof DirectoryFailure) return errorResponse(error.code, error.message);
     if (error instanceof UpstreamError) return errorResponse("upstream", "A dependency failed. Try again shortly.");
     return errorResponse("internal", "Unexpected server error.");
+  }
+}
+
+/** Any answer but success makes Clerk send the event again later. */
+async function clerkWebhook(request: Request, deps: DirectoryHandlerDeps): Promise<Response> {
+  const body = await readTextBounded(request, MAX_WEBHOOK_BODY_BYTES);
+  switch (await deps.accountEvents.receive(request.headers, body)) {
+    case "accepted": return new Response(null, { status: 204 });
+    case "unverified": return errorResponse("unauthenticated", "Invalid signature.");
+    case "not-configured": return errorResponse("internal", "Service misconfigured.");
   }
 }
 
@@ -105,7 +124,7 @@ function jwksResponse(deps: DirectoryHandlerDeps): Response {
   return jsonResponse(parsed.data, 200, { "Cache-Control": "public, max-age=300" });
 }
 
-async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, request: Request, session: VerifiedSessionClaims,
+async function dispatch(route: SessionRoute, request: Request, session: VerifiedSessionClaims,
   deps: DirectoryHandlerDeps): Promise<Response> {
   const { userId } = session;
   const { service } = deps;
@@ -130,6 +149,10 @@ async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, reques
       const installationId = parseInstallationId(route.rawInstallationId);
       return contractResponse(rotateRuntimeResponseSchema, await service.rotate(userId, installationId));
     }
+    case "plan":
+      return contractResponse(accountPlanSchema, await deps.plans.read(userId));
+    case "start-server-bots-trial":
+      return contractResponse(accountPlanSchema, await deps.plans.startServerBotsTrial(userId));
     case "push-register": {
       const body = await readJsonBody(request, registerPushDeviceRequestSchema);
       return contractResponse(pushDeviceResponseSchema, { device: await deps.push.register(userId, body) });
@@ -155,7 +178,7 @@ async function dispatch(route: Exclude<DirectoryRoute, { kind: "jwks" }>, reques
   }
 }
 
-function rateLimitScopes(route: Exclude<DirectoryRoute, { kind: "jwks" }>): readonly RateLimitScope[] {
+function rateLimitScopes(route: SessionRoute): readonly RateLimitScope[] {
   switch (route.kind) {
     case "provision":
     case "rotate":
@@ -167,6 +190,8 @@ function rateLimitScopes(route: Exclude<DirectoryRoute, { kind: "jwks" }>): read
     case "list":
     case "rename":
     case "delete":
+    case "plan":
+    case "start-server-bots-trial":
     case "server-token":
       return ["general"];
   }

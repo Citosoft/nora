@@ -6,7 +6,12 @@ import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNaviga
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useWorkThreadVisibility } from "@/components/app/hooks/useWorkThreadVisibility";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
-import { applyWorkThreadVisibility, buildThreadNavigation } from "@/components/app/logic/thread-workspace/navigation";
+import { useOpenRemoteThread } from "@/components/app/hooks/useOpenRemoteThread";
+import { useRemoteThreads } from "@/components/app/hooks/useRemoteThreads";
+import { itemComputer } from "@/components/app/logic/remote-runtimes/hosts";
+import { homeThreadRows } from "@/components/app/logic/workspace-home/homeThreads";
+import type { ItemComputer } from "@/components/app/types/remoteRuntimes.types";
+import type { ThreadNavigationRow } from "@/components/app/types/thread-workspace/ports.types";
 import { dashboardThreads } from "@/components/app/logic/workspace-home/activity";
 import type { GlobalActivityProps, GlobalHomeTab } from "@/components/app/types/workspace-home/home.types";
 import { Button } from "@/components/ui/button";
@@ -35,12 +40,19 @@ export function GlobalActivity({ children, onConnect, calendarWorkspaceId }: Glo
   const [activeTab, setActiveTab] = useState<GlobalHomeTab>("triage");
   const [filter, setFilter] = useState<keyof typeof filters>("all");
   const [limit, setLimit] = useState(pageSize);
-  const groups = useMemo(() => dashboardThreads(applyWorkThreadVisibility(buildThreadNavigation(state, null, "all"), visibility)), [state, visibility]);
+  const openRemoteThread = useOpenRemoteThread();
+  const remoteThreads = useRemoteThreads();
+  const here = useMemo(() => homeThreadRows(state, visibility, null), [state, visibility]);
+  const elsewhere = useMemo(() => remoteThreads.map(({ host, state: threads }) => ({ computer: itemComputer(host), inbox: host.inboxItems,
+    rows: homeThreadRows(threads, visibility, itemComputer(host)), names: new Map(threads.boot.workspaces.map((workspace) => [workspace.id, workspace.name])) })), [remoteThreads, visibility]);
+  const groups = useMemo(() => dashboardThreads([...here, ...elsewhere.flatMap((entry) => entry.rows)]), [here, elsewhere]);
   const names = useMemo(() => new Map(state.boot.workspaces.map((workspace) => [workspace.id, workspace.name])), [state.boot.workspaces]);
-  const providers = useMemo(() => new Map(state.boot.providers.map((provider) => [provider.kind, provider.label])), [state.boot.providers]);
-  const focus = useHomeFocus({ agenda, rows: groups.all, names, now });
+  const focus = useHomeFocus({ agenda, rows: here, names, now, elsewhere });
   const rows = groups[filter];
-  const onThread = (entry: typeof rows[number]) => { closeGlobalHome(); openRow(entry); };
+  const onThread = (entry: ThreadNavigationRow, computer: ItemComputer | null) => {
+    if (computer) { if (entry.target.kind === "thread") void openRemoteThread(computer.runtimeId, entry.target.conversationId); return; }
+    closeGlobalHome(); openRow(entry);
+  };
   const onNewThread = (workspaceId: string, text: string) => { closeGlobalHome(); openDraft(workspaceId, text); };
   const onDelegateBot = (workspaceId: string, botId: string, text: string) => { closeGlobalHome(); openDraft(workspaceId, text, botId); };
   const defaultWorkspaceId = useMemo(
@@ -126,9 +138,8 @@ export function GlobalActivity({ children, onConnect, calendarWorkspaceId }: Glo
             </header>
             {state.error && <div role="alert" className="flex items-center justify-between gap-2 p-4 text-sm">{state.error}<Button size="sm" variant="outline" onClick={refresh}>Retry</Button></div>}
             {!rows.length && !state.error && <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">{state.loading ? "Loading threads…" : filters[filter].empty}</p>}
-            {rows.slice(0, limit).map((row, index) => <WorkspaceHomeThreadRow key={row.id} row={row} now={now} order={index}
-              workspaceName={names.get(row.workspaceId)} providerLabel={row.providerKind ? providers.get(row.providerKind) : undefined}
-              onOpen={onThread} />)}
+            {rows.slice(0, limit).map((row, index) => <WorkspaceHomeThreadRow key={row.key} row={row} computer={row.computer} now={now} order={index}
+              workspaceName={row.workspaceName} providerLabel={row.providerLabel} onOpen={() => onThread(row, row.computer)} />)}
             {rows.length > limit && <Button variant="ghost" className="w-full rounded-none text-xs" onClick={() => setLimit(limit + pageSize)}>Show more ({rows.length - limit} remaining)</Button>}
           </section>
         </TabsContent>

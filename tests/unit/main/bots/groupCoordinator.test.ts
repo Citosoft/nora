@@ -47,6 +47,7 @@ test("mentions pick speakers in order; whole names only; router names map back t
 test("mentioned members answer one at a time in their own threads, with the writer getting write access", async () => {
   const result = await runGroup("@Rex and @Ada, plan the launch", (botId, instruction) => {
     assert.match(instruction, /group chat "Launch"/);
+    assert.match(instruction, /interactive question tool.*in this chat/);
     return `${botId} on it`;
   });
   assert.deepEqual(result.replies, [["Rex", "rex on it"], ["Ada", "ada on it"]]);
@@ -98,9 +99,20 @@ test("the lead answers what the router cannot place; without a lead the notice e
 
 test("a member's prompt names the lead and points at chat_history when older messages are cut", () => {
   const led = { ...group, group: { ...group.group!, lead: "ada" } };
-  const long: TimelineItem[] = [{ kind: "message", id: "u", runId: "r", createdAt: "t", role: "user", text: "x".repeat(50_000), complete: true }];
+  const request = "  begin\n" + "x".repeat(50_000) + "\nend\n";
+  const long: TimelineItem[] = [
+    { kind: "message", id: "old", runId: "old", createdAt: "t", role: "user", text: "y".repeat(5_000), complete: true },
+    { kind: "message", id: "u", runId: "r", createdAt: "t", role: "user", text: request, complete: true }
+  ];
   assert.match(groupPrompt(led, members, members[0], long), /You lead this group/);
   const rex = groupPrompt(led, members, members[1], long);
   assert.match(rex, /Ada leads this group/);
+  assert.ok(rex.includes(request));
   assert.match(rex, /earlier messages omitted; call chat_history/);
+});
+
+test("a signed-out member fails the group's run after the others have answered", async () => {
+  const result = await runGroup("@Rex and @Ada, hello", (botId) => botId === "rex" ? new Error("Sign in to Claude", { cause: "authentication" }) : "hi");
+  assert.deepEqual(result.replies, [["Ada", "hi"]]);
+  assert.equal(result.status, "failed");
 });

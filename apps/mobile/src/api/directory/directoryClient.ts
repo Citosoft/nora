@@ -4,9 +4,9 @@ import { DIRECTORY_ROUTES, deleteRuntimeResponseSchema, directoryErrorSchema, li
 import { deletePushDeviceResponseSchema, PUSH_ROUTES, pushDeviceResponseSchema, registerPushDeviceRequestSchema } from "@shared/remote-access/push";
 import type { DirectoryErrorCode } from "@shared/types/remote-access/directory.types";
 import type { DirectoryClient, DirectoryClientConfig } from "@/types/directoryClient.types";
-import type { HttpMethod } from "@/types/http.types";
+import type { HttpMethod } from "@shared/types/remote-access/client/http.types";
 import { normalizeBaseUrl } from "@/config/appConfig";
-import { requestJson } from "@/api/http/requestJson";
+import { requestJson } from "@shared/remote-access/client/requestJson";
 
 export function createDirectoryClient(config: DirectoryClientConfig): DirectoryClient {
   const baseUrl = normalizeBaseUrl(config.baseUrl);

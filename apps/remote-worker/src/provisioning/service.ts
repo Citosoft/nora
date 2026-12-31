@@ -29,9 +29,8 @@ export function createProvisioningService(deps: ProvisioningServiceDeps): Provis
     const { installationId } = request;
     const snapshot = await store.read(userId);
     const existing = snapshot.entries.find((entry) => entry.installationId === installationId) ?? null;
-    if (existing === null && snapshot.entries.length >= deps.maxRuntimesPerUser) {
-      throw new DirectoryFailure("quota", `At most ${deps.maxRuntimesPerUser} runtimes can be linked to an account.`);
-    }
+    const limit = existing === null && snapshot.entries.length >= deps.maxRuntimesPerUser ? await deps.maxRuntimes(userId) : deps.maxRuntimesPerUser;
+    if (existing === null && snapshot.entries.length >= limit) throw quotaFailure(limit);
 
     const hostname = await deriveRuntimeHostname(deps.hostnameSecret, deps.hostnameSuffix, userId, installationId);
     // Re-provisioning keeps the original registration time; only the name, environment and port can change.
@@ -87,9 +86,11 @@ export function createProvisioningService(deps: ProvisioningServiceDeps): Provis
   async function enforceQuotaAfterWrite(userId: string, entry: RuntimeDirectoryEntry): Promise<void> {
     const { entries } = await store.read(userId);
     if (!exceedsQuota(entries, entry.installationId, deps.maxRuntimesPerUser)) return;
+    const limit = await deps.maxRuntimes(userId);
+    if (!exceedsQuota(entries, entry.installationId, limit)) return;
     await store.remove(userId, entry.installationId);
     await bestEffort(() => teardownRuntime(tunnels, entry));
-    throw new DirectoryFailure("quota", `At most ${deps.maxRuntimesPerUser} runtimes can be linked to an account.`);
+    throw quotaFailure(limit);
   }
 
   return {
@@ -127,6 +128,9 @@ export function createProvisioningService(deps: ProvisioningServiceDeps): Provis
     }
   };
 }
+
+const quotaFailure = (limit: number): DirectoryFailure =>
+  new DirectoryFailure("quota", `Your plan covers ${limit} ${limit === 1 ? "device" : "devices"}. Remove one before adding another.`);
 
 /** Cleanup must never mask the original outcome; leftovers stay recoverable through the deterministic tunnel name. */
 async function bestEffort(task: () => Promise<void>): Promise<void> {

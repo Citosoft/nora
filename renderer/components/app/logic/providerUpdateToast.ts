@@ -18,3 +18,7 @@ export function buildProviderUpdateToast(notice: ProviderUpdateNotice, onUpdate:
     primaryAction: { label: "Update", onClick: onUpdate }
   };
 }
+
+export function buildProviderUpdateFailedToast({ toolId, label }: ProviderUpdateNotice, message: string): ProviderUpdateToast {
+  return { title: `${label} was not updated`, description: message, variant: "error", placement: "bottom-left", density: "compact", icon: { kind: "agent-tool", toolId, label } };
+}

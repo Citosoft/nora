@@ -1,5 +1,5 @@
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { affectsSummaries } from "@/state/eventRelevance";
 import { useSessionResource } from "./useSessionResource";
 

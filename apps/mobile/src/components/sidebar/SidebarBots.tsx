@@ -2,7 +2,7 @@ import { View } from "react-native";
 import type { SidebarBotsProps } from "@/types/sidebar.types";
 import { routes } from "@/navigation/routes";
 import { botChatHref } from "@/state/botChats";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useBotCards } from "@/hooks/useBotCards";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
 import { useTheme } from "@/hooks/useTheme";

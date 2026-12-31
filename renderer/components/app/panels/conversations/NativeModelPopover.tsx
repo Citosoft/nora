@@ -1,3 +1,6 @@
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
+import { AgentSignInDialog } from "@/components/app/dialogs/AgentSignInDialog";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { modelName } from "@shared/providers/modelName";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronDown, RefreshCw, Star, Users, X } from "lucide-react";
@@ -20,6 +23,7 @@ import { NativeSubagentModelOption } from "./NativeSubagentModelOption";
 
 /** Browsing key for the Favourites tab; provider keys are JSON arrays, so it can never collide with one. */
 const FAVORITES_VIEW = "favorites";
+const MODEL_OPTION = "[data-model-option]:not(:disabled)";
 
 export function NativeModelPopover({ providers, disabledProviderKinds, store, selectedConnection, selectedProvider, selectedModel, selectedModelId, locked, lockReason, settings, openTrigger, onSelect, continuation }: ModelPopoverProps) {
   const [open, setOpen] = useState(false);
@@ -34,6 +38,8 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
   const selectedKey = selectedProvider ? nativeProviderKey(selectedProvider) : null;
   const favorites = useFavoriteModels();
   const openProviderSettings = useOpenProviderSettings();
+  const remoteHost = useRemoteHost();
+  const [signingIn, setSigningIn] = useState<NativeProvider | null>(null);
   const showingFavorites = browsingKey === FAVORITES_VIEW;
   const browsed = showingFavorites
     ? null
@@ -76,12 +82,26 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
     } else if (event.key === "ArrowRight" || (event.key === "ArrowDown" && (event.metaKey || event.ctrlKey) && event.shiftKey)) {
       event.preventDefault();
       cycleRail(1);
+    } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[role="combobox"], [role="listbox"], select, input, textarea')) return;
+      const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(MODEL_OPTION));
+      if (!options.length) return;
+      event.preventDefault();
+      const index = options.findIndex((option) => option === document.activeElement);
+      if (index === -1) {
+        const current = options.find((option) => option.getAttribute("aria-pressed") === "true");
+        (current ?? (event.key === "ArrowDown" ? options[0] : options[options.length - 1]))?.focus();
+      } else {
+        const next = event.key === "ArrowDown" ? (index + 1) % options.length : (index - 1 + options.length) % options.length;
+        options[next]?.focus();
+      }
     }
   };
   const selectedProfileBadge = hasMultipleProfiles && selectedProvider && selectedProvider.instanceId !== PERSONAL_PROFILE_ID
     ? formatProfileLabel(selectedProvider.instanceId) : null;
   const lockedHint = lockReason ?? "available once the current turn finishes";
-  return <Popover open={isOpen} onOpenChange={(value) => { if (locked) { setOpen(false); return; } if (value) { setBrowsingProfileId(selectedProvider?.instanceId ?? PERSONAL_PROFILE_ID); setBrowsingKey(selectedIsFavorite ? FAVORITES_VIEW : selectedKey); } setOpen(value); }}>
+  return <><Popover open={isOpen} onOpenChange={(value) => { if (locked) { setOpen(false); return; } if (value) { setBrowsingProfileId(selectedProvider?.instanceId ?? PERSONAL_PROFILE_ID); setBrowsingKey(selectedIsFavorite ? FAVORITES_VIEW : selectedKey); } setOpen(value); }}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost" disabled={locked}
       aria-label={`Choose provider and model: ${modelLabel}${selectedProfileBadge ? ` (${selectedProfileBadge})` : ""}${subagentLabel ? `; Subagents: ${subagentLabel}` : ""}${locked ? ` (${lockedHint})` : ""}`}
       title={locked ? `${modelLabel} — ${lockedHint}` : selectedProfileBadge ? `${modelLabel} · ${selectedProfileBadge}` : modelLabel}
@@ -123,7 +143,7 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
             </div>
           )}
         </div>
-        <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Close model picker" onClick={() => setOpen(false)}><X className="size-3.5" /></Button>
+        <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Close model picker" onClick={() => setOpen(false)}><X className="size-3.5" /></Button>
       </header>
       <div className="grid h-44 min-h-0 grid-cols-[3.25rem_minmax(0,1fr)]">
         <nav aria-label="Providers" className="scrollbar-none flex max-h-80 flex-col items-center gap-1.5 overflow-y-auto border-r bg-muted/40 px-1.5 py-2.5">
@@ -155,7 +175,8 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
               locked={locked} favorites={favorites} onSelect={(provider, model) => { if (!locked) { onSelect(provider, model); setOpen(false); } }} />
             : <NativeModelList provider={browsed} state={catalog} selectedProviderKey={selectedKey} selectedModelId={selectedModel?.id ?? selectedModelId}
               locked={locked} favorites={favorites} onSelect={(model) => { if (!browsed || locked) return; onSelect(browsed, model); setOpen(false); }}
-              onOpenProviderSettings={openProviderSettings ? () => { setOpen(false); openProviderSettings(); } : undefined} />}</div>
+              onOpenProviderSettings={openProviderSettings ? () => { setOpen(false); openProviderSettings(); } : undefined}
+              onRemoteSignIn={remoteHost && browsed ? () => { setOpen(false); setSigningIn(browsed); } : undefined} />}</div>
           {favorites.error && <p role="alert" className="px-3 pt-2 text-xs text-destructive">{favorites.error}</p>}
         </section>
       </div>
@@ -164,8 +185,10 @@ export function NativeModelPopover({ providers, disabledProviderKinds, store, se
           disabled={locked || !selectedModel || settings.catalog.authentication === "required"} onChange={settings.onSubagentModel} />
       </div>}
       <footer className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-2 text-xs text-muted-foreground"><span>{bindingChangeHint(locked, !!continuation)}</span>
-        <div className="flex shrink-0 items-center gap-1">{browsed && <Button size="sm" variant="ghost" disabled={catalog.status === "loading"} onClick={() => void store.load(browsed, true)} aria-label="Refresh provider models"><RefreshCw className="size-3.5" aria-hidden="true" />Refresh</Button>}
+        <div className="flex shrink-0 items-center gap-1">{browsed && <Button type="button" size="sm" variant="ghost" disabled={catalog.status === "loading"} onClick={() => void store.load(browsed, true)} aria-label="Refresh provider models"><RefreshCw className="size-3.5" aria-hidden="true" />Refresh</Button>}
           <Button type="button" size="sm" onClick={() => setOpen(false)}>Done</Button></div></footer>
     </PopoverContent>
-  </Popover>;
+  </Popover>
+    {remoteHost && signingIn && <AgentSignInDialog computer={remoteHost} agent={signingIn} onClose={() => setSigningIn(null)} />}
+  </>;
 }

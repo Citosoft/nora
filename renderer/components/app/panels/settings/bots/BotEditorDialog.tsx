@@ -6,15 +6,18 @@ import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
 import { BotConnectorFields } from "./BotConnectorFields";
 import { BotAccountConnectorFields } from "./BotAccountConnectorFields";
 import { useRuntimeAccountConnectors } from "@/components/app/hooks/useRuntimeAccountConnectors";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
+import { startingWorkspaces } from "@/components/app/logic/remote-runtimes/ownWorkspaces";
+import { botChangeProblem } from "@/components/app/logic/remote-runtimes/botChanges";
 import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AlertCircle, Brain, Clock, FileText, Shield, Sparkles, User, Wrench, X } from "lucide-react";
+import { AlertCircle, Brain, Clock, FileText, Shield, MessageCircle, User, Wrench, X } from "lucide-react";
 import { BOT_INSTRUCTIONS_MAX, BOT_NAME_MAX, BOT_ROLE_MAX } from "@shared/bots/contracts";
 import { sameBotScope } from "@shared/bots/settingsMutations";
 import { sharedBotFileName, SHARED_BOT_DIRECTORY } from "@shared/bots/botFile";
 import { DialogDismissProvider } from "@/components/app/context/dialogDismissContext";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
-import { botEditorDraft, botFromEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
+import { botEditorDraft, botFromEditorDraft, movedBotEditorDraft, newBotEditorDraft, templateEditorDraft } from "@/components/app/logic/botEditor";
 import { guardrailsFromDraft } from "@/components/app/logic/botGuardrailsDraft";
 import { randomBotAvatarSeed } from "@shared/bots/avatar/resolve";
 import { Button } from "@/components/ui/button";
@@ -28,32 +31,41 @@ import { BotGuardrailsFields } from "./BotGuardrailsFields";
 import { BotModelTiersFields } from "./BotModelTiersFields";
 import { BotPermissionPolicyField } from "./BotPermissionPolicyField";
 import { BotHomeFilesSection } from "./BotHomeFilesSection";
+import { BotDeviceField } from "./BotDeviceField";
 import { BotScopeFields } from "./BotScopeFields";
 import { BotSkillsSection } from "./BotSkillsSection";
 import { BotMemorySection } from "./BotMemorySection";
 import type { BotEditorDialogProps, BotEditorDraft } from "@/components/app/types/botEditor.types";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 
+const DEVICE_FIELD_ID = "bot-device";
+
 type EditorTab = "general" | "access" | "guardrails" | "files" | "skills" | "memory";
 
 /** Mounted per editing session (keyed by the caller), so every opening starts from the saved bot or a fresh draft. */
-export function BotEditorDialog({ target, workspace, defaultScope, takenIds, template, onClose }: BotEditorDialogProps) {
+export function BotEditorDialog({ target, workspace, defaultScope, takenIds, template, device, onClose }: BotEditorDialogProps) {
   const { boot, request } = useNativeRuntimePorts();
-  const connectors = useNoraConnectors();
+  // Connectors, home files, skills and notes are read from this computer, so a bot on another one is edited without them.
+  const remote = useRemoteHost();
+  const blocked = botChangeProblem(remote);
+  const connectors = useNoraConnectors(!remote);
   const existing = target?.bot ?? null;
   const [tab, setTab] = useState<EditorTab>("general");
   const [draft, setDraft] = useState<BotEditorDraft>(() => existing ? botEditorDraft(existing)
+    : device?.moved ? movedBotEditorDraft(device.moved, boot)
     : template ? templateEditorDraft(template, defaultScope, boot.personalization.threadModel ?? null, randomBotAvatarSeed())
     : newBotEditorDraft(defaultScope, boot.personalization.threadModel ?? null, randomBotAvatarSeed()));
   const accountConnectors = useRuntimeAccountConnectors(draft.model);
   const [connectorsChanged, setConnectorsChanged] = useState(false);
-  const useTemplateConnectors = !!template && !existing && !connectorsChanged;
+  const useTemplateConnectors = !remote && !!template && !existing && !connectorsChanged;
   const connectorWorkspaceId = draft.scope.kind === "workspace" ? draft.scope.workspaceId : workspace?.id ?? null;
   const effectiveDraft = useTemplateConnectors ? { ...draft, connectorIds: templateConnectorIds(template, connectors.connectors ?? [],
     connectorWorkspaceId ? { workspaceId: connectorWorkspaceId, botId: null } : undefined) } : draft;
   const matchingConnectors = useTemplateConnectors && connectors.connectors === null && !connectors.loadError;
-  const [routineIds, setRoutineIds] = useState<string[]>(() => template && !existing ? [...template.routineTemplateIds] : []);
-  const [routineWorkspace, setRoutineWorkspace] = useState(workspace?.id ?? boot.workspaces[0]?.id ?? "");
+  const offersRoutines = !remote || remote.offers.routines;
+  const routineWorkspaces = remote ? startingWorkspaces(boot.workspaces) : boot.workspaces;
+  const [routineIds, setRoutineIds] = useState<string[]>(() => template && !existing && offersRoutines ? [...template.routineTemplateIds] : []);
+  const [routineWorkspace, setRoutineWorkspace] = useState(workspace?.id ?? routineWorkspaces[0]?.id ?? "");
   const routineWorkspaceId = draft.scope.kind === "workspace" ? draft.scope.workspaceId : routineWorkspace;
   const missingRoutineWorkspace = !existing && routineIds.length > 0 && !boot.workspaces.some((entry) => entry.id === routineWorkspaceId);
   const [busy, setBusy] = useState(false);
@@ -64,7 +76,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
   const guardrailErrors = guardrailCheck.ok ? {} : guardrailCheck.errors;
   const leavesRepository = existing?.scope.kind === "workspace" && existing.scope.storage === "shared" && !sameBotScope(existing.scope, draft.scope);
 
-  const tabs: readonly { id: EditorTab; label: string; Icon: typeof User }[] = existing
+  const tabs: readonly { id: EditorTab; label: string; Icon: typeof User }[] = existing && !remote
     ? [
       { id: "general", label: "General", Icon: User },
       { id: "files", label: "Home files", Icon: FileText },
@@ -107,8 +119,15 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
 
   return <Dialog.Root open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-[30000] bg-background/70 backdrop-blur-sm" />
-      <Dialog.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[30001] flex h-[min(680px,calc(100dvh-3rem))] w-[min(920px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border bg-card shadow-panel outline-none">
+      <Dialog.Overlay className="glass-modal-overlay fixed inset-0 z-[30000] bg-background/70" />
+      <Dialog.Content aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          // Changing the device reopens the editor, so focus goes back to the field that did it.
+          if (!device?.moved) return;
+          event.preventDefault();
+          document.getElementById(DEVICE_FIELD_ID)?.focus();
+        }}
+        className="fixed left-1/2 top-1/2 z-[30001] flex h-[min(680px,calc(100dvh-3rem))] w-[min(920px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border bg-card shadow-panel outline-none">
         <DialogDismissProvider onDismiss={onClose}>
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="shrink-0 border-b px-6 pt-5">
@@ -146,10 +165,12 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                   <BotAvatarEditor avatar={draft.avatar} disabled={busy} onChange={(avatar) => update({ avatar })} />
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1.5 text-sm"><span className="font-medium">Name</span>
-                      <Input value={draft.name} maxLength={BOT_NAME_MAX} disabled={busy} placeholder="Ada" onChange={(event) => update({ name: event.target.value })} autoFocus /></label>
+                      <Input value={draft.name} maxLength={BOT_NAME_MAX} disabled={busy} placeholder="Ada" onChange={(event) => update({ name: event.target.value })} autoFocus={!device?.moved} /></label>
                     <label className="block space-y-1.5 text-sm"><span className="font-medium">Role</span>
                       <Input value={draft.role} maxLength={BOT_ROLE_MAX} disabled={busy} placeholder="Release manager" onChange={(event) => update({ role: event.target.value })} /></label>
                   </div>
+                  {device && !existing && <BotDeviceField id={DEVICE_FIELD_ID} disabled={busy}
+                    onChange={(runtimeId) => device.onChange(runtimeId, { draft, suggestedModel: boot.personalization.threadModel ?? null })} />}
                   <BotScopeFields scope={draft.scope} workspace={workspace} botId={existing?.id ?? null} disabled={busy} onChange={(scope) => update({ scope })} />
                   {leavesRepository && existing && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
                     Saving removes <code>{SHARED_BOT_DIRECTORY}/{sharedBotFileName(existing.id)}</code> from the workspace. Collaborators who use it will lose this bot.</p>}
@@ -172,7 +193,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                       onChange={(event) => update({ seedBootstrap: event.target.checked })} />
                     <span>
                       <span className="flex items-center gap-1.5 font-medium text-foreground">
-                        <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                        <MessageCircle className="size-3.5 text-primary" aria-hidden="true" />
                         Guided first-chat onboarding (<code>BOOTSTRAP.md</code>)
                       </span>
                       <span className="mt-0.5 block text-muted-foreground">Have this bot introduce itself in its first chat and interview you to co-write its <code>SOUL.md</code> and <code>USER.md</code>.</span>
@@ -198,7 +219,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                     </label>
                   )}
 
-                  {template && !existing && <BotRoutinePresets template={template} selectedIds={routineIds} workspaces={boot.workspaces} workspaceId={routineWorkspaceId}
+                  {template && !existing && offersRoutines && <BotRoutinePresets template={template} selectedIds={routineIds} workspaces={routineWorkspaces} workspaceId={routineWorkspaceId}
                     workspaceLocked={draft.scope.kind === "workspace"} timezone={localTimezone()} disabled={busy} onSelect={setRoutineIds} onWorkspace={setRoutineWorkspace} />}
                   {missingRoutineWorkspace && <p role="alert" className="text-xs text-destructive">Choose an available workspace for the routine presets, or deselect them.</p>}
                 </div>
@@ -211,6 +232,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                 {modelWorkspace && (
                   <div className="border-t pt-5">
                     <BotPermissionPolicyField
+                      target="bot"
                       workspace={modelWorkspace.workspace}
                       model={draft.model}
                       access={draft.capabilities.defaultAccess}
@@ -220,7 +242,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                     />
                   </div>
                 )}
-                <div className="border-t pt-5 space-y-5">
+                {remote ? <p className="border-t pt-5 text-xs text-muted-foreground">Connectors for bots on {remote.name} can't be chosen from here yet.</p> : <div className="border-t pt-5 space-y-5">
                   <BotConnectorFields connectorIds={effectiveDraft.connectorIds} connectors={connectors.connectors} error={connectors.loadError} disabled={busy || matchingConnectors}
                     recommendations={template ? templateConnectorMatches(template, []).map((match) => match.entry) : []}
                     workspaceId={connectorWorkspaceId} botId={existing?.id ?? null}
@@ -229,7 +251,7 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
                     onChange={(names) => update({ accountConnectors: names })} />
                   {matchingConnectors && <p role="status" className="text-xs text-muted-foreground">Matching template connectors…</p>}
                   {useTemplateConnectors && connectors.loadError && <p role="alert" className="text-xs text-destructive">Template connectors could not be matched. You can choose them later.</p>}
-                </div>
+                </div>}
               </div>
             )}
 
@@ -267,18 +289,18 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
           </div>
 
           <div className="flex shrink-0 items-center gap-3 border-t bg-muted/45 px-6 py-4">
-            {existing && <Button type="button" variant="ghost" className={confirmDelete ? "text-destructive hover:text-destructive" : undefined} disabled={busy} onClick={() => void remove()}>
+            {existing && <Button type="button" variant="ghost" className={confirmDelete ? "text-destructive hover:text-destructive" : undefined} disabled={busy || !!blocked} onClick={() => void remove()}>
               {confirmDelete ? `Delete ${existing.name}` : "Delete bot"}</Button>}
             <div className="min-w-0 flex-1">
-              {error && (
+              {(error ?? blocked) && (
                 <p role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
                   <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0">{error}</span>
+                  <span className="min-w-0">{error ?? blocked}</span>
                 </p>
               )}
             </div>
             <Dialog.Close asChild><Button type="button" variant="ghost" disabled={busy}>Cancel</Button></Dialog.Close>
-            <Button type="submit" disabled={busy || matchingConnectors || missingRoutineWorkspace}>{busy ? "Saving…" : existing ? "Save bot" : "Create bot"}</Button>
+            <Button type="submit" disabled={busy || !!blocked || matchingConnectors || missingRoutineWorkspace}>{busy ? "Saving…" : existing ? "Save bot" : "Create bot"}</Button>
           </div>
         </form>
         </DialogDismissProvider>

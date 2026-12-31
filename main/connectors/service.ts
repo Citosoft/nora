@@ -9,7 +9,8 @@ import type { ConnectorAuthorizationHints, ConnectorRuntimeState, ConnectorServi
 import { createConnectorCredentials } from "./credentials";
 import { createConnectorGateway } from "./gateway";
 import { ConnectorOAuthClient } from "./oauthClient";
-import { openOAuthCallback } from "./oauthCallback";
+import { createOAuthCallbackHost } from "./oauthCallback";
+import { ConnectorSignInStopped } from "./signInStopped";
 import { probeConnector } from "./probe";
 import { createConnectorToolClient } from "./toolClient";
 import { ConnectorToolError } from "./toolError";
@@ -18,8 +19,11 @@ import { connectorConnectionError } from "./connectionError";
 import { createConnectorNetwork } from "./network";
 import { uniqueServerName } from "./serverName";
 
-/** Browser sign-in waits on the user; give up after this so an abandoned sign-in releases its callback port. */
-const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
+/**
+ * Browser sign-in waits on the user, who may have to pick an account, pass a device check on their phone and read the consent
+ * screen first. Give up after this so an abandoned sign-in releases its callback.
+ */
+export const SIGN_IN_TIMEOUT_MS = 15 * 60_000;
 const CHECKING: ConnectorRuntimeState = { status: "checking", tools: [] };
 const DISABLED: ConnectorRuntimeState = { status: "disabled", tools: [] };
 const NEEDS_AUTH: ConnectorRuntimeState = { status: "needs-auth", tools: [], message: "Sign in to let threads use this connector." };
@@ -67,7 +71,8 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     const sequence = (checks.get(id) ?? 0) + 1;
     checks.set(id, sequence);
     setState(id, CHECKING);
-    const probe = await (isLocalMail(connector) ? checkMail(store, connector, verify) : probeConnector(connector, credentials, fetchFn)).catch((error: unknown): ConnectorRuntimeState => {
+    const problem = store.secretsProblem(id);
+    const probe = problem ? { ...NEEDS_AUTH, message: problem } : await (isLocalMail(connector) ? checkMail(store, connector, verify) : probeConnector(connector, credentials, fetchFn)).catch((error: unknown): ConnectorRuntimeState => {
       console.error(`Connector ${connector.name} could not be checked`, error);
       return { status: "failed", tools: [], message: "Nora could not check this connector. Refresh to try again." };
     });
@@ -106,8 +111,10 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     return { ...(entry?.scope ? { scope: entry.scope } : {}), ...(entry?.unchallengedSignIn ? { unchallengedSignIn: true } : {}) };
   };
 
+  const callbacks = createOAuthCallbackHost({ preferredPort: options.callbackPort ?? CONNECTOR_OAUTH_CALLBACK_PORT });
+
   async function runSignIn(connector: StoredConnector, signal: AbortSignal): Promise<void> {
-    const callback = await openOAuthCallback(options.callbackPort ?? CONNECTOR_OAUTH_CALLBACK_PORT);
+    const callback = await callbacks.open();
     try {
       const client = new ConnectorOAuthClient(store, connector, { redirectUrl: callback.redirectUrl,
         openAuthorization: async (url) => {
@@ -124,7 +131,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
         await authorizeConnector(connector.url, client, code, signal, fetchFn, authorizationHintsFor(connector.url));
       } finally {
         signal.removeEventListener("abort", stop);
-        waiting.abort(new Error("The sign-in finished."));
+        waiting.abort(signal.aborted ? signal.reason : new ConnectorSignInStopped("cancelled", "The sign-in finished."));
       }
     } finally {
       await callback.close();
@@ -147,7 +154,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     async setEnabled(id, enabled) {
       existing(id);
       store.update(id, { enabled });
-      if (enabled) checkInBackground(id); else { signIns.get(id)?.abort(); forgetSession(id); checks.set(id, (checks.get(id) ?? 0) + 1); states.delete(id); publish(); }
+      if (enabled) checkInBackground(id); else { signIns.get(id)?.abort(new ConnectorSignInStopped("cancelled")); forgetSession(id); checks.set(id, (checks.get(id) ?? 0) + 1); states.delete(id); publish(); }
       return list();
     },
     async setAccess(id, access) {
@@ -157,7 +164,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       return list();
     },
     async remove(id) {
-      signIns.get(id)?.abort(new Error("The connector was removed."));
+      signIns.get(id)?.abort(new ConnectorSignInStopped("cancelled", "The connector was removed."));
       forgetSession(id);
       store.remove(id);
       states.delete(id); checks.delete(id); knownTools.delete(id);
@@ -167,20 +174,23 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     async signIn(id) {
       const connector = existing(id);
       if (connector.auth.kind !== "oauth" && connector.auth.kind !== "microsoft") throw new Error("This connector uses a fixed header and has no sign-in.");
-      signIns.get(id)?.abort(new Error("A newer sign-in replaced this one."));
+      signIns.get(id)?.abort(new ConnectorSignInStopped("replaced"));
       const controller = new AbortController();
       signIns.set(id, controller);
-      const timer = setTimeout(() => controller.abort(new Error("The sign-in timed out.")), SIGN_IN_TIMEOUT_MS);
-      // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
-      store.updateSecrets(id, { tokens: undefined, discovery: undefined });
+      const timer = setTimeout(() => controller.abort(new ConnectorSignInStopped("timed-out")), SIGN_IN_TIMEOUT_MS);
       try {
+        // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
+        store.updateSecrets(id, { tokens: undefined, discovery: undefined });
         if (connector.auth.kind === "microsoft") await microsoftMail(store, id, connector.auth.account, controller.signal);
         else await runSignIn(connector, controller.signal);
         store.updateSecrets(id, { requiresSignIn: undefined });
       }
       catch (error) {
-        const message = `Sign-in to ${connector.name} did not complete: ${connectorConnectionError(error, connector.url) ?? errorText(error)}`;
-        if (store.get(id)) setState(id, { ...NEEDS_AUTH, message });
+        const stopped = controller.signal.reason instanceof ConnectorSignInStopped ? controller.signal.reason.reason : null;
+        const message = stopped === "timed-out" ? `Sign-in to ${connector.name} timed out. Try again.`
+          : `Sign-in to ${connector.name} did not complete: ${connectorConnectionError(error, connector.url) ?? errorText(error)}`;
+        // A replaced sign-in leaves the connector's state to the newer one, which is still running.
+        if (store.get(id) && stopped !== "replaced") setState(id, { ...NEEDS_AUTH, message });
         throw new Error(message);
       } finally {
         clearTimeout(timer);
@@ -192,7 +202,7 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
     },
     async signOut(id) {
       const connector = existing(id);
-      signIns.get(id)?.abort(new Error("Signed out."));
+      signIns.get(id)?.abort(new ConnectorSignInStopped("cancelled", "Signed out."));
       if (connector.auth.kind === "microsoft") store.updateSecrets(id, { microsoftCache: undefined });
       else credentials.requireSignIn(connector);
       forgetSession(id);
@@ -216,8 +226,8 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       available: (subject) => availableConnectors(store.list(), subject, selectionFor(subject)).map(view)
     },
     async close() {
-      for (const controller of signIns.values()) controller.abort(new Error("Nora is closing."));
-      await Promise.all([gateway.close(), toolClient.close()]);
+      for (const controller of signIns.values()) controller.abort(new ConnectorSignInStopped("cancelled", "Nora is closing."));
+      await Promise.all([gateway.close(), toolClient.close(), callbacks.close()]);
       await network?.close();
     }
   };

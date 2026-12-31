@@ -1,6 +1,6 @@
 import type { LocalVoiceRuntimeStatus } from "@shared/appTypes";
 import type { LocalVoiceEngine, WhisperCppModelSource } from "@main/types/localVoice.types";
-import { app } from "electron";
+import { getUserDataDirectory } from "@main/noraPaths";
 import { execFile, spawn } from "node:child_process";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
@@ -36,11 +36,11 @@ export function buildManagedWhisperExecutablePath(userDataPath: string): string 
 }
 
 function getManagedWhisperRuntimeDirectory(): string {
-  return buildManagedWhisperRuntimeDirectory(app.getPath("userData"));
+  return buildManagedWhisperRuntimeDirectory(getUserDataDirectory());
 }
 
 function getManagedWhisperExecutablePath(): string {
-  return buildManagedWhisperExecutablePath(app.getPath("userData"));
+  return buildManagedWhisperExecutablePath(getUserDataDirectory());
 }
 
 async function getWhisperRuntimeStatus(): Promise<LocalVoiceRuntimeStatus> {

@@ -1,8 +1,21 @@
 import type { ReactNode } from "react";
 
+export type RendererPlatform = "darwin" | "win32" | "linux";
+
+export interface PlatformNavigatorLike {
+  platform?: string;
+  userAgentData?: {
+    platform?: string;
+  };
+}
+
+export type ResolvedWindowCornerStyle = "native" | "css" | "square";
+
 export interface TitleBarControlsProps {
   useMacTitleBarChrome: boolean;
   isMaximized: boolean;
+  isFullScreen?: boolean;
+  hasRoundedCorners?: boolean;
   iconToneClass: string;
 }
 

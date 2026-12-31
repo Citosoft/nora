@@ -1,3 +1,4 @@
+import { threadHostSchema } from "@shared/remote-access/threadHost";
 import { readProviderOptions } from "./providerOptions";
 import { readProviderUsage } from "./providerUsage";
 import { readBotNotifications, readBotRoutines } from "./botProfile";
@@ -14,7 +15,7 @@ import { REMOTE_INBOX_ITEM_KINDS } from "@shared/inbox/contracts";
 import { remoteEventPage, remoteHeader } from "./remoteRuns";
 import { listRemoteBots } from "./botChats";
 import { withLastMessages } from "./botPreviews";
-import { describeMessage } from "@shared/conversations/messageAttachments";
+import { messageLabel } from "@shared/conversations/messageAttachments";
 
 export function requireRemoteConversation(options: RuntimeApiOptions, id: string) {
   const header = options.host.header(id);
@@ -25,12 +26,18 @@ export function requireRemoteConversation(options: RuntimeApiOptions, id: string
 /** File sending needs upload storage; settings and bot management need the management service. */
 function offersCapability(options: RuntimeApiOptions, capability: RuntimeCapability): boolean {
   if (capability === "attachments.upload" || capability === "messages.attachments") return Boolean(options.attachments);
+  if (capability === "software.update") return Boolean(options.software);
+  if (capability === "agents.sign-in") return Boolean(options.agentAccounts);
+  if (capability === "workspaces.add") return Boolean(options.workspaces);
+  if (capability === "workspace.files") return Boolean(options.files);
+  if (capability === "workspace.terminals") return Boolean(options.terminals);
   if (capability === "providers.usage") return Boolean(options.providerUsage);
-  if (capability === "bots.routines") return Boolean(options.routines);
+  if (capability === "bots.routines" || capability === "routines.manage") return Boolean(options.routines);
+  if (capability === "bots.allowance") return Boolean(options.botAllowance);
   if (capability === "bots.notifications") return Boolean(options.botNotifications);
   if (capability === "org.approvals") return Boolean(options.respondOrgApproval);
   if (capability === "org.threads") return Boolean(options.readOrgThread && options.replyOrgThread);
-  return Boolean(options.management) || (capability !== "settings.manage" && capability !== "bots.manage");
+  return Boolean(options.management) || (capability !== "settings.manage" && capability !== "bots.manage" && capability !== "bots.definitions");
 }
 
 /** Validates outbound shapes as well as incoming queries so provider additions cannot leak raw payloads. */
@@ -45,6 +52,7 @@ export async function readRuntimeRoute(options: RuntimeApiOptions, route: Runtim
     case "provider-options": return readProviderOptions(options, query);
     case "provider-usage": return readProviderUsage(options);
     case "projects": return Response.json(projectsResponseSchema.parse({ projects: options.boot().workspaces.map(({ id, name, kind }) => ({ id, name, kind })) }));
+    case "thread-host": return Response.json(threadHostSchema.parse(options.boot()));
     case "bots": {
       const { include } = botsQuerySchema.parse(Object.fromEntries(query));
       const bots = listRemoteBots(options.boot(), host.summaries());
@@ -77,7 +85,7 @@ export async function readRuntimeRoute(options: RuntimeApiOptions, route: Runtim
         const header = requireRemoteConversation(options, conversation.id);
         return [...header.activeRuns, ...header.queuedRuns].map((run) => ({ conversationId: conversation.id, conversationTitle: conversation.title,
           projectId: conversation.workspace.projectId, run: { id: run.id, state: run.state, createdAt: run.createdAt, updatedAt: run.updatedAt, failure: run.failure },
-          label: describeMessage(run.chatText ?? run.instruction, run).slice(0, 240), pendingRequestCount: header.pendingRequests.filter((request) => request.runId === run.id).length }));
+          label: messageLabel(run.chatText ?? run.instruction, run).slice(0, 240), pendingRequestCount: header.pendingRequests.filter((request) => request.runId === run.id).length }));
       });
       return Response.json(tasksResponseSchema.parse({ tasks }));
     }

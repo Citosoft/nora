@@ -6,7 +6,7 @@ import type { ComputerMenuProps } from "@/types/computerMenu.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, layout, radii, spacing, type } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
-import { describeReachability } from "@/reachability/probeRuntime";
+import { describeReachability } from "@shared/remote-access/client/probeRuntime";
 import { useMountedTransition } from "@/hooks/useMountedTransition";
 import { useRuntimeDirectory } from "@/hooks/useRuntimeDirectory";
 import { useRuntimeReachability } from "@/hooks/useRuntimeReachability";

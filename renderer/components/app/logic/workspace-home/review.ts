@@ -9,7 +9,8 @@ export function reviewSources(items: ReviewItem[], tasks: WorkspaceTasksState, a
   const inputs: FocusInput[] = [];
   const counts = new Map<string, number>();
   function add(item: ReviewItem) {
-    const { id, category, title, source, reason, at } = item;
+    const { id, category, title, reason, at, computer } = item;
+    const source = computer ? `${item.source}, on ${computer.name}` : item.source;
     const count = counts.get(category) ?? 0;
     if (count >= 12 || inputs.length >= FOCUS_SOURCE_LIMIT || id.length > 1024 || sources.has(id)) return;
     counts.set(category, count + 1);
@@ -50,7 +51,8 @@ export function suggestedItems(review: HomeFocus | null, sources: ReadonlyMap<st
     } else {
       const item = sources.get(action.ref);
       if (item) {
-        const workspaceId = action.workspaceId ?? item.workspaceId;
+        // The review can only place items in this computer's workspaces.
+        const workspaceId = item.computer ? undefined : action.workspaceId ?? item.workspaceId;
         items.push({ ...item, ...content, ...(workspaceId && { workspaceId }) });
       }
     }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUp, LoaderCircle, Plug, RefreshCw, Settings } from "lucide-react";
 import { availableConnectors } from "@shared/connectors/access";
 import type { ProviderBinding } from "@shared/types/conversation/contracts.types";
@@ -18,10 +19,8 @@ import type {
 } from "@/components/app/types/tasks/importDialog.types";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader
 } from "@/components/ui/dialog";
@@ -136,32 +135,37 @@ export function ImportTasksDialog({
   };
 
   return (
-    <Dialog
+    <Dialog.Root
       open={open}
       onOpenChange={(next) => {
         if (!isSubmitting) onOpenChange(next);
       }}
     >
-      <DialogContent
-        onClose={() => {
-          if (!isSubmitting) onOpenChange(false);
-        }}
-        headerTitle="Import tasks from connectors"
-        className="sm:max-w-xl"
-      >
-        <DialogDismissProvider onDismiss={() => onOpenChange(false)}>
-        <DialogHeader>
-          <DialogDescription>
-            Choose one or more connectors. Nora will discover their tools, ask clarifying questions if the scope is unclear, and save a repeatable direct-MCP import source that syncs new tasks without needing a model.
-          </DialogDescription>
-        </DialogHeader>
+      <Dialog.Portal>
+        <Dialog.Overlay className="glass-modal-overlay fixed inset-0 z-[30000] bg-background/80 backdrop-blur-sm" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[30001] -translate-x-1/2 -translate-y-1/2 focus:outline-none">
+          <DialogContent
+            onClose={() => {
+              if (!isSubmitting) onOpenChange(false);
+            }}
+            headerTitle={<Dialog.Title>Import tasks from connectors</Dialog.Title>}
+            className="sm:max-w-xl"
+          >
+            <DialogDismissProvider onDismiss={() => onOpenChange(false)}>
+              <DialogHeader>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Choose one or more connectors. Nora will discover their tools, ask clarifying questions if the scope is unclear, and save a repeatable direct-MCP import source that syncs new tasks without needing a model.
+                </Dialog.Description>
+              </DialogHeader>
 
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSubmit();
-          }}
-        >
+              <form
+                className="flex min-h-0 flex-1 flex-col"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  void handleSubmit();
+                }}
+              >
           <DialogBody className="space-y-4">
             <Field label="Connectors">
               <div className="space-y-2">
@@ -355,9 +359,11 @@ export function ImportTasksDialog({
               <span>{isSubmitting ? "Starting import…" : "Start import"}</span>
             </Button>
           </DialogFooter>
-        </form>
-        </DialogDismissProvider>
-      </DialogContent>
-    </Dialog>
+              </form>
+            </DialogDismissProvider>
+          </DialogContent>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

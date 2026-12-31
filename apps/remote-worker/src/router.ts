@@ -1,13 +1,18 @@
 import { SERVER_TOKEN_JWKS_PATH, SERVER_TOKEN_ROUTE } from "@shared/org-server/constants";
+import { PLAN_ROUTES } from "@shared/remote-access/plan";
 import { PUSH_ROUTES } from "@shared/remote-access/push";
 import type { RouteMatch } from "./types/router.types";
 
 const RUNTIMES_PREFIX = "/v1/runtimes";
+const CLERK_WEBHOOK_PATH = "/v1/webhooks/clerk";
 
 /** Pure path/method matching. Path IDs are returned raw; validation happens after authentication. */
 export function matchRoute(method: string, pathname: string): RouteMatch {
   if (pathname === SERVER_TOKEN_JWKS_PATH) return method === "GET" ? matched({ kind: "jwks" }) : notAllowed(["GET"]);
   if (pathname === SERVER_TOKEN_ROUTE) return method === "POST" ? matched({ kind: "server-token" }) : notAllowed(["POST"]);
+  if (pathname === CLERK_WEBHOOK_PATH) return method === "POST" ? matched({ kind: "clerk-webhook" }) : notAllowed(["POST"]);
+  if (pathname === PLAN_ROUTES.plan) return method === "GET" ? matched({ kind: "plan" }) : notAllowed(["GET"]);
+  if (pathname === PLAN_ROUTES.serverBotsTrial) return method === "POST" ? matched({ kind: "start-server-bots-trial" }) : notAllowed(["POST"]);
   if (pathname === PUSH_ROUTES.send || pathname === PUSH_ROUTES.devices || pathname.startsWith(`${PUSH_ROUTES.devices}/`)) {
     return matchPushRoute(method, pathname);
   }

@@ -1,4 +1,4 @@
-import type { FetchLike, TokenProvider } from "@/types/http.types";
+import type { FetchLike, TokenProvider } from "@shared/types/remote-access/client/http.types";
 import type { PreferencesStore } from "@/types/preferences.types";
 import type { RemoteAccessServices } from "@/types/remoteAccess.types";
 import type { KeyValueStorage } from "@/types/storage.types";
@@ -6,15 +6,15 @@ import type { PushNotificationsPlatform } from "@/types/pushNotifications.types"
 import { createPushDeviceStore } from "@/push/pushDeviceStore";
 import { createPushRegistration } from "@/push/pushRegistration";
 import { createDirectoryClient } from "@/api/directory/directoryClient";
-import { createRuntimeClient } from "@/api/runtime/runtimeClient";
+import { createRuntimeClient } from "@shared/remote-access/client/runtimeClient";
 import { createPendingCommandStore } from "@/commands/pendingCommandStore";
 import { createDraftStore } from "@/drafts/draftStore";
-import { REQUEST_TIMEOUTS } from "@/config/timeouts";
-import { probeRuntime } from "@/reachability/probeRuntime";
-import { createRealtimeConnection } from "@/realtime/realtimeConnection";
-import { createWebSocket, scheduleTimer } from "@/realtime/webSocketFactory";
-import { createRuntimeSession } from "./runtimeSession";
-import { createRuntimeSessionRegistry } from "./runtimeSessionRegistry";
+import { REQUEST_TIMEOUTS } from "@shared/remote-access/client/timeouts";
+import { probeRuntime } from "@shared/remote-access/client/probeRuntime";
+import { createRealtimeConnection } from "@shared/remote-access/client/realtimeConnection";
+import { createWebSocket, scheduleTimer } from "@shared/remote-access/client/webSocketFactory";
+import { createRuntimeSession } from "@shared/remote-access/client/runtimeSession";
+import { createRuntimeSessionRegistry } from "@shared/remote-access/client/runtimeSessionRegistry";
 import { describeThisDevice } from "@/platform/clientLabel";
 
 export interface RemoteAccessServicesDeps {

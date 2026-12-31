@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { BotAvatar, BotDefinition, BotOrigin, BotTemplate, BotTemplateSuggestions, EffectiveBot, GroupRequest } from "@shared/types/bots/bots.types";
+import type { BotPlaceProps } from "./botList.types";
+import type { BotAvatar, BotDefinition, BotOrigin, BotTemplate, EffectiveBot, GroupRequest } from "@shared/types/bots/bots.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { BotAvatarState } from "@shared/types/bots/avatar.types";
 import type { ThreadNavigationRow } from "./thread-workspace/ports.types";
@@ -25,22 +26,12 @@ export interface BotNavigationItem {
   unreadCount: number;
 }
 export interface BotNavigationGroup { id: "built-in" | "workspace" | "global"; label: string | null; items: readonly BotNavigationItem[]; }
-export interface BotNavigationProps {
-  /** Registered native workspace, or null when only global bots apply. */
-  workspaceId: string | null;
-  workspaceName: string | null;
-  query: string;
-  collapsed: boolean;
-  /** Opens the bot's direct chat; Nora's too. */
-  onStart(botId: string): void;
-  onNavigate(): void;
-  /** Switches the sidebar to Threads, where every thread is listed. */
-  onShowThreads(): void;
-  /** Opens the new group dialog; absent where groups cannot be created (no registered workspace). */
-  onNewGroup?: () => void;
-}
 export interface BotNavigationRowProps {
   item: BotNavigationItem;
+  /** Its computer and workspace, where the list around it does not say. */
+  place?: BotPlaceProps;
+  /** Its computer cannot be reached, so what is shown is the last known. */
+  dimmed?: boolean;
   expanded: boolean;
   now: number;
   onToggle(): void;
@@ -92,7 +83,13 @@ export interface BotInfoActions {
   edit(botId: string): void;
   remove(botId: string): void;
 }
-export interface BotInfoProviderProps { children: ReactNode; }
+export interface BotInfoProviderProps {
+  children: ReactNode;
+  /** The workspace whose bots it shows; the focused one when left out. */
+  workspaceId?: string | null;
+  /** Runs before something opened from the panel comes on screen; by default closes the tool in front of it. */
+  onNavigate?(): void;
+}
 /** Wraps a bot's face or name so a click opens its info panel; renders the children as they are where no panel host is mounted. */
 export interface BotInfoTriggerProps { botId: string; name: string; className?: string; children: ReactNode; }
 /** A workspace's effective bots and its thread rows (with the work-thread visibility choice applied), shared by every Bots surface. */
@@ -111,23 +108,6 @@ export interface NewGroupDialogProps {
   onCreate(group: GroupRequest): void;
   onClose(): void;
 }
-export interface BotsHomeState {
-  workspace: NativeWorkspace | null;
-  /** Nora first, then the workspace's bots, then global ones, each with its threads and face state. */
-  items: readonly BotNavigationItem[];
-  groupThreads: readonly ThreadNavigationRow[];
-  bots: readonly EffectiveBot[];
-  takenIds: ReadonlySet<string>;
-  /** Templates for the workspace's effective role first, then the rest. */
-  templates: BotTemplateSuggestions;
-  /** The role the suggestions are for, e.g. "Developer"; null when there are none. */
-  templateRole: string | null;
-  messageBot(botId: string): void;
-  startGroup(group: GroupRequest): void;
-  openThread(row: ThreadNavigationRow): void;
-  togglePin(row: ThreadNavigationRow): void;
-}
-export interface BotHomeCardProps { item: BotNavigationItem; onStart: (() => void) | null; onShowInfo: (() => void) | null; onEdit: (() => void) | null; }
 export interface BotsIntroProps { onNewBot(): void; faces: readonly BotTemplate[]; }
 
 /** A visible thread and the work it spawned, ordered with the parent first. */

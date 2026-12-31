@@ -1,1 +1,1 @@
-export type UpstreamProvider = "clerk" | "cloudflare" | "expo";
+export type UpstreamProvider = "clerk" | "cloudflare" | "expo" | "billing";

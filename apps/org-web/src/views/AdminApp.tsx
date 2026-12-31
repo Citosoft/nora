@@ -5,9 +5,10 @@ import { LoadFailure } from "@/components/LoadFailure";
 import { useLoad } from "@/hooks/useLoad";
 import { useOrgClient } from "@/hooks/useOrgClient";
 import { CLERK_APPEARANCE } from "@/logic/clerkAppearance";
-import { parseRoute } from "@/logic/routes";
+import { parseRoute, signInPurpose } from "@/logic/routes";
 import { loadWebAdminConfig } from "@/logic/webAdminConfig";
 import { Console } from "./Console";
+import { PlusSignIn } from "./plus/PlusSignIn";
 import { SignInScreen } from "./SignInScreen";
 
 const configFailure = (): string => "This page could not be loaded. Check your connection and try again.";
@@ -16,7 +17,10 @@ function SessionGate({ config }: { readonly config: WebAdminConfig }) {
   const { isLoaded, sessionId } = useAuth();
   const client = useOrgClient(config.tokenIssuer);
   if (!isLoaded) return <div className="splash" role="status">Loading…</div>;
-  if (client === null) return <SignInScreen serverName={config.serverName} joining={parseRoute(window.location.pathname).kind === "join"} />;
+  if (client === null) {
+    const purpose = signInPurpose(parseRoute(window.location.pathname));
+    return purpose === "plus" ? <PlusSignIn /> : <SignInScreen serverName={config.serverName} purpose={purpose} />;
+  }
   // Keyed so one account's data is never shown to the next one that signs in.
   return <Console key={sessionId} client={client} serverName={config.serverName} billing={config.billing} accountMenu={<UserButton showName />} />;
 }

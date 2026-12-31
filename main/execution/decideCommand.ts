@@ -13,6 +13,7 @@ import { applyMessagePin } from "./messagePins";
 import { forceEndRun } from "./forceEndRun";
 import { decideUndo } from "./decideUndo";
 import { advanceQueue } from "./advanceQueue";
+import { canMoveQueuedRun, moveQueuedRun } from "@shared/conversations/queueOrder";
 import { hasMessageContent, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 import { isAbsoluteDirectoryPath, normalizeAdditionalDirectories } from "@shared/conversations/additionalDirectories";
 
@@ -251,6 +252,24 @@ export function decideCommand(command: ConversationCommand, context: DecisionCon
         }
       }
       break;
+    }
+    case "move-queued": {
+      const queued = initial.runs.filter((entry) => entry.state === "queued");
+      if (!run || run.state !== "queued" || !canMoveQueuedRun(run, initial.conversation.priorityRunId)) {
+        throw new ExecutionCommandError("conflict", "Only messages still waiting in the queue can be moved");
+      }
+      if (command.beforeRunId !== null && !queued.some((entry) => entry.id === command.beforeRunId)) {
+        throw new ExecutionCommandError("conflict", "The queue changed before this message could be moved. Try again.");
+      }
+      const next = moveQueuedRun(queued, run.id, command.beforeRunId);
+      const from = next.findIndex((entry, index) => entry.id !== queued[index].id);
+      if (from < 0) return decision;
+      // Stored runs and every client keep runs in arrival order, so the changed part of the queue is added again in its new order.
+      for (const entry of next.slice(from)) {
+        add({ kind: "remove-run", runId: entry.id });
+        add({ kind: "run", run: entry });
+      }
+      return decision;
     }
     case "steer-queued": {
       const target = initial.runs.find((entry) => entry.id === command.targetRunId);

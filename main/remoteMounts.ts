@@ -12,6 +12,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { formatSshDestination } from "./helpers/remoteSsh";
 import { getRemoteMountsDir } from "./noraPaths";
 import { findExecutableOnPath, findExistingPath } from "./processLookup";
 import type { MountResult, RemoteMountAdapter, RemoteMountReporter } from "./types/internal.types";
@@ -135,10 +136,14 @@ function getManagedPosixMountPath(payload: ConnectRemoteProjectPayload): string 
 }
 
 function formatSshTarget(payload: ConnectRemoteProjectPayload): string {
-  const userPrefix = payload.user?.trim() ? `${payload.user.trim()}@` : "";
+  const destination = formatSshDestination({
+    host: payload.host,
+    user: payload.user,
+    alias: payload.alias
+  });
   const remotePath = payload.remotePath.trim().replace(/\\/g, "/");
   const suffix = remotePath ? `:${remotePath}` : ":";
-  return `${userPrefix}${payload.host.trim()}${suffix}`;
+  return `${destination}${suffix}`;
 }
 
 function buildWindowsSshAgentSetupScript(): string {
@@ -196,25 +201,29 @@ function buildWindowsRemoteMountInstallScript(logPath: string): string {
 }
 
 export async function resolveRemotePayload(payload: ConnectRemoteProjectPayload): Promise<ConnectRemoteProjectPayload> {
+  const requestedAlias = payload.alias?.trim() || "";
   const requestedHost = payload.host.trim();
-  if (!requestedHost) {
+  const lookupKey = requestedAlias || requestedHost;
+  if (!lookupKey) {
     return payload;
   }
 
   const configHosts = await readSshConfigHosts();
-  const matchedHost = configHosts.find((entry) => entry.alias.toLowerCase() === requestedHost.toLowerCase());
+  const matchedHost = configHosts.find((entry) => entry.alias.toLowerCase() === lookupKey.toLowerCase());
   if (!matchedHost) {
     return {
       ...payload,
-      host: requestedHost
+      host: requestedHost || requestedAlias,
+      alias: requestedAlias || undefined
     };
   }
 
   return {
     ...payload,
-    host: matchedHost.hostname?.trim() || requestedHost,
+    host: matchedHost.hostname?.trim() || requestedHost || matchedHost.alias,
     user: payload.user?.trim() || matchedHost.user || payload.user,
-    port: payload.port ?? matchedHost.port
+    port: payload.port ?? matchedHost.port,
+    alias: matchedHost.alias
   };
 }
 
@@ -320,7 +329,7 @@ async function verifySshConnectivity(payload: ConnectRemoteProjectPayload, repor
   }
 
   const remoteUser = (resolvedPayload.user || "").trim();
-  if (!remoteUser) {
+  if (!remoteUser && !resolvedPayload.alias) {
     throw new Error("A remote SSH user is required for SSH mounts.");
   }
 
@@ -335,7 +344,11 @@ async function verifySshConnectivity(payload: ConnectRemoteProjectPayload, repor
   if (resolvedPayload.port) {
     args.push("-p", String(resolvedPayload.port));
   }
-  args.push(`${remoteUser}@${resolvedPayload.host}`, "exit");
+  args.push(formatSshDestination({
+    host: resolvedPayload.host,
+    user: remoteUser || null,
+    alias: resolvedPayload.alias || null
+  }), "exit");
 
   try {
     await runCommandWithStreaming(sshExecutable, args, {
@@ -378,9 +391,13 @@ export async function readSshConfigHosts(): Promise<SshConfigHost[]> {
         continue;
       }
 
-      const [rawKey, ...valueParts] = trimmed.split(/\s+/);
-      const key = rawKey.toLowerCase();
-      const value = valueParts.join(" ").trim();
+      const match = trimmed.match(/^([A-Za-z0-9]+)(?:\s*=\s*|\s+)(.+)$/);
+      if (!match) {
+        continue;
+      }
+      const key = match[1].toLowerCase();
+      const rawValue = match[2].trim();
+      const value = rawValue.replace(/^"(.*)"$/, "$1").trim();
       if (!value) {
         continue;
       }

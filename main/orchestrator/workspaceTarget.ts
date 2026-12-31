@@ -113,6 +113,22 @@ export function mergePersistedProjectSummary(
   };
 }
 
+function deriveWorkspaceProjectName(rootPath: string, location: WorkspaceLocation): string {
+  const normalized = rootPath.replace(/\\/g, "/").replace(/\/+$/, "");
+  const baseName = normalized ? path.posix.basename(normalized) : "";
+  if (baseName && baseName !== "." && baseName !== "..") {
+    return baseName;
+  }
+  if (location.kind === "ssh") {
+    return location.alias?.trim() || location.host.trim() || "remote";
+  }
+  const localBaseName = path.basename(rootPath);
+  if (localBaseName && localBaseName !== "." && localBaseName !== "..") {
+    return localBaseName;
+  }
+  return rootPath || "project";
+}
+
 function isNotGitRepositoryError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return message.toLowerCase().includes("not a git repository");
@@ -144,6 +160,9 @@ export function createGetProjectMetadata(deps: ProjectMetadataDependencies) {
         baseBranch: ""
       };
     }
+    if (!topLevel) {
+      throw new Error("Unable to determine the repository root for the selected folder.");
+    }
     await reporter?.("Reading current branch...", await deps.getGitProgressCommand(target, ["rev-parse", "--abbrev-ref", "HEAD"]));
     const baseBranch = await readCurrentBranchName(target, deps.execGit);
     await reporter?.("Resolving git common dir...", await deps.getGitProgressCommand(target, ["rev-parse", "--git-common-dir"]));
@@ -168,7 +187,11 @@ export function createGetProjectMetadata(deps: ProjectMetadataDependencies) {
     const gitInfo = await readGitProjectInfo(target, reporter);
     const { rootPath } = gitInfo;
     const timestamp = deps.nowIso();
-    const location = deps.getWorkspaceLocation(target);
+    const rawLocation = deps.getWorkspaceLocation(target);
+    const location: WorkspaceLocation =
+      rawLocation.kind === "ssh"
+        ? { ...rawLocation, remotePath: rootPath }
+        : rawLocation;
     await reporter?.("Inspecting framework metadata...", "read package.json");
     const framework = await deps.detectWorkspaceFramework({ ...target, path: rootPath, location });
     await reporter?.("Detecting workspace instructions...", "check AGENTS.md");
@@ -176,7 +199,7 @@ export function createGetProjectMetadata(deps: ProjectMetadataDependencies) {
 
     return {
       id: deps.computeWorkspaceProjectId({ ...target, path: rootPath, location }, rootPath),
-      name: path.posix.basename(rootPath.replace(/\\/g, "/")) || path.basename(rootPath),
+      name: deriveWorkspaceProjectName(rootPath, location),
       ...gitInfo,
       location,
       workspaceTerminalPresets: [],

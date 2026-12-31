@@ -1,11 +1,13 @@
 import { LoaderCircle } from "lucide-react";
 import { isFavoriteModel, sameModel } from "@shared/personalization/favoriteModels";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
 import type { ModelListProps } from "@/components/app/types/modelPicker.types";
 import { Button } from "@/components/ui/button";
 import { NativeModelRow } from "./NativeModelRow";
 
-export function NativeModelList({ provider, state, selectedProviderKey, selectedModelId, locked, favorites, onSelect, onOpenProviderSettings }: ModelListProps) {
+export function NativeModelList({ provider, state, selectedProviderKey, selectedModelId, locked, favorites, onSelect, onOpenProviderSettings, onRemoteSignIn }: ModelListProps) {
+  const remoteHost = useRemoteHost();
   if (!provider) return <div className="space-y-2.5 px-3 py-5">
     <p className="text-sm text-muted-foreground">No providers are configured. Install and sign in to a supported runtime to choose a model.</p>
     {onOpenProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenProviderSettings}>Open Providers</Button>}
@@ -15,11 +17,12 @@ export function NativeModelList({ provider, state, selectedProviderKey, selected
     <p role="alert" className="text-sm text-muted-foreground">{state.failure.message}</p>
     {onOpenProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenProviderSettings}>Open Providers</Button>}
   </div>;
+  const signIn = onRemoteSignIn ?? onOpenProviderSettings;
   const requiresSignIn = state.catalog.authentication === "required";
   return <div>
     {requiresSignIn && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3">
-      <p role="status" className="text-xs text-muted-foreground">Sign in to {provider.label} in Settings → Providers, then refresh. Your draft is preserved.</p>
-      {onOpenProviderSettings && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenProviderSettings}>Sign in</Button>}
+      <p role="status" className="text-xs text-muted-foreground">{remoteHost ? `${provider.label} is signed out on ${remoteHost.name}.` : `Sign in to ${provider.label} to use its models.`} Your draft is preserved.</p>
+      {signIn && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={signIn}>Sign in</Button>}
     </div>}
     {!state.catalog.models.length && <p className="px-3 py-5 text-sm text-muted-foreground">This runtime has no available models.</p>}
     <div role="group" aria-label={`${provider.label} models`} className="space-y-1">

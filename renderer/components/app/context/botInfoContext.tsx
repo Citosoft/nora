@@ -1,5 +1,5 @@
 import { NORA_BOT_ID } from "@shared/bots/catalog";
-import { createContext, useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { knownBotIds } from "@shared/bots/catalog";
 import { buildBotInfo } from "@/components/app/logic/botInfo";
 import { buildBotNavigation } from "@/components/app/logic/botNavigation";
@@ -8,7 +8,7 @@ import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPort
 import { useThreadNavigationPorts } from "@/components/app/hooks/useThreadNavigationPorts";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useWorkspaceBotRoster } from "@/components/app/hooks/useWorkspaceBotRoster";
-import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
+import { WorkspaceNavigationContext } from "@/components/app/context/workspaceNavigationContext";
 import { BotInfoPanel } from "@/components/app/panels/bots/BotInfoPanel";
 import { DeleteBotDialog } from "@/components/app/panels/bots/DeleteBotDialog";
 import { BotEditorDialog } from "@/components/app/panels/settings/bots/BotEditorDialog";
@@ -18,15 +18,17 @@ import type { ThreadNavigationRow } from "@/components/app/types/thread-workspac
 export const BotInfoContext = createContext<BotInfoActions | null>(null);
 
 /**
- * Hosts the one bot info panel (with the editor and delete confirmation it opens) for the focused workspace, so the Bots sidebar, Bots home, chats and
+ * Hosts the one bot info panel (with the editor and delete confirmation it opens) for a workspace, the focused one by default, so the Bots sidebar, Bots home, chats and
  * threads all open the same panel.
  */
-export function BotInfoProvider({ children }: BotInfoProviderProps) {
+export function BotInfoProvider({ children, workspaceId: givenWorkspaceId, onNavigate }: BotInfoProviderProps) {
   const { state, store } = useThreadCenterPorts();
   const { openRow, togglePin } = useThreadNavigationPorts();
-  const { closeTool } = useWorkspaceNavigation();
+  // Another computer's threads have no navigation of their own, and no tool of this computer in front of them.
+  const closeFocusedTool = useContext(WorkspaceNavigationContext)?.closeTool ?? (() => {});
+  const closeTool = onNavigate ?? closeFocusedTool;
   const now = useThreadTime();
-  const workspaceId = state.layout.focusedWorkspaceId;
+  const workspaceId = givenWorkspaceId === undefined ? state.layout.focusedWorkspaceId : givenWorkspaceId;
   const workspace = state.boot.workspaces.find((entry) => entry.id === workspaceId) ?? null;
   const [infoId, setInfoId] = useState<string | null>(null);
   const { bots, rows, noraModel } = useWorkspaceBotRoster(state, workspace?.id ?? null, infoId === NORA_BOT_ID);

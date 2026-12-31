@@ -12,11 +12,8 @@ export interface ProviderUpdateEntry {
 }
 
 export interface UseProviderUpdateToastsArgs {
-  checkProviderUpdates: () => Promise<ProviderUpdateNotice[]>;
   showToast: (toast: ProviderUpdateToast) => number;
   dismissToast: (toastId: number) => void;
-  /** Starts the provider's install command, which installs its latest release. */
-  updateProvider: (toolId: string) => Promise<void>;
 }
 
 export interface UseProviderUpdateToastsResult {

@@ -1,8 +1,9 @@
 import type { TodayAgenda } from "../work-home/todayAgenda.types";
 import type { InboxState } from "../inbox.types";
+import type { ItemComputer } from "../remoteRuntimes.types";
 import type { BotAvatar } from "@shared/types/bots/bots.types";
 import type { ExternalSignalKind, FocusBucket, FocusInput, HomeFocus, HomeFocusCommand, TriageLimits } from "@shared/types/focus/home.types";
-import type { InboxTarget } from "@shared/types/inbox/inbox.types";
+import type { InboxItem, InboxTarget } from "@shared/types/inbox/inbox.types";
 import type { ThreadNavigationRow } from "../thread-workspace/ports.types";
 
 export type FocusSnoozePreset = "later" | "tomorrow" | "next-week";
@@ -24,6 +25,8 @@ export interface FocusItem {
   priority: number;
   bucket?: FocusBucket;
   workspaceId?: string;
+  /** The computer it is on, when that is not this one; it then has no `workspaceId`, because workspace IDs here are this computer's. */
+  computer?: ItemComputer;
   target:
     | { kind: "agenda"; key: string }
     | { kind: "task"; projectId: string; path: string }
@@ -33,7 +36,15 @@ export interface FocusItem {
     | { kind: "inbox"; entry: InboxTarget };
 }
 export interface ReviewItem extends FocusItem { category: FocusInput["kind"]; }
+/** What another computer adds to the home's focus list. */
+export interface ComputerFocusInput {
+  computer: ItemComputer;
+  rows: readonly ThreadNavigationRow[];
+  names: ReadonlyMap<string, string>;
+  inbox: readonly InboxItem[];
+}
 export interface HomeFocusInput {
+  elsewhere: readonly ComputerFocusInput[];
   agenda: TodayAgenda;
   rows: readonly ThreadNavigationRow[];
   names: ReadonlyMap<string, string>;
@@ -64,7 +75,7 @@ export interface FocusListProps {
   onConnect?: () => void;
   onNewThread?: (workspaceId: string, text: string) => void;
   onDelegateBot?: (workspaceId: string, botId: string, text: string) => void;
-  onThread(row: ThreadNavigationRow): void;
+  onThread(row: ThreadNavigationRow, computer: ItemComputer | null): void;
 }
 export interface FocusItemRowProps {
   item: FocusItem;
@@ -72,7 +83,7 @@ export interface FocusItemRowProps {
   workspaceName?: string;
   actionWorkspaceId?: string;
   bots: readonly FocusBotOption[];
-  onActivate(target: FocusItem["target"]): void;
+  onActivate(item: FocusItem): void;
   onNewThread?: (workspaceId: string, text: string) => void;
   onDelegateBot?: (workspaceId: string, botId: string, text: string) => void;
   onAddTask?: (workspaceId: string, contextText: string) => void;

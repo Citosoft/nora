@@ -2,7 +2,7 @@ import type { ConnectorGalleryEntry } from "@shared/types/connectors/gallery.typ
 import type { NoraConnectors } from "./noraConnectors.types";
 import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import type { ProviderConnectionKind } from "@shared/types/provider/account.types";
-import type { ChatActivityEvent } from "./chatActivity.types";
+import type { ChatActivityView } from "./chatActivity.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { ChatWorkPhase } from "./chatWork.types";
 import type { ChatContextInspectorInput } from "./chatContext.types";
@@ -10,7 +10,7 @@ import type { ConnectorSubject } from "@shared/types/connectors/connectors.types
 import type { ChatSidebarThreads } from "./chatThreadDetail.types";
 import type { ReactNode, RefObject } from "react";
 import type { ComposerEditorHandle } from "./composerEditor.types";
-import type { ComposerSuggestionOption } from "./composerInput.types";
+import type { ComposerSuggestionOption, ComposerTagSource } from "./composerInput.types";
 import type { BotAuthor, BotAvatar } from "@shared/types/bots/bots.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { MarkdownRendererLinkClickHandler } from "@/components/app/types/markdownRenderer.types";
@@ -47,7 +47,8 @@ export type ChatEntry =
   | { kind: "notice"; id: string; text: string; workThreadId?: string };
 export interface ChatConnectorCardProps { service: ConnectorGalleryEntry; controls: NoraConnectors; }
 export interface ChatMessageProps {
-  connectors: NoraConnectors;
+  /** Null in a chat on another computer, whose connectors cannot be set up from here. */
+  connectors: NoraConnectors | null;
   mentions?: readonly ComposerSuggestionOption[];
   entry: Extract<ChatEntry, { kind: "message" }>;
   workThread: ChatWorkThread | null;
@@ -123,8 +124,6 @@ export interface ChatWorkspacePickerProps {
   disabled: boolean;
   onSelect(workspaceId: string): void;
 }
-/** Requests from the chat's work threads, or only from `threadId` when given. */
-export interface ChatRequestsProps { conversationId: string; threadId?: string; }
 export interface ChatComposerProps {
   inputRef: RefObject<ComposerEditorHandle | null>;
   value: string;
@@ -136,6 +135,7 @@ export interface ChatComposerProps {
   /** Present while a message's delivery is unconfirmed, offering Discard alongside Retry. */
   pending?: { busy: boolean; onDiscard(): void } | null;
   sendLabel: string;
+  tagSource?: ComposerTagSource;
   mentions?: readonly ComposerSuggestionOption[];
   /** Controls under the input, such as where a direct chat works. */
   footer?: ReactNode;
@@ -144,7 +144,7 @@ export interface ChatComposerProps {
 }
 
 export interface ChatWorkPanelProps {
-  activity: readonly ChatActivityEvent[];
+  activity: ChatActivityView;
   threads: readonly ChatWorkThread[];
   onOpenThread(id: string): void;
   onSettleThread(id: string): Promise<void>;

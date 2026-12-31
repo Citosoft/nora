@@ -41,6 +41,7 @@ export const buildSettingsRuntimeValue = (d: BuildSettingsRuntimeValueDeps): Set
   gitlabAccountLabel: d.gitlabAccountLabel,
   updateGitlabToken: d.updateGitlabToken,
   updateGitlabHost: d.updateGitlabHost,
+  updateGitlabAccountLabel: d.updateGitlabAccountLabel,
   disconnectGitlabAccount: () => {
     d.updateGitlabToken("");
     d.updateGitlabAccountLabel(null);
@@ -120,6 +121,9 @@ export const buildSettingsRuntimeValue = (d: BuildSettingsRuntimeValueDeps): Set
     void d.updateNotificationPreferences({
       agentCompletionNotificationsEnabled
     }).catch(d.captureError);
+  },
+  updateOtherComputerNotifications: (otherComputerNotificationsEnabled) => {
+    void d.updateNotificationPreferences({ otherComputerNotificationsEnabled }).catch(d.captureError);
   },
   updatePhonePushNotifications: (phonePushNotificationsEnabled) => {
     void d.updateNotificationPreferences({ phonePushNotificationsEnabled }).catch(d.captureError);

@@ -2,6 +2,7 @@ import type { KeyboardEvent } from "react";
 import type { SlashCommandEntry, SlashCommandKind } from "@shared/types/conversation/slashCommands.types";
 import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import type { ComposerTokenRange } from "./composerInput.types";
+import type { MenuFilter } from "./menuFilter.types";
 
 export type SlashCommandFilterKind = "all" | SlashCommandKind;
 
@@ -42,7 +43,7 @@ export interface ComposerSlashCommandsState {
   token: ComposerTokenRange | null;
   entries: readonly SlashCommandEntry[];
   groups: readonly SlashCommandGroup[];
-  counts: SlashCommandCounts;
+  filters: readonly MenuFilter<SlashCommandFilterKind>[];
   loading: boolean;
   message?: string;
   retry?: () => void;
@@ -51,7 +52,7 @@ export interface ComposerSlashCommandsState {
 export interface ComposerSlashMenuProps {
   id: string;
   groups: readonly SlashCommandGroup[];
-  counts: SlashCommandCounts;
+  filters: readonly MenuFilter<SlashCommandFilterKind>[];
   activeIndex: number;
   kindFilter: SlashCommandFilterKind;
   searchQuery: string;

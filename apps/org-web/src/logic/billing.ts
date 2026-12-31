@@ -1,5 +1,6 @@
-import type { OrgBilling } from "@shared/types/org-server/billing.types";
+import type { OrgBilling, PlusBilling } from "@shared/types/org-server/billing.types";
 import type { BillingSummary } from "@/types/billing.types";
+import type { PlusSummary } from "@/types/plus.types";
 import type { Fact } from "@/types/ui.types";
 import { formatDate } from "./dates";
 
@@ -59,6 +60,27 @@ export function billingSummary(billing: OrgBilling, now: Date): BillingSummary {
         detail: checkoutOpen ? `Your subscription has ended. Subscribe again for ${people(billing.people)}. ${owed?.consequence ?? ""}`.trim() : "Nothing more will be charged.",
         action: checkoutOpen ? { id: "subscribe", label: "Subscribe again" } : null
       };
+  }
+}
+
+/** What the Nora Plus page says about each state. The price is always shown beside it. */
+export function plusSummary({ state, checkoutOpen, renewsAt, endsAt, pastDueSince }: PlusBilling): PlusSummary {
+  switch (state) {
+    case "none":
+    case "ended": {
+      const hasHistory = state === "ended";
+      if (!checkoutOpen) return { status: hasHistory ? "Ended" : "Coming soon", detail: "Nora Plus is not on sale yet.", urgent: false, facts: [], action: null, hasHistory };
+      return { status: hasHistory ? "Ended" : null, urgent: false, facts: [], hasHistory, action: { id: "subscribe", label: hasHistory ? "Subscribe again" : "Get Nora Plus" },
+        detail: hasHistory ? "Your subscription has ended. Subscribe again to get everything back as it was." : "You can cancel at any time." };
+    }
+    case "active":
+      return endsAt !== null
+        ? { status: "Cancelled", detail: `You have Nora Plus until ${formatDate(endsAt)}. You can restart it until then.`, urgent: false, facts: [], action: { id: "manage", label: "Restart subscription" }, hasHistory: true }
+        : { status: "Active", detail: "You have Nora Plus on every device signed in to this account.", urgent: false, action: null, hasHistory: true,
+            facts: renewsAt === null ? [] : [{ label: "Next payment", value: formatDate(renewsAt) }] };
+    case "past-due":
+      return { status: "Payment failed", urgent: true, facts: [], action: { id: "manage", label: "Update payment details" }, hasHistory: true,
+        detail: `${pastDueSince === null ? "A payment has" : `A payment due on ${formatDate(pastDueSince)} has`} not gone through. Update your card and pay the open invoice to keep Nora Plus.` };
   }
 }
 

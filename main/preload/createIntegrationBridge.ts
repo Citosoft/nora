@@ -8,6 +8,7 @@ export function createIntegrationBridge(): IntegrationBridge {
   return {
     getForgeOAuthProviders: () => invokeIpc("app:get-forge-oauth-providers"),
     startForgeOAuth: (provider) => invokeIpc("app:start-forge-oauth", provider),
+    verifyGitlabToken: (request) => invokeIpc("app:verify-gitlab-token", request),
     getForgeOverview: (projectId, options) => invokeIpc("app:get-forge-overview", projectId, options),
     getForgeBranchPullRequestStatus: (projectId, branch, options) =>
       invokeIpc("app:get-forge-branch-pull-request-status", projectId, branch, options),

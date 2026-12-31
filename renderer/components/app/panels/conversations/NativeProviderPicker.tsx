@@ -1,3 +1,4 @@
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
@@ -8,6 +9,7 @@ import { inheritedModelId, inheritedPolicyId, inheritedReasoning, inheritedSubag
 import { threadPreferences } from "@shared/personalization/threads";
 import { permissionChoices } from "@/components/app/logic/permissionPosture";
 import { PROVIDER_REASONING, reasoningChoices } from "@/components/app/logic/reasoningEffort";
+import { useUsableProviders } from "@/components/app/hooks/useUsableProviders";
 import { useNativeModelCatalog } from "@/components/app/hooks/useNativeModelCatalog";
 import { useOpenProviderSettings } from "@/components/app/hooks/useOpenProviderSettings";
 import { useOptionalSessionCenterPorts } from "@/components/app/hooks/useSessionCenterPorts";
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
 
 export function NativeProviderPicker({ state, workspace, client, locked: current, initial, inheritedBinding = null, onBinding, onCapabilities, allowChange, lockReason, pickerTriggers }: NativeProviderPickerProps) {
   const providerSetup = useOptionalSessionCenterPorts()?.providerSetup;
+  const remoteHost = useRemoteHost();
   const agentCatalog = providerSetup?.agentCatalog;
   const openProviderSettings = useOpenProviderSettings();
   const disabledKinds = useMemo(() => disabledProviderKinds(agentCatalog), [agentCatalog]);
@@ -40,9 +43,10 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
   const allowDisabledCurrent = !!current && selectedKey === nativeProviderKey(current);
   const selectableProvider = selectedKey ? enabledProviders.find((entry) => nativeProviderKey(entry) === selectedKey) ?? null : null;
   const currentProvider = allowDisabledCurrent ? state.providers.find((entry) => nativeProviderKey(entry) === selectedKey) ?? null : null;
-  const provider = selectedKey
-    ? selectableProvider ?? currentProvider ?? (!current ? inheritedNativeProvider(enabledProviders, defaults, inheritedBinding) : null)
-    : inheritedNativeProvider(enabledProviders, defaults, inheritedBinding);
+  const mayRun = useUsableProviders(store);
+  const inheritedProvider = useMemo(() => inheritedNativeProvider(enabledProviders, defaults, inheritedBinding, mayRun),
+    [enabledProviders, defaults, inheritedBinding, mayRun]);
+  const provider = selectedKey ? selectableProvider ?? currentProvider ?? (!current ? inheritedProvider : null) : inheritedProvider;
   const catalog = useNativeModelCatalog(store, provider);
   const modelId = locked?.model ?? choice.modelId ?? inheritedModelId(catalog, provider, defaults, inheritedBinding);
   const model = selectedNativeModel(catalog, modelId);
@@ -58,10 +62,12 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
   const effortChoices = useMemo(() => available?.capabilities.reasoning ? reasoningChoices(model) : [], [available, model]);
   const resolution = useMemo(() => resolveModelBinding({ provider, catalog, modelId, policyId, reasoning: effort, subagentModel: agentModel, locked }),
     [provider, catalog, modelId, policyId, effort, agentModel, locked]);
-  // Resolve inherited defaults once; a later catalog reorder must not silently change the model.
+  // Resolve inherited defaults once; a later catalog reorder must not silently change the model. A signed-out provider is not
+  // settled on, so signing in to another one moves the draft there.
+  const settled = usable || !choice.inherited;
   useEffect(() => {
-    if (!locked && choice.modelId === null && provider && model) setChoice((currentChoice) => ({ ...currentChoice, providerKey: nativeProviderKey(provider), modelId: model.id }));
-  }, [locked, choice.modelId, provider, model]);
+    if (!locked && choice.modelId === null && provider && model && settled) setChoice((currentChoice) => ({ ...currentChoice, providerKey: nativeProviderKey(provider), modelId: model.id }));
+  }, [locked, choice.modelId, provider, model, settled]);
   // A draft that never chose its own model follows a changed previous thread or default; explicit choices are kept.
   useEffect(() => {
     if (appliedDefaults.current === defaultsKey) return;
@@ -83,8 +89,8 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
     if (subagentModel === undefined) setSubagentModel(agentModel);
   };
   useEffect(() => {
-    if (!locked && policy === null && defaultPolicyId) setPolicy(defaultPolicyId);
-  }, [locked, policy, defaultPolicyId]);
+    if (!locked && settled && policy === null && defaultPolicyId) setPolicy(defaultPolicyId);
+  }, [locked, settled, policy, defaultPolicyId]);
   const origin = choice.inherited && !locked ? "inherited" : "chosen";
   useEffect(() => { onBinding(resolution.status === "ready" ? resolution.binding : null, origin); }, [resolution, origin, onBinding]);
   useEffect(() => { onCapabilities?.(available?.capabilities ?? null); }, [available, onCapabilities]);
@@ -129,7 +135,8 @@ export function NativeProviderPicker({ state, workspace, client, locked: current
       {effortChoices.length > 0 && <ComposerSettingPopover name="Reasoning" choices={effortChoices} selectedId={effort ?? PROVIDER_REASONING}
         placeholder={effort ?? "Reasoning"} disabled={!usable} locked={!!locked} lockReason={lockReason} continuation={!!current} openTrigger={pickerTriggers?.effort}
         onSelect={(value) => { choose(); setReasoning(value === PROVIDER_REASONING ? null : value); }} />}
-      <ProviderUsageWidget connection={connection} provider={provider} />
+      {/* Usage is read from this computer's accounts, which are not the ones another computer runs on. */}
+      {!remoteHost && <ProviderUsageWidget connection={connection} provider={provider} />}
       {hasPendingChange && <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
         aria-label="Revert provider or model change" tooltip="Revert to current thread settings" onClick={resetToCurrent}>
         <RotateCcw className="size-3" aria-hidden="true" />Reset

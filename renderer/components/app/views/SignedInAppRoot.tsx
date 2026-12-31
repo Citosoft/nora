@@ -1,3 +1,4 @@
+import { threadProjectId } from "@/components/app/logic/remoteWorkspace";
 import { useNativeShellNavigation } from "@/components/app/hooks/useNativeShellNavigation";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { noraToolingClient } from "@/components/app/clients/noraToolingClient";
@@ -130,8 +131,12 @@ function SignedInAppRootContent({
     derived,
     mainSurface
   } = useAppRootWorkspaceSession();
-  useNativeShellNavigation({ projectId: snapshot?.project?.id ?? null, focusWorkspace: props.workspaceLoading.focusWorkspaceWithRecovery,
-    onError: props.captureError, showThread: () => {
+  // Direct SSH projects are not admitted to the local execution host, so only local projects register there.
+  useNativeShellNavigation({
+    projectId: threadProjectId(snapshot?.project),
+    focusWorkspace: props.workspaceLoading.focusWorkspaceWithRecovery,
+    onError: props.captureError,
+    showThread: () => {
       setActiveView("main"); setActiveWorkspaceContentTab(null);
       layout.workspaceSessionViews.setActiveViewId(null);
       content.setTaskEditorState(null); content.setIsTaskBoardOpen(false); content.setIsSpecBrowserOpen(false); content.setIsNoteBrowserOpen(false);
@@ -224,11 +229,8 @@ function SignedInAppRootContent({
     gitlabToken: props.preferences.gitlabToken,
     gitlabHost: props.preferences.gitlabHost,
     updateGithubToken: props.preferences.updateGithubToken,
-    updateGitlabToken: props.preferences.updateGitlabToken,
-    updateVercelToken: props.preferences.updateVercelToken,
     updateGithubAccountLabel: props.preferences.updateGithubAccountLabel,
-    updateGitlabAccountLabel: props.preferences.updateGitlabAccountLabel,
-    updateVercelAccountLabel: props.preferences.updateVercelAccountLabel,
+    openSettingsPage: props.navigation.openSettingsPage,
     statusBar: props.shellFrame.statusBar,
     captureError: props.captureError,
     setActiveChangesPanelTab,
@@ -359,7 +361,7 @@ function SignedInAppRootContent({
       addWorkspace: () => {
         void chromeShellSources.openAddWorkspaceModal();
       },
-      addRemoteWorkspace: props.navigation.openAddRemoteWorkspaceModal,
+      addRemoteWorkspace: props.navigation.openComputerWorkspaceModal,
       openInIde: (ideId) => {
         void chromeShellSources.handleOpenProjectInIde(ideId);
       },
@@ -401,7 +403,7 @@ function SignedInAppRootContent({
     }),
     [
       chromeShellSources,
-      props.navigation.openAddRemoteWorkspaceModal,
+      props.navigation.openComputerWorkspaceModal,
       props.navigation.openCreateTerminalModal,
       props.navigation.openCreateAgentModal,
       props.safely,
@@ -651,7 +653,6 @@ function SignedInAppRootContent({
           safely: props.safely,
           captureError: props.captureError,
           normalizeSnapshot: props.normalizeSnapshot,
-          dismissWorkspaceLoading: props.workspaceLoading.dismissWorkspaceLoading,
           appSettings: props.preferences.appSettings,
           resolvedTheme: props.preferences.resolvedTheme,
           windowUiState: props.bootstrap.windowUiState,
@@ -660,7 +661,7 @@ function SignedInAppRootContent({
           resolveInstallCommand: props.toolInstallFlows.resolveInstallCommand,
           clearCapturedError: props.clearCapturedError,
           createTerminalWithStatus: sessionActions.createTerminalWithStatus,
-          openAddRemoteWorkspaceModal: props.navigation.openAddRemoteWorkspaceModal,
+          openComputerWorkspaceModal: props.navigation.openComputerWorkspaceModal,
           focusWorkspaceWithRecovery: props.workspaceLoading.focusWorkspaceWithRecovery,
           focusLocalTerminalDock,
           uiCommands: props.uiCommands
@@ -784,7 +785,7 @@ function SignedInAppRootContent({
     props.toolInstallFlows.resolveInstallCommand,
     props.clearCapturedError,
     sessionActions.createTerminalWithStatus,
-    props.navigation.openAddRemoteWorkspaceModal,
+    props.navigation.openComputerWorkspaceModal,
     props.workspaceLoading.focusWorkspaceWithRecovery,
     props.uiCommands,
     resources.workspaceTasks,

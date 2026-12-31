@@ -1,7 +1,7 @@
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
 import type { CommandOutcome, PendingCommand, PendingCommandStore } from "@/types/pendingCommand.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import type { OutgoingMessage } from "@/types/composer.types";
 
 /** Codes after which resending the same command can succeed (auth refreshed, rate limit or pause lifted). */

@@ -20,7 +20,7 @@ test("a stale renderer snapshot preserves cloud preferences outside its actual e
 
 test("renderer can save lifecycle preferences while stale unrelated saves preserve them", () => {
   const baseline = structuredClone(DEFAULT_APP_SETTINGS);
-  const lifecycle = { keepRunningInBackground: true, launchAtLogin: true };
+  const lifecycle = { keepRunningInBackground: true, launchAtLogin: true, keepAwakeWithRelay: false };
   const saved = withMainOwnedSettings(baseline, { ...baseline, lifecycle }, baseline);
   assert.deepEqual(saved.lifecycle, lifecycle);
   const next = withMainOwnedSettings(saved, { ...baseline, agentCompletionNotificationsEnabled: false }, baseline);

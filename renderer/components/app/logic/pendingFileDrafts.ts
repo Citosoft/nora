@@ -14,8 +14,13 @@ export function clearPendingFileDraft(file: FileDraftKey): void {
   pending.delete(keyOf(file));
 }
 
+/** The text with everything typed so far. */
+export function settleFileText(file: FileDraftKey, current: string): string {
+  return pending.get(keyOf(file))?.() ?? current;
+}
+
 /** The tab with everything typed so far. Use before acting on a tab's content (saving it, or closing it). */
 export function settleFileDraft(tab: FileEditorTab): FileEditorTab {
-  const settle = pending.get(keyOf(tab));
-  return settle ? { ...tab, content: settle() } : tab;
+  const content = settleFileText(tab, tab.content);
+  return content === tab.content ? tab : { ...tab, content };
 }

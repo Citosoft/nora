@@ -5,7 +5,7 @@ import {
   unreadRepositoriesMessage
 } from "@/components/app/logic/workspace-home/review";
 import { reviewPauseMessage } from "@/components/app/logic/workspace-home/reviewTiming";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CircleCheck, Clock, RefreshCw, Settings } from "lucide-react";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useInboxOpen } from "@/components/app/hooks/useInboxOpen";
@@ -36,7 +36,7 @@ export function FocusList({
   onConnect
 }: FocusListProps) {
   const { open } = useInboxOpen();
-  const { onOpenConnectionsSettings, onOpenHomeTriageSettings } = useWorkspaceSidebarPorts();
+  const { onOpenIntegrationsSettings, onOpenHomeTriageSettings } = useWorkspaceSidebarPorts();
   const {
     enabled,
     limits,
@@ -56,44 +56,46 @@ export function FocusList({
   const [workspaceFilter, setWorkspaceFilter] = useState<string>(ALL_WORKSPACES);
   const [feedback, setFeedback] = useState("");
 
+  /** What an item is filtered under: its workspace here, the other computer it is on, or neither. */
+  const placeOf = useCallback((item: FocusItem): string => item.computer ? `computer:${item.computer.runtimeId}`
+    : item.workspaceId && names.has(item.workspaceId) ? item.workspaceId : UNMATCHED_WORKSPACE, [names]);
   const workspaceChips = useMemo(() => {
     const counts = new Map<string, number>();
+    const computers = new Map<string, string>();
     for (const item of visibleSuggestions) {
-      const id = item.workspaceId && names.has(item.workspaceId) ? item.workspaceId : UNMATCHED_WORKSPACE;
+      const id = placeOf(item);
+      if (item.computer) computers.set(id, item.computer.name);
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     const chips: Array<{ id: string; label: string; count: number }> = [];
     for (const [id, count] of counts.entries()) {
       if (id === UNMATCHED_WORKSPACE) continue;
-      chips.push({ id, label: names.get(id) ?? id, count });
+      chips.push({ id, label: computers.get(id) ?? names.get(id) ?? id, count });
     }
     chips.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     const unmatched = counts.get(UNMATCHED_WORKSPACE) ?? 0;
     if (unmatched > 0) chips.push({ id: UNMATCHED_WORKSPACE, label: "General", count: unmatched });
     return chips;
-  }, [visibleSuggestions, names]);
+  }, [visibleSuggestions, placeOf]);
 
   const activeFilter = workspaceFilter === ALL_WORKSPACES || workspaceChips.some((chip) => chip.id === workspaceFilter)
     ? workspaceFilter : ALL_WORKSPACES;
 
   const filteredItems = useMemo(() => {
     if (activeFilter === ALL_WORKSPACES) return visibleSuggestions;
-    if (activeFilter === UNMATCHED_WORKSPACE) {
-      return visibleSuggestions.filter((item) => !item.workspaceId || !names.has(item.workspaceId));
-    }
-    return visibleSuggestions.filter((item) => item.workspaceId === activeFilter);
-  }, [visibleSuggestions, activeFilter, names]);
+    return visibleSuggestions.filter((item) => placeOf(item) === activeFilter);
+  }, [visibleSuggestions, activeFilter, placeOf]);
 
   const buckets = useMemo(() => groupFocusBuckets(filteredItems), [filteredItems]);
   const mainActions = expanded ? buckets.action : buckets.action.slice(0, 5);
 
-  const activate = (target: FocusItem["target"]) => {
+  const activate = ({ target, computer }: FocusItem) => {
     setFeedback("");
     switch (target.kind) {
       case "task": return onOpenTask(target.projectId, target.path);
       case "agenda": return document.getElementById(`agenda-${target.key}`)?.focus();
-      case "row": return onThread(target.row);
-      case "inbox": return open(target.entry);
+      case "row": return onThread(target.row, computer ?? null);
+      case "inbox": return open(target.entry, computer?.runtimeId);
       case "external":
         if (target.url) void noraSystemClient.openExternalUrl(target.url).catch(() => setFeedback("Couldn’t open the link."));
         return;
@@ -151,7 +153,8 @@ export function FocusList({
 
   const renderRow = (item: FocusItem) => {
     const workspaceName = item.workspaceId ? names.get(item.workspaceId) : undefined;
-    const targetWorkspace = item.workspaceId ?? defaultWorkspaceId ?? undefined;
+    // Starting work from an item happens in this computer's workspaces, so items on another computer do not offer it.
+    const targetWorkspace = item.computer ? undefined : item.workspaceId ?? defaultWorkspaceId ?? undefined;
     const bots = targetWorkspace && botsForWorkspace ? botsForWorkspace(targetWorkspace) : [];
     return (
       <FocusItemRow
@@ -259,7 +262,7 @@ export function FocusList({
       {state.error} {feedback} {status}</p>}
     {review?.unreadRepositories && <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-muted-foreground">
       <p role="status" className="min-w-0 flex-1">{unreadRepositoriesMessage(review.unreadRepositories)}</p>
-      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onOpenConnectionsSettings}>Open Connections</Button>
+      <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onOpenIntegrationsSettings}>Open Integrations</Button>
     </div>}
     {(mail === "failed" || mail === "incomplete") && <p role="status" className="px-4 py-2 text-xs text-muted-foreground">Some email messages couldn’t be checked.</p>}
     {mail === "unselected" && <p className="px-4 py-2 text-xs text-muted-foreground">Choose email connections in Settings → AI → Home triage.</p>}

@@ -8,6 +8,7 @@ import type {
   ForgeRequestOptions,
   ForgeWorkItemAction,
   ForgeWorkItemKind,
+  GitlabTokenVerificationRequest,
   OAuthProvider
 } from "@shared/appTypes";
 import { ipcMain } from "electron";
@@ -71,5 +72,8 @@ export function registerForgeIpc({
   ipcMain.handle("app:get-forge-oauth-providers", () => getForgeOAuthProviderConfigs());
   ipcMain.handle("app:start-forge-oauth", (_event, provider: OAuthProvider) =>
     startForgeOAuth(provider, notifyForgeOAuthDevicePrompt)
+  );
+  ipcMain.handle("app:verify-gitlab-token", (_event, request: GitlabTokenVerificationRequest) =>
+    services.forge.verifyGitlabToken(request)
   );
 }

@@ -65,7 +65,18 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
     updateInbox: async command => inboxResponseSchema.parse(inbox.update(command)),
     respondOrgApproval: async () => { throw new Error("Organisation approvals are unavailable in demo mode."); },
     readOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); },
-    replyOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); }
+    replyOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); },
+    software: async () => { throw new Error("Updates cannot be managed in demo mode."); },
+    agentAccounts: async () => { throw new Error("Agents cannot be signed in to in demo mode."); },
+    computerRoutines: async () => { throw new Error("Routines on this computer cannot be changed in demo mode."); },
+    botAllowance: async () => { throw new Error("Bots are not limited in demo mode."); },
+    botDefinitions: async () => { throw new Error("Bots on this computer cannot be changed in demo mode."); },
+    workspaces: async () => { throw new Error("Workspaces cannot be added in demo mode."); },
+    workbench: async () => { throw new Error("Files and terminals cannot be used in demo mode."); },
+    terminalUrl: () => { throw new Error("Files and terminals cannot be used in demo mode."); },
+    threadHost: async () => { throw new Error("Desktop thread control is unavailable in demo mode."); },
+    executeThread: async () => { throw new Error("Desktop thread control is unavailable in demo mode."); },
+    readThread: async () => { throw new Error("Desktop thread control is unavailable in demo mode."); }
   };
   return { client, subscribe, dispose };
 }

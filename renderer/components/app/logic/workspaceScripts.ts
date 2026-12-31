@@ -1,5 +1,5 @@
 import type { WorkspaceRunnableScripts } from "@/components/app/types/workspaceSetupScripts.types";
-import type { CreateTerminalPayload, WorkspaceScriptLauncher, WorkspaceSummary } from "@shared/appTypes";
+import type { CreateTerminalPayload, WorkspaceScriptLauncher, WorkspaceSummary, WorktreeTarget } from "@shared/appTypes";
 
 export function getPreferredWorkspaceScripts(
   workspace: WorkspaceSummary | null,
@@ -41,8 +41,8 @@ export function createScriptTerminalDefaults(script: WorkspaceScriptLauncher, sh
   };
 }
 
-export function createScriptTerminalPayload(script: WorkspaceScriptLauncher, shellId: string): CreateTerminalPayload {
-  return { ...createScriptTerminalDefaults(script, shellId), target: { kind: "root" } };
+export function createScriptTerminalPayload(script: WorkspaceScriptLauncher, shellId: string, target: WorktreeTarget = { kind: "root" }): CreateTerminalPayload {
+  return { ...createScriptTerminalDefaults(script, shellId), target };
 }
 
 /** Everything a workspace's Run script menus offer: detected package scripts and configured setup scripts. */

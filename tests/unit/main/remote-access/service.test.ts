@@ -70,6 +70,9 @@ test("rotate stops old transports before starting replacement credentials", asyn
   assert.equal(f.counts().serverClosed, 1); assert.equal(f.counts().connectorStopped, 1);
   assert.equal(f.counts().started, 2);
   assert.equal((await f.service.rename(" My computer ")).runtime?.name, "My computer");
+  await f.service.adoptName("Kitchen Mac");
+  assert.equal(f.service.view().runtime?.name, "Kitchen Mac");
+  assert.equal(f.state().name, "Kitchen Mac", "kept for the next time it registers");
   await f.service.shutdown();
 });
 

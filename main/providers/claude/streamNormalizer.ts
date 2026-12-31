@@ -1,3 +1,5 @@
+import { claudeProviderFailure, claudeRequestFailure, claudeUsageFailure } from "./requestFailure";
+import type { ClaudeRequestFailure } from "@main/types/execution/claude.types";
 import { usageResetTimestamp } from "@shared/conversations/usageReset";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ClaudeFrame, ClaudeMcpAppLookup, ClaudeRequestUsage } from "@main/types/execution/claude.types";
@@ -19,7 +21,7 @@ export class ClaudeStreamNormalizer {
   private readonly messageUuids = new Map<string, string>();
   private lastMessageId: string | null = null;
   private lastAssistantUuid: string | null = null;
-  private failure: "authentication" | "usage-limit" | "provider" = "provider";
+  private failure: ClaudeRequestFailure = claudeProviderFailure;
   private resetsAt: string | undefined;
   private readonly agents = new ClaudeSubagentActivity();
   private readonly tools = new ClaudeToolActivity(this.agents);
@@ -35,7 +37,7 @@ export class ClaudeStreamNormalizer {
     }
     if (message.type === "rate_limit_event") {
       if (message.rate_limit_info.status === "rejected") {
-        this.failure = "usage-limit";
+        this.failure = claudeUsageFailure;
         this.resetsAt = usageResetTimestamp(message.rate_limit_info.resetsAt);
       } else {
         this.resetsAt = undefined;
@@ -95,8 +97,9 @@ export class ClaudeStreamNormalizer {
       return [];
     }
     if (message.type === "assistant" && !message.parent_tool_use_id) {
-      if (message.error === "authentication_failed" || message.error === "cloud_credential_error") this.failure = "authentication";
-      else if (message.error === "rate_limit" || message.error === "billing_error") this.failure = "usage-limit";
+      const failure = claudeRequestFailure(message.error);
+      if (failure) this.failure = failure;
+      if (failure?.noticeOnly) return [];
       const id = message.message.id;
       this.messageUuids.set(id, message.uuid);
       this.lastRequest = { usage: message.message.usage, model: message.message.model };
@@ -152,8 +155,7 @@ export class ClaudeStreamNormalizer {
         ...(cost ? { cost } : {}), ...(this.lastRequest ? { servedModel: this.lastRequest.model } : {}),
         failure: success || interrupted ? null : budgetExceeded
           ? { code: "usage-limit", message: budgetMessage, retryable: false }
-          : { code: this.failure, message: this.failure === "authentication" ? "Sign in to the configured Claude account"
-            : this.failure === "usage-limit" ? "Claude usage limit reached" : "Claude could not complete this turn", retryable: true, ...(this.failure === "usage-limit" && this.resetsAt ? { resetsAt: this.resetsAt } : {}) },
+          : { code: this.failure.code, message: this.failure.message, retryable: true, ...(this.failure.code === "usage-limit" && this.resetsAt ? { resetsAt: this.resetsAt } : {}) },
         usage: claudeTokenUsage(message.usage) });
       return frames;
     }

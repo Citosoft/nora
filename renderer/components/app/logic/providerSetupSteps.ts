@@ -8,10 +8,11 @@ export function installedProviderAgentIds(catalog: readonly Pick<AgentCatalogEnt
 }
 
 /**
- * The first-provider checklist: install, connect, sign in. Sign-in runs through a connected runtime, and the thread
- * leaves this view as soon as one connects, so it is shown as the next step rather than tracked here.
+ * The first-provider checklist: install, connect, sign in. Sign-in runs through a connected runtime, so it only
+ * becomes the current step once one connects, and the thread leaves this view when one is signed in.
  */
-export function providerSetupSteps({ installedAgentIds, checking }: ProviderSetupStepsInput): ProviderSetupStep[] {
+export function providerSetupSteps({ installedAgentIds, checking, signedOut }: ProviderSetupStepsInput): ProviderSetupStep[] {
+  if (signedOut) return [{ id: "install", state: "done" }, { id: "connect", state: "done" }, { id: "sign-in", state: "current" }];
   if (!installedAgentIds.length) return [{ id: "install", state: checking ? "checking" : "current" }, { id: "connect", state: "pending" }, { id: "sign-in", state: "pending" }];
   return [{ id: "install", state: "done" }, { id: "connect", state: checking ? "checking" : "current" }, { id: "sign-in", state: "pending" }];
 }

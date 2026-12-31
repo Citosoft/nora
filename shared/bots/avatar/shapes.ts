@@ -1,5 +1,5 @@
 import type { BotAvatarShape } from "@shared/types/bots/bots.types";
-import type { BotAvatarPoint, BotShapeGeometry, BotShapeSpec } from "@shared/types/bots/avatar.types";
+import type { BotAvatarPoint, BotShapeBounds, BotShapeGeometry, BotShapeSpec } from "@shared/types/bots/avatar.types";
 
 const TAU = Math.PI * 2;
 const sample = (count: number, at: (t: number) => BotAvatarPoint): BotAvatarPoint[] => Array.from({ length: count }, (_, index) => at(index / count * TAU));
@@ -51,12 +51,17 @@ const SHAPES: Readonly<Record<BotAvatarShape, BotShapeSpec>> = {
   hexagon: { spin: true, points: () => chaikin(polygon(6, 0), 4) }
 };
 
+const boundsOf = (points: readonly BotAvatarPoint[]): BotShapeBounds => {
+  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+};
+
 /** Fits an outline into the 100×100 avatar box so every shape reads at the same visual size. */
 function normalize(points: readonly BotAvatarPoint[]): BotAvatarPoint[] {
-  const xs = points.map(([x]) => x), ys = points.map(([, y]) => y);
-  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const scale = 68 / Math.max(maxX - minX, maxY - minY);
-  return points.map(([x, y]) => [x * scale + 50 - (minX + maxX) / 2 * scale, y * scale + 51 - (minY + maxY) / 2 * scale]);
+  const { x: minX, y: minY, width, height } = boundsOf(points);
+  const scale = 68 / Math.max(width, height);
+  return points.map(([x, y]) => [(x - minX - width / 2) * scale + 50, (y - minY - height / 2) * scale + 51]);
 }
 
 const cache = new Map<BotAvatarShape, BotShapeGeometry>();
@@ -66,8 +71,9 @@ export function botShapeGeometry(shape: BotAvatarShape): BotShapeGeometry {
   const cached = cache.get(shape);
   if (cached) return cached;
   const spec = SHAPES[shape];
-  const path = `M${normalize(spec.points()).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join("L")}Z`;
-  const geometry = { path, faceOffsetY: spec.faceOffsetY ?? 0, faceScale: spec.faceScale ?? 1, spin: spec.spin ?? false };
+  const points = normalize(spec.points());
+  const path = `M${points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join("L")}Z`;
+  const geometry = { path, bounds: boundsOf(points), faceOffsetY: spec.faceOffsetY ?? 0, faceScale: spec.faceScale ?? 1, spin: spec.spin ?? false };
   cache.set(shape, geometry);
   return geometry;
 }

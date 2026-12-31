@@ -1,5 +1,4 @@
 import { noraAgentClient } from "@/components/app/clients/noraAgentClient";
-import { noraRemoteWorkspaceClient } from "@/components/app/clients/noraRemoteWorkspaceClient";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { noraWorkspaceManagementClient } from "@/components/app/clients/noraWorkspaceManagementClient";
 import { buildCreatePullRequestBranches } from "@/components/app/logic/buildCreatePullRequestBranches";
@@ -8,7 +7,6 @@ import { handoffPromptToAgent } from "@/components/app/logic/agentHandoff";
 import { launchProjectScaffoldAgent } from "@/components/app/logic/projectScaffoldLaunch";
 import type { AppModalDialogsContextValue } from "@/components/app/types/appModalDialogs.types";
 import type { AppModalDialogsBuildDeps } from "@/components/app/types/appModalDialogsBuild.types";
-import type { ConnectRemoteProjectPayload } from "@shared/appTypes";
 
 export const copyForgeOAuthDeviceCode = (code: string): Promise<void> => noraSystemClient.copyText(code);
 
@@ -133,7 +131,7 @@ export const buildAppModalDialogsContextValue = (d: AppModalDialogsBuildDeps): A
     onChooseLocal: () => {
       void d.handleChooseLocalWorkspace();
     },
-    onChooseRemote: d.openAddRemoteWorkspaceModal,
+    onChooseComputer: d.openComputerWorkspaceModal,
     onCreateNewProjectAgent: async (payload, projectName) => {
       try {
         d.uiCommands.setAddWorkspaceDialogOpen(false);
@@ -167,27 +165,10 @@ export const buildAppModalDialogsContextValue = (d: AppModalDialogsBuildDeps): A
       }));
     }
   },
-  remoteWorkspace: {
-    open: d.uiState.showRemoteWorkspaceModal,
-    onOpenChange: d.uiCommands.setRemoteWorkspaceDialogOpen,
-    onConnect: async (payload: ConnectRemoteProjectPayload) => {
-      d.setUiState((current) => ({
-        ...current,
-        showAddWorkspaceModal: false,
-        showRemoteWorkspaceModal: false
-      }));
-      try {
-        const next = d.normalizeSnapshot(await noraRemoteWorkspaceClient.openRemoteWorkspace(payload));
-        d.setUiState((current) => ({
-          ...current,
-          activeErrorMessage: next.errorMessage || current.activeErrorMessage,
-          snapshot: next
-        }));
-      } catch (error) {
-        d.dismissWorkspaceLoading();
-        throw error;
-      }
-    }
+  computerWorkspace: {
+    open: d.uiState.showComputerWorkspaceModal,
+    onOpenChange: d.uiCommands.setComputerWorkspaceDialogOpen,
+    onBack: d.uiCommands.openAddWorkspaceDialog
   },
   linuxAptSetup: {
     open: d.isLinuxAptSetupDialogOpen,

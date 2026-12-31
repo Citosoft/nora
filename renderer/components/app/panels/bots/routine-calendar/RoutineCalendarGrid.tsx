@@ -25,7 +25,7 @@ export function RoutineCalendarGrid({ days, byDay, today, month, onShowDay, ...a
               day === today ? "bg-primary font-semibold text-primary-foreground hover:bg-primary/90" : outside ? "text-muted-foreground/70" : "text-foreground")}>
             {dayOfMonth(day)}</button>
           <div className="min-h-0 flex-1 space-y-px overflow-hidden">
-            {items.slice(0, limit).map((item) => <RoutineCalendarEntryChip key={item.entry.id} item={item} {...actions} />)}
+            {items.slice(0, limit).map((item) => <RoutineCalendarEntryChip key={item.key} item={item} {...actions} />)}
           </div>
           {items.length > limit && <button type="button" onClick={() => onShowDay(day)}
             className="rounded px-1.5 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

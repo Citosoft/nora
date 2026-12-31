@@ -1,5 +1,5 @@
 import type { LocalAiRuntimeStatus } from "@shared/appTypes";
-import { app } from "electron";
+import { getUserDataDirectory } from "@main/noraPaths";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import fsPromises from "node:fs/promises";
@@ -34,11 +34,11 @@ export function buildManagedLlamaExecutablePath(userDataPath: string): string {
 }
 
 export function getManagedLlamaRuntimeDirectory(): string {
-  return buildManagedLlamaRuntimeDirectory(app.getPath("userData"));
+  return buildManagedLlamaRuntimeDirectory(getUserDataDirectory());
 }
 
 export function getManagedLlamaExecutablePath(): string {
-  return buildManagedLlamaExecutablePath(app.getPath("userData"));
+  return buildManagedLlamaExecutablePath(getUserDataDirectory());
 }
 
 export async function getLocalAiRuntimeStatus(): Promise<LocalAiRuntimeStatus> {

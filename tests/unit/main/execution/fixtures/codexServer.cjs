@@ -7,6 +7,7 @@ const route = { threadId: "thread", turnId: "turn" };
 const finish = () => notify("turn/completed", { threadId: "thread", turn: { id: "turn", status: "completed", error: null } });
 const expectedReviewers = process.env.NORA_CODEX_EXPECT_REVIEWERS ? process.env.NORA_CODEX_EXPECT_REVIEWERS.split(",") : [];
 let resumeCount = 0;
+let signedIn = false;
 createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
   if (message.method === "initialize") send({ id: message.id, result: { userAgent: "codex/0.167.0-fixture" } });
@@ -16,9 +17,21 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     else if (message.params.expectedTurnId !== "turn") send({ id: message.id, error: { code: -32600, message: "Turn mismatch" } });
     else send({ id: message.id, result: { turnId: "turn" } });
   }
+  else if (message.method === "account/login/start") {
+    if (mode === "no-device-code") send({ id: message.id, error: { code: -32000, message: "secret-provider-details" } });
+    else if (message.params.type === "chatgpt") {
+      send({ id: message.id, result: { type: "chatgpt", loginId: "login", authUrl: "https://auth.example.com/browser" } });
+      if (mode !== "sign-in-pending") notify("account/login/completed", { loginId: "login", success: mode !== "sign-in-refused", error: null });
+    } else {
+      send({ id: message.id, result: { type: "chatgptDeviceCode", loginId: "login", verificationUrl: "https://auth.example.com/device", userCode: "ABCD-1234" } });
+      // Another sign-in ending must not be mistaken for this one.
+      notify("account/login/completed", { loginId: "other", success: false, error: null });
+      if (mode !== "sign-in-pending") { signedIn = mode === "signed-out"; notify("account/login/completed", { loginId: "login", success: signedIn, error: null }); }
+    }
+  } else if (message.method === "account/login/cancel") { if (process.env.NORA_CODEX_CANCEL_FILE) fs.writeFileSync(process.env.NORA_CODEX_CANCEL_FILE, message.params.loginId); send({ id: message.id, result: { status: "canceled" } }); }
   else if (message.method === "account/read" && mode === "readiness-error") send({ id: message.id, error: { code: -32603, message: "secret configuration details" } });
   else if (message.method === "account/read") send({ id: message.id, result: { requiresOpenaiAuth: true,
-    account: mode === "signed-out" ? null : { type: "chatgpt" } } });
+    account: mode === "signed-out" && !signedIn ? null : { type: "chatgpt" } } });
   else if (message.method === "config/read") send({ id: message.id, result: { config: { tool_output_token_limit: Number(process.env.NORA_CODEX_OUTPUT_LIMIT || 10000) } } });
   else if (message.method === "model/list") send({ id: message.id, result: {
     data: [{ model: message.params.cursor ? "second-model" : "first-model", displayName: "Catalog model", description: "No entitlement claim",
@@ -115,6 +128,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   } else if (message.method === "thread/read") {
     send({ id: message.id, result: { thread: { id: "thread", turns: [{ id: "turn", status: mode === "crash-known" ? "inProgress" : "completed", items: [{ id: "message", type: "agentMessage", text: "Recovered" }], error: null }] } } });
   } else if (message.id === 99) {
+    if (process.env.NORA_CODEX_EXPECT_CHOICE && JSON.stringify(message.result?.answers) !== JSON.stringify({ pick: { answers: [process.env.NORA_CODEX_EXPECT_CHOICE] } })) {
+      notify("turn/completed", { threadId: "thread", turn: { id: "turn", status: "failed", error: null } }); return;
+    }
     // An MCP elicitation reply is `{ action }`; anything else means the adapter refused or mistranslated the request.
     if (mode === "elicitation" && message.result?.action !== (process.env.NORA_CODEX_EXPECT_ACTION || "accept")) {
       notify("turn/completed", { threadId: "thread", turn: { id: "turn", status: "failed", error: null } }); return;

@@ -20,6 +20,10 @@ export const threadModelDefaultSchema = z.object({
 }).strict();
 /** Upper bound on favourite models, so a runaway client can't grow settings without limit. */
 export const FAVORITE_MODELS_MAX = 100;
+/** A null policy explicitly restores provider defaults on open tasks, too. */
+export const noraChatPermissionSchema = threadModelDefaultSchema.omit({ model: true }).extend({
+  policyId: z.string().trim().min(1).max(512).nullable()
+});
 /** Which saved model default a settings request changes. */
 export const threadModelTargetSchema = z.enum(["thread", "nora-chat"]);
 export const idleCompactionModeSchema = z.enum(["suggest", "before-expiry", "off"]);
@@ -36,6 +40,8 @@ export const threadPreferencesSchema = z.object({
    */
   promptSuggestions: z.boolean(),
   settleAfterDays: z.number().int().min(1).max(365).nullable(),
+  /** Chat activity older than this is tucked behind a reveal control; null always shows it. */
+  hideActivityAfterDays: z.number().int().min(1).max(365).nullable(),
   claudeAutoCompactTokens: z.number().int().min(100_000).max(1_000_000).nullable()
 }).strict();
 export const threadPreferencesPatchSchema = threadPreferencesSchema.partial();
@@ -45,6 +51,7 @@ export const personalizationSchema = z.object({
   threadModel: threadModelDefaultSchema.optional(),
   /** Provider and model the work threads of Nora's direct chat run on; absent means the new-thread default. */
   noraChatModel: threadModelDefaultSchema.optional(),
+  noraChatPermissions: z.array(noraChatPermissionSchema).optional(),
   /** Models pinned to the model picker's Favourites, in the order they were added; absent when there are none. */
   favoriteModels: z.array(threadModelDefaultSchema).max(FAVORITE_MODELS_MAX).optional(),
   idleCompaction: idleCompactionModeSchema.optional(),
@@ -52,5 +59,10 @@ export const personalizationSchema = z.object({
   /** When Nora first greeted the user in her chat (ISO time); absent until the first-load welcome has been sent. */
   noraWelcomedAt: z.string().min(1).max(64).optional(),
   /** Global and private workspace bots; shared workspace bots are read from each workspace. */
-  bots: botSettingsSchema.optional()
+  bots: botSettingsSchema.optional(),
+  /**
+   * Chat id to the time its activity list was last cleared through. Kept here rather than on the conversation because released
+   * phones reject conversations with fields they do not know.
+   */
+  chatActivityClears: z.record(z.string().min(1).max(512), z.iso.datetime()).optional()
 }).strict();

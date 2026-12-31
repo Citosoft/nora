@@ -3,10 +3,12 @@ import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
 import { WebSocketServer, WebSocket } from "ws";
+import { RUNTIME_ROUTES } from "@shared/remote-access/runtimeApi";
 import { NORA_RELAY_NAME, REALTIME_CLOSE_CODES, REMOTE_LIMITS } from "@shared/remote-access/constants";
-import type { RuntimeServer, RuntimeServerOptions } from "@main/types/remote-access/http/runtime.types";
+import type { RuntimeServer, RuntimeServerOptions, SocketPeer } from "@main/types/remote-access/http/runtime.types";
 import { createRuntimeApi } from "./handler";
 import { attachRuntimeRealtime } from "./realtime";
+import { attachTerminalStream } from "./terminalStream";
 import { RuntimeFailure, describeRuntimeFailure } from "./failure";
 
 async function incomingBody(request: IncomingMessage, maxBytes: number): Promise<ArrayBuffer> {
@@ -73,44 +75,55 @@ export async function startRuntimeServer(options: RuntimeServerOptions): Promise
   server.maxConnections = 128;
   server.maxRequestsPerSocket = 100;
   server.on("connection", (socket) => { sockets.add(socket); socket.once("close", () => sockets.delete(socket)); });
-  const websocket = new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+  const createSockets = () => new WebSocketServer({ noServer: true, maxPayload: 8192, perMessageDeflate: false });
+  const events = { sockets: createSockets(), limit: REMOTE_LIMITS.maxRealtimeSockets };
+  const terminals = { sockets: createSockets(), limit: REMOTE_LIMITS.maxTerminalSockets };
+  const socketPeer = <Message>(client: WebSocket): SocketPeer<Message> => ({
+    send(message) {
+      if (client.readyState !== WebSocket.OPEN || client.bufferedAmount > 1024 * 1024) return false;
+      client.send(JSON.stringify(message)); return true;
+    },
+    busy: () => client.bufferedAmount > 64 * 1024,
+    close(code) { client.close(code); const force = setTimeout(() => client.terminate(), 1000); force.unref(); },
+    onMessage(listener) { client.on("message", (data, binary) => { if (binary) client.close(REALTIME_CLOSE_CODES.forbidden); else listener(data.toString()); }); },
+    onClose(listener) { client.once("close", listener); }
+  });
   server.on("upgrade", (request, socket, head) => {
     try {
       const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
-      if (closing || !allowedHost(request.headers.host) || !allowedSocketOrigin(request.headers.origin)
-        || url.pathname !== "/v1/realtime" || [...url.searchParams.keys()].some((key) => key !== "ticket")) throw new Error("Rejected handshake");
+      const stream = url.pathname === RUNTIME_ROUTES.realtime ? events : url.pathname === RUNTIME_ROUTES.terminalStream && options.terminals ? terminals : null;
+      if (closing || !stream || !allowedHost(request.headers.host) || !allowedSocketOrigin(request.headers.origin)
+        || [...url.searchParams.keys()].some((key) => key !== "ticket")) throw new Error("Rejected handshake");
       const ticket = url.searchParams.get("ticket") ?? "";
-      if (ticket.length > 128 || websocket.clients.size >= REMOTE_LIMITS.maxRealtimeSockets) throw new Error("Rejected handshake");
+      if (ticket.length > 128 || stream.sockets.clients.size >= stream.limit) throw new Error("Rejected handshake");
       const identity = api.tickets.consume(ticket);
       if (!identity || !options.permits(identity)) throw new Error("Rejected handshake");
-      websocket.handleUpgrade(request, socket, head, (client) => {
+      stream.sockets.handleUpgrade(request, socket, head, (client) => {
         client.on("error", () => client.terminate());
         client.once("close", options.presence.connect(identity, () => client.close(REALTIME_CLOSE_CODES.forbidden)));
-        attachRuntimeRealtime(options, api.tickets, {
-          send(message) {
-            if (client.readyState !== WebSocket.OPEN || client.bufferedAmount > 1024 * 1024) return false;
-            client.send(JSON.stringify(message)); return true;
-          },
-          close(code) { client.close(code); const force = setTimeout(() => client.terminate(), 1000); force.unref(); },
-          onMessage(listener) { client.on("message", (data, binary) => { if (binary) client.close(REALTIME_CLOSE_CODES.forbidden); else listener(data.toString()); }); },
-          onClose(listener) { client.once("close", listener); }
-        }, identity);
+        if (stream === events) attachRuntimeRealtime(options, api.tickets, socketPeer(client), identity);
+        else attachTerminalStream(options, api.tickets, socketPeer(client), identity);
       });
     } catch { socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"); }
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => { server.removeListener("error", reject); resolve(); });
-  }).catch((error: unknown) => { websocket.close(); throw error; });
+  }).catch((error: unknown) => { closeSockets(); throw error; });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error(`${NORA_RELAY_NAME} could not open its loopback listener.`);
   port = address.port;
   server.on("error", () => { void close(); });
+  function closeSockets(): void {
+    for (const { sockets: open } of [events, terminals]) {
+      for (const client of open.clients) { client.close(REALTIME_CLOSE_CODES.unavailable); client.terminate(); }
+      open.close();
+    }
+  }
   async function close(): Promise<void> {
     if (closing) return;
     closing = true; api.tickets.clear();
-    for (const client of websocket.clients) { client.close(REALTIME_CLOSE_CODES.unavailable); client.terminate(); }
-    websocket.close();
+    closeSockets();
     const done = new Promise<void>((resolve) => server.close(() => resolve()));
     for (const socket of sockets) socket.destroy();
     await done;

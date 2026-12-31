@@ -8,7 +8,7 @@ import { methods, RequestError } from "@agentclientprotocol/sdk";
 import { buildProviderTurnInput, encodedImages, noNativeImages } from "@main/execution/turnInput";
 import type { CompleteElicitationNotification, ContentBlock, CreateElicitationRequest, CreateElicitationResponse, McpServer, NewSessionRequest, RequestPermissionRequest, RequestPermissionResponse, SendRequestOptions, SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from "@agentclientprotocol/sdk";
 import type { AcpAvailableCommand, AcpContinuationOutcome, AcpControlChange, AcpControlDelta, AcpLiveConnection, AcpOptions, AcpPermissionOutcome, AcpSessionSetup, AcpStreamState, AcpTurn } from "@main/types/execution/acp.types";
-import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
+import type { ChatQuestionHandler, EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { ExternalSessionReader } from "@main/types/execution/externalSessions.types";
 import type { Conversation, ExecutionFailure, RequestResponse, RuntimeRequest, TimelineItem, ToolActivity, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ProviderCapabilities } from "@shared/types/provider/capabilities.types";
@@ -19,6 +19,7 @@ import { nativeCapabilities } from "@main/execution/providerCapabilities";
 import { questionGuidance } from "@main/execution/questionGuidance";
 import { awaitAcpBackgroundContinuation } from "./backgroundContinuation";
 import { openAcpConnection, withAcpCancellableTimeout } from "./connection";
+import { createLoginAttempts } from "@main/execution/loginAttempts";
 import { acpFailure, isAcpAgentResponse, isAcpAuthRequired } from "./errors";
 import { acpApprovalDetails, acpApprovalOptions, acpPlanSteps, acpStreamText, acpTurnOutcome, applyAcpToolUpdate, isAcpDaemonTool } from "./normalize";
 import { ACP_ALLOW_AND_AUTO, acpAutoSwitchTarget, acpControlChanges, acpControlPlan } from "./sessionControls";
@@ -47,6 +48,7 @@ export class AcpAdapter implements ExecutionProvider {
   readonly instanceId: string;
   readonly externalSessions: ExternalSessionReader;
   private live: Promise<AcpLiveConnection> | null = null;
+  private readonly logins = createLoginAttempts();
   private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private resumable: boolean | null = null;
   private forkable: boolean | null = null;
@@ -249,17 +251,19 @@ export class AcpAdapter implements ExecutionProvider {
       // Agent-handled sign-in completes outside Nora (usually in a browser), so it is not awaited; the client re-reads the
       // account until it changes. A quick rejection (e.g. an unsupported account type) is reported instead of waiting.
       const authentication = live.agent.request(methods.agent.authenticate, { methodId: method.id }).then(() => null, (error: unknown) => error);
-      void authentication.catch(() => {});
+      this.logins.begin(authentication.then((error) => error === null));
       const early = await Promise.race([authentication, new Promise<"pending">((resolve) => { setTimeout(() => resolve("pending"), LOGIN_REJECTION_WINDOW_MS).unref(); })]);
       if (early === "pending" || early === null) return { kind: "login-started" };
       return { kind: "unavailable", message: early instanceof Error && early.message ? `${this.options.label} sign-in failed: ${early.message.slice(0, 300)}` : `${this.options.label} sign-in failed. Sign in using its own command-line sign-in, then refresh.` };
     }
+    const state = this.logins.state();
+    const login = state ? { login: state } : {};
     try {
       const session = await this.requestTimeout((opts) => live.agent.request(methods.agent.session.new, { cwd: homedir(), mcpServers: [] }, opts), `${this.options.label} did not open a session`);
       void this.closeProbe(live, session.sessionId);
-      return { kind: "account", account: { state: "signed-in", method: live.init.agentInfo?.title ?? this.options.label, label: null }, loginMethods: [] };
+      return { kind: "account", account: { state: "signed-in", method: live.init.agentInfo?.title ?? this.options.label, label: null }, loginMethods: [], ...login };
     } catch (error) {
-      if (isAcpAuthRequired(error)) return { kind: "account", account: { state: "signed-out" }, loginMethods: [] };
+      if (isAcpAuthRequired(error)) return { kind: "account", account: { state: "signed-out" }, loginMethods: [], ...login };
       return { kind: "unavailable", message: `${this.options.label}'s account could not be read. Check its configuration, then refresh.` };
     }
   }
@@ -328,7 +332,8 @@ export class AcpAdapter implements ExecutionProvider {
         fail("workflow-mcp-unavailable", { code: "provider", message: `${label} cannot run this workflow stage because Nora's workflow reporting tools are unavailable; retry`, retryable: true });
         return;
       }
-      guidance =questionGuidance("acp-elicitation", runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers));
+      guidance = questionGuidance(runContext.tools?.questionTool ?? "acp-elicitation",
+        runSessionGuidance(conversationGuidance(snapshot.conversation), runContext, mcpServers));
       const additionalDirectories = capabilities?.sessionCapabilities?.additionalDirectories
         ? normalizeAdditionalDirectories(snapshot.conversation.additionalDirectories, cwd)
         : [];
@@ -394,7 +399,10 @@ export class AcpAdapter implements ExecutionProvider {
     this.bySession.set(sessionId, turn);
     // ACP prompts have no turn id, so the attempt id identifies this native turn.
     emit({ ...base, eventId: "native-start", kind: "started", nativeConversationId: sessionId, nativeTurnId: run.attemptId });
-    const instruction = instructionWithTurnNotes(run.instruction, runContext);
+    // Resumed sessions retain their original prompt, which may predate the chat tool.
+    const questionHint = snapshot.conversation.nativeConversationId && runContext.tools?.questionTool
+      ? "For question mode or selectable options, call Nora's ask_user tool and wait for the answer.\n\n" : "";
+    const instruction = instructionWithTurnNotes(questionHint + run.instruction, runContext);
     // Agents that do not declare image support read attached images by path like any other file.
     const input = await buildProviderTurnInput(promptGuidance && guidance ? `${guidance}\n\n${instruction}` : instruction, run, this.options.attachments,
       live.init.agentCapabilities?.promptCapabilities?.image ? encodedImages(this.options.attachments) : noNativeImages);
@@ -744,6 +752,20 @@ export class AcpAdapter implements ExecutionProvider {
     const matches = active.filter((turn) => turn.liveToolIds.has(params.toolCallId));
     if (matches.length) return matches.length === 1 ? matches[0] : undefined;
     return active.length === 1 ? active[0] : undefined;
+  }
+
+  /** MCP authenticates the work thread. Bind to its current attempt even when other bots share this adapter. */
+  chatQuestionFor(conversationId: string): ChatQuestionHandler | undefined {
+    const matches = [...this.byAttempt.values()].filter((turn) => turn.execution.snapshot.conversation.id === conversationId);
+    if (matches.length !== 1) return undefined;
+    const [turn] = matches;
+    return async (question, signal) => {
+      if (!turn.prompting || turn.cancelled || this.byAttempt.get(turn.execution.run.attemptId) !== turn) return null;
+      this.closeStreams(turn);
+      return this.requests.wait<string[] | null>(turn, {
+        kind: "question", nativeId: "nora:ask_user", title: "Question", questions: [question]
+      }, signal, null, (response) => response.kind === "question" ? response.answers[question.id] : null);
+    };
   }
 
   async respond(execution: ProviderExecution, request: RuntimeRequest, response: RequestResponse, emit: EmitProviderUpdate): Promise<void> {

@@ -1,6 +1,6 @@
 import type { BotBinding, BotDefinition, BotSnapshot } from "@shared/types/bots/bots.types";
-import type { Conversation, ConversationRun, ProviderBinding, WorkspaceRef } from "@shared/types/conversation/contracts.types";
-import type { BotAskInput, BotModelTier, BotReply, BotRunnerDeps, BotThreadOptions, ConversationWatchInput } from "@main/types/bots/conversations.types";
+import type { Conversation, ConversationRun, ProviderBinding, TimelineItem, WorkspaceRef } from "@shared/types/conversation/contracts.types";
+import type { BotAskInput, BotModelTier, BotReply, BotCatalogDeps, BotRunnerDeps, BotThreadOptions, ConversationWatchInput } from "@main/types/bots/conversations.types";
 import { defaultBotPermissionPolicy } from "@shared/bots/permissionPolicy";
 import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
@@ -21,7 +21,7 @@ export function conversationChain(deps: BotRunnerDeps, conversation: Conversatio
 type BindingCheck = { kind: "ready"; provider: ProviderBinding } | { kind: "unavailable"; message: string };
 
 /** Resolves `binding`'s permission policy; with `verifyModel` it also confirms the provider is up and still offers the model. */
-async function checkBinding(deps: BotRunnerDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string, verifyModel: boolean): Promise<BindingCheck> {
+async function checkBinding(deps: BotCatalogDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string, verifyModel: boolean): Promise<BindingCheck> {
   if (binding.permissionPolicy && !verifyModel) return { kind: "ready", provider: { ...binding, permissionPolicy: binding.permissionPolicy } };
   const catalog = await deps.host.catalog(binding.kind, binding.instanceId, workspace);
   if (catalog.status !== "available") return { kind: "unavailable", message: `${owner} provider is unavailable: ${catalog.failure.message}` };
@@ -34,7 +34,7 @@ async function checkBinding(deps: BotRunnerDeps, binding: BotBinding, workspace:
 }
 
 /** A runnable binding: a saved permission policy, or the provider's default one for this workspace. `owner` names whose provider it is in errors. */
-export async function runnableBinding(deps: BotRunnerDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string): Promise<ProviderBinding> {
+export async function runnableBinding(deps: BotCatalogDeps, binding: BotBinding, workspace: WorkspaceRef, owner: string): Promise<ProviderBinding> {
   const checked = await checkBinding(deps, binding, workspace, owner, false);
   if (checked.kind === "unavailable") throw new Error(checked.message);
   return checked.provider;
@@ -47,7 +47,7 @@ const sameBinding = (left: BotBinding, right: BotBinding): boolean =>
  * The binding a bot thread runs on: `routineBinding` first for routine runs, then the primary binding, then
  * `fallbackBinding` when an earlier choice's provider or model is unavailable. A bot with one choice keeps the plain path.
  */
-export async function resolveBotRunnableBinding(deps: BotRunnerDeps, bot: Pick<BotDefinition, "name" | "binding" | "fallbackBinding" | "routineBinding">,
+export async function resolveBotRunnableBinding(deps: BotCatalogDeps, bot: Pick<BotDefinition, "name" | "binding" | "fallbackBinding" | "routineBinding">,
   workspace: WorkspaceRef, tier: BotModelTier = "default"): Promise<ProviderBinding> {
   const owner = `${bot.name}'s`;
   const candidates = [tier === "routine" ? bot.routineBinding : undefined, bot.binding, bot.fallbackBinding]
@@ -101,12 +101,17 @@ export async function ensureBotThread(deps: BotRunnerDeps, parent: Conversation,
   return createBotThread(deps, parent, bot, { ...parent.workspace, access }, title);
 }
 
+/** The last complete assistant message among `items`, of one run or of any when `runId` is null. */
+export function findAssistantText(items: readonly TimelineItem[], runId: string | null): string | null {
+  const message = items.filter((item) => item.kind === "message" && item.role === "assistant" && (runId === null || item.runId === runId) && item.complete && item.text.trim()).at(-1);
+  return message?.kind === "message" ? message.text : null;
+}
+
 /** The last complete assistant message of one run, or of the whole thread when `runId` is null. */
 export function finalAssistantText(deps: BotRunnerDeps, conversationId: string, runId: string | null): string | null {
   const page = deps.host.conversationHistory({ conversationId, scope: "timeline", limit: 200 });
   if (page.scope !== "timeline") return null;
-  const message = page.items.filter((item) => item.kind === "message" && item.role === "assistant" && (runId === null || item.runId === runId) && item.complete && item.text.trim()).at(-1);
-  return message?.kind === "message" ? message.text : null;
+  return findAssistantText(page.items, runId);
 }
 
 /**
@@ -160,10 +165,10 @@ export async function followBotAsk(deps: BotRunnerDeps, input: BotAskInput & { r
     if (run === "aborted" || !input.continueOnTimeout) {
       await deps.host.execute({ kind: "interrupt", commandId: deps.nextId(), conversationId: input.conversationId, runId: input.runId }).catch(() => undefined);
     }
-    return { conversationId: input.conversationId, status: run === "aborted" ? "interrupted" : "timed-out", text: finalAssistantText(deps, input.conversationId, input.runId), failure: null };
+    return { conversationId: input.conversationId, status: run === "aborted" ? "interrupted" : "timed-out", text: finalAssistantText(deps, input.conversationId, input.runId), failure: null, needsSignIn: false };
   }
   const status = run.state === "completed" ? "completed" : run.state === "failed" ? "failed" : "interrupted";
-  return { conversationId: input.conversationId, status, text: finalAssistantText(deps, input.conversationId, input.runId), failure: run.failure?.message ?? null };
+  return { conversationId: input.conversationId, status, text: finalAssistantText(deps, input.conversationId, input.runId), failure: run.failure?.message ?? null, needsSignIn: run.failure?.code === "authentication" };
 }
 
 /** Sends one instruction to a bot thread and waits for that run to finish, interrupting it if the caller gives up. */

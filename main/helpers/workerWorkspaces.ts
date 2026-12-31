@@ -1,3 +1,4 @@
+import { CURRENT_WORKTREE_BASE } from "@shared/worktreeBase";
 import type { NoraWorkerWorkspaces, WorkerWorkspacesDeps } from "@main/types/nora-tools/workerWorkspaces.types";
 
 /** Use the app's managed worktrees and register the checkout before a worker tries to acquire its write lease. */
@@ -9,7 +10,8 @@ export function createWorkerWorkspaces(deps: WorkerWorkspacesDeps): NoraWorkerWo
       if (!projectId) throw new Error("This workspace has no managed worktrees. Open it as a project in Nora before starting an isolated worker.");
       const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "task";
       const branch = `nora/worker-${slug}-${deps.nextId().replace(/[^a-z0-9]/gi, "").slice(0, 10)}`;
-      const state = await deps.createWorktree({ projectId, branch });
+      // Delegated work continues what is checked out; starting from main would hide the branch it was asked about.
+      const state = await deps.createWorktree({ projectId, branch, baseRef: CURRENT_WORKTREE_BASE });
       const worktrees = state.project?.id === projectId ? state.worktrees
         : state.workspaces.find((candidate) => candidate.project.id === projectId)?.worktrees ?? [];
       const created = worktrees.find((candidate) => candidate.projectId === projectId && candidate.branch === branch && candidate.status === "ready");

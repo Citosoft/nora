@@ -8,6 +8,8 @@ import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { SideChatDrawerProps } from "@/components/app/types/sideChat.types";
 import { Button } from "@/components/ui/button";
 import { NativeRequestStack } from "./NativeRequestStack";
+import type { ComposerEditorHandle } from "@/components/app/types/composerEditor.types";
+import { ComposerEditor } from "./ComposerEditor";
 import { NativeTimeline } from "./NativeTimeline";
 
 /** Ephemeral side chat (/btw) docked inside a thread so users can ask tangents without polluting main context. */
@@ -29,7 +31,7 @@ export function SideChatDrawer({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<ComposerEditorHandle>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { view } = useNativeConversation({ client, conversationId: sideConversationId });
   const activeRun = view?.header.activeRuns[0] ?? null;
@@ -51,9 +53,8 @@ export function SideChatDrawer({
     void client.execute({ kind: "archive", commandId: crypto.randomUUID(), conversationId: id }).catch(() => {});
   }, [client]);
 
-  const sendMessage = useCallback(async (rawText: string): Promise<void> => {
-    const text = rawText.trim();
-    if (!text || sending) return;
+  const sendMessage = useCallback(async (text: string): Promise<void> => {
+    if (!text.trim() || sending) return;
     if (!provider) {
       setError("Select a model before starting a side chat.");
       return;
@@ -70,7 +71,7 @@ export function SideChatDrawer({
           kind: "create",
           commandId: crypto.randomUUID(),
           conversationId: nextId,
-          title: `Side chat: ${text.slice(0, 60)}`,
+          title: `Side chat: ${text.trim().slice(0, 60)}`,
           source: { kind: "side-chat" },
           workspace: readOnlyWorkspace,
           provider,
@@ -153,7 +154,7 @@ export function SideChatDrawer({
     });
   };
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === "Escape") {
       event.preventDefault();
       handleClose();
@@ -254,14 +255,14 @@ export function SideChatDrawer({
       <div className="shrink-0 p-3 pt-2">
         {error && <p role="alert" className="mb-2 text-xs text-destructive">{error}</p>}
         <div className="rounded-xl border border-border/70 bg-background/70 p-2 shadow-sm transition focus-within:border-border focus-within:ring-1 focus-within:ring-ring/30">
-          <textarea
-            ref={inputRef}
-            rows={2}
+          <ComposerEditor
+            inputRef={inputRef}
+            aria-label="Side chat message"
             value={draft}
             disabled={sending}
             placeholder="Ask a side question…"
-            className="block max-h-36 min-h-[2.75rem] w-full resize-none bg-transparent px-1.5 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
-            onChange={(event) => setDraft(event.target.value)}
+            className="block max-h-36 min-h-[2.75rem] px-1.5 py-1 text-foreground"
+            onValueChange={setDraft}
             onKeyDown={handleKeyDown}
           />
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/40 pt-1.5">

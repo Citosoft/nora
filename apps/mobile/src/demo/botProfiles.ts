@@ -1,5 +1,5 @@
 import type { BotNotifications, RemoteRoutine } from "@shared/types/remote-access/botProfile.types";
-import type { RuntimeClient } from "@/types/runtimeClient.types";
+import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 
 const FRIDAY = 5;
 

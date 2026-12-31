@@ -1,9 +1,26 @@
 import { useEffect, useRef } from "react";
 import { usePaneVisible } from "@/components/app/hooks/usePaneVisible";
-import { buildDotTerrainGrid, DOT_TERRAIN_FRAME_INTERVAL_MS, dotTerrainCellAt, dotTerrainCellKey, drawDotTerrainFrame, drawDotTerrainGlows } from "@/components/app/logic/dotTerrain";
+import {
+  buildDotTerrainGrid,
+  DOT_TERRAIN_FRAME_INTERVAL_MS,
+  dotTerrainCellAt,
+  dotTerrainCellKey,
+  drawDotTerrainFrame,
+  drawDotTerrainGlows,
+  isDotTerrainOccludedByModal,
+  isDotTerrainPointerInsideHost
+} from "@/components/app/logic/dotTerrain";
 import type { DotTerrainCanvasOptions, DotTerrainGlows } from "@/components/app/types/dotTerrain.types";
 
 const LIT = Number.POSITIVE_INFINITY;
+
+function findBodyChildAncestor(element: HTMLElement): HTMLElement {
+  let current: HTMLElement = element;
+  while (current.parentElement && current.parentElement !== document.body) {
+    current = current.parentElement;
+  }
+  return current;
+}
 
 export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifting }: DotTerrainCanvasOptions) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -21,17 +38,20 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const glows: DotTerrainGlows = new Map();
+    const host = canvas.parentElement?.parentElement ?? canvas.parentElement;
+    const occlusionRoot = findBodyChildAncestor(canvas);
     let hovered: number | null = null;
     let frame = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let onScreen = false;
     let focused = document.hasFocus();
+    let occluded = isDotTerrainOccludedByModal(canvas);
     let color = getComputedStyle(canvas).color;
     let bounds = canvas.getBoundingClientRect();
     let grid = buildDotTerrainGrid(0, 0, { intensity, clearing });
     let drift = 0;
 
-    const active = () => paneVisibleRef.current && onScreen && focused && !document.hidden;
+    const active = () => paneVisibleRef.current && onScreen && focused && !document.hidden && !occluded;
     const draw = (time: number) => {
       drawDotTerrainFrame(context, { grid, time: motion.matches ? 0 : drift, color });
       drawDotTerrainGlows(context, glows, time, color, glowIntensity);
@@ -78,6 +98,10 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
     };
     const track = (event: PointerEvent) => {
       if (!active()) return;
+      if (!isDotTerrainPointerInsideHost(host, event.target)) {
+        release();
+        return;
+      }
       const cell = dotTerrainCellAt(event.clientX - bounds.left, event.clientY - bounds.top, bounds.width, bounds.height);
       const key = cell ? dotTerrainCellKey(cell) : null;
       if (key === hovered) return;
@@ -94,6 +118,18 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
       glows.clear();
       if (hovered !== null) glows.set(hovered, LIT);
       sync();
+    };
+    const syncOcclusion = () => {
+      const next = isDotTerrainOccludedByModal(canvas);
+      if (next === occluded) return;
+      occluded = next;
+      if (occluded) {
+        glows.clear();
+        hovered = null;
+        stop();
+      } else {
+        sync();
+      }
     };
 
     wakeRef.current = sync;
@@ -112,6 +148,8 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
     });
     const root = document.documentElement;
     themeObserver.observe(root, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+    const occlusionObserver = new MutationObserver(syncOcclusion);
+    occlusionObserver.observe(occlusionRoot, { attributes: true, attributeFilter: ["data-aria-hidden", "inert"] });
     window.addEventListener("pointermove", track, { passive: true });
     root.addEventListener("pointerleave", release);
     window.addEventListener("focus", focus);
@@ -125,6 +163,7 @@ export function useDotTerrainCanvas({ intensity, glowIntensity, clearing, drifti
       resizeObserver.disconnect();
       intersection.disconnect();
       themeObserver.disconnect();
+      occlusionObserver.disconnect();
       window.removeEventListener("pointermove", track);
       root.removeEventListener("pointerleave", release);
       window.removeEventListener("focus", focus);

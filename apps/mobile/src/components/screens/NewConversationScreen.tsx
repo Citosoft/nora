@@ -5,13 +5,13 @@ import { ProviderPicker } from "@/components/chat/ProviderPicker";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
-import type { LoadState } from "@/types/loadState.types";
-import type { ConnectedRuntime } from "@/types/runtimeSession.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
+import type { ConnectedRuntime } from "@/types/connectedRuntime.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, spacing, type } from "@/theme/tokens";
 import { draftKeys } from "@/drafts/draftStore";
 import { isReconnecting } from "@/state/connectionHealth";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { titleFromInstruction } from "@/state/conversationTitle";
 import { useCommandRunner } from "@/hooks/useCommandRunner";
 import { useDraft } from "@/hooks/useDraft";
@@ -32,7 +32,7 @@ import { ComputerPill } from "@/components/shell/ComputerPill";
 import { ConversationShell } from "@/components/shell/ConversationShell";
 import { StartNotices } from "@/components/shell/StartNotices";
 import type { OutgoingMessage } from "@/types/composer.types";
-import { describeMessage } from "@shared/conversations/messageAttachments";
+import { messageLabel } from "@shared/conversations/messageAttachments";
 
 /** Where the app opens: an empty chat with a prompt, the chats to pick up again and the composer. */
 export function NewConversationScreen({ runtimeId, initialProjectId }: { runtimeId: string; initialProjectId: string | null }) {
@@ -87,7 +87,7 @@ function NewConversationForm({ runtime, runtimeId, projects, projectsState, sele
 
   const submit = async (message: OutgoingMessage): Promise<void> => {
     if (disabledReason || !selectedProject) return;
-    await start({ projectId: selectedProject.id, title: titleFromInstruction(describeMessage(message.instruction, message)), message, ...(pickerEnabled && picker.value ? { provider: picker.value } : {}) });
+    await start({ projectId: selectedProject.id, title: titleFromInstruction(messageLabel(message.instruction, message)), message, ...(pickerEnabled && picker.value ? { provider: picker.value } : {}) });
   };
   return (
     <KeyboardAvoidingArea>

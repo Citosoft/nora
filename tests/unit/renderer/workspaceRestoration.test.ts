@@ -52,3 +52,69 @@ test("switching to another workspace still selects an open thread there", () => 
   assert.equal(store.snapshot().layout.focusedWorkspaceId, "personal");
   assert.equal(store.snapshot().layout.activeId, personalId);
 });
+
+test("returning to a workspace shows the thread last viewed there, not its last tab, even after a restart", () => {
+  const f = threadWorkspaceFixture();
+  const store = createThreadWorkspaceStore(f.deps);
+  const viewedId = store.openDraft({ workspaceId: "project", text: "Viewed" });
+  store.openDraft({ workspaceId: "project", text: "Last tab" });
+  assert.ok(viewedId);
+  store.focusDocument(viewedId);
+  store.focusWorkspace("personal");
+  store.focusWorkspace("project");
+  assert.equal(store.snapshot().layout.activeId, viewedId);
+
+  // Opening another workspace's thread directly, or closing the workspace, leaves it just the same.
+  store.openDraft({ workspaceId: "personal", text: "Personal work" });
+  const restored = createThreadWorkspaceStore(f.deps);
+  restored.focusWorkspace("project");
+  assert.equal(restored.snapshot().layout.activeId, viewedId);
+  restored.clearWorkspaceFocus();
+  restored.focusWorkspace("project");
+  assert.equal(restored.snapshot().layout.activeId, viewedId);
+});
+
+test("returning to a workspace left on its home shows the home", () => {
+  const store = createThreadWorkspaceStore(threadWorkspaceFixture().deps);
+  store.openDraft({ workspaceId: "project", text: "Open thread" });
+  store.showHome();
+  store.focusWorkspace("personal");
+  store.focusWorkspace("project");
+  assert.equal(store.snapshot().layout.activeId, null);
+});
+
+test("returning to a workspace whose last viewed thread was closed shows its last open tab", () => {
+  const store = createThreadWorkspaceStore(threadWorkspaceFixture().deps);
+  const viewedId = store.openDraft({ workspaceId: "project", text: "Viewed" });
+  const otherId = store.openDraft({ workspaceId: "project", text: "Other" });
+  assert.ok(viewedId);
+  store.focusDocument(viewedId);
+  store.focusWorkspace("personal");
+  store.closeDocument(viewedId);
+  store.focusWorkspace("project");
+  assert.equal(store.snapshot().layout.activeId, otherId);
+});
+
+test("a direct chat last viewed in two workspaces is shown on returning to either", async () => {
+  const f = threadWorkspaceFixture();
+  const dm = threadSummary("dm");
+  dm.conversation.direct = { botId: "ada", name: "Ada", role: "Helper", avatar: { seed: 7 },
+    scope: { kind: "global" }, workspaceId: "project", retiredAt: null };
+  f.summaries.push(dm);
+  const store = createThreadWorkspaceStore(f.deps);
+  store.focusWorkspace("project");
+  await store.refresh();
+  const dmId = store.openThread("dm");
+  store.openDraft({ workspaceId: "project", text: "Last tab" });
+  assert.ok(dmId);
+  store.focusDocument(dmId);
+  store.focusWorkspace("personal");
+  assert.equal(store.openThread("dm"), dmId);
+  for (const workspaceId of ["project", "personal"]) {
+    store.focusWorkspace(workspaceId);
+    const { layout } = store.snapshot();
+    assert.equal(layout.activeId, dmId);
+    assert.equal(layout.focusedWorkspaceId, workspaceId);
+    assert.equal(layout.documents.find((entry) => entry.id === dmId)?.workspaceId, workspaceId);
+  }
+});

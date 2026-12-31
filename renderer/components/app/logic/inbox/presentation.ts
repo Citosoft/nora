@@ -1,3 +1,5 @@
+import { inboxTarget } from "@shared/inbox/projection";
+import type { ItemComputer } from "@/components/app/types/remoteRuntimes.types";
 import type { InboxItem } from "@shared/types/inbox/inbox.types";
 import type { InboxEntryItem, InboxEntryPresentation } from "@/components/app/types/inbox.types";
 
@@ -23,6 +25,11 @@ export function presentInboxEntry(item: InboxEntryItem): InboxEntryPresentation 
       actionLabel: "Open thread"
     };
   }
+}
+
+/** Another computer's threads open here; its workflows and connections can only be seen in Nora on that computer. */
+export function canOpenInboxItem(item: InboxItem, computer: ItemComputer | null): boolean {
+  return !computer || (computer.ready && inboxTarget(item).kind === "thread");
 }
 
 /** The outcome word for an update's status label, when it has one. */

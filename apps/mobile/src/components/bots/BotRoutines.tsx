@@ -5,7 +5,7 @@ import { layout } from "@/theme/tokens";
 import { draftKeys } from "@/drafts/draftStore";
 import { botChatHref } from "@/state/botChats";
 import { NEW_ROUTINE_DRAFT, presentRoutine } from "@/state/botProfile";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useBotRoutines } from "@/hooks/useBotRoutines";
 import { useDraft } from "@/hooks/useDraft";
 import { useNow } from "@/hooks/useNow";

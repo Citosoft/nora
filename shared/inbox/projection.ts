@@ -149,20 +149,22 @@ function applyMark(candidate: InboxItem, mark: InboxMark | undefined, now: strin
   return { ...candidate, readAt: needsYou ? null : mark?.readAt ?? null, snoozedUntil };
 }
 
+/** Needs-you items first, oldest first so nothing waits longest unseen, then updates, newest first. */
+export function compareInboxItems(a: InboxItem, b: InboxItem): number {
+  const tierOrder = Number(inboxTier(a) === "update") - Number(inboxTier(b) === "update");
+  if (tierOrder) return tierOrder;
+  return inboxTier(a) === "needs-you" ? a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id)
+    : b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id);
+}
+
 /**
- * Builds the inbox from its sources and the user's marks: needs-you items first, oldest first so nothing waits longest unseen,
- * then updates, newest first. Marks of items that no longer exist are dropped so the ledger cannot grow without bound.
+ * Builds the inbox from its sources and the user's marks, in the order it is shown. Marks of items that no longer exist are dropped so the ledger cannot grow without bound.
  */
 export function projectInbox(sources: InboxSources, ledger: InboxLedger, now: string): InboxProjection {
   const all = candidates(sources, ledger, now);
   const items = all.flatMap((candidate) => applyMark(candidate, ledger.marks[candidate.id], now) ?? []);
   const live = new Set(all.map((candidate) => candidate.id));
   const marks = Object.fromEntries(Object.entries(ledger.marks).filter(([id]) => live.has(id)));
-  items.sort((a, b) => {
-    const tierOrder = Number(inboxTier(a) === "update") - Number(inboxTier(b) === "update");
-    if (tierOrder) return tierOrder;
-    return inboxTier(a) === "needs-you" ? a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id)
-      : b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id);
-  });
+  items.sort(compareInboxItems);
   return { snapshot: { items }, marks };
 }

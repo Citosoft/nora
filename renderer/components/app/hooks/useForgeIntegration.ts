@@ -1,4 +1,5 @@
 import { noraIntegrationClient } from "@/components/app/clients/noraIntegrationClient";
+import { runForgeReconnectAction } from "@/components/app/logic/forgeReconnect";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { getChangesCheckoutBranch } from "@/components/app/logic/changesCheckoutOptions";
 import { readWorkspaceScopedValue } from "@/components/app/logic/workspaceScopedValue";
@@ -24,11 +25,8 @@ export function useForgeIntegration({
   gitlabToken,
   gitlabHost,
   updateGithubToken,
-  updateGitlabToken,
-  updateVercelToken,
   updateGithubAccountLabel,
-  updateGitlabAccountLabel,
-  updateVercelAccountLabel,
+  openSettingsPage,
   statusBar,
   captureError,
   setActiveChangesPanelTab,
@@ -138,27 +136,25 @@ export function useForgeIntegration({
     };
   }, [snapshot?.project?.id, activeBranch, forgeOverview, requestOptions]);
 
-  const connectForgeAccount = useCallback(async (provider: "github" | "gitlab" | "vercel"): Promise<void> => {
-    const providerLabel = provider === "github" ? "GitHub" : provider === "gitlab" ? "GitLab" : "Vercel";
-    const statusId = statusBar.beginStatus(`Connecting ${providerLabel}`, true);
+  const startGithubOAuth = useCallback(async (): Promise<void> => {
+    const statusId = statusBar.beginStatus("Connecting GitHub", true);
     try {
-      const result = await noraIntegrationClient.startForgeOAuth(provider);
-      if (result.provider === "github") {
-        updateGithubToken(result.accessToken);
-        updateGithubAccountLabel(result.accountLabel);
-      } else if (result.provider === "gitlab") {
-        updateGitlabToken(result.accessToken);
-        updateGitlabAccountLabel(result.accountLabel);
-      } else {
-        updateVercelToken(result.accessToken);
-        updateVercelAccountLabel(result.accountLabel);
-      }
+      const result = await noraIntegrationClient.startForgeOAuth("github");
+      updateGithubToken(result.accessToken);
+      updateGithubAccountLabel(result.accountLabel);
     } catch (error: unknown) {
       captureError(error);
     } finally {
       statusBar.endStatus(statusId);
     }
-  }, [captureError, statusBar, updateGithubAccountLabel, updateGithubToken, updateGitlabAccountLabel, updateGitlabToken, updateVercelAccountLabel, updateVercelToken]);
+  }, [captureError, statusBar, updateGithubAccountLabel, updateGithubToken]);
+
+  const connectForgeAccount = useCallback(async (provider: "github" | "gitlab" | "vercel"): Promise<void> => {
+    await runForgeReconnectAction(provider, {
+      startGithubOAuth,
+      openSettingsPage
+    });
+  }, [openSettingsPage, startGithubOAuth]);
 
   const refreshForgeOverview = useCallback((): void => {
     if (!snapshot?.project) {

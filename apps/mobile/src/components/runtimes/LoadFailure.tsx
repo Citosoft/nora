@@ -1,4 +1,4 @@
-import type { RuntimeSessionSnapshot } from "@/types/runtimeSession.types";
+import type { RuntimeSessionSnapshot } from "@shared/types/remote-access/client/runtimeSession.types";
 import { connectionHealth } from "@/state/connectionHealth";
 import { Banner } from "@/components/common/Banner";
 import { Button } from "@/components/common/Button";

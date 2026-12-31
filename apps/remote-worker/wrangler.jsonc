@@ -39,6 +39,11 @@
     { "name": "PUSH_RATE_LIMITER", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
   ],
 
+  // Nora's private billing service, for who has Nora Plus. Plan limits are off until these variables are set:
+  // SERVER_BOTS_TRIAL_DAYS (days of bots on servers without Nora Plus) and PLUS_URL (where to subscribe,
+  // the org web admin's /admin/plus). Set both only once Nora Plus is on sale.
+  "services": [{ "binding": "PLUS", "service": "nora-billing", "entrypoint": "PlusService" }],
+
   // Daily at 03:17 UTC. The handler uses Cloudflare connector activity to expire abandoned installations.
   "triggers": { "crons": ["17 3 * * *"] },
 
@@ -57,13 +62,16 @@
         "MAX_RUNTIMES_PER_USER": "3",
         "ALLOWED_ORIGINS": "https://app.withnora.run,http://localhost:8081",
         "SERVER_SIGN_IN_ORIGINS": "https://teams-dev.withnora.run,http://localhost:8787",
-        "SERVER_TOKEN_ISSUER": "https://remote-api-dev.withnora.run"
+        "SERVER_TOKEN_ISSUER": "https://remote-api-dev.withnora.run",
+        "SERVER_BOTS_TRIAL_DAYS": "14",
+        "PLUS_URL": "https://teams-dev.withnora.run/admin/plus"
       },
       "ratelimits": [
         { "name": "GENERAL_RATE_LIMITER", "namespace_id": "4111", "simple": { "limit": 60, "period": 60 } },
         { "name": "PROVISION_RATE_LIMITER", "namespace_id": "4112", "simple": { "limit": 6, "period": 60 } },
         { "name": "PUSH_RATE_LIMITER", "namespace_id": "4113", "simple": { "limit": 30, "period": 60 } }
       ],
+      "services": [{ "binding": "PLUS", "service": "nora-billing-dev", "entrypoint": "PlusService" }],
       "triggers": { "crons": [] }
     }
   }

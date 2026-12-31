@@ -3,7 +3,6 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { systemPreferences } from "electron";
 import type {
   DesktopPermissionState,
   DesktopPermissionsStatus,
@@ -39,26 +38,8 @@ interface RawMcpCallResult {
 
 export interface CuaDriverOptions {
   getConfiguredPath: () => string | null;
-}
-
-function readMacFallbackPermissions(): DesktopPermissionsStatus {
-  if (process.platform !== "darwin") {
-    return { accessibility: "unknown", screenRecording: "unknown" };
-  }
-  let accessibility: DesktopPermissionState = "unknown";
-  let screenRecording: DesktopPermissionState = "unknown";
-  try {
-    accessibility = systemPreferences.isTrustedAccessibilityClient(false) ? "granted" : "denied";
-  } catch {
-    accessibility = "unknown";
-  }
-  try {
-    const status = systemPreferences.getMediaAccessStatus("screen");
-    screenRecording = status === "granted" ? "granted" : status === "denied" || status === "restricted" ? "denied" : "unknown";
-  } catch {
-    screenRecording = "unknown";
-  }
-  return { accessibility, screenRecording };
+  /** What the OS reports for this app, used when the driver cannot be asked. */
+  readSystemPermissions: () => DesktopPermissionsStatus;
 }
 
 function parsePermissionState(value: unknown): DesktopPermissionState {
@@ -288,7 +269,7 @@ export function createCuaComputerUseDriver(options: CuaDriverOptions): ComputerU
     async checkPermissions(): Promise<DesktopPermissionsStatus> {
       const binaryPath = resolvedBinaryPath();
       if (!binaryPath) {
-        return readMacFallbackPermissions();
+        return options.readSystemPermissions();
       }
       try {
         await ensureMacBinarySigned(binaryPath);
@@ -304,9 +285,9 @@ export function createCuaComputerUseDriver(options: CuaDriverOptions): ComputerU
           };
         }
       } catch {
-        // Fall back to Electron's OS permission check when the CLI check is unavailable.
+        // Fall back to the host's OS permission check when the CLI check is unavailable.
       }
-      return readMacFallbackPermissions();
+      return options.readSystemPermissions();
     },
 
     listWindows,

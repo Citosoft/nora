@@ -11,7 +11,8 @@ function normalizeSshWorkspaceRoot(value: string): string {
 export function localWorkspaceRootsEqual(left: string, right: string): boolean {
   const resolveExisting = (value: string): string => {
     try {
-      return fs.realpathSync(value);
+      // Only the native lookup expands Windows short names (RUNNER~1), which Git spells out in its own paths.
+      return fs.realpathSync.native(value);
     } catch {
       return path.resolve(value);
     }
@@ -19,14 +20,14 @@ export function localWorkspaceRootsEqual(left: string, right: string): boolean {
   return normalizeLocalPath(resolveExisting(left)) === normalizeLocalPath(resolveExisting(right));
 }
 
-function workspaceRootsEqualForProject(left: string, right: string, project: ProjectSummary): boolean {
+function workspaceRootsEqualForProject(left: string, right: string, project: Pick<ProjectSummary, "location">): boolean {
   if (project.location?.kind === "ssh") {
     return normalizeSshWorkspaceRoot(left) === normalizeSshWorkspaceRoot(right);
   }
   return localWorkspaceRootsEqual(left, right);
 }
 
-export function getProjectTarget(project: ProjectSummary): WorkspaceTarget {
+export function getProjectTarget(project: Pick<ProjectSummary, "rootPath" | "location">): WorkspaceTarget {
   return {
     path: project.rootPath,
     location: project.location
@@ -82,7 +83,7 @@ export function parseWorktreePaths(output: string): string[] {
  * may be read from or pushed, so a request can never reach an unrelated folder.
  */
 export async function resolveProjectCheckoutTarget(
-  project: ProjectSummary,
+  project: Pick<ProjectSummary, "rootPath" | "location">,
   checkoutPath: string,
   execGit: WorkspaceGitExec
 ): Promise<WorkspaceTarget> {

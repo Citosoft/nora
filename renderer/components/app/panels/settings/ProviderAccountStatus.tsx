@@ -5,11 +5,9 @@ import { Badge } from "@/components/ui/badge";
 
 export function ProviderAccountActionButton({ providerLabel, view, loginMethods, onSignIn, actionClassName }: Omit<ProviderAccountStatusProps, "hideAction">) {
   if (view.status === "loading" || view.status === "signing-in") return null;
-  if (view.status === "ready" && view.account.state === "signed-in") {
-    if (loginMethods.length <= 1) return null;
-    return <ProviderSignInButton providerLabel={providerLabel} label="Switch account" loginMethods={loginMethods} onSignIn={onSignIn} className={actionClassName} />;
-  }
-  return <ProviderSignInButton providerLabel={providerLabel} label="Sign in" loginMethods={loginMethods} onSignIn={onSignIn} className={actionClassName} />;
+  // A saved login can have expired without the runtime noticing, so signing in again is always possible.
+  const label = view.status === "ready" && view.account.state === "signed-in" ? "Sign in again" : "Sign in";
+  return <ProviderSignInButton providerLabel={providerLabel} label={label} loginMethods={loginMethods} onSignIn={onSignIn} className={actionClassName} />;
 }
 
 export function ProviderAccountStatus({ providerLabel, view, loginMethods, onSignIn, hideAction = false, actionClassName }: ProviderAccountStatusProps) {

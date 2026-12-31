@@ -2,6 +2,8 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { sharedBotFileName, SHARED_BOT_DIRECTORY } from "@shared/bots/botFile";
 import { useNativeRuntimePorts } from "@/components/app/hooks/useNativeRuntimePorts";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
+import { botChangeProblem } from "@/components/app/logic/remote-runtimes/botChanges";
 import { Button } from "@/components/ui/button";
 import type { DeleteBotDialogProps } from "@/components/app/types/botNavigation.types";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
@@ -9,6 +11,7 @@ import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 /** Confirms deleting a bot from the Bots sidebar; stays open with the error when the delete is refused. */
 export function DeleteBotDialog({ bot, onClose }: DeleteBotDialogProps) {
   const { request } = useNativeRuntimePorts();
+  const blocked = botChangeProblem(useRemoteHost());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shared = bot.scope.kind === "workspace" && bot.scope.storage === "shared";
@@ -28,11 +31,11 @@ export function DeleteBotDialog({ bot, onClose }: DeleteBotDialogProps) {
           </Dialog.Description>
           {shared && <p className="text-sm text-muted-foreground">
             This removes <code>{SHARED_BOT_DIRECTORY}/{sharedBotFileName(bot.id)}</code> from the workspace, so collaborators who use it lose this bot too.</p>}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {(error ?? blocked) && <p role="alert" className="text-sm text-destructive">{error ?? blocked}</p>}
         </div>
         <div className="flex items-center justify-end gap-2 border-t bg-muted/45 px-5 py-3">
           <Dialog.Close asChild><Button type="button" variant="ghost" disabled={busy} autoFocus>Cancel</Button></Dialog.Close>
-          <Button type="button" className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={busy} onClick={() => void remove()}>{busy ? "Deleting…" : `Delete ${bot.name}`}</Button>
+          <Button type="button" className="bg-destructive text-destructive-foreground hover:bg-destructive/90" disabled={busy || !!blocked} onClick={() => void remove()}>{busy ? "Deleting…" : `Delete ${bot.name}`}</Button>
         </div>
       </Dialog.Content>
     </Dialog.Portal>

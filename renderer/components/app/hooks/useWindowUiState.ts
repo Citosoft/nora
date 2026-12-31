@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { appRootInitialWindowUiState } from "@/components/app/logic/appRootInitialState";
+import { attachScrollActivityObserver } from "@/components/app/logic/scrollbarActivity";
+import { applyWindowCornerStyle } from "@/components/app/logic/windowChromeCorners";
+import { applyWindowPlatform, usesSubtleDesktopScrollbars } from "@/components/app/logic/windowPlatform";
 import type { WindowUiState } from "@/components/app/types";
 
 export function useWindowUiState(initialState: WindowUiState = appRootInitialWindowUiState): WindowUiState {
@@ -20,6 +23,20 @@ export function useWindowUiState(initialState: WindowUiState = appRootInitialWin
       unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    applyWindowCornerStyle(state);
+    applyWindowPlatform(state.platform);
+  }, [state]);
+
+  const subtleScrollbarsEnabled = usesSubtleDesktopScrollbars(state.platform);
+
+  useEffect(() => {
+    if (!subtleScrollbarsEnabled) {
+      return;
+    }
+    return attachScrollActivityObserver();
+  }, [subtleScrollbarsEnabled]);
 
   return state;
 }

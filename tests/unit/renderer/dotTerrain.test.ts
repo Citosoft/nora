@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDotTerrainGrid, DOT_TERRAIN_GLOW_FADE_MS, dotTerrainAlphaBucket, dotTerrainCellAt, dotTerrainCellKey, dotTerrainCellOpacity, dotTerrainGlowLevel, THREAD_BACKDROP_LOOK } from "@/components/app/logic/dotTerrain";
+import {
+  buildDotTerrainGrid,
+  DOT_TERRAIN_GLOW_FADE_MS,
+  dotTerrainAlphaBucket,
+  dotTerrainCellAt,
+  dotTerrainCellKey,
+  dotTerrainCellOpacity,
+  dotTerrainGlowLevel,
+  isDotTerrainOccludedByModal,
+  isDotTerrainPointerInsideHost,
+  THREAD_BACKDROP_LOOK
+} from "@/components/app/logic/dotTerrain";
 
 test("the cursor maps to the cell it is over, counting a gap as the cell before it, and nothing outside the area", () => {
   assert.deepEqual(dotTerrainCellAt(0, 0, 200, 100), { column: 0, row: 0 });
@@ -40,4 +51,23 @@ test("thread backdrop presets stay softened for both new and active threads, wit
   const greetingGrid = buildDotTerrainGrid(600, 300, greeting);
   assert.equal(dotTerrainCellOpacity(greetingGrid, Math.floor(greetingGrid.columns / 2), Math.floor(greetingGrid.rows * 0.44), 0.45), 0);
   assert.ok(dotTerrainAlphaBucket(dotTerrainCellOpacity(greetingGrid, Math.floor(greetingGrid.columns / 2), greetingGrid.rows - 1, 0.45)) > 0);
+});
+
+test("modal occlusion pauses the terrain only when an ancestor is hidden or inert", () => {
+  assert.equal(isDotTerrainOccludedByModal(null), false);
+  assert.equal(isDotTerrainOccludedByModal({ closest: () => null }), false);
+  assert.equal(isDotTerrainOccludedByModal({ closest: (selector) => (selector.includes("data-aria-hidden") ? {} : null) }), true);
+});
+
+test("pointer tracking ignores targets outside the terrain host or inside a dialog", () => {
+  const insideTarget = { closest: () => null } as unknown as EventTarget;
+  const dialogTarget = { closest: (selector: string) => (selector.includes('role="dialog"') ? {} : null) } as unknown as EventTarget;
+  const outsideTarget = { closest: () => null } as unknown as EventTarget;
+  const host = { contains: (node: Node | null) => node === (insideTarget as unknown as Node) || node === (dialogTarget as unknown as Node) };
+
+  assert.equal(isDotTerrainPointerInsideHost(host, insideTarget), true);
+  assert.equal(isDotTerrainPointerInsideHost(host, outsideTarget), false);
+  assert.equal(isDotTerrainPointerInsideHost(host, dialogTarget), false);
+  assert.equal(isDotTerrainPointerInsideHost(null, insideTarget), false);
+  assert.equal(isDotTerrainPointerInsideHost(host, null), false);
 });

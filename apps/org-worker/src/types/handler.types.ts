@@ -1,5 +1,5 @@
 import type { TokenVerifier } from "./auth.types";
-import type { BillingService } from "./billing.types";
+import type { AccountPlans, BillingService, PlusService } from "./billing.types";
 import type { ApprovalWebhookNotification, IdSource } from "./core.types";
 import type { WebAdminDeps } from "./webAdmin.types";
 import type { OrgHubPort, UserHubPort } from "./operations.types";
@@ -17,6 +17,9 @@ export interface OrgHandlerDeps {
   readonly webAdmin: WebAdminDeps | null;
   /** Null on every server that does not charge, which is all of them except Nora Cloud. */
   readonly billing: BillingService | null;
+  /** Null on every server that does not sell Nora Plus. */
+  readonly plus: PlusService | null;
+  readonly accountPlans: AccountPlans | null;
   readonly verifier: TokenVerifier;
   readonly rateLimiter: RateLimiter;
   readonly orgs: (orgId: string) => OrgHubPort;

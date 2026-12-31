@@ -14,8 +14,12 @@ export function createMemoryOperations(options: NoraToolOperationOptions): NoraM
     remember(input, context) {
       const { conversation } = context;
       if (input.kind === "update") {
-        ownNote(input.memoryId, context);
-        return { note: options.memory.update(input.memoryId, input.text), updated: true };
+        if (input.text === undefined && input.scope === undefined) {
+          throw new Error("Provide new text or a new scope to update a note.");
+        }
+        const existing = ownNote(input.memoryId, context);
+        const workspaceId = input.scope === undefined ? undefined : input.scope === "workspace" ? conversation.workspace.projectId : null;
+        return { note: options.memory.update(input.memoryId, input.text ?? existing.text, workspaceId), updated: true };
       }
       return { note: options.memory.add({ botId: memoryOwnerOf(conversation), workspaceId: input.scope === "workspace" ? conversation.workspace.projectId : null,
         text: input.text, source: { kind: "bot", conversationId: conversation.id } }), updated: false };

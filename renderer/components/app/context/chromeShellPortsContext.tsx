@@ -7,7 +7,7 @@ export const ChromeShellPortsProvider = ({
   value,
   children
 }: {
-  value: ChromeShellPorts;
+  value: ChromeShellPorts | null;
   children: ReactNode;
 }): ReactElement => <ChromeShellPortsContext.Provider value={value}>{children}</ChromeShellPortsContext.Provider>;
 

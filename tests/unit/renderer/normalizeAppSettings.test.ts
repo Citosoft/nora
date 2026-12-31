@@ -36,7 +36,7 @@ test("cloud generation needs a nonblank key, while invalid stored sources use th
 });
 
 test("lifecycle preferences survive renderer normalization", () => {
-  const settings = { ...DEFAULT_APP_SETTINGS, lifecycle: { keepRunningInBackground: true, launchAtLogin: true } };
+  const settings = { ...DEFAULT_APP_SETTINGS, lifecycle: { keepRunningInBackground: true, launchAtLogin: true, keepAwakeWithRelay: false } };
   assert.deepEqual(normalizeAppSettings(settings).lifecycle, settings.lifecycle);
 });
 

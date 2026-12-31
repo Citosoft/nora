@@ -5,7 +5,7 @@ import type { BotAvatar, BotAvatarPalette } from "@shared/types/bots/bots.types"
 import type { BubbleColors } from "@/types/bot.types";
 import type { ColorScheme } from "@/types/theme.types";
 
-/** The bot's line colour: deeper on light screens and brighter on dark ones, as on the desktop. */
+/** The bot's colour as a flat accent: deeper on light screens and brighter on dark ones. */
 export const paletteColor = (palette: BotAvatarPalette, scheme: ColorScheme): string => BOT_AVATAR_PALETTE_COLORS[palette][scheme === "dark" ? "light" : "deep"];
 
 /** The colour as a wash for the bot's card and chat, faint enough to keep text readable. */

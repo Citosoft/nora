@@ -1,11 +1,12 @@
 import type { ConversationState } from "@main/types/execution/store.types";
 import type { Decision } from "@main/types/execution/decisions.types";
 import { isActiveRun } from "@shared/conversations/runActivity";
+import { orderQueue } from "@shared/conversations/queueOrder";
 import { pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 /**
  * Starts the next queued run when nothing in the conversation is running, paused or actively steering: an
- * explicitly prioritized run first (e.g. force-steered), then a background task's report, otherwise the oldest.
+ * explicitly prioritized run first (e.g. force-steered), then a background task's report, otherwise the first in the queue.
  * Unconfirmed steering items never auto-run, but do not block other clean queued instructions.
  */
 export function advanceQueue(state: ConversationState | null, now: string, decision: Decision, add: (payload: Decision["events"][number]) => void): void {
@@ -14,7 +15,7 @@ export function advanceQueue(state: ConversationState | null, now: string, decis
   const priority = state.conversation.priorityRunId
     ? queued.find((entry) => entry.id === state.conversation.priorityRunId)
     : undefined;
-  const next = priority ?? queued.find((entry) => entry.action === "background-task") ?? queued[0];
+  const next = orderQueue(queued, state.conversation.priorityRunId).at(0);
   if (state.conversation.priorityRunId && (!next || priority || !queued.some((entry) => entry.id === state.conversation.priorityRunId))) {
     add({ kind: "conversation", conversation: { ...state.conversation, priorityRunId: undefined, updatedAt: now } });
   }

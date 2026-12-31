@@ -1,3 +1,4 @@
+import { commitSubtitle, discardChangePrompt, formatCommitTimestamp } from "@/components/app/logic/changeEntryPresentation";
 import { WorkspaceInstructionsPanel } from "@/components/app/panels/WorkspaceInstructionsPanel";
 import { WorkspaceMemoryPanel } from "@/components/app/panels/WorkspaceMemoryPanel";
 import { noraWorkspaceClient } from "@/components/app/clients/noraWorkspaceClient";
@@ -33,7 +34,6 @@ import { cn } from "@/lib/utils";
 import type {
   AppState,
   ChangeEntry,
-  CommitHistoryEntry,
   GithubBranchPullRequestState
 } from "@shared/appTypes";
 import {
@@ -206,14 +206,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
   }, [snapshot.changesRoot, snapshot.project?.rootPath, snapshot.selectedCommitHash]);
 
 
-  const formatCommitTimestamp = (timestamp: string) =>
-    new Intl.DateTimeFormat(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit"
-    }).format(new Date(timestamp));
-
   const changesCheckoutPath = getChangesCheckoutPath(snapshot);
   const changesCheckoutOptions = useChangesCheckoutOptions();
 
@@ -268,11 +260,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
       return availablePaths.filter((pathName) => currentSet.has(pathName));
     });
   }, [isInspectingCommit, snapshot.changes]);
-
-  const discardChangePrompt = (change: ChangeEntry): string =>
-    change.status.trim() === "??"
-      ? `Delete the untracked file "${change.path}"? This cannot be undone.`
-      : `Discard all changes in "${change.path}" and restore it from HEAD?`;
 
   const handleCommit = async () => {
     const message = commitMessage.trim();
@@ -476,9 +463,6 @@ function ChangesPanelInner({ snapshot }: { snapshot: AppState }) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [activeTab, collapsed, snapshot.project?.id, handleRefreshChanges]);
-
-  const commitSubtitle = (entry: CommitHistoryEntry) =>
-    `${entry.author} · ${formatCommitTimestamp(entry.authoredAt)} · ${entry.shortHash}`;
 
   const gitTabPullRequestStatusDot = forgeOverview?.repo?.provider === "github" && activeBranch ? (
     <Tooltip

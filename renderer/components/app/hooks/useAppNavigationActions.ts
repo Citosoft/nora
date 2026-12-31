@@ -28,7 +28,7 @@ export function useAppNavigationActions({
 }): {
   openSettingsPage: (group?: SettingsGroup, title?: string) => void;
   toggleSettingsPage: () => void;
-  openAddRemoteWorkspaceModal: () => void;
+  openComputerWorkspaceModal: () => void;
   openCreateTerminalModal: () => void;
   openCreateAgentModal: () => void;
   openWorkspaceBrowserFromTitleBar: () => void;
@@ -48,11 +48,11 @@ export function useAppNavigationActions({
     openSettingsPage();
   }, [activeView, openSettingsPage, setActiveView]);
 
-  const openAddRemoteWorkspaceModal = useCallback((): void => {
+  const openComputerWorkspaceModal = useCallback((): void => {
     setUiState((current) => ({
       ...current,
       showAddWorkspaceModal: false,
-      showRemoteWorkspaceModal: true
+      showComputerWorkspaceModal: true
     }));
   }, [setUiState]);
 
@@ -93,7 +93,7 @@ export function useAppNavigationActions({
   return {
     openSettingsPage,
     toggleSettingsPage,
-    openAddRemoteWorkspaceModal,
+    openComputerWorkspaceModal,
     openCreateTerminalModal,
     openCreateAgentModal,
     openWorkspaceBrowserFromTitleBar

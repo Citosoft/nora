@@ -2,7 +2,7 @@ import { layout } from "@/theme/tokens";
 import { useMemo } from "react";
 import { router } from "expo-router";
 import type { RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { routes } from "@/navigation/routes";
 import { resumableChats } from "@/state/chatSections";
 import { useConversationList } from "@/hooks/useConversationList";

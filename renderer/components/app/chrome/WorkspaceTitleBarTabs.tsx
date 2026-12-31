@@ -1,3 +1,6 @@
+import { useActiveRemoteHost } from "@/components/app/hooks/useRemoteRuntimes";
+import { TitleBarBackButton } from "@/components/app/chrome/TitleBarBackButton";
+import { useNavigationHistory } from "@/components/app/hooks/useNavigationHistory";
 import { useExperience } from "@/components/app/hooks/useExperience";
 import { TitleBarTabAddAction } from "@/components/app/chrome/TitleBarTabAddAction";
 import { TitleBarTabModeToggle } from "@/components/app/chrome/TitleBarTabModeToggle";
@@ -20,7 +23,7 @@ import { isAgentBusyAt } from "@/components/app/logic/agentBusy";
 import { matchesForgeItemModeKind } from "@/components/app/logic/forgeViewerTabs";
 import { performWorkspaceSessionTabClose } from "@/components/app/logic/performWorkspaceSessionTabClose";
 import { popClosedTab, pushClosedTab } from "@/components/app/logic/tabNavigationHistory";
-import type { ClosedTabRecord } from "@/components/app/types/tabNavigationHistory.types";
+import type { ClosedTabRecord, TabsByMode } from "@/components/app/types/tabNavigationHistory.types";
 import { isRunnableTerminalPreset } from "@/components/app/logic/terminalPresets";
 import { createQuickTerminalDialogDefaults, createQuickTerminalPayload } from "@/components/app/logic/terminalQuickLaunch";
 import { resolvePreferredTerminalShellId } from "@/components/app/logic/terminalShellPreferences";
@@ -116,6 +119,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const snapshot = useCanonicalAppSnapshot();
   const native = useNativeRuntimePorts();
   const threadState = useThreadWorkspaceSnapshot(native.store);
+  const remoteOpen = useActiveRemoteHost() !== null;
   const { route, openTool, closeTool, selectSidebarMode, preferences, setPreferences } = useWorkspaceNavigation();
   const workspace = data.workspace;
   const projectId = workspace?.project.id ?? null;
@@ -284,20 +288,18 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   const activeMergeRequestTab = data.forgeViewerTab?.projectId === projectId && matchesForgeItemModeKind(data.forgeViewerTab.kind, "pull_request")
     ? data.forgeViewerTab : null;
 
-  const displayedTabs = useMemo(() => {
-    switch (displayMode) {
-      case "threads": return threadsTabs;
-      case "bots": return botsTabs;
-      case "terminals": return terminalTabs;
-      case "browser": return browserTabs;
-      case "files": return filesTabs;
-      case "documents": return documentTabs;
-      case "tasks": return taskTabs;
-      case "issues": return issueTabs;
-      case "merge-requests": return mergeRequestTabs;
-      case null: return [];
-    }
-  }, [botsTabs, browserTabs, displayMode, documentTabs, filesTabs, issueTabs, mergeRequestTabs, taskTabs, terminalTabs, threadsTabs]);
+  const tabsByMode = useMemo<TabsByMode>(() => ({
+    threads: threadsTabs,
+    bots: botsTabs,
+    terminals: terminalTabs,
+    browser: browserTabs,
+    files: filesTabs,
+    documents: documentTabs,
+    tasks: taskTabs,
+    issues: issueTabs,
+    "merge-requests": mergeRequestTabs
+  }), [botsTabs, browserTabs, documentTabs, filesTabs, issueTabs, mergeRequestTabs, taskTabs, terminalTabs, threadsTabs]);
+  const displayedTabs = displayMode ? tabsByMode[displayMode] : [];
 
   const displayedActiveTabId = useMemo(() => {
     switch (displayMode) {
@@ -527,17 +529,6 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
       return;
     }
 
-    const tabsByMode: Record<TitleBarTabMode, WorkspaceSessionTab[]> = {
-      threads: threadsTabs,
-      bots: botsTabs,
-      terminals: terminalTabs,
-      browser: browserTabs,
-      files: filesTabs,
-      documents: documentTabs,
-      tasks: taskTabs,
-      issues: issueTabs,
-      "merge-requests": mergeRequestTabs
-    };
     const preferredTabIdByMode: Record<TitleBarTabMode, string | null> = {
       threads:
         threadState.layout.activeId && threadsTabs.some((tab) => getWorkspaceSessionTabId(tab) === threadState.layout.activeId)
@@ -584,16 +575,11 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     activeMergeRequestTab?.id,
     activeSessionTab,
     botsTabs,
-    browserTabs,
     dismissCenterOverlay,
     displayedActiveTabId,
-    documentTabs,
     filesActiveTabId,
-    filesTabs,
     focusTabForMode,
     getRecentTabIds,
-    issueTabs,
-    mergeRequestTabs,
     obscured,
     openTool,
     preferences.sidebarMode,
@@ -605,8 +591,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     selectedTaskTab,
     selectedTerminal?.id,
     sessionActiveTabId,
-    taskTabs,
-    terminalTabs,
+    tabsByMode,
     threadState.layout.activeId,
     threadsTabs
   ]);
@@ -882,9 +867,29 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
     naturalMode === "tasks" ||
     naturalMode === "issues" ||
     naturalMode === "merge-requests";
-  const shouldRenderStrip = Boolean(workspace) && !shouldShowProjectSelectorScreen && !hideMobileOverlay && (data.showSessionTabs || mustShowToolStrip);
+  const shouldRenderStrip = Boolean(workspace) && !remoteOpen && !shouldShowProjectSelectorScreen && !hideMobileOverlay && (data.showSessionTabs || mustShowToolStrip);
+
+  const tools = workspace ? availableWorkspaceTools(isGitProject(workspace.project), experience) : [];
+  const history = useNavigationHistory({
+    projectId,
+    tools,
+    tabsByMode,
+    routeTool,
+    globalHome: shouldShowProjectSelectorScreen && !routeTool,
+    overlayOpen: obscured && !shouldShowProjectSelectorScreen && !routeTool,
+    preferences,
+    obsidianPath: view.documentKind === "obsidian" ? view.documentPath : undefined,
+    activeMode: !routeTool && activeSessionTab ? (isBotChatSessionTab(activeSessionTab) ? "bots" : "threads") : displayMode,
+    activeTabId: routeTool ? displayedActiveTabId : activeSessionTab ? sessionActiveTabId : null,
+    focusTab: (mode, tab) => focusTabForMode(mode, tab, { syncSidebarMode: true }),
+    dismissOverlay: dismissCenterOverlay,
+    showForgeList: forgeItems.showList
+  });
+  // While another computer is open, its own tabs and Back button take this place in the title bar.
+  const backButton = remoteOpen ? null : <TitleBarBackButton navigateBack={history.navigateBack} />;
 
   useActiveTabStripCommands({
+    ...history,
     active: shouldRenderStrip && displayMode !== null,
     tabs: displayedTabs,
     activeTabId: displayedActiveTabId,
@@ -894,10 +899,10 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
   });
 
   if (!shouldRenderStrip || !workspace || !projectId) {
-    return null;
+    return backButton;
   }
 
-  const availableModes = getAvailableTitleBarTabModes(availableWorkspaceTools(isGitProject(workspace.project), experience));
+  const availableModes = getAvailableTitleBarTabModes(tools);
   const counts: Record<TitleBarTabMode, number> = {
     threads: threadsTabs.length,
     bots: botsTabs.length,
@@ -958,6 +963,7 @@ export function WorkspaceTitleBarTabs({ obscured, shouldShowProjectSelectorScree
 
   return (
     <>
+      {backButton}
       <TitleBarTabStrip
         tabs={displayedTabs}
         activeTabId={displayedActiveTabId}

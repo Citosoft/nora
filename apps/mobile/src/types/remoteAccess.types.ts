@@ -1,10 +1,10 @@
 import type { DirectoryClient } from "./directoryClient.types";
 import type { PushRegistration } from "./pushNotifications.types";
-import type { TokenProvider } from "./http.types";
+import type { TokenProvider } from "@shared/types/remote-access/client/http.types";
 import type { DraftStore } from "./drafts.types";
 import type { CommandFactoryDeps, PendingCommandStore } from "./pendingCommand.types";
-import type { RuntimeReachability } from "./reachability.types";
-import type { RuntimeSessionRegistry } from "./runtimeSession.types";
+import type { RuntimeReachability } from "@shared/types/remote-access/client/reachability.types";
+import type { RuntimeSessionRegistry } from "@shared/types/remote-access/client/runtimeSession.types";
 
 /** Signed-in services shared by every screen; rebuilt when the Clerk user changes. */
 export interface RemoteAccessServices {

@@ -1,3 +1,5 @@
+import { useRemoteRuntimesStore } from "./useRemoteRuntimes";
+import { selectedRemoteHost, openRemoteDraft } from "@/components/app/logic/remote-runtimes/hosts";
 import type { CreateTerminalDialogDefaults,UiState } from "@/components/app/types";
 import type { ThreadLaunchInput } from "@/components/app/types/thread-workspace/runtime.types";
 import type { Dispatch,SetStateAction } from "react";
@@ -15,9 +17,8 @@ export type AppUiCommands = {
   setResourceMonitorDialogOpen: (open: boolean) => void;
   openAddWorkspaceDialog: () => void;
   setAddWorkspaceDialogOpen: (open: boolean) => void;
-  openRemoteWorkspaceDialog: () => void;
-  setRemoteWorkspaceDialogOpen: (open: boolean) => void;
-  closeWorkspaceDialogStack: () => void;
+  openComputerWorkspaceDialog: () => void;
+  setComputerWorkspaceDialogOpen: (open: boolean) => void;
   openResetWorkspacesDialog: () => void;
   openNewThread: (defaults?: ThreadLaunchInput | null) => void;
   openCreateTerminalDialog: (defaults: CreateTerminalDialogDefaults) => void;
@@ -35,6 +36,7 @@ export type AppUiCommands = {
 
 export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>): AppUiCommands {
   const native = useNativeRuntimePorts();
+  const remoteRuntimes = useRemoteRuntimesStore();
   const projectId = useCanonicalAppSnapshot()?.project?.id;
   const openAboutDialog = useCallback(() => {
     setUiState((current) => ({ ...current, showAboutDialog: true }));
@@ -61,31 +63,23 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
   }, [setUiState]);
 
   const openAddWorkspaceDialog = useCallback(() => {
-    setUiState((current) => ({ ...current, showAddWorkspaceModal: true }));
+    setUiState((current) => ({ ...current, showAddWorkspaceModal: true, showComputerWorkspaceModal: false }));
   }, [setUiState]);
 
   const setAddWorkspaceDialogOpen = useCallback((open: boolean) => {
     setUiState((current) => ({ ...current, showAddWorkspaceModal: open }));
   }, [setUiState]);
 
-  const openRemoteWorkspaceDialog = useCallback(() => {
+  const openComputerWorkspaceDialog = useCallback(() => {
     setUiState((current) => ({
       ...current,
       showAddWorkspaceModal: false,
-      showRemoteWorkspaceModal: true
+      showComputerWorkspaceModal: true
     }));
   }, [setUiState]);
 
-  const setRemoteWorkspaceDialogOpen = useCallback((open: boolean) => {
-    setUiState((current) => ({ ...current, showRemoteWorkspaceModal: open }));
-  }, [setUiState]);
-
-  const closeWorkspaceDialogStack = useCallback(() => {
-    setUiState((current) => ({
-      ...current,
-      showAddWorkspaceModal: false,
-      showRemoteWorkspaceModal: false
-    }));
+  const setComputerWorkspaceDialogOpen = useCallback((open: boolean) => {
+    setUiState((current) => ({ ...current, showComputerWorkspaceModal: open }));
   }, [setUiState]);
 
   const openResetWorkspacesDialog = useCallback(() => {
@@ -93,10 +87,13 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
   }, [setUiState]);
 
   const openNewThread = useCallback((defaults?: ThreadLaunchInput | null) => {
+    // Without a target, a new thread belongs to the chosen workspace, which may be on another computer.
+    const remote = defaults ? null : selectedRemoteHost(remoteRuntimes.snapshot());
+    if (remote?.content) { remoteRuntimes.uncover(); openRemoteDraft(remote.content.threads); return; }
     void native.launch({ projectId, ...defaults }).catch((cause: unknown) => {
       setUiState((current) => ({ ...current, activeErrorMessage: readIpcErrorMessage(cause, "Thread could not be opened.") }));
     });
-  }, [native.launch, projectId, setUiState]);
+  }, [native.launch, projectId, remoteRuntimes, setUiState]);
 
   const openCreateTerminalDialog = useCallback((defaults: CreateTerminalDialogDefaults) => {
     setUiState((current) => ({
@@ -183,9 +180,8 @@ export function useAppUiCommands(setUiState: Dispatch<SetStateAction<UiState>>):
     setResourceMonitorDialogOpen,
     openAddWorkspaceDialog,
     setAddWorkspaceDialogOpen,
-    openRemoteWorkspaceDialog,
-    setRemoteWorkspaceDialogOpen,
-    closeWorkspaceDialogStack,
+    openComputerWorkspaceDialog,
+    setComputerWorkspaceDialogOpen,
     openResetWorkspacesDialog,
     openNewThread,
     openCreateTerminalDialog,

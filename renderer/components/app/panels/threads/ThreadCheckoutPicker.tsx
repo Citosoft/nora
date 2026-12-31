@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
+import { useWorktreeBases } from "@/components/app/hooks/useWorktreeBases";
+import { WorktreeBaseSelect } from "@/components/app/panels/workspace-tools/worktrees/WorktreeBaseSelect";
 
 /** Chooses which checkout of the workspace (its checked-out branch or a worktree) a new thread runs in. */
 export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, onSelect, onCreateWorktree }: ThreadCheckoutPickerProps) {
@@ -15,6 +17,7 @@ export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, 
   const [branch, setBranch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const bases = useWorktreeBases(workspace.id, creating);
   if (workspace.workspace.versionControl !== "git") return null;
   const checkouts = workspaceCheckouts(workspace);
   const selected = checkouts.find((entry) => entry.checkoutId === selectedCheckoutId) ?? workspace.workspace;
@@ -36,7 +39,7 @@ export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, 
     event.preventDefault();
     if (!onCreateWorktree || busy) return;
     setBusy(true); setError(null);
-    try { await onCreateWorktree(branch); close(false); }
+    try { await onCreateWorktree(branch, bases.baseRef); close(false); }
     catch (cause) { setError(readIpcErrorMessage(cause, "The worktree could not be created.")); }
     finally { setBusy(false); }
   };
@@ -69,6 +72,10 @@ export function ThreadCheckoutPicker({ workspace, selectedCheckoutId, disabled, 
             <span className="font-medium">New worktree branch</span>
             <Input autoFocus value={branch} onChange={(event) => { setBranch(event.target.value); setError(null); }} placeholder="feature/my-change"
               maxLength={200} disabled={busy} autoComplete="off" spellCheck={false} className="h-8 text-xs" />
+          </label>
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium">Start from</span>
+            <WorktreeBaseSelect choice={bases} disabled={busy} className="h-8 text-xs" />
           </label>
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end gap-1">

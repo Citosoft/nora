@@ -2,9 +2,11 @@ import { ListOrdered, PauseCircle, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NativeQueueProps } from "@/components/app/types/nativePanels.types";
+import { useQueueReorder } from "@/components/app/hooks/useQueueReorder";
 import { QueuedInstructionRow } from "./QueuedInstructionRow";
 
 export function NativeQueue({ conversationId, runs, paused, busy, execute, steerTarget, canForceSteer, priorityRunId }: NativeQueueProps) {
+  const { ordered, reorderProps, error, announcement } = useQueueReorder({ conversationId, runs, busy, execute, priorityRunId });
   if (!runs.length) return null;
   return <section aria-label="Queued instructions" className="mx-4 overflow-hidden rounded-t-lg border border-b-0 border-border/60 bg-card/80 shadow-xs sm:mx-8">
     <div className="flex min-h-9 items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
@@ -23,8 +25,10 @@ export function NativeQueue({ conversationId, runs, paused, busy, execute, steer
       </Button>}
     </div>
     <ol className="max-h-48 divide-y divide-border/40 overflow-y-auto py-0.5">
-      {runs.map((run, index) => <QueuedInstructionRow key={run.id} run={run} position={index + 1} conversationId={conversationId}
+      {ordered.map((run, index) => <QueuedInstructionRow key={run.id} run={run} reorder={reorderProps(run.id)} position={index + 1} conversationId={conversationId}
         busy={busy} execute={execute} steerTarget={steerTarget} canForceSteer={canForceSteer} priorityRunId={priorityRunId} />)}
     </ol>
+    {error && <p role="alert" className="px-3 pb-1.5 text-xs text-destructive">{error}</p>}
+    <p role="status" className="sr-only">{announcement}</p>
   </section>;
 }

@@ -13,6 +13,12 @@ export function modelName(id: string, kind?: string | null, name?: string): stri
   return `${provider} Auto`;
 }
 
+/** The name with its version, when a provider gives that only at the start of the description (Claude's "Opus" is "Opus 5.6 · …"). */
+export function versionedModelName({ name, description }: { name: string; description?: string }): string {
+  const lead = description?.split(" · ")[0].trim() ?? "";
+  return lead.startsWith(`${name} `) && /^\d+(?:\.\d+)*$/.test(lead.slice(name.length + 1)) ? lead : name;
+}
+
 export function bindingModelName(binding: Pick<ThreadModelDefault, "kind" | "model">): string {
   return modelName(binding.model, binding.kind);
 }

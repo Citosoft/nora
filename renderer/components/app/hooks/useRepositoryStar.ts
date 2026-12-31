@@ -1,4 +1,5 @@
 import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
+import { markGitHubStarPromptResolved } from "@/components/app/logic/githubStarPrompt";
 import type { RepositoryStarState, RepositoryStarStatus } from "@/components/app/types/aboutDialog.types";
 import { APP_GITHUB_REPOSITORY_API_URL, APP_REPOSITORY_URL } from "@shared/appMeta";
 import { useCallback, useEffect, useState } from "react";
@@ -48,6 +49,9 @@ export function useRepositoryStar(open: boolean): RepositoryStarState {
       }
       setStarCount(count);
       setStatus(starred === true ? "starred" : starred === false ? "unstarred" : "unavailable");
+      if (starred === true) {
+        markGitHubStarPromptResolved("starred");
+      }
     });
 
     return () => {
@@ -75,6 +79,7 @@ export function useRepositoryStar(open: boolean): RepositoryStarState {
       if (starred) {
         setStatus("starred");
         setStarCount((current) => (current === null ? current : current + 1));
+        markGitHubStarPromptResolved("starred");
         return;
       }
       setError("Could not star the repo. Make sure gh is authenticated and try again.");

@@ -1,20 +1,26 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { createDirectoryInventory } from "./clerk/inventory";
 import { cleanupTunnels } from "./maintenance/cleanup";
 import { createClerkVerifier } from "./auth";
+import { createAccountEvents } from "./clerk/accountEvents";
 import { createClerkMetadataApi, createDirectoryStore } from "./clerk/directoryStore";
 import { createPushDeviceStore } from "./clerk/pushDeviceStore";
+import { createServerBotsTrialStore } from "./clerk/serverBotsTrialStore";
 import { createClerkUserProfileSource } from "./clerk/userProfile";
 import { createCloudflareClient } from "./cloudflare/client";
 import { parseWorkerConfig } from "./env";
 import { createDirectoryHandler } from "./handler";
 import { errorResponse } from "./http/responses";
 import { createExpoPushClient } from "./expo/pushClient";
+import { createPlanService } from "./plan/service";
 import { createProvisioningService } from "./provisioning/service";
 import { createPushService } from "./push/service";
 import { createBindingRateLimiter } from "./rateLimit";
 import { createServerTokenService } from "./server-tokens/service";
 import { PUSH_LIMITS } from "@shared/remote-access/push";
-import type { WorkerBindings } from "./types/env.types";
+import type { ServerBots } from "@shared/types/remote-access/plan.types";
+import type { WorkerBindings, WorkerConfig } from "./types/env.types";
+import type { PlanService } from "./types/plan.types";
 
 /** Composition root: validates bindings on every request and wires real adaptors into the handler. */
 export default {
@@ -42,12 +48,33 @@ export default {
   }
 } satisfies ExportedHandler<WorkerBindings>;
 
+function plansFor(config: WorkerConfig, env: WorkerBindings, clerk = createClerkMetadataApi(config.clerkSecretKey)): PlanService {
+  return createPlanService({
+    billing: env.PLUS ?? null,
+    trials: createServerBotsTrialStore(clerk),
+    clock: { now: () => new Date() },
+    freeRuntimes: config.maxRuntimesPerUser,
+    serverBotsTrialDays: config.serverBotsTrialDays,
+    upgradeUrl: config.plusUrl
+  });
+}
+
+/** For Nora Cloud's org server, over a service binding only. It trusts its caller to pass the signed-in person's own ID. */
+export class AccountPlans extends WorkerEntrypoint<WorkerBindings> {
+  async serverBots(userId: string): Promise<ServerBots> {
+    const config = parseWorkerConfig(this.env);
+    if (config === null) throw new Error("Service misconfigured");
+    return (await plansFor(config, this.env).read(userId)).serverBots;
+  }
+}
+
 async function handle(request: Request, env: WorkerBindings): Promise<Response> {
   const config = parseWorkerConfig(env);
   if (config === null) return errorResponse("internal", "Service misconfigured.");
 
   const clerk = createClerkMetadataApi(config.clerkSecretKey);
   const directory = createDirectoryStore(clerk);
+  const plans = plansFor(config, env, clerk);
   const service = createProvisioningService({
     store: directory,
     tunnels: createCloudflareClient({
@@ -61,7 +88,8 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
     random: { bytes: (length) => crypto.getRandomValues(new Uint8Array(length)) },
     hostnameSecret: config.hostnameSecret,
     hostnameSuffix: config.runtimeHostnameSuffix,
-    maxRuntimesPerUser: config.maxRuntimesPerUser
+    maxRuntimesPerUser: config.maxRuntimesPerUser,
+    maxRuntimes: plans.maxRuntimes
   });
   const push = createPushService({
     devices: createPushDeviceStore(clerk),
@@ -85,7 +113,9 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
       provisioning: config.provisionRateLimiter,
       push: config.pushRateLimiter
     }),
+    accountEvents: createAccountEvents({ signingSecret: config.clerkWebhookSigningSecret, billing: env.PLUS ?? null }),
     service,
+    plans,
     push,
     serverTokens: createServerTokenService({
       issuer: config.serverTokenIssuer,

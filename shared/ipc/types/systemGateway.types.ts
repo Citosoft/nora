@@ -41,9 +41,13 @@ import type { MacApplicationMenuCommand, MacApplicationMenuSyncPayload } from ".
 import type { ResourceMonitorSnapshot } from "../../types/resourceMonitor.types";
 import type { DetectedUserIdentity } from "../../types/userIdentity.types";
 
+export type WindowCornerMode = "native" | "css" | "none";
+
 export interface WindowState {
   isMaximized: boolean;
+  isFullScreen: boolean;
   platform: NodeJS.Platform;
+  cornerMode: WindowCornerMode;
 }
 
 export interface AppClosingProgressPayload {

@@ -8,7 +8,7 @@ import type { BotMemoryStore } from "./memory.types";
 /** One change a review proposes; `id`s refer to notes shown to it. */
 export type MemoryReviewOperation =
   | { type: "add"; text: string; scope: "bot" | "workspace" }
-  | { type: "update"; id: string; text: string }
+  | { type: "update"; id: string; text: string; scope?: "bot" | "workspace" }
   | { type: "forget"; id: string };
 
 /** Everything a review prompt shows: whose notes they are, the notes that apply here, and the conversation since the last review. */

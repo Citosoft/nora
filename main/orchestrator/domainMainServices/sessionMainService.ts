@@ -6,7 +6,8 @@ import type {
   CreateAgentPayload,
   CreateTerminalPayload,
   CreateWorktreePayload,
-  LocalTerminalState
+  LocalTerminalState,
+  WorktreeBaseOptions
 } from "@shared/appTypes";
 import type { SessionService } from "../../types/mainServices.types";
 import {
@@ -36,6 +37,8 @@ export class SessionMainService implements SessionService {
   createAgent = (payload: CreateAgentPayload): Promise<AppState> => this.d.sessionCreation.createAgent(payload);
 
   createWorktree = (payload: CreateWorktreePayload): Promise<AppState> => this.d.createWorktree(payload);
+
+  listWorktreeBases = (projectId: string): Promise<WorktreeBaseOptions> => this.d.listWorktreeBases(projectId);
 
   createTerminal = (payload: CreateTerminalPayload): Promise<AppState> =>
     this.d.sessionCreation.createTerminal(payload);

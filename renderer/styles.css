@@ -762,13 +762,16 @@
   .file-viewer:has(.find-widget.visible.replaceToggled) .file-viewer-toolbar { top: 5rem; }
   @media (prefers-reduced-motion: reduce) { .file-viewer-toolbar { transition: none; } }
 
-  @container (min-width: 800px) {
-    /* Lifted above the transcript, a later positioned sibling that would otherwise paint over it and take its clicks. */
-    .thread-insights { position: absolute; top: 1rem; right: 1rem; z-index: 20; margin: 0; }
-    /* Reserve the expanded panel's column so neither the transcript nor the composer runs under it. */
+  /* Lifted above the transcript, a later positioned sibling that would otherwise paint over it and take its clicks.
+     Below the roomy breakpoint (62.5rem / 1000px at 16px root) the panel auto-hides to a compact trigger and expands
+     as an overlay without reserving the 20rem side column or cramping the composer. */
+  .thread-insights { position: absolute; top: 1rem; right: 1rem; z-index: 20; margin: 0; max-height: calc(100% - 2rem); }
+  [data-thread-insights="collapsed"] .thread-transcript { padding-top: 4.5rem; }
+
+  /* Reserve the expanded panel's 20rem column only when the conversation fits both thread controls (42.5rem) and panel (20rem). */
+  @container (min-width: 62.5rem) {
     [data-thread-insights="expanded"] .thread-transcript,
     [data-thread-insights="expanded"] .thread-composer { padding-right: 20rem; }
-    [data-thread-insights="collapsed"] .thread-transcript { padding-top: 4.5rem; }
   }
 
   /* The floating panel steps aside when the Changes sidebar shows the same details, and in an app's builder, where the app is the point. */
@@ -957,12 +960,13 @@
     74%, 84% { transform: translate(0, 0.2px); }
   }
 
-  /* Bot avatars (Line style): the outline takes the bot's deep colour on light themes and its light colour on dark. */
-  .bot-avatar { overflow: visible; color: var(--bot-avatar-deep); }
-  .dark .bot-avatar { color: var(--bot-avatar-light); }
+  /* Bot avatars: soft 3D bodies (`BotBody.tsx`) with eyes that carry the state. */
+  .bot-avatar { overflow: visible; }
   .bot-avatar .bot-avatar-eyes,
-  .bot-avatar .bot-avatar-gaze,
-  .bot-avatar .bot-avatar-body { transform-box: fill-box; transform-origin: center; }
+  .bot-avatar .bot-avatar-gaze { transform-box: fill-box; transform-origin: center; }
+  /* Every shape is centred here; the body's own box also counts what its outline clips away. */
+  .bot-avatar .bot-avatar-body,
+  .bot-avatar .bot-avatar-light { transform-box: view-box; transform-origin: 50px 51px; }
   .bot-avatar .bot-avatar-ring { stroke: transparent; }
 
   .bot-avatar[data-state="idle"] .bot-avatar-body { animation: botAvatarIdleBody 7.5s ease-in-out var(--bot-avatar-phase, 0s) infinite; }
@@ -975,6 +979,9 @@
 
   .bot-avatar[data-state="working"] .bot-avatar-body { animation: botAvatarWorkRock 1.4s ease-in-out infinite; }
   .bot-avatar[data-state="working"][data-spin="true"] .bot-avatar-body { animation: botAvatarSpin 6s linear infinite; }
+  /* The outline turns but the light does not: it turns back by the same amount, and the lit edge is hidden. */
+  .bot-avatar[data-state="working"][data-spin="true"] .bot-avatar-light { animation: botAvatarSpin 6s linear infinite reverse; }
+  .bot-avatar[data-state="working"][data-spin="true"] .bot-avatar-rim { opacity: 0; }
   .bot-avatar[data-state="working"] .bot-avatar-gaze { animation: botAvatarWorkGaze 1.4s ease-in-out infinite; }
   .bot-avatar[data-state="working"] .bot-avatar-eyes { animation: botAvatarWorkBlink 4.2s ease-in-out infinite; }
 
@@ -992,7 +999,7 @@
   .bot-avatar[data-state="waiting"] .bot-avatar-eyes { animation: botAvatarWide 2.6s ease-in-out infinite; }
 
   .bot-avatar[data-state="failed"] .bot-avatar-body { filter: saturate(0.25) brightness(0.92); transform: rotate(-4deg) translateY(1px); animation: botAvatarFailShake 0.45s ease-in-out 1; }
-  .bot-avatar[data-state="settled"] .bot-avatar-body { opacity: 0.55; }
+  .bot-avatar[data-state="settled"] .bot-avatar-body { filter: saturate(0.45) brightness(0.96); }
 
   @keyframes botAvatarRing { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.25; } }
   @keyframes botAvatarBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
@@ -1228,27 +1235,11 @@
     display: none;
   }
 
-  .thin-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--border)) transparent;
-  }
-
-  .thin-scrollbar::-webkit-scrollbar {
-    height: 4px;
-    width: 4px;
-  }
-
-  .thin-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .thin-scrollbar::-webkit-scrollbar-thumb {
-    border-radius: 9999px;
-    background-color: hsl(var(--border) / 0.95);
-  }
-
-  .thin-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.8);
+  @media (forced-colors: none) {
+    .thin-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+    }
   }
 
   :root[data-theme="light"] .workspace-sidebar-collapsed-surface {
@@ -1792,6 +1783,14 @@
   background-color: hsl(var(--form-control-hover) / var(--glass-control-alpha, 0.72));
 }
 
+/* Modal surfaces already blur their own backdrop; avoid stacking nested backdrop-filter passes on inner cards and controls. */
+:root[data-glass="true"] .glass-modal-surface .bg-card:not(.workspace-shell-surface):not(.center-column-surface),
+:root[data-glass="true"] .glass-modal-surface .bg-card\/95:not(.workspace-shell-surface):not(.center-column-surface),
+:root[data-glass="true"] .glass-modal-surface .form-control-surface {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 :root[data-glass="true"] .button-outline-surface {
   background-color: hsl(var(--button-outline-bg) / var(--glass-control-alpha, 0.72));
   border-color: hsl(var(--foreground) / var(--glass-divider-alpha, 0.14));
@@ -1897,4 +1896,177 @@
   .wf-toast { animation: wfToastIn 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
   .wf-press { animation: wfPress 360ms ease-in-out 2100ms both; }
   .wf-ring[data-on="true"] { animation: wfRingPulse 1.6s ease-in-out infinite; }
+}
+
+/*
+ * Client-side rounded main window frame for restored Linux windows when composited transparency is
+ * active. Setting a transparent background-image on :root prevents CSS from propagating body's
+ * background to the infinite viewport canvas, while body's border-radius and clip-path clip both
+ * #app and document.body-portaled overlays without adding outer padding or transparent edge gaps.
+ */
+:root[data-window-corners="css"] {
+  --window-corner-radius: 10px;
+  background-color: transparent !important;
+  background-image: linear-gradient(transparent, transparent) !important;
+}
+
+:root[data-window-corners="css"] body {
+  position: relative;
+  border-radius: var(--window-corner-radius);
+  clip-path: inset(0 round var(--window-corner-radius));
+}
+
+:root[data-window-corners="css"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  border-radius: var(--window-corner-radius);
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.14);
+}
+
+/*
+ * Subtle desktop scrollbars on Windows and Linux. macOS keeps its native overlay scrollbars;
+ * Windows High Contrast (forced-colors: active) keeps unmodified OS scrollbars for contrast safety.
+ * A 10px hit zone (8px on .thin-scrollbar) with a transparent border keeps the thumb slim at rest
+ * while preserving a comfortable drag target that widens and gains contrast during interaction.
+ */
+:root[data-platform="win32"],
+:root[data-platform="linux"] {
+  --scrollbar-size: 10px;
+  --scrollbar-thin-size: 8px;
+  --scrollbar-thumb-inset: 3px;
+  --scrollbar-thumb-inset-active: 2px;
+  --scrollbar-thin-thumb-inset: 2px;
+  --scrollbar-thin-thumb-inset-active: 1px;
+  --scrollbar-thumb-min-length: 28px;
+  --scrollbar-thin-thumb-min-length: 24px;
+  --scrollbar-track: transparent;
+  --scrollbar-track-hover: hsl(var(--foreground) / 0.04);
+  --scrollbar-thumb-idle: hsl(var(--foreground) / 0.05);
+  --scrollbar-thumb-surface-hover: hsl(var(--foreground) / 0.16);
+  --scrollbar-thumb-scrolling: hsl(var(--foreground) / 0.3);
+  --scrollbar-thumb-hover: hsl(var(--foreground) / 0.45);
+  --scrollbar-thumb-active: hsl(var(--foreground) / 0.62);
+}
+
+:root:where([data-theme="dark"])[data-platform="win32"],
+:root:where([data-theme="dark"])[data-platform="linux"] {
+  --scrollbar-track-hover: hsl(var(--foreground) / 0.05);
+  --scrollbar-thumb-idle: hsl(var(--foreground) / 0.07);
+  --scrollbar-thumb-surface-hover: hsl(var(--foreground) / 0.18);
+  --scrollbar-thumb-scrolling: hsl(var(--foreground) / 0.34);
+  --scrollbar-thumb-hover: hsl(var(--foreground) / 0.5);
+  --scrollbar-thumb-active: hsl(var(--foreground) / 0.68);
+}
+
+@media (pointer: coarse) {
+  :root[data-platform="win32"],
+  :root[data-platform="linux"] {
+    --scrollbar-size: 12px;
+    --scrollbar-thin-size: 10px;
+    --scrollbar-thumb-inset: 2px;
+    --scrollbar-thumb-inset-active: 2px;
+    --scrollbar-thin-thumb-inset: 2px;
+    --scrollbar-thin-thumb-inset-active: 1px;
+    --scrollbar-thumb-min-length: 36px;
+    --scrollbar-thin-thumb-min-length: 32px;
+    --scrollbar-thumb-idle: hsl(var(--foreground) / 0.22);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-platform="win32"],
+  :root[data-platform="linux"] {
+    --scrollbar-size: 12px;
+    --scrollbar-thin-size: 10px;
+    --scrollbar-thumb-inset: 2px;
+    --scrollbar-thumb-inset-active: 1px;
+    --scrollbar-thin-thumb-inset: 2px;
+    --scrollbar-thin-thumb-inset-active: 1px;
+    --scrollbar-thumb-min-length: 36px;
+    --scrollbar-thin-thumb-min-length: 32px;
+    --scrollbar-track: hsl(var(--foreground) / 0.08);
+    --scrollbar-track-hover: hsl(var(--foreground) / 0.14);
+    --scrollbar-thumb-idle: hsl(var(--foreground) / 0.52);
+    --scrollbar-thumb-surface-hover: hsl(var(--foreground) / 0.68);
+    --scrollbar-thumb-scrolling: hsl(var(--foreground) / 0.78);
+    --scrollbar-thumb-hover: hsl(var(--foreground) / 0.85);
+    --scrollbar-thumb-active: hsl(var(--foreground));
+  }
+}
+
+@media (forced-colors: none) {
+  :root:is([data-platform="win32"], [data-platform="linux"]) .thin-scrollbar {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    --scrollbar-size: var(--scrollbar-thin-size);
+    --scrollbar-thumb-inset: var(--scrollbar-thin-thumb-inset);
+    --scrollbar-thumb-inset-active: var(--scrollbar-thin-thumb-inset-active);
+    --scrollbar-thumb-min-length: var(--scrollbar-thin-thumb-min-length);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+    background: transparent;
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 9999px;
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-track:hover {
+    background: var(--scrollbar-track-hover);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-thumb {
+    min-width: var(--scrollbar-thumb-min-length);
+    min-height: var(--scrollbar-thumb-min-length);
+    border-radius: 9999px;
+    border: var(--scrollbar-thumb-inset) solid transparent;
+    background-clip: padding-box;
+    background-color: var(--scrollbar-thumb-idle);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none)):hover::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-surface-hover);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none)):is([data-scrolling="true"], :focus-visible)::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb-scrolling);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-thumb:hover {
+    border-width: var(--scrollbar-thumb-inset-active);
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-thumb:active {
+    border-width: var(--scrollbar-thumb-inset-active);
+    background-color: var(--scrollbar-thumb-active);
+  }
+
+  :where(:root[data-platform="win32"], :root[data-platform="linux"]) :where(*:not(.scrollbar-none))::-webkit-scrollbar-thumb:window-inactive {
+    background-color: var(--scrollbar-thumb-idle);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xterm .xterm-scrollable-element > .visible,
+  .xterm .xterm-scrollable-element > .invisible.fade {
+    transition: none;
+  }
 }

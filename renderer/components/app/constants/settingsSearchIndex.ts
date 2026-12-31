@@ -1,17 +1,36 @@
+import {
+  ADD_SERVER_SETTING,
+  COMPUTERS_SETTING,
+  CONNECTED_DEVICES_SETTING,
+  PLAN_SETTING,
+  THIS_COMPUTER_SETTING
+} from "@/components/app/constants/deviceSettings";
 import { HOME_TRIAGE_SETTING } from "@/components/app/constants/homeTriage";
+import {
+  GITHUB_TOKEN_SETTING,
+  GITLAB_TOKEN_SETTING,
+  VERCEL_TOKEN_SETTING
+} from "@/components/app/constants/integrationsSettings";
+import { UPDATES_SETTING } from "@/components/app/constants/updateSettings";
 import type { SettingsSearchEntry } from "@/components/app/types/settingsSearch.types";
 import { KEYBINDING_COMMANDS } from "@shared/keybindings/commands";
 
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "organizations", title: "Organisations", keywords: ["team", "organization", "multiplayer", "members", "roles", "invite", "library", "activity", "self-hosted", "server", "publish", "install"] },
+  { group: "devices", title: THIS_COMPUTER_SETTING, keywords: ["machine", "name", "relay"] },
+  { group: "devices", title: COMPUTERS_SETTING, keywords: ["machines", "devices", "other computers", "agent accounts", "rename", "desktop", "server", "vps", "offline", "remove", "remote"] },
+  { group: "devices", title: ADD_SERVER_SETTING, keywords: ["vps", "ssh", "linux", "remote", "cloud", "headless"] },
+  { group: "devices", title: CONNECTED_DEVICES_SETTING, keywords: ["devices", "phone", "mobile", "browser", "disconnect"] },
+  { group: "devices", title: PLAN_SETTING, keywords: ["nora plus", "subscription", "upgrade", "trial", "limit", "bots on servers"] },
+  { group: "updates", title: UPDATES_SETTING, keywords: ["version", "upgrade", "latest", "release", "claude", "codex", "cli", "devices", "server", "bulk", "update all"] },
   { group: "remoteAccess", title: "Enable Nora Relay", keywords: ["remote access", "phone", "mobile", "cloudflare", "tunnel", "internet"] },
+  { group: "remoteAccess", title: "Keep this computer awake", keywords: ["sleep", "power", "relay", "idle", "battery"] },
   { group: "remoteAccess", title: "Runtime name", keywords: ["rename", "computer", "device"] },
   { group: "remoteAccess", title: "Open on phone", keywords: ["link", "copy", "mobile", "url"] },
   { group: "remoteAccess", title: "Get the iPhone app", keywords: ["qr", "testflight", "install", "beta", "ios"] },
   { group: "remoteAccess", title: "Reset connection", keywords: ["rotate", "credentials", "disconnect"] },
   { group: "remoteAccess", title: "Keep Nora running in the background", keywords: ["tray", "menu bar", "close"] },
   { group: "remoteAccess", title: "Launch at login", keywords: ["startup", "autostart", "boot"] },
-  { group: "connections", title: "Remote connections", keywords: ["ssh", "mounts", "remote", "unmount", "workspace", "connect"] },
   { group: "appearance", title: "Sidebar layout", keywords: ["swap", "left", "right", "projects", "changes"] },
   { group: "appearance", title: "Theme", keywords: ["color theme", "colour", "palette", "nora", "slate", "ocean", "forest", "sand", "dusk", "rose", "ember", "olive", "jade"] },
   { group: "appearance", title: "Mode", keywords: ["dark", "light", "system", "color theme", "appearance"] },
@@ -26,6 +45,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "general", title: "Project State Location", keywords: [".nora", "tasks", "specs", "notes", "storage"] },
   { group: "general", title: "Default Agent Launch Target", keywords: ["new agent", "worktree"] },
   { group: "general", title: "Desktop notifications", keywords: ["notify", "alert", "done", "approval", "permission", "waiting", "question", "bot", "badge"] },
+  { group: "general", title: "Notifications from other computers", keywords: ["notify", "alert", "device", "remote", "computer", "relay"] },
   { group: "workbench", title: "Projects Sidebar", keywords: ["collapsed", "layout"] },
   { group: "workbench", title: "Sidebar Rail Hover Preview", keywords: ["hover", "rail", "sidebar", "preview", "slide"] },
   { group: "workbench", title: "Changes Panel", keywords: ["collapsed", "git", "diff"] },
@@ -58,7 +78,9 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "mcp", title: "MCP Servers", keywords: ["mcp", "servers", "tools", "connections", "discovered", "runtime", "authentication", "claude", "codex"] },
   { group: "cli", title: "Default Provider", keywords: ["preferred", "providers", "claude", "codex", "cursor", "agents", "acp"] },
   { group: "bots", title: "Your bots", keywords: ["bot", "persona", "assistant", "teammate", "instructions", "avatar", "role", "model"] },
+  { group: "bots", title: "Nora’s approval mode", keywords: ["assistant", "permissions", "permission mode", "provider", "chat"] },
   { group: "bots", title: "Workspace bots", keywords: ["bot", "workspace", "shared", "private", "repository", "hide"] },
+  { group: "bots", title: "Hide older chat activity", keywords: ["activity", "history", "hide", "old", "clear", "days", "work"] },
   { group: "bots", title: "Automatic memory", keywords: ["memory", "notes", "remember", "review", "learn", "automatic"] },
   { group: "bots", title: "Memory review source", keywords: ["memory", "review", "model", "codex", "claude", "cloud", "usage", "tokens", "subscription", "activity"] },
   { group: "threads", title: "Default model for new threads", keywords: ["thread", "model", "provider", "default", "new thread", "composer", "claude", "codex"] },
@@ -76,9 +98,9 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { group: "skills", title: "Find skills", keywords: ["search", "registry"] },
   { group: "skills", title: "Install by reference", keywords: ["install", "skill"] },
   { group: "skills", title: "Installed skills", keywords: ["remove", "skill"] },
-  { group: "integrations", title: "GitHub Token", keywords: ["forge", "pull requests", "access token"] },
-  { group: "integrations", title: "GitLab Token", keywords: ["forge", "merge requests", "access token"] },
-  { group: "integrations", title: "Vercel Token", keywords: ["deployments", "access token"] },
+  { ...GITHUB_TOKEN_SETTING, keywords: ["forge", "pull requests", "access token"] },
+  { ...GITLAB_TOKEN_SETTING, keywords: ["forge", "merge requests", "access token"] },
+  { ...VERCEL_TOKEN_SETTING, keywords: ["deployments", "access token"] },
   { group: "vault", title: "Saved secrets", keywords: ["password", "api key", "token", "credentials", "keychain", "secure", "environment variable"] },
   { ...HOME_TRIAGE_SETTING, keywords: ["email", "gmail", "outlook", "imap", "inbox", "suggestions", "home", "follow-ups", "tasks", "calendar", "usage", "limits", "frequency", "batches", "reviews"] },
   { group: "ai", title: "Simple AI Tasks", keywords: ["commit message", "thread name", "runtime", "codex", "claude", "local", "cloud"] },

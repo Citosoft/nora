@@ -4,7 +4,7 @@ import type { ThreadSettlementTarget } from "./settlement.types";
 import type { ExternalSession } from "@shared/types/conversation/externalSessions.types";
 import type { z } from "zod";
 import type { threadLayoutSchema, threadDocumentSchema } from "@/components/app/logic/thread-workspace/schema";
-import type { ProviderBinding, ConversationCommand, ConversationSource } from "@shared/types/conversation/contracts.types";
+import type { ProviderBinding, ConversationCommand, ConversationRun, ConversationSource } from "@shared/types/conversation/contracts.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 import type { NativeBoot } from "@shared/ipc/types/personalizationGateway.types";
 import type { ConversationClient } from "../conversationClient.types";
@@ -88,6 +88,10 @@ export interface ThreadWorkspaceStore {
   execute(documentId: string, command: ConversationCommand): Promise<void>;
   /** Sends a one-click reply on an existing thread without disturbing any unsent draft text. */
   quickReply(documentId: string, instruction: string): Promise<void>;
+  /** Sends a failed run's message again, ahead of anything queued behind it and without disturbing the draft. */
+  retryRun(documentId: string, run: ConversationRun, hasQueued: boolean): Promise<void>;
+  /** Hands an idle thread over to a different provider and submits a continuation turn without disturbing unsent draft text. */
+  handoverProvider(documentId: string, expectedProvider: ProviderBinding, nextProvider: ProviderBinding, instruction: string): Promise<void>;
   compact(documentId: string): Promise<void>;
   refresh(): Promise<void>;
 }

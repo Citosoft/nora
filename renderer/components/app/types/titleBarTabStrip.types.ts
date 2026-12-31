@@ -1,3 +1,4 @@
+import type { ButtonProps } from "@/components/ui/button";
 import type { WorkspaceSessionTab } from "@/components/app/types/workflow.types";
 import type { SidebarMode, WorkspaceToolId } from "@/components/app/types/workspaceNavigation.types";
 import type { ReactNode } from "react";
@@ -57,6 +58,8 @@ export type WorkspaceTitleBarTabsProps = {
   shouldShowProjectSelectorScreen: boolean;
 };
 
+export type TitleBarAddButtonProps = Omit<ButtonProps, "variant" | "size" | "className" | "children">;
+
 export type TitleBarTabAddActionProps = {
   mode: TitleBarTabMode | null;
   onCreateThread: () => void;
@@ -100,6 +103,8 @@ export type ResolveNaturalTabStripModeInput = {
 };
 
 export type UseActiveTabStripCommandsArgs = {
+  navigateBack: (() => void) | null;
+  navigateForward: (() => void) | null;
   active: boolean;
   tabs: WorkspaceSessionTab[];
   activeTabId: string | null;

@@ -5,6 +5,7 @@ import type {
   LocalTerminalState,
   VercelRuntimeLogStreamEvent
 } from "@shared/appTypes";
+import type { WindowState } from "@shared/ipc/types/systemGateway.types";
 import type { BrowserWindow, WebContents, WebFrameMain } from "electron";
 
 export interface MainWindowNotificationTarget {
@@ -17,7 +18,7 @@ export interface MainWindowNotificationTarget {
 
 export interface MainWindowNotificationsDeps {
   getMainWindow: () => MainWindowNotificationTarget | null;
-  getWindowState: () => { isMaximized: boolean; platform: NodeJS.Platform };
+  getWindowState: () => WindowState;
   workspaceLoadingTimingByProject: Map<string, { startedAt: number; lastStepAt: number }>;
 }
 

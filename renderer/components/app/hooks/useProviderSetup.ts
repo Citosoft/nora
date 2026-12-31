@@ -10,7 +10,7 @@ const NO_CATALOG: ProviderSetupPorts["agentCatalog"] = [];
  * Drives the first-provider checklist. It rescans for agents when shown and whenever the window regains focus, so
  * returning from installing or signing in updates it; a newly detected agent is connected by the runtime sync.
  */
-export function useProviderSetup(setup: ProviderSetupPorts | null, visible: boolean) {
+export function useProviderSetup(setup: ProviderSetupPorts | null, visible: boolean, signedOut: boolean) {
   const installedIds = useStableIds(installedProviderAgentIds(setup?.agentCatalog ?? NO_CATALOG));
   const runtimes = useRuntimeProviderSync(installedIds);
   const [scanning, setScanning] = useState(false);
@@ -35,6 +35,6 @@ export function useProviderSetup(setup: ProviderSetupPorts | null, visible: bool
   // Rediscovery also finds agents the catalog does not list, such as ACP agents configured by environment.
   const checkAgain = useCallback((): void => { void rescan(); void refresh(); }, [rescan, refresh]);
   const checking = scanning || runtimes.refreshing;
-  const steps = useMemo(() => providerSetupSteps({ installedAgentIds: installedIds, checking }), [installedIds, checking]);
+  const steps = useMemo(() => providerSetupSteps({ installedAgentIds: installedIds, checking, signedOut }), [installedIds, checking, signedOut]);
   return { steps, checking, checkAgain, openProviderSettings: setup?.openProviderSettings ?? null };
 }

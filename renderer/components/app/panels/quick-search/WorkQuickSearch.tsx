@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCanonicalAppSnapshot } from "@/components/app/hooks/useAppDomainState";
 import { useApps } from "@/components/app/hooks/useApps";
-import { useBotsHome } from "@/components/app/hooks/useBotsHome";
+import { useWorkspaceBots } from "@/components/app/hooks/useWorkspaceBots";
 import { useQuickSearch } from "@/components/app/hooks/useQuickSearch";
 import { useThreadCenterPorts } from "@/components/app/hooks/useThreadCenterPorts";
 import { useWorkActions } from "@/components/app/hooks/useWorkActions";
@@ -26,14 +26,14 @@ const LABELS: QuickSearchLabels = {
 function WorkQuickSearchPalette({ config, workspaceId, projectId }: { config: TitleBarWorkspaceQuickSearchConfig; workspaceId: string; projectId: string }) {
   const { state } = useThreadCenterPorts();
   const loops = useWorkspaceLoops(projectId);
-  const bots = useBotsHome();
+  const bots = useWorkspaceBots();
   const { apps } = useApps();
   const actions = useWorkActions(workspaceId, projectId);
   const { onPick: openNote, openRequestId, resolvedTheme, source } = config;
-  const context = useMemo(() => ({ bots: bots.items, definitions: loops.definitions }), [bots.items, loops.definitions]);
+  const context = useMemo(() => ({ bots, definitions: loops.definitions }), [bots, loops.definitions]);
   const buildRows = useCallback(() => buildWorkQuickSearchRows({
-    threads: [...buildThreadNavigation(state, null, "all"), ...buildThreadNavigation(state, null, "settled")], bots: bots.items, apps: apps ?? [], automations: loops.definitions, notes: source.notes
-  }), [state, bots.items, apps, loops.definitions, source.notes]);
+    threads: [...buildThreadNavigation(state, null, "all"), ...buildThreadNavigation(state, null, "settled")], bots, apps: apps ?? [], automations: loops.definitions, notes: source.notes
+  }), [state, bots, apps, loops.definitions, source.notes]);
   const leadingRows = useCallback((query: string) => workQuickSearchLeadingRows(query, context), [context]);
   const onPick = useCallback((pick: WorkQuickSearchPick) => {
     switch (pick.kind) {

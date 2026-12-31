@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mapAcpElicitation } from "@main/providers/acp/elicitation";
 
-test("mapAcpElicitation turns an empty confirmation form into a Confirm/Decline approval request", () => {
+test("mapAcpElicitation turns an empty confirmation form into a Confirm/Decline/Cancel approval request", () => {
   const mapped = mapAcpElicitation({
     mode: "form",
     sessionId: "s1",
@@ -15,10 +15,12 @@ test("mapAcpElicitation turns an empty confirmation form into a Confirm/Decline 
   if (mapped.details.kind !== "approval") return;
   assert.deepEqual(mapped.details.options.map((o) => [o.id, o.label, o.intent]), [
     ["accept", "Confirm", "allow"],
-    ["decline", "Decline", "deny"]
+    ["decline", "Decline", "deny"],
+    ["cancel", "Cancel", "cancel"]
   ]);
   assert.deepEqual(mapped.toResponse({ kind: "approval", optionId: "accept" }), { action: "accept", content: {} });
   assert.deepEqual(mapped.toResponse({ kind: "approval", optionId: "decline" }), { action: "decline" });
+  assert.deepEqual(mapped.toResponse({ kind: "approval", optionId: "cancel" }), { action: "cancel" });
 });
 
 test("mapAcpElicitation maps boolean, enum, titled oneOf, multi-select, and number fields into structured questions", () => {

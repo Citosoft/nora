@@ -16,11 +16,13 @@ export function applyMemoryReview(memory: BotMemoryStore, target: MemoryReviewTa
             source: { kind: "review", conversationId: target.conversationId } });
           outcome.added += 1;
           break;
-        case "update":
+        case "update": {
           editableNote(memory, operation.id, target.ownerId, target.workspaceId);
-          memory.update(operation.id, operation.text);
+          const workspaceId = operation.scope === undefined ? undefined : operation.scope === "workspace" ? target.workspaceId : null;
+          memory.update(operation.id, operation.text, workspaceId);
           outcome.updated += 1;
           break;
+        }
         case "forget":
           editableNote(memory, operation.id, target.ownerId, target.workspaceId);
           memory.remove(operation.id);

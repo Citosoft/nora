@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CommandOutcome, CommandRunner, PendingCommand } from "@/types/pendingCommand.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import { executePendingCommand } from "@/commands/executePendingCommand";
 import { useRemoteAccess } from "./useRemoteAccess";
 

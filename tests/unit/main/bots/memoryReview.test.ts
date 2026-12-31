@@ -27,15 +27,17 @@ test("the parser takes the first JSON object, drops malformed operations and cap
   const answer = "```json\n" + JSON.stringify({ operations: [
     { type: "add", text: "The user prefers short answers.", scope: "bot" },
     { type: "add", text: "  ", scope: "bot" },
-    { type: "update", id: "n1", text: "Releases ship on Wednesdays." },
+    { type: "update", id: "n1", text: "Releases ship on Wednesdays.", scope: null },
+    { type: "update", id: "n3", text: "Alpha uses pnpm.", scope: "workspace" },
     { type: "forget", id: "n2" },
     { type: "add", text: "Odd scope", scope: "galaxy" },
     { type: "explode" }] }) + "\n```";
   assert.deepEqual(parseMemoryReview(answer), [
     { type: "add", text: "The user prefers short answers.", scope: "bot" },
     { type: "update", id: "n1", text: "Releases ship on Wednesdays." },
+    { type: "update", id: "n3", text: "Alpha uses pnpm.", scope: "workspace" },
     { type: "forget", id: "n2" },
-    { type: "add", text: "Odd scope", scope: "bot" }]);
+    { type: "add", text: "Odd scope", scope: "workspace" }]);
   assert.equal(parseMemoryReview(JSON.stringify({ operations: Array.from({ length: 15 }, (_, index) => ({ type: "forget", id: `n${index}` })) })).length, 10);
   assert.deepEqual(parseMemoryReview('{"operations":[]}'), []);
   assert.throws(() => parseMemoryReview("No changes needed."), /no JSON object/);
@@ -61,20 +63,23 @@ test("applying a review adds automatic notes and changes only the owner's own no
   const memory = memoryStore(t);
   const user = memory.add({ botId: "ada", workspaceId: null, text: "Call me Dan", source: { kind: "user" } });
   const own = memory.add({ botId: "ada", workspaceId: null, text: "Ships Tuesdays", source: { kind: "bot", conversationId: "c" } });
+  const misfiled = memory.add({ botId: "ada", workspaceId: null, text: "Repo uses Vitest", source: { kind: "bot", conversationId: "c" } });
   const stale = memory.add({ botId: "ada", workspaceId: "w", text: "Uses npm", source: { kind: "review", conversationId: "c" } });
   const elsewhere = memory.add({ botId: "ada", workspaceId: "other", text: "Other repo fact", source: { kind: "bot", conversationId: "c" } });
   const rex = memory.add({ botId: "rex", workspaceId: null, text: "Rex's note", source: { kind: "bot", conversationId: "c" } });
   const outcome = applyMemoryReview(memory, { ownerId: "ada", workspaceId: "w", conversationId: "thread" }, [
     { type: "add", text: "Uses pnpm", scope: "workspace" },
     { type: "update", id: own.id, text: "Ships Wednesdays" },
+    { type: "update", id: misfiled.id, text: "Repo uses Vitest", scope: "workspace" },
     { type: "forget", id: stale.id },
     { type: "update", id: user.id, text: "Call me Daniel" },
     { type: "forget", id: elsewhere.id },
     { type: "forget", id: rex.id },
     { type: "update", id: "missing", text: "x" }]);
-  assert.deepEqual(outcome, { added: 1, updated: 1, forgotten: 1, skipped: 4 });
+  assert.deepEqual(outcome, { added: 1, updated: 2, forgotten: 1, skipped: 4 });
   assert.deepEqual(memory.list("ada", "w").map((note) => [note.text, note.source.kind, note.workspaceId]),
-    [["Ships Wednesdays", "bot", null], ["Uses pnpm", "review", "w"], ["Call me Dan", "user", null]]);
+    [["Repo uses Vitest", "bot", "w"], ["Ships Wednesdays", "bot", null], ["Uses pnpm", "review", "w"], ["Call me Dan", "user", null]]);
+  assert.deepEqual(memory.list("ada", "other").map((note) => note.id), [own.id, elsewhere.id, user.id]);
   assert.equal(memory.get(rex.id)?.text, "Rex's note");
   assert.equal(memory.get(elsewhere.id)?.text, "Other repo fact");
 });

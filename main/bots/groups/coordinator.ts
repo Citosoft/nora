@@ -8,7 +8,7 @@ import { selectSpeakers } from "./selection";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import type { EmitProviderUpdate, ExecutionProvider, ProviderExecution } from "@main/types/execution/provider.types";
 import type { GroupCoordinatorOptions } from "@main/types/bots/groups.types";
-import { describeMessage, pickMessageAttachments } from "@shared/conversations/messageAttachments";
+import { messageLabel, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 const REPLY_TIMEOUT_MS = 15 * 60_000;
 
@@ -38,10 +38,11 @@ export class GroupCoordinator implements ExecutionProvider {
     const controller = new AbortController();
     this.active.set(execution.run.id, controller);
     try {
-      const { speakers: queue, notice } = await selectSpeakers({ message: describeMessage(execution.run.instruction, execution.run), group, route: this.options.route, signal: controller.signal });
+      const { speakers: queue, notice } = await selectSpeakers({ message: messageLabel(execution.run.instruction, execution.run), group, route: this.options.route, signal: controller.signal });
       if (notice) { chat.milestone(notice); chat.finish("completed"); return; }
       const deps = { host: this.options.host, nextId: this.options.nextId };
       // Members the user's message reached show it in their threads; ones another member @mentioned were asked by that member, not the user.
+      let signInFailure: string | null = null;
       const addressed = new Set(queue.map((member) => member.botId));
       for (let replies = 0; queue.length && replies < group.hopLimit; replies += 1) {
         if (controller.signal.aborted) break;
@@ -56,6 +57,7 @@ export class GroupCoordinator implements ExecutionProvider {
           // Only members the user addressed get the user's files; mentioned members are asked by another bot.
           ...(addressed.delete(member.botId) ? { ...(execution.run.instruction ? { chatText: execution.run.instruction } : {}), ...pickMessageAttachments(execution.run) } : {}),
           onWaiting: () => chat.milestone(`${bot.name} is waiting for you.`) });
+        if (reply.needsSignIn) signInFailure ??= `${bot.name} could not reply: ${reply.failure ?? "its provider is signed out"}`;
         if (reply.text) {
           chat.reply(authorOf(bot), reply.text, threadId);
           for (const next of mentionedMembers(reply.text, group.members, member.botId)) if (!queue.includes(next)) queue.push(next);
@@ -64,6 +66,7 @@ export class GroupCoordinator implements ExecutionProvider {
         }
       }
       if (queue.length && !controller.signal.aborted) chat.milestone(`The group reached its limit of ${group.hopLimit} replies for one message.`);
+      if (signInFailure && !controller.signal.aborted) { chat.finish("failed", signInFailure, "authentication"); return; }
       chat.finish(controller.signal.aborted ? "interrupted" : "completed");
     } catch (error) {
       chat.finish(controller.signal.aborted ? "interrupted" : "failed", error instanceof Error ? error.message : undefined);

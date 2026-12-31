@@ -22,6 +22,10 @@ import type { JsonValue } from "@main/types/execution/rpc.types";
 import type { ContextReading, Conversation, ExecutionFailure, RequestResponse, RuntimeRequest, SubagentActivity, TimelineItem, WorkspaceRef } from "@shared/types/conversation/contracts.types";
 import type { ProviderCatalogResult } from "@shared/types/provider/catalog.types";
 import { StdioRpc } from "./stdioRpc";
+import { CODEX_LOGIN_COMPLETED, createCodexSignIns } from "./signIn";
+import { createLoginAttempts } from "@main/execution/loginAttempts";
+import { ProviderSignInError } from "@main/execution/signInError";
+import type { ProviderSignInOptions } from "@main/types/execution/signIn.types";
 import { readCodexModels } from "./catalog";
 import { nativeCapabilities } from "@main/execution/providerCapabilities";
 import { supportsCodexSteering, steerResultSchema } from "./steering";
@@ -56,6 +60,8 @@ export class CodexAdapter implements ExecutionProvider {
     mcpApps: { toolCalls: true } }; }
   private connection: Promise<StdioRpc> | null = null;
   private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly signIns = createCodexSignIns();
+  private readonly logins = createLoginAttempts();
   private mcpDiscovery: CodexMcpDiscovery | null = null;
   private readonly byThread = new Map<string, CodexActive>();
   private readonly byAttempt = new Map<string, CodexActive>();
@@ -95,12 +101,20 @@ export class CodexAdapter implements ExecutionProvider {
 
   async account(action: ProviderAccountAction): Promise<ProviderAccountResult> {
     try {
-      return await codexAccount(await this.connect(), action);
+      return await codexAccount(await this.connect(), action, this.logins, this.signIns);
     } catch {
       return { kind: "unavailable", message: action.kind === "login"
         ? "Codex could not start sign-in. Check the configured runtime, then try again."
         : "Codex's account could not be read. Check the configured runtime, then refresh." };
     }
+  }
+
+  async signIn(options: ProviderSignInOptions): Promise<void> {
+    try {
+      const rpc = await this.connect().catch(() => { throw new ProviderSignInError("Codex could not be started on that computer."); });
+      await this.signIns.run(rpc, options);
+      this.rateLimits = null;
+    } finally { this.scheduleIdleClose(); }
   }
 
   async catalog(_workspace: WorkspaceRef): Promise<ProviderCatalogResult> {
@@ -131,7 +145,7 @@ export class CodexAdapter implements ExecutionProvider {
     const targetConnection = this.connection;
     this.idleCloseTimer = setTimeout(() => {
       this.idleCloseTimer = null;
-      if (this.connection !== targetConnection || this.byAttempt.size > 0 || this.byThread.size > 0 || this.requests.size > 0) return;
+      if (this.connection !== targetConnection || this.byAttempt.size > 0 || this.byThread.size > 0 || this.requests.size > 0 || this.signIns.active()) return;
       this.connection = null;
       this.mcpDiscovery = null;
       void targetConnection.then((rpc) => rpc.close(), () => undefined);
@@ -153,6 +167,7 @@ export class CodexAdapter implements ExecutionProvider {
           this.mcpDiscovery = null;
           this.rateLimits = null;
           this.steeringSupported = false;
+          this.signIns.disconnected();
           for (const active of this.byAttempt.values()) {
             active.rejectReady(new Error("Codex disconnected"));
             this.settleTools(active, "unconfirmed");
@@ -305,6 +320,7 @@ export class CodexAdapter implements ExecutionProvider {
   }
 
   private onNotification(method: string, params: JsonValue): void {
+    if (method === CODEX_LOGIN_COMPLETED) { this.signIns.completed(params); return; }
     if (method === "account/rateLimits/updated") {
       const parsed = rateLimitsEventSchema.safeParse(params);
       if (parsed.success) this.rateLimits = { ...this.rateLimits, ...parsed.data.rateLimits };

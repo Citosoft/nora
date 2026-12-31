@@ -3,6 +3,11 @@ import type { SlashCommandEntry, SlashCommandKind } from "@shared/types/conversa
 import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import type { ComposerTokenRange } from "@/components/app/types/composerInput.types";
 import type { SlashCommandCounts, SlashCommandFilterKind, SlashCommandGroup } from "@/components/app/types/composerSlashCommands.types";
+import type { MenuFilter } from "@/components/app/types/menuFilter.types";
+
+const FILTERS: readonly { id: SlashCommandFilterKind; label: string }[] = [
+  { id: "all", label: "All" }, { id: "command", label: "Commands" }, { id: "skill", label: "Skills" }, { id: "agent", label: "Agents" }
+];
 
 const SLASH_QUERY_MAX = 64;
 
@@ -91,6 +96,11 @@ export function countSlashCommandsByKind(entries: readonly SlashCommandEntry[], 
   const counts = { all: matched.length, command: 0, skill: 0, agent: 0 };
   for (const entry of matched) counts[entry.kind]++;
   return counts;
+}
+
+/** The categories with matches, plus the chosen one so it stays on screen when typing empties it. */
+export function slashCommandFilters(counts: SlashCommandCounts, selected: SlashCommandFilterKind): MenuFilter<SlashCommandFilterKind>[] {
+  return FILTERS.filter(({ id }) => id === "all" || counts[id] > 0 || id === selected).map((filter) => ({ ...filter, count: counts[filter.id] }));
 }
 
 /**

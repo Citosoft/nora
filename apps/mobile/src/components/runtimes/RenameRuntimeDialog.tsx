@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { runtimeNameSchema } from "@shared/remote-access/directory";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
 import { REMOTE_LIMITS } from "@shared/remote-access/constants";
-import { errorMessage } from "@/api/http/remoteRequestError";
+import { errorMessage } from "@shared/remote-access/client/remoteRequestError";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { TextField } from "@/components/common/TextField";
 

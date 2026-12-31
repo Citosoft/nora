@@ -15,8 +15,12 @@ import type {
   ImportBrowserImagePayload,
   ListGitHubRepositoriesPayload,
   ListGitHubRepositoriesResult,
+  ListRemoteDirectoriesPayload,
+  ListRemoteDirectoriesResult,
   NoraDetectableContextBundleSummary,
+  SshConnectionTargetPayload,
   TerminalPreset,
+  TestSshConnectionResult,
   WorkspaceSetupScript,
   WorkspaceFileRequest,
   WorkspaceGitStatusSummary,
@@ -53,6 +57,8 @@ export interface WorkspaceBridge {
   cancelCloneGitHubWorkspace: () => Promise<void>;
   onCloneWorkspaceProgress: (listener: (payload: CloneWorkspaceProgressPayload) => void) => () => void;
   openSshProject: (payload: ConnectRemoteProjectPayload) => Promise<AppState>;
+  testSshConnection: (payload: SshConnectionTargetPayload) => Promise<TestSshConnectionResult>;
+  listRemoteDirectories: (payload: ListRemoteDirectoriesPayload) => Promise<ListRemoteDirectoriesResult>;
   mountRemoteProject: (payload: ConnectRemoteProjectPayload) => Promise<{ mountPoint: string; mountedUnc: string }>;
   connectRemoteProject: (mountPoint: string, host: string) => Promise<AppState>;
   unmountRemoteProject: (mountPoint: string) => Promise<AppState>;

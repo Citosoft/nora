@@ -7,11 +7,11 @@ import type { SendMessageRequest } from "@shared/types/remote-access/runtimeApi.
 import type { ComposerStop } from "@/types/composer.types";
 import type { ConversationHandle } from "@/types/conversationHook.types";
 import type { CommandRunner } from "@/types/pendingCommand.types";
-import type { ConnectedRuntime } from "@/types/runtimeSession.types";
+import type { ConnectedRuntime } from "@/types/connectedRuntime.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, spacing, type } from "@/theme/tokens";
 import { deliveredSends, latestFailure, pendingSendsFor } from "@/state/chatState";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { buildTimelineEntries, closingMessageIds, timelineEntryKey } from "@/state/timelineEntries";
 import { speakerBubble } from "@/state/botAppearance";
 import { withTimeDividers } from "@/state/timeDividers";

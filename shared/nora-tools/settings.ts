@@ -20,7 +20,8 @@ const voiceSettingsSchema = z.object({ dictationProvider: z.enum(["openai", "loc
 const quickLaunchSchema = z.object({ name: z.string(), target: z.enum(["session-default", "root"]) }).strict();
 const lifecycleSchema = z.object({
   keepRunningInBackground: z.boolean().describe("Keep Nora running in the tray when its window closes."),
-  launchAtLogin: z.boolean().describe("Start Nora when the user signs in.")
+  launchAtLogin: z.boolean().describe("Start Nora when the user signs in."),
+  keepAwakeWithRelay: z.boolean().describe("Stop the computer going to sleep on its own while Nora Relay is active.")
 }).strict();
 const generalSettingsSchema = portableSettingsSchema.pick({
   defaultSplitViewGridColumns: true, defaultSplitViewGridRows: true, rememberLastSplitViewPerWorkspace: true,
@@ -28,6 +29,7 @@ const generalSettingsSchema = portableSettingsSchema.pick({
   phonePushNotificationsEnabled: true, openInternalBrowserOnNewPortDetection: true, fileEditorThemeId: true, uiFontSize: true, glassIntensity: true, threadBackdrop: true
 }).extend({
   hardwareAccelerationEnabled: z.boolean().describe("Requires an app restart to take effect."),
+  otherComputerNotificationsEnabled: z.boolean().describe("Also notify on this computer when another of the user's computers needs them."),
   workspaceStateStorageMode: z.enum(["home", "repo"]),
   defaultAgentLaunchTarget: z.enum(["current-branch", "new", "existing", "branch-existing", "branch-new"]),
   preferredAgentToolId: z.string().trim().min(1).max(512).nullable(),
@@ -44,13 +46,14 @@ const modelPreferences = personalizationSchema.pick({ noraChatModel: true, favor
 const roleId = z.object({ id: z.union([presetRoleSchema, z.literal("custom")]) });
 const threads = threadPreferencesSchema.pick({
   toolOutputBudget: true, subagentModel: true, followUp: true, automaticTitles: true, automaticMemory: true,
-  promptSuggestions: true, settleAfterDays: true, claudeAutoCompactTokens: true
+  promptSuggestions: true, settleAfterDays: true, hideActivityAfterDays: true, claudeAutoCompactTokens: true
 }).extend({ idleCompaction: idleCompactionModeSchema, threadModel: threadModelDefaultSchema.nullable() });
 
 // Project both tool responses through explicit keys. Additional stored fields must never become readable by default.
 export const agentSettingsSchema = z.object({
   general: generalSettingsSchema.extend({ ai: aiSettingsSchema.strip() }).strip(),
-  appearance: agentAppearanceSchema.strip(), local: localSettingsSchema.strip(), syncEnabled: z.boolean(),
+  /** Present only on hosts that have a window or sync settings. */
+  appearance: agentAppearanceSchema.strip().optional(), local: localSettingsSchema.strip().optional(), syncEnabled: z.boolean().optional(),
   personalization: modelPreferences.extend({ defaultRole: roleId.nullable(), workspaceRoles: z.record(z.string(), roleId) }).strip(),
   threads: threads.strip()
 });

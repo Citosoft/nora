@@ -1,25 +1,20 @@
 import type { ActiveTabStripCommands } from "@/components/app/types/titleBarTabStrip.types";
 
-let currentOwner: symbol | null = null;
-let currentCommands: ActiveTabStripCommands | null = null;
+const registered = new Map<symbol, ActiveTabStripCommands>();
 
 /**
- * Registers tab navigation/close handlers for whichever mode currently owns the title-bar tab strip.
- * Ownership tokens prevent a stale unmount/deactivate effect from clearing a newly activated mode's handlers.
+ * Registers tab navigation/close handlers for a surface that owns the tab shortcuts. The latest one to register wins, and
+ * when it goes the one beneath takes over again. Ownership tokens keep a stale unmount from clearing another's handlers.
  */
 export function registerActiveTabStripCommands(owner: symbol, commands: ActiveTabStripCommands): void {
-  currentOwner = owner;
-  currentCommands = commands;
+  registered.delete(owner);
+  registered.set(owner, commands);
 }
 
 export function unregisterActiveTabStripCommands(owner: symbol): void {
-  if (currentOwner !== owner) {
-    return;
-  }
-  currentOwner = null;
-  currentCommands = null;
+  registered.delete(owner);
 }
 
 export function getActiveTabStripCommands(): ActiveTabStripCommands | null {
-  return currentCommands;
+  return [...registered.values()].at(-1) ?? null;
 }

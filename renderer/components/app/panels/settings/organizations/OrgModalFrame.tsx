@@ -26,7 +26,7 @@ export function OrgModalFrame({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) handleClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[30000] bg-background/80 backdrop-blur-sm" />
+        <Dialog.Overlay className="glass-modal-overlay fixed inset-0 z-[30000] bg-background/80" />
         <Dialog.Content
           aria-describedby={description ? undefined : undefined}
           className={cn(

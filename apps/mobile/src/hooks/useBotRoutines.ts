@@ -1,6 +1,6 @@
 import type { BotRoutineActionRequest, RemoteRoutine } from "@shared/types/remote-access/botProfile.types";
 import type { EditableResource } from "@/types/loadState.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { previewRoutineAction } from "@/state/botProfile";
 import { affectsSummaries } from "@/state/eventRelevance";
 import { useEditableResource } from "./useEditableResource";

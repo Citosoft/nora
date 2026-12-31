@@ -1,3 +1,4 @@
+import { createLocalEndpoint } from "@main/execution/localEndpoint";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -18,7 +19,7 @@ test("native chat references route through the owning host without starting the 
   const host = new ExecutionHost({ store: f.store, providers, workspaces: workspaceAuthority,
     owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true, now: () => "2026-11-12T10:00:00.000Z", nextId: randomUUID,
     writeThreadReference: createThreadReferenceWriter(join(dirname(f.path), "references")), onFailure: () => assert.fail("host failed") });
-  host.start(); const ipc = new GatewayFixture({ resolveHost: (id) => id === "local" ? host : null });
+  host.start(); const ipc = new GatewayFixture({ resolveEndpoint: (id) => id === "local" ? createLocalEndpoint(host) : null });
   const sender = new FixtureSubscriber(1); const bridge = ipc.bridge(sender);
   const request = { schemaVersion: 1 as const, environmentId: "local", kind: "thread-reference" as const, conversationId: "conversation" };
   try {
@@ -42,9 +43,9 @@ test("IPC validates schema and sender, isolates environments and sanitizes unexp
   const host = new ExecutionHost({ store: f.store, providers, workspaces: workspaceAuthority,
     owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true, now: () => "2026-10-21T10:00:00.000Z", nextId: randomUUID, onFailure() {} });
   host.start();
-  const ipc = new GatewayFixture({ resolveHost(environmentId) {
+  const ipc = new GatewayFixture({ resolveEndpoint(environmentId) {
     if (environmentId === "broken") throw new Error("secret provider detail");
-    return environmentId === "local" || environmentId === "wrong-route" ? host : null;
+    return environmentId === "local" || environmentId === "wrong-route" ? createLocalEndpoint(host) : null;
   } });
   const sender = new FixtureSubscriber(1); const bridge = ipc.bridge(sender);
   try {
@@ -69,7 +70,7 @@ test("window-scoped watches coalesce hints, retry idempotently and detach on nav
   const providers = new ProviderRegistry(); const provider = new ProviderDouble(); providers.register(provider);
   const host = new ExecutionHost({ store: f.store, providers, workspaces: workspaceAuthority,
     owner: { id: randomUUID(), processId: process.pid }, isProcessAlive: () => true, now: () => "2026-10-21T10:00:00.000Z", nextId: randomUUID, onFailure() {} });
-  host.start(); const ipc = new GatewayFixture({ resolveHost: () => host });
+  host.start(); const ipc = new GatewayFixture({ resolveEndpoint: () => createLocalEndpoint(host) });
   const first = new FixtureSubscriber(1); const second = new FixtureSubscriber(2);
   const bridge = ipc.bridge(first); const other = ipc.bridge(second);
   const watch = { schemaVersion: 1 as const, environmentId: "local", watchId: "view", conversationId: "conversation" };
@@ -92,12 +93,23 @@ test("window-scoped watches coalesce hints, retry idempotently and detach on nav
     await new Promise<void>((resolve) => setTimeout(resolve, 60));
     assert.equal(hints, before + 1);
     // A frame inside the window, such as an MCP App widget, loading must not end the window's watches.
-    first.emit("did-start-navigation", { isMainFrame: false });
+    first.emit("did-start-navigation", { isMainFrame: false, isSameDocument: false });
     active.emit({ kind: "item", eventId: "after-frame", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
       item: { kind: "message", role: "assistant", id: "assistant", runId: run.id, text: "after frame", complete: false, createdAt: run.createdAt } });
     await new Promise<void>((resolve) => setTimeout(resolve, 60));
     assert.equal(hints, before + 2);
-    first.emit("did-start-navigation", { isMainFrame: true });
+    // A blocked link click starts a navigation that never replaces the page, so its watches must keep working.
+    first.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+    active.emit({ kind: "item", eventId: "after-blocked-link", conversationId: "conversation", runId: run.id, attemptId: run.attemptId,
+      item: { kind: "message", role: "assistant", id: "assistant", runId: run.id, text: "after blocked link", complete: false, createdAt: run.createdAt } });
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    assert.equal(hints, before + 3);
+    // Once a new page replaces the old one, only the old page's watches end.
+    first.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
+    await bridge.watch({ ...watch, watchId: "next-page" });
+    first.emit("did-navigate");
+    assert.equal(first.listenerCount("did-navigate"), 1);
+    await bridge.unwatch({ schemaVersion: 1, environmentId: "local", watchId: "next-page" });
     const detached = hints;
     await host.execute({ kind: "submit", commandId: "queue", conversationId: "conversation", runId: "queued", instruction: "Next" });
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -105,6 +117,7 @@ test("window-scoped watches coalesce hints, retry idempotently and detach on nav
     assert.equal(first.listenerCount("destroyed"), 0);
     assert.equal(first.listenerCount("render-process-gone"), 0);
     assert.equal(first.listenerCount("did-start-navigation"), 0);
+    assert.equal(first.listenerCount("did-navigate"), 0);
   } finally { detach(); ipc.dispose(); await host.shutdown(); }
   assert.equal(ipc.handlers.size, 0);
 });

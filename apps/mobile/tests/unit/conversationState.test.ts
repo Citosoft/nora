@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { deriveExecutionState } from "@/state/executionState";
-import { capabilityGate, evaluateCompatibility } from "@/state/runtimeCompatibility";
+import { capabilityGate, evaluateCompatibility } from "@shared/remote-access/client/runtimeCompatibility";
 import { buildTimelineEntries, closingMessageIds, timelineEntryKey } from "@/state/timelineEntries";
-import { at, message, run, summary } from "./fixtures/conversationFixtures";
+import { at, message, run, summary } from "../../../../tests/unit/shared/remote-access/client/fixtures/conversationFixtures";
 
 const info = { apiVersion: 1, runtimeVersion: "3.0.0", name: "Mac", environment: "desktop" as const, environmentId: "env", capabilities: ["realtime"], cursor: 1 };
 

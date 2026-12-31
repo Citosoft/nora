@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
+import { moveQueuedRun } from "@shared/conversations/queueOrder";
 import type { ConversationCommand, ConversationRun } from "@shared/types/conversation/contracts.types";
 
 const initialRuns: ConversationRun[] = ["Review the changes and run the focused tests", "Update the release notes", "Explain the result"].map((instruction, index) => ({
@@ -22,6 +23,7 @@ export function NativeQueueHarness() {
     switch (command.kind) {
       case "edit-queued": setRuns((current) => current.map((run) => run.id === command.runId ? { ...run, instruction: command.instruction } : run)); break;
       case "remove-queued": setRuns((current) => current.filter((run) => run.id !== command.runId)); break;
+      case "move-queued": setRuns((current) => moveQueuedRun(current, command.runId, command.beforeRunId)); break;
       case "steer-queued": setRuns((current) => current.filter((run) => run.id !== command.runId)); break;
       case "continue-queue": setPaused(false); break;
       default: throw new Error("Unexpected queue command");

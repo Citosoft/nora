@@ -1,7 +1,11 @@
 import type {
+  OnboardingSignIns,
   OnboardingToolPartition,
-  OnboardingToolsSummary
+  OnboardingToolSignIn
 } from "@/components/app/types/onboardingTools.types";
+import { nativeProviderKey } from "@/components/app/logic/modelCatalogStore";
+import type { ModelCatalogState } from "@/components/app/types/modelPicker.types";
+import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.types";
 import type { AgentCatalogEntry } from "@shared/appTypes";
 
 /**
@@ -47,19 +51,33 @@ export function partitionOnboardingTools(tools: readonly AgentCatalogEntry[]): O
   return { featured, extras };
 }
 
-export function summarizeOnboardingTools(partition: OnboardingToolPartition): OnboardingToolsSummary {
-  const featuredDetectedCount = partition.featured.filter((tool) => tool.detected).length;
-  const featuredReadyCount = partition.featured.filter((tool) => tool.detected && tool.enabled).length;
-  const extrasDetectedCount = partition.extras.filter((tool) => tool.detected).length;
-  const extrasReadyCount = partition.extras.filter((tool) => tool.detected && tool.enabled).length;
+/** Where each enabled main provider's sign-in stands, keyed by tool ID. */
+export function onboardingSignIns(tools: readonly AgentCatalogEntry[], providers: readonly NativeProvider[],
+  catalog: (key: string) => ModelCatalogState): OnboardingSignIns {
+  const signIns = new Map<string, OnboardingToolSignIn>();
+  for (const { id } of tools.filter((tool) => tool.detected && tool.enabled)) {
+    const provider = providers.find((entry) => entry.kind === id);
+    signIns.set(id, provider ? toolSignIn(provider, catalog(nativeProviderKey(provider))) : { status: "unknown" });
+  }
+  return signIns;
+}
 
-  return {
-    featuredReadyCount,
-    featuredDetectedCount,
-    featuredTotalCount: partition.featured.length,
-    extrasDetectedCount,
-    extrasReadyCount,
-    totalDetectedCount: featuredDetectedCount + extrasDetectedCount,
-    totalReadyCount: featuredReadyCount + extrasReadyCount
-  };
+function toolSignIn(provider: NativeProvider, state: ModelCatalogState): OnboardingToolSignIn {
+  if (state.status === "idle" || state.status === "loading") return { status: "checking" };
+  if (state.status === "unavailable") return { status: "unknown" };
+  return state.catalog.authentication === "required" ? { status: "signed-out", provider } : { status: "ready" };
+}
+
+/** Counts only providers known to be signed in as ready, so nobody finishes setup believing a signed-out one will answer. */
+export function onboardingToolsStatus({ featured, extras }: OnboardingToolPartition, signIns: OnboardingSignIns): string {
+  const installed = [...featured, ...extras].filter((tool) => tool.detected);
+  if (!installed.length) return "Install a provider below to start coding with agents";
+  if (!installed.some((tool) => tool.enabled)) return `${installed.length} detected — enable at least one to get started`;
+  const statuses = [...signIns.values()].map((entry) => entry.status);
+  const ready = statuses.filter((status) => status === "ready").length;
+  if (ready) return `${ready} ${ready === 1 ? "provider" : "providers"} ready in Nora`;
+  if (statuses.includes("checking")) return "Checking which providers are signed in…";
+  if (statuses.includes("signed-out")) return "Sign in to at least one provider to get started";
+  const enabled = installed.filter((tool) => tool.enabled).length;
+  return `${enabled} ${enabled === 1 ? "provider" : "providers"} installed`;
 }

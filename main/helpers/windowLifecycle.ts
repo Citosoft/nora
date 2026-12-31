@@ -1,10 +1,19 @@
+import type { WindowStateEventTarget, WindowStateTarget } from "@main/types/windowLifecycle.types";
+import type { WindowCornerMode, WindowState } from "@shared/ipc/types/systemGateway.types";
 import { BrowserWindow } from "electron";
 import fs from "node:fs";
 
-export function getWindowState(mainWindow: BrowserWindow | null): { isMaximized: boolean; platform: NodeJS.Platform } {
+export function getWindowState(
+  mainWindow: WindowStateTarget | null,
+  cornerMode: WindowCornerMode = "none",
+  platform: NodeJS.Platform = process.platform
+): WindowState {
+  const isAlive = Boolean(mainWindow && !mainWindow.isDestroyed());
   return {
-    isMaximized: mainWindow?.isMaximized() ?? false,
-    platform: process.platform
+    isMaximized: isAlive ? mainWindow!.isMaximized() : false,
+    isFullScreen: isAlive ? mainWindow!.isFullScreen() : false,
+    platform,
+    cornerMode
   };
 }
 
@@ -20,11 +29,12 @@ export function focusMainWindow(mainWindow: BrowserWindow | null): void {
   mainWindow.focus();
 }
 
-export function attachWindowStateListeners(window: BrowserWindow, onStateChanged: () => void): void {
+export function attachWindowStateListeners(window: WindowStateEventTarget, onStateChanged: () => void): void {
   window.on("maximize", onStateChanged);
   window.on("unmaximize", onStateChanged);
   window.on("enter-full-screen", onStateChanged);
   window.on("leave-full-screen", onStateChanged);
+  window.on("restore", onStateChanged);
 }
 
 interface WatchRendererDistOptions {

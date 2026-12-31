@@ -1,4 +1,4 @@
-import type { BotAvatarState, BotFaceEyes, BotFaceEyeShape, BotFaceStyle } from "@shared/types/bots/avatar.types";
+import type { BotAvatarState, BotFaceEyes, BotFaceStyle, BotOpenEye } from "@shared/types/bots/avatar.types";
 
 /**
  * Eye geometry in the 100-unit face box. Active states share the open eyes (CSS animates them per
@@ -11,10 +11,10 @@ export function botFaceEyes(style: Pick<BotFaceStyle, "eyes" | "gap">, state: Bo
   return { kind: "open", eyes: [openEye(style.eyes, left), openEye(style.eyes, right)] };
 }
 
-function openEye(eyes: BotFaceStyle["eyes"], x: number): BotFaceEyeShape {
+function openEye(eyes: BotFaceStyle["eyes"], x: number): BotOpenEye {
   switch (eyes) {
-    case "oval": return { kind: "rect", x: x - 4.5, y: 39, width: 9, height: 20, rx: 4.5 };
-    case "dot": return { kind: "circle", cx: x, cy: 49, r: 6.5 };
-    case "pupil": return { kind: "rect", x: x - 7, y: 44, width: 14, height: 10, rx: 5 };
+    case "oval": return { shape: { kind: "rect", x: x - 5, y: 39, width: 10, height: 20, rx: 5 }, glint: { cx: x - 1.2, cy: 44, r: 2.2 } };
+    case "dot": return { shape: { kind: "circle", cx: x, cy: 49, r: 6.8 }, glint: { cx: x - 2, cy: 46.8, r: 2.2 } };
+    case "pupil": return { shape: { kind: "rect", x: x - 7, y: 43.5, width: 14, height: 11, rx: 5.5 }, glint: { cx: x - 3, cy: 47.4, r: 1.8 } };
   }
 }

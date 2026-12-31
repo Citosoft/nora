@@ -1,4 +1,5 @@
-import type { ConnectedRuntime, RuntimeSession } from "./runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
+import type { ConnectedRuntime } from "@/types/connectedRuntime.types";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { RemoteBot, RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
 import type { SaveRemoteBot } from "@shared/types/remote-access/management.types";

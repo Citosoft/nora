@@ -44,10 +44,20 @@ export interface ConnectorStore {
   update(id: string, patch: Partial<Pick<StoredConnector, "enabled" | "access">>): void;
   remove(id: string): void;
   secrets(id: string): ConnectorSecrets;
+  /** Why a connector's saved secrets cannot be read (a locked keychain, credentials needing a new sign-in), when they cannot. */
+  secretsProblem(id: string): string | undefined;
   /** Merges into the stored secrets; a key set to `undefined` is removed. */
   updateSecrets(id: string, patch: Partial<ConnectorSecrets>): void;
 }
-export interface ConnectorStoreOptions { path: string; codec: SecretCodec; mailCodec?: SecretCodec; }
+/** How a connector's secrets are kept at rest: `standard` where the host can encrypt, the others only with the system keychain. */
+export type ConnectorSecretProtection = "standard" | "mail" | "google";
+export type StrictConnectorSecretProtection = Exclude<ConnectorSecretProtection, "standard">;
+export interface ConnectorStoreOptions {
+  path: string;
+  codec: SecretCodec;
+  /** Codecs that refuse to store plaintext, by protection; a protection without one falls back to `codec`. */
+  strictCodecs?: Partial<Record<StrictConnectorSecretProtection, SecretCodec>>;
+}
 
 /** What Nora learned the last time it connected to a connector. */
 export interface ConnectorProbe {
@@ -65,11 +75,32 @@ export interface ConnectorOAuthSession {
   openAuthorization?: (url: URL) => Promise<void>;
   state?: string;
 }
+/** One sign-in's use of the loopback redirect target. */
 export interface OAuthCallbackServer {
   redirectUrl: string;
-  /** Resolves with the authorization code once the browser returns with the expected state. */
+  /**
+   * Resolves with the authorization code once the browser returns with the expected state. Aborting with a
+   * `ConnectorSignInStopped` reason tells a browser that returns later why the sign-in ended.
+   */
   waitForCode(state: string, signal: AbortSignal): Promise<string>;
+  /** Ends this sign-in's use; the listener stays up while another sign-in, or a recently stopped one's browser tab, may need it. */
   close(): Promise<void>;
+}
+
+/** Why Nora stopped waiting for a sign-in, shown to a browser that returns afterwards and to the user in Nora. */
+export type ConnectorSignInStopReason = "timed-out" | "replaced" | "cancelled";
+
+/** The loopback redirect target shared by every connector sign-in (RFC 8252), so a retry reuses the same port. */
+export interface OAuthCallbackHost {
+  open(): Promise<OAuthCallbackServer>;
+  /** Stops listening at once, for shutdown. */
+  close(): Promise<void>;
+}
+export interface OAuthCallbackHostOptions {
+  /** Tried first so a dynamically registered client's redirect URI stays valid; any free port is used when it is taken. */
+  preferredPort: number;
+  /** How long after a sign-in stops a browser returning for it still gets an explanation instead of a refused connection. */
+  lingerMs?: number;
 }
 
 /** Fresh request headers for a connector's upstream server, or null when it needs the user to sign in again. */

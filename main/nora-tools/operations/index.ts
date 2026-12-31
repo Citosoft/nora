@@ -20,6 +20,7 @@ import { createThreadOperations } from "./threads";
 import { createChatOperations } from "./chats";
 import { createWorkflowOperations } from "./workflows";
 import { createWorkerOperations } from "./workers";
+import { createDeviceOperations } from "@main/nora-tools/devices/operations";
 
 /**
  * Composes every tool domain. Nora, bot and plain-worker threads get different tool sets, and a bot answering in a group or
@@ -33,7 +34,9 @@ export function createNoraToolOperations(options: NoraToolOperationOptions & Nor
       if (!conversation || conversation.group || conversation.direct) return null;
       if (!conversation.bot && conversation.source?.kind === "worker") return { conversation, audience: "worker" };
       const parent = conversation.parentId ? options.host.header(conversation.parentId)?.conversation : undefined;
-      return { conversation, audience: conversation.bot ? "bot" : "nora", ...(parent?.group || parent?.direct ? { chat: parent } : {}) };
+      const chat = parent?.group || parent?.direct ? parent : undefined;
+      const askUser = chat && options.chatQuestionFor?.(conversation);
+      return { conversation, audience: conversation.bot ? "bot" : "nora", ...(chat ? { chat } : {}), ...(askUser ? { askUser } : {}) };
     },
     asks: createAskOperations(options),
     memory: createMemoryOperations(options),
@@ -42,6 +45,7 @@ export function createNoraToolOperations(options: NoraToolOperationOptions & Nor
     bots: createBotOperations(options),
     botHome: createBotHomeOperations(options),
     app: createAppOperations(options),
+    devices: createDeviceOperations(options),
     apps: createAppsOperations(options),
     browser: createBrowserOperations(options),
     computerUse: createComputerUseOperations(options),

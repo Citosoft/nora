@@ -3,7 +3,7 @@ import { Pressable } from "react-native";
 import { router } from "expo-router";
 import type { BotDirectoryIntent, BotsScreenProps } from "@/types/botSettings.types";
 import { routes } from "@/navigation/routes";
-import { capabilityGate } from "@/state/runtimeCompatibility";
+import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useAppAccount } from "@/hooks/useAppAccount";
 import { useIsWideLayout } from "@/hooks/useIsWideLayout";
 import { AccountAvatar } from "@/components/common/AccountAvatar";

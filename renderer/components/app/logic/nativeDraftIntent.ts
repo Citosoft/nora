@@ -1,7 +1,7 @@
 import type { NativeDraftInput, NativeDraftIntent } from "@/components/app/types/nativeConversation.types";
 import type { ConversationClient } from "@/components/app/types/conversationClient.types";
 import { sameProviderBinding } from "@shared/conversations/providerBinding";
-import { describeMessage, pickMessageAttachments } from "@shared/conversations/messageAttachments";
+import { describeMessage, promptTitle, pickMessageAttachments } from "@shared/conversations/messageAttachments";
 
 export function createDraftIntent(input: NativeDraftInput, nextId: () => string): NativeDraftIntent {
   const conversationId = input.conversationId ?? nextId();
@@ -9,7 +9,7 @@ export function createDraftIntent(input: NativeDraftInput, nextId: () => string)
   if (!input.conversationId) {
     if (!input.role) throw new Error("Choose your role before starting a thread.");
     const direct = input.direct;
-    create = { kind: "create", commandId: nextId(), conversationId, title: direct ? direct.title : describeMessage(input.text, input).slice(0, 100),
+    create = { kind: "create", commandId: nextId(), conversationId, title: direct ? direct.title : promptTitle(describeMessage(input.text, input)),
       ...(input.source ? { source: input.source } : {}), workspace: direct ? direct.home.workspace : input.workspace.workspace,
       ...(input.additionalDirectories?.length && !input.group && !direct ? { additionalDirectories: [...input.additionalDirectories] } : {}),
       provider: input.provider, parentId: null,
@@ -17,7 +17,7 @@ export function createDraftIntent(input: NativeDraftInput, nextId: () => string)
       ...(input.group ? { group: input.group } : direct ? { direct: direct.request } : { role: input.role }) };
   }
   return { create,
-    submit: { kind: "submit", commandId: nextId(), conversationId, runId: nextId(), instruction: input.text.trim(), ...pickMessageAttachments(input),
+    submit: { kind: "submit", commandId: nextId(), conversationId, runId: nextId(), instruction: input.text.trim() ? input.text : "", ...pickMessageAttachments(input),
       ...(input.conversationId && input.currentProvider && !sameProviderBinding(input.currentProvider, input.provider)
         ? { providerChange: { expected: input.currentProvider, next: input.provider } } : {}) } };
 }

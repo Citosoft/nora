@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDirectoryClient } from "@/api/directory/directoryClient";
-import { RemoteRequestError } from "@/api/http/remoteRequestError";
-import type { FetchLike } from "@/types/http.types";
-import { fakeFetch, json } from "./fixtures/fakeFetch";
+import { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
+import type { FetchLike } from "@shared/types/remote-access/client/http.types";
+import { fakeFetch, json } from "../../../../tests/unit/shared/remote-access/client/fixtures/fakeFetch";
 
 const runtime = { installationId: "inst_0123456789abcdef", name: "Studio Mac", environment: "desktop", hostname: "abc123.remote.withnora.run",
   tunnelId: "tunnel-1", registeredAt: "2026-11-01T09:00:00.000Z" };

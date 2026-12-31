@@ -7,7 +7,7 @@ export const botMemoryChannel = "bot-memory:request";
 export const botMemoryRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("list"), botId: botIdSchema }).strict(),
   z.object({ kind: z.literal("add"), botId: botIdSchema, workspaceId: id.nullable(), text: z.string().trim().min(1).max(BOT_MEMORY_TEXT_MAX) }).strict(),
-  z.object({ kind: z.literal("update"), botId: botIdSchema, id, text: z.string().trim().min(1).max(BOT_MEMORY_TEXT_MAX) }).strict(),
+  z.object({ kind: z.literal("update"), botId: botIdSchema, id, text: z.string().trim().min(1).max(BOT_MEMORY_TEXT_MAX), workspaceId: id.nullable().optional() }).strict(),
   z.object({ kind: z.literal("remove"), botId: botIdSchema, id }).strict()
 ]);
 export const botMemoryReplySchema = z.discriminatedUnion("ok", [

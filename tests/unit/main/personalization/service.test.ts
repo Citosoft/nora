@@ -2,7 +2,12 @@ import { effectiveExperience } from "@shared/personalization/experience";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_APP_SETTINGS } from "@shared/appTypes";
+import { ExecutionCommandError } from "@main/execution/errors";
+import { personalizationErrorMessage } from "@main/personalization/errorMessage";
 import { PersonalizationService } from "@main/personalization/service";
+import { nativeCapabilities } from "@main/execution/providerCapabilities";
+import { readPersonalization } from "@shared/personalization/settings";
+import { personalizationRequestSchema } from "@shared/personalization/gateway";
 import type { WorkspaceCatalog } from "@main/types/personalization/services.types";
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import { threadPreferences, DEFAULT_THREAD_PREFERENCES } from "@shared/personalization/threads";
@@ -26,6 +31,28 @@ test("thread preference patches merge independently and retain existing settings
   assert.equal(threadPreferencesPatchSchema.safeParse({ toolOutputBudget: "unsupported" }).success, false);
   assert.equal(threadPreferencesPatchSchema.safeParse({ claudeAutoCompactTokens: 99 }).success, false);
   assert.equal(threadPreferencesPatchSchema.safeParse({ settleAfterDays: 0 }).success, false);
+});
+
+test("clearing chat activity touches only that chat's marker, never moves back and survives a settings read", async () => {
+  let settings = structuredClone(DEFAULT_APP_SETTINGS);
+  const catalog: WorkspaceCatalog = { list: () => [], registrations: () => [], async bindProject() { throw new Error("unused"); }, async setProjectCheckouts() { return false; },
+    async ensurePersonal() { throw new Error("unused"); }, async addFolder() { throw new Error("unused"); } };
+  const service = new PersonalizationService({ read: () => settings, async update(change) { settings = change(settings); return settings; } }, catalog,
+    { environmentId: "local", providers: [], cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {} });
+  const before = structuredClone(settings);
+  const clear = (conversationId: string, through: string) => service.request({ kind: "clear-chat-activity", conversationId, through });
+  await clear("chat", "2026-11-20T10:00:00.000Z");
+  await clear("chat", "2026-11-10T10:00:00.000Z");
+  await clear("other", "2026-11-05T10:00:00.000Z");
+  const chatActivityClears = { chat: "2026-11-20T10:00:00.000Z", other: "2026-11-05T10:00:00.000Z" };
+  assert.deepEqual(settings, { ...before, personalization: { ...before.personalization, chatActivityClears } });
+  assert.deepEqual(readPersonalization(settings.personalization).chatActivityClears, chatActivityClears);
+});
+
+test("never hiding chat activity is a saved choice rather than a missing one", () => {
+  const { personalization } = DEFAULT_APP_SETTINGS;
+  assert.equal(threadPreferences(personalization).hideActivityAfterDays, 7);
+  assert.equal(threadPreferences({ ...personalization, threads: { hideActivityAfterDays: null } }).hideActivityAfterDays, null);
 });
 
 test("idle compaction defaults to suggestion and opt-in preferences persist independently of roles", async () => {
@@ -130,6 +157,33 @@ test("set-thread-model with the nora-chat target saves and clears Nora's chat mo
   assert.equal(settings.personalization.threadModel?.kind, "claude");
 });
 
+test("Nora's approval setting validates the current account and policy, persists, and resets independently", async () => {
+  let settings = structuredClone(DEFAULT_APP_SETTINGS);
+  const account = { kind: "claude", instanceId: "local" } as const;
+  settings.personalization.threadModel = { ...account, model: "opus" };
+  const other = { ...account, instanceId: "work", policyId: "ask" };
+  settings.personalization.noraChatPermissions = [other];
+  const before = structuredClone(settings.personalization);
+  const personal: NativeWorkspace = { id: "personal", name: "Personal", kind: "personal", workspace: {
+    projectId: "personal", environmentId: "local", checkoutId: "checkout", path: "/personal", branch: "", access: "write" } };
+  const catalog: WorkspaceCatalog = { list: () => [personal], registrations: () => [], async bindProject() { throw new Error("unused"); },
+    async setProjectCheckouts() { return false; }, async ensurePersonal() { return personal; }, async addFolder() { throw new Error("unused"); } };
+  const service = new PersonalizationService({ read: () => settings, async update(change) { settings = change(settings); return settings; } }, catalog,
+    { environmentId: "local", providers: [{ ...account, label: "Claude", reportsMcp: false }], cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {},
+      async providerCatalog() { return { status: "available", catalog: { ...account, authentication: "present", capabilities: nativeCapabilities,
+        models: [], policies: [{ id: "ask", label: "Ask" }, { id: "auto", label: "Auto" }] } }; } });
+  const save = (policyId: string | null, instanceId = "local") => service.request(personalizationRequestSchema.parse({
+    kind: "set-nora-chat-permission", workspaceId: personal.id, permission: { ...account, instanceId, policyId }
+  }));
+  await assert.rejects(save("auto", "other"), /provider changed/);
+  await assert.rejects(save("unsupported"), /no longer available/);
+  assert.deepEqual(settings.personalization, before);
+  await save("auto");
+  assert.deepEqual(readPersonalization(settings.personalization), { ...before, noraChatPermissions: [other, { ...account, policyId: "auto" }] });
+  await save(null);
+  assert.deepEqual(readPersonalization(settings.personalization), { ...before, noraChatPermissions: [other, { ...account, policyId: null }] });
+});
+
 test("set-favorite-model adds and removes favourites and drops the field once empty", async () => {
   let settings = structuredClone(DEFAULT_APP_SETTINGS);
   const catalog: WorkspaceCatalog = { list: () => [], registrations: () => [], async bindProject() { throw new Error("unused"); }, async setProjectCheckouts() { return false; },
@@ -164,7 +218,7 @@ test("sync-checkouts registers the project's worktrees; background syncs publish
   assert.equal(published, 1);
 });
 
-test("welcome-nora greets once, and only when a runtime and the Personal workspace exist", async () => {
+test("welcome-nora greets once, and only when a signed-in runtime and the Personal workspace exist", async () => {
   let settings = structuredClone(DEFAULT_APP_SETTINGS);
   const personal: NativeWorkspace = { id: "personal", name: "Personal", kind: "personal", workspace: {
     projectId: "personal", environmentId: "local", checkoutId: "checkout", path: "/personal", branch: "", access: "write" } };
@@ -172,20 +226,44 @@ test("welcome-nora greets once, and only when a runtime and the Personal workspa
   const catalog: WorkspaceCatalog = { list: () => workspaces, registrations: () => [], async bindProject() { throw new Error("unused"); }, async setProjectCheckouts() { return false; },
     async ensurePersonal() { return personal; }, async addFolder() { return personal; } };
   const greeted: string[] = [];
+  let authentication: "required" | "present" = "required";
   const claude = { kind: "claude" as const, instanceId: "claude", label: "Claude", reportsMcp: true };
   const service = (providers: readonly (typeof claude)[]) => new PersonalizationService({ read: () => settings, async update(change) { settings = change(settings); return settings; } }, catalog,
-    { environmentId: "local", providers, cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {}, welcomeNora: (workspace) => { greeted.push(workspace.id); } });
+    { environmentId: "local", providers, cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {}, welcomeNora: (workspace) => { greeted.push(workspace.id); },
+      async providerCatalog(kind, instanceId) { return { status: "available", catalog: { kind, instanceId, authentication, capabilities: nativeCapabilities, models: [], policies: [] } }; } });
 
   await service([claude]).request({ kind: "welcome-nora" });
   assert.deepEqual(greeted, [], "no Personal workspace yet");
   workspaces = [personal];
   await service([]).request({ kind: "welcome-nora" });
   assert.deepEqual(greeted, [], "no runtime to answer yet");
+  const ready = service([claude]);
+  await ready.request({ kind: "welcome-nora" });
+  assert.deepEqual(greeted, [], "nobody is signed in to answer yet");
   assert.equal(settings.personalization.noraWelcomedAt, undefined, "a skipped greeting stays retryable");
 
-  const ready = service([claude]);
+  authentication = "present";
   await ready.request({ kind: "welcome-nora" });
   await ready.request({ kind: "welcome-nora" });
   assert.deepEqual(greeted, ["personal"]);
   assert.ok(settings.personalization.noraWelcomedAt);
+});
+
+test("register-workspace reports an actionable unavailable error for non-local workspaces", async () => {
+  let settings = structuredClone(DEFAULT_APP_SETTINGS);
+  const catalog: WorkspaceCatalog = { list: () => [], registrations: () => [], async bindProject() { throw new Error("unused"); },
+    async setProjectCheckouts() { return false; }, async ensurePersonal() { throw new Error("unused"); }, async addFolder() { throw new Error("unused"); } };
+  const service = new PersonalizationService({ read: () => settings, async update(change) { settings = change(settings); return settings; } }, catalog,
+    { environmentId: "local", providers: [], cursor: () => 0, async chooseFolder() { return null; }, async openFolder() {}, resolveProject: () => null });
+
+  await assert.rejects(
+    service.request({ kind: "register-workspace", projectId: "ssh-project-1" }),
+    (error: unknown) => {
+      assert.ok(error instanceof ExecutionCommandError);
+      assert.equal(error.code, "unavailable");
+      assert.equal(personalizationErrorMessage(error, "register-workspace"), error.message);
+      assert.doesNotMatch(personalizationErrorMessage(error, "register-workspace"), /save this setup/);
+      return true;
+    }
+  );
 });

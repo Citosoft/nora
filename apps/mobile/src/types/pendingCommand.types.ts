@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { CommandReceipt } from "@shared/types/conversation/contracts.types";
-import type { RemoteRequestError } from "@/api/http/remoteRequestError";
+import type { RemoteRequestError } from "@shared/remote-access/client/remoteRequestError";
 import type { pendingCommandSchema } from "@/commands/pendingCommandSchema";
 
 /**

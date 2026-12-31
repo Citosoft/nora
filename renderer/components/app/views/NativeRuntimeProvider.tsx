@@ -1,3 +1,5 @@
+import { SoftwareUpdatesProvider } from "@/components/app/context/softwareUpdatesContext";
+import { RemoteRuntimesProvider } from "@/components/app/context/remoteRuntimesContext";
 import { defaultExperience, effectiveExperience } from "@shared/personalization/experience";
 import { AssistantSetup } from "../panels/personalization/AssistantSetup";
 import { WorkSetup } from "../panels/personalization/WorkSetup";
@@ -7,10 +9,10 @@ import { materializeLegacyContext } from "@/components/app/logic/thread-workspac
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeRuntimeContext } from "@/components/app/context/nativeRuntimeContext";
-import { nativeConversationBridge, nativePersonalizationClient } from "@/components/app/clients/nativeRuntimeClient";
+import { nativePersonalizationClient } from "@/components/app/clients/nativeRuntimeClient";
 import { inboxClient } from "@/components/app/clients/inboxClient";
 import { createInboxStore } from "@/components/app/logic/inbox/store";
-import { createConversationClient } from "@/components/app/clients/createConversationClient";
+import { createLiveConversationClient } from "@/components/app/clients/liveConversationClient";
 import { createThreadWorkspaceStore } from "@/components/app/logic/thread-workspace/store";
 import { createThreadLayoutPersistence } from "@/components/app/logic/thread-workspace/persistence";
 import { RoleOnboarding } from "@/components/app/panels/personalization/RoleOnboarding";
@@ -45,7 +47,7 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
   const inbox = useMemo(() => createInboxStore({ client: inboxClient }), []);
   useEffect(() => inbox.start(), [inbox]);
   const store = useMemo(() => environmentId ? createThreadWorkspaceStore({ boot: { environmentId, cursor: 0, providers: [], workspaces: [], sharedBots: [], noraTools: noraToolsStatus("idle"),
-    personalization: { defaultRole: null, workspaceRoles: {} } }, client: createConversationClient(nativeConversationBridge, environmentId), unread: inbox,
+    personalization: { defaultRole: null, workspaceRoles: {} } }, client: createLiveConversationClient(environmentId, () => true), unread: inbox,
     persistence: createThreadLayoutPersistence(localStorage, environmentId), nextId: () => crypto.randomUUID(), now: () => new Date().toISOString() }) : null, [environmentId, inbox]);
   // Supply the real boot cursor before the thread workspace starts its event subscription.
   useLayoutEffect(() => { if (store && boot) store.updateBoot(boot); }, [store, boot]);
@@ -85,6 +87,6 @@ export function NativeRuntimeProvider({ children }: NativeRuntimeProviderProps) 
     </div></SetupWindowShell>
   </NativeRuntimeContext.Provider>;
   return <NativeRuntimeContext.Provider value={ports}><InboxContext.Provider value={inbox}><FavoriteModelsContext.Provider value={favoriteModels}>
-    <ThreadWorkspaceComposition store={ports.store}>{children}</ThreadWorkspaceComposition>
+    <ThreadWorkspaceComposition store={ports.store}><RemoteRuntimesProvider><SoftwareUpdatesProvider>{children}</SoftwareUpdatesProvider></RemoteRuntimesProvider></ThreadWorkspaceComposition>
   </FavoriteModelsContext.Provider></InboxContext.Provider></NativeRuntimeContext.Provider>;
 }

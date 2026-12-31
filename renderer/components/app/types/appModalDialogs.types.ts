@@ -1,3 +1,4 @@
+import type { ComputerWorkspaceDialogProps } from "@/components/app/types/remoteRuntimes.types";
 import type {
 AboutDialogProps,
 AddWorkspaceDialogProps,
@@ -8,7 +9,6 @@ CreateTerminalDialogProps,
 ErrorDialogProps,
 LinuxAptSetupDialogProps,
 OAuthDeviceCodeDialogProps,
-RemoteWorkspaceDialogProps,
 RemoveMissingWorkspaceDialogProps,
 ResetWorkspacesDialogProps,
 ResourceMonitorDialogProps,
@@ -32,7 +32,7 @@ export type AppModalDialogsContextValue = {
   createTerminal: CreateTerminalDialogProps;
   createPullRequest: CreatePullRequestDialogProps;
   addWorkspace: AddWorkspaceDialogProps;
-  remoteWorkspace: RemoteWorkspaceDialogProps;
+  computerWorkspace: ComputerWorkspaceDialogProps;
   linuxAptSetup: LinuxAptSetupDialogProps;
   browserCookieImport: BrowserCookieImportPromptDialogProps;
   analyticsConsent: AnalyticsConsentDialogProps;

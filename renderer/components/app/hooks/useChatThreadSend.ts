@@ -11,7 +11,7 @@ export function useChatThreadSend({ client, target, chatId, composer, onComposer
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async (): Promise<void> => {
-    const text = composer.text.trim();
+    const text = composer.text;
     const ids = composer.pending ?? newBranchIds();
     onComposerChange({ pending: ids });
     setSending(true); setError(null);

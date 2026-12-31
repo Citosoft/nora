@@ -1,7 +1,7 @@
 import type { RemoteBot, RuntimeInfo } from "@shared/types/remote-access/runtimeApi.types";
 import type { BotRoutineActionRequest, RemoteRoutine } from "@shared/types/remote-access/botProfile.types";
 import type { IconName } from "./icon.types";
-import type { RuntimeSession } from "./runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 
 /** How a routine reads in a bot's profile and its own sheet. */
 export interface RoutinePresentation {

@@ -10,7 +10,9 @@ function fixture() {
   const window = { isDestroyed: () => false, webContents };
   const getWindowState = mock.fn<MainWindowNotificationsDeps["getWindowState"]>(() => ({
     isMaximized: true,
-    platform: "linux"
+    isFullScreen: false,
+    platform: "linux",
+    cornerMode: "css"
   }));
   const deps: MainWindowNotificationsDeps = {
     getMainWindow: () => window,
@@ -33,7 +35,7 @@ test("live renderer receives shutdown progress and terminal output on their orig
     ["app:closing-progress", progress],
     ["terminal:data", { sessionId: "session", data: "final output" }],
     ["local-terminal:changed", null],
-    ["window:state-changed", { isMaximized: true, platform: "linux" }]
+    ["window:state-changed", { isMaximized: true, isFullScreen: false, platform: "linux", cornerMode: "css" }]
   ]);
 });
 

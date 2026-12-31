@@ -4,6 +4,9 @@ import type { NativeProvider } from "@shared/ipc/types/personalizationGateway.ty
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { BotHomeStore } from "@main/types/bots/home.types";
 import type { SharedBotLibrary } from "@main/types/bots/sharedBots.types";
+import type { DefaultBindingInput } from "@main/types/execution/defaultBinding.types";
+
+export interface LocalProject { path: string; name: string; }
 
 export interface PersonalizationServiceOptions {
   /** Installs an entire routine set or throws without saving any. */
@@ -15,13 +18,15 @@ export interface PersonalizationServiceOptions {
   cursor(): number;
   environmentId: string;
   providers: readonly NativeProvider[];
+  providerCatalog?: DefaultBindingInput["catalog"];
   installProvider?(kind: "claude" | "codex"): Promise<void>;
   /** Re-discovers installed runtimes, registering new ones with the execution host, and returns the current list. */
   refreshProviders?(): Promise<readonly NativeProvider[]>;
   chooseFolder(): Promise<{ path: string; name: string } | null>;
   openFolder(path: string): Promise<void>;
   activateWorkspace?(path: string): Promise<void>;
-  resolveProject?(id: string): { path: string; name: string } | null;
+  /** Null for an unknown project; throws for one this host cannot run threads in. */
+  resolveProject?(id: string): LocalProject | null;
   /** Paths of a project's ready worktrees, registered as extra checkouts of its workspace. */
   projectCheckouts?(projectId: string): readonly string[];
   /** Shared workspace bot files; absent where bots are not supported. */

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { subscribeToBotChanges } from "@/state/botSettingsChanges";
 import type { RemoteBot } from "@shared/types/remote-access/runtimeApi.types";
-import type { RuntimeSession } from "@/types/runtimeSession.types";
+import type { RuntimeSession } from "@shared/types/remote-access/client/runtimeSession.types";
 import { affectsSummaries } from "@/state/eventRelevance";
 import { useSessionResource } from "./useSessionResource";
 

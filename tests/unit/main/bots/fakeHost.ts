@@ -9,7 +9,7 @@ import { conversation } from "../nora-tools/fixture";
 
 const terminal = new Set<ConversationRun["state"]>(["completed", "failed", "interrupted"]);
 
-/** Answers each submitted instruction with `reply(botId, instruction)`; a null reply leaves the run pending until interrupted. */
+/** An Error fails the run, with its `cause` as the failure code. Answers each submitted instruction with `reply(botId, instruction)`; a null reply leaves the run pending until interrupted. */
 export function fakeHost(bots: readonly BotDefinition[], reply: (botId: string, instruction: string) => string | null | Error | Promise<string | null | Error>) {
   const conversations = new Map<string, Conversation>();
   const items = new Map<string, TimelineItem[]>();
@@ -27,9 +27,9 @@ export function fakeHost(bots: readonly BotDefinition[], reply: (botId: string, 
     const event = { schemaVersion: 1, id: `e${cursor}`, conversationId, cursor, at: "2026-11-13T00:00:00.000Z", payload } as ConversationEvent;
     for (const listener of [...listeners]) if (!listener.conversationId || listener.conversationId === conversationId) listener.onEvent(event);
   };
-  const run = (conversationId: string, id: string, state: ConversationRun["state"], failure: string | null = null): ConversationRun =>
+  const run = (conversationId: string, id: string, state: ConversationRun["state"], failure: string | null = null, code: unknown = "provider"): ConversationRun =>
     ({ id, conversationId, instruction: "x", state, attemptId: id, nativeTurnId: null, createdAt: "", updatedAt: "",
-      failure: failure ? { code: "provider", message: failure, retryable: true } : null, usage: null, review: "pending" }) as ConversationRun;
+      failure: failure ? { code, message: failure, retryable: true } : null, usage: null, review: "pending" }) as ConversationRun;
   const host: BotConversationHost = {
     async execute(command, frozenBot) {
       commands.push(command);
@@ -45,7 +45,7 @@ export function fakeHost(bots: readonly BotDefinition[], reply: (botId: string, 
         const botId = conversations.get(command.conversationId)?.bot?.botId ?? "";
         void Promise.resolve(reply(botId, command.instruction)).then((answer) => {
         if (answer !== null) setTimeout(() => {
-          if (answer instanceof Error) { emit(command.conversationId, { kind: "run", run: run(command.conversationId, command.runId, "failed", answer.message) }); return; }
+          if (answer instanceof Error) { emit(command.conversationId, { kind: "run", run: run(command.conversationId, command.runId, "failed", answer.message, answer.cause) }); return; }
           items.set(command.conversationId, [...(items.get(command.conversationId) ?? []),
             { kind: "message", id: `${command.runId}:a`, runId: command.runId, createdAt: "", role: "assistant", text: answer, complete: true }]);
           emit(command.conversationId, { kind: "run", run: run(command.conversationId, command.runId, "completed") });

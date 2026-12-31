@@ -19,6 +19,25 @@ const GOOGLE_SETUP = { url: "https://developers.google.com/workspace/guides/conf
  * against each), so connecting never raises the challenge that starts sign-in; it is started from their OAuth metadata instead.
  */
 const GOOGLE = { registration: "client" as const, setup: GOOGLE_SETUP, unchallengedSignIn: true };
+const googleScope = (...names: readonly string[]): string => names.map((name) => `https://www.googleapis.com/auth/${name}`).join(" ");
+
+/**
+ * Each Google server advertises every scope its tools accept, broad and restricted ones included, so an unpinned sign-in asks for
+ * all of them. These are the narrowest sets that still cover each server's tools (from Google's MCP tool references): one scope
+ * accepted by every tool where one exists, and read-only plus app-created-file access for Drive rather than all of Drive.
+ */
+const GOOGLE_SCOPES = {
+  // gmail.modify is the narrowest scope `forward` accepts and also covers reading, drafting, sending, labels, trash and spam;
+  // `create_filter` accepts only filter or basic-settings scopes, and gmail.settings.filters is the narrower of the two.
+  gmail: googleScope("gmail.modify", "gmail.settings.filters"),
+  calendar: googleScope("calendar.events", "calendar.calendarlist.readonly"),
+  drive: googleScope("drive.readonly", "drive.file"),
+  docs: googleScope("documents"),
+  sheets: googleScope("spreadsheets"),
+  slides: googleScope("presentations"),
+  chat: googleScope("chat.messages.readonly", "chat.messages.create", "chat.messages.reactions.create", "chat.spaces.readonly",
+    "chat.spaces.create", "chat.memberships", "chat.users.readstate", "chat.users.spacesettings")
+} as const;
 
 /**
  * Official hosted MCP servers and mail tools served locally by Nora.
@@ -28,14 +47,13 @@ export const CONNECTOR_GALLERY: readonly ConnectorGalleryEntry[] = [
   { id: "microsoft", name: "Outlook / Microsoft 365", summary: "Read recent Outlook inbox messages from a personal or work account.", url: MAIL_URLS.microsoft, category: "email", logo: domain("outlook.com"), registration: "local" },
   { id: "apple-mail", name: "Apple Mail", summary: "Read recent inbox messages from Mail on this Mac.", url: MAIL_URLS.apple, category: "email", logo: domain("apple.com"), registration: "local" },
   { id: "imap", name: "IMAP", summary: "Read IMAP mail over TLS and optionally send via SMTP with approval.", url: MAIL_URLS.imap, category: "email", logo: domain("imap.org"), registration: "local" },
-  { id: "gmail", name: "Gmail", summary: "Read, search, draft and send mail.", url: "https://gmailmcp.googleapis.com/mcp/v1", category: "email", logo: domain("gmail.com"), ...GOOGLE },
-  { id: "google-calendar", name: "Google Calendar", summary: "Events, availability and invitations.", url: "https://calendarmcp.googleapis.com/mcp/v1", category: "calendar", logo: domain("calendar.google.com"), ...GOOGLE,
-    scope: "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly" },
-  { id: "google-drive", name: "Google Drive", summary: "Find, read and organise files.", url: "https://drivemcp.googleapis.com/mcp/v1", category: "documents", logo: domain("drive.google.com"), ...GOOGLE },
-  { id: "google-docs", name: "Google Docs", summary: "Read and write documents.", url: "https://docsmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("docs.google.com"), ...GOOGLE },
-  { id: "google-sheets", name: "Google Sheets", summary: "Read and update spreadsheets.", url: "https://sheetsmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("sheets.google.com"), ...GOOGLE },
-  { id: "google-slides", name: "Google Slides", summary: "Read and build presentations.", url: "https://slidesmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("slides.google.com"), ...GOOGLE },
-  { id: "google-chat", name: "Google Chat", summary: "Spaces, messages and threads.", url: "https://chatmcp.googleapis.com/mcp/v1", category: "chat", logo: domain("chat.google.com"), ...GOOGLE },
+  { id: "gmail", name: "Gmail", summary: "Read, search, draft and send mail.", url: "https://gmailmcp.googleapis.com/mcp/v1", category: "email", logo: domain("gmail.com"), ...GOOGLE, scope: GOOGLE_SCOPES.gmail },
+  { id: "google-calendar", name: "Google Calendar", summary: "Events, availability and invitations.", url: "https://calendarmcp.googleapis.com/mcp/v1", category: "calendar", logo: domain("calendar.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.calendar },
+  { id: "google-drive", name: "Google Drive", summary: "Find and read files, and create or change the ones Nora makes.", url: "https://drivemcp.googleapis.com/mcp/v1", category: "documents", logo: domain("drive.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.drive },
+  { id: "google-docs", name: "Google Docs", summary: "Read and write documents.", url: "https://docsmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("docs.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.docs },
+  { id: "google-sheets", name: "Google Sheets", summary: "Read and update spreadsheets.", url: "https://sheetsmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("sheets.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.sheets },
+  { id: "google-slides", name: "Google Slides", summary: "Read and build presentations.", url: "https://slidesmcp.googleapis.com/mcp/v1", category: "documents", logo: domain("slides.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.slides },
+  { id: "google-chat", name: "Google Chat", summary: "Spaces, messages and threads.", url: "https://chatmcp.googleapis.com/mcp/v1", category: "chat", logo: domain("chat.google.com"), ...GOOGLE, scope: GOOGLE_SCOPES.chat },
   { id: "slack", name: "Slack", summary: "Search and send messages, canvases and lists.", url: "https://mcp.slack.com/mcp", category: "chat", logo: domain("slack.com"), registration: "client",
     setup: { url: "https://api.slack.com/apps", note: "Slack needs a Slack app of your own (directory-listed or internal) with the MCP user scopes; paste its client ID and secret." } },
   { id: "notion", name: "Notion", summary: "Pages, databases and comments.", url: "https://mcp.notion.com/mcp", category: "documents", logo: domain("notion.so"), registration: "dynamic" },

@@ -14,12 +14,18 @@ test("buildSessionCenterSurfacePortsFromAssembly forwards session slices and cor
 
   const sessionSurface = { ...sessionSurfaceBase, terminalThemeId, terminalFontId };
   let settingsGroup: string | undefined;
+  const reconnectedProviders: string[] = [];
 
   const assembly = {
     core: { snapshot, resolvedTheme, appSettings: DEFAULT_APP_SETTINGS, openSettingsPage: (group) => { settingsGroup = group; } } as AppShellSignedInAssemblySources["core"],
     sessionSurface,
     centerTabs,
-    forge: { forgeOverview: null, isLoadingForgeOverview: false, refreshForgeOverview: () => undefined }
+    forge: {
+      forgeOverview: null,
+      isLoadingForgeOverview: false,
+      refreshForgeOverview: () => undefined,
+      connectForgeAccount: async (provider: string) => { reconnectedProviders.push(provider); }
+    }
   } as unknown as AppShellSignedInAssemblySources;
 
   const ports = buildSessionCenterSurfacePortsFromAssembly(assembly);
@@ -32,6 +38,8 @@ test("buildSessionCenterSurfacePortsFromAssembly forwards session slices and cor
   assert.strictEqual(ports.threadBackdrop, DEFAULT_APP_SETTINGS.threadBackdrop);
   assert.equal(ports.forgeItems.projectId, null);
   assert.equal(ports.forgeItems.overview, null);
+  ports.forgeItems.reconnect("gitlab");
+  assert.deepEqual(reconnectedProviders, ["gitlab"]);
   ports.forgeItems.openIntegrations();
   assert.equal(settingsGroup, "integrations");
   ports.onOpenThreadSettings();

@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { CheckCircle2, Circle, Trash2 } from "lucide-react";
+import { CheckCircle2, Circle, LoaderCircle, Play, Trash2 } from "lucide-react";
 import { useAppMainCenterContent } from "@/components/app/context/appMainCenterContentContext";
+import { useStartTask } from "@/components/app/hooks/useStartTask";
 import { useWorkspaceNavigation } from "@/components/app/hooks/useWorkspaceNavigation";
 import { useWorkspaceView } from "@/components/app/hooks/useWorkspaceView";
 import { resolveTaskCompletionTogglePath } from "@/components/app/logic/appUtils";
+import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
 import { filterBySearchText } from "@/components/app/logic/workspace-navigation/toolSidebars";
 import {
   ALL_TASK_SOURCES,
@@ -26,6 +28,7 @@ export function TasksSidebar({ projectId, query, collapsed }: TasksSidebarProps)
   const { fileEditorState, onCloseFileEditorTab } = workspaceSessionPanelProps;
   const { openTool } = useWorkspaceNavigation();
   const { view, updateView } = useWorkspaceView(projectId);
+  const { startingTaskPath, startTask } = useStartTask(projectId);
   const [bucket, setBucket] = useState<"open" | "done">("open");
   const [error, setError] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<TaskSourceFilter>(ALL_TASK_SOURCES);
@@ -83,6 +86,7 @@ export function TasksSidebar({ projectId, query, collapsed }: TasksSidebarProps)
           <ul className="space-y-0.5">
             {visible.map((task) => {
               const active = view.taskPath === task.path && openTaskPaths.has(task.path);
+              const isStarting = startingTaskPath === task.path;
               return (
               <li
                 key={task.path}
@@ -128,12 +132,36 @@ export function TasksSidebar({ projectId, query, collapsed }: TasksSidebarProps)
                   {task.dueDate && <TaskDueBadge dueDate={task.dueDate} completed={task.completed} variant="icon" className="ml-1.5" />}
                   {task.source && <TaskSourceBadge source={task.source} variant="icon" className="ml-1.5" />}
                 </button>
+                {!task.completed && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={`size-6 shrink-0 text-muted-foreground hover:text-foreground focus-visible:opacity-100 ${isStarting ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"}`}
+                    disabled={startingTaskPath !== null}
+                    aria-label={`Start ${task.title}`}
+                    tooltip="Start task"
+                    onClick={() => {
+                      setError(null);
+                      void startTask({ path: task.path, title: task.title }).catch((cause: unknown) =>
+                        setError(readIpcErrorMessage(cause, "Task could not be started."))
+                      );
+                    }}
+                  >
+                    {isStarting ? (
+                      <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Play className="size-3.5" aria-hidden="true" />
+                    )}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="mr-1 size-6 shrink-0 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+                  className="mr-1 size-6 shrink-0 text-muted-foreground opacity-0 hover:text-destructive focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
                   aria-label={`Delete ${task.title}`}
+                  tooltip="Delete task"
                   onClick={() => {
                     setError(null);
                     void taskCenterProps.onDeleteTask(projectId, task.path)

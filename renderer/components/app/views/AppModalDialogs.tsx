@@ -4,6 +4,7 @@ import { CreateTaskDialog } from "@/components/app/dialogs/CreateTaskDialog";
 import { PersonalWorkspaceIntro } from "@/components/app/dialogs/PersonalWorkspaceIntro";
 import { ObsidianWorkspaceSetupDialog } from "@/components/app/dialogs/ObsidianWorkspaceSetupDialog";
 import { ReleaseNotesDialog } from "@/components/app/dialogs/about/ReleaseNotesDialog";
+import { useHasOpened } from "@/components/app/hooks/useHasOpened";
 import { useModalClusterPorts } from "@/components/app/hooks/useModalClusterPorts";
 import { usePostUpdateReleaseNotes } from "@/components/app/hooks/usePostUpdateReleaseNotes";
 import { useAppModalDialogs } from "@/components/app/context/appModalDialogsContext";
@@ -17,7 +18,7 @@ import { ErrorDialog as AppErrorDialog } from "@/components/app/dialogs/ErrorDia
 import { KeyboardShortcutsDialog as AppKeyboardShortcutsDialog } from "@/components/app/dialogs/KeyboardShortcutsDialog";
 import { LinuxAptSetupDialog as AppLinuxAptSetupDialog } from "@/components/app/dialogs/LinuxAptSetupDialog";
 import { OAuthDeviceCodeDialog as AppOAuthDeviceCodeDialog } from "@/components/app/dialogs/OAuthDeviceCodeDialog";
-import { RemoteWorkspaceDialog as AppRemoteWorkspaceDialog } from "@/components/app/dialogs/RemoteWorkspaceDialog";
+import { ComputerWorkspaceDialog } from "@/components/app/dialogs/ComputerWorkspaceDialog";
 import { RemoveMissingWorkspaceDialog as AppRemoveMissingWorkspaceDialog } from "@/components/app/dialogs/RemoveMissingWorkspaceDialog";
 import { ResetWorkspacesDialog as AppResetWorkspacesDialog } from "@/components/app/dialogs/ResetWorkspacesDialog";
 import { ResourceMonitorDialog as AppResourceMonitorDialog } from "@/components/app/dialogs/ResourceMonitorDialog";
@@ -30,6 +31,8 @@ export const AppModalDialogs = () => {
   const { modalDialogs: { createTaskDialog } } = useModalClusterPorts();
   const hasBlockingDialogOpen = Object.values(d).some((dialog) => dialog.open) || !!createTaskDialog;
   const postUpdateReleaseNotes = usePostUpdateReleaseNotes(hasBlockingDialogOpen);
+  // The analytics question ends first-run setup, so the workspace introduction waits for a later launch instead of following it.
+  const askedForConsent = useHasOpened(d.analyticsConsent.open);
 
   return (
     <>
@@ -39,7 +42,7 @@ export const AppModalDialogs = () => {
         releaseNotes={postUpdateReleaseNotes}
         subtitle="Nora has been updated. Here’s what’s new in this version."
       />
-      <PersonalWorkspaceIntro blocked={hasBlockingDialogOpen || postUpdateReleaseNotes.open} />
+      <PersonalWorkspaceIntro blocked={hasBlockingDialogOpen || askedForConsent || postUpdateReleaseNotes.open} />
       <ObsidianWorkspaceSetupDialog blocked={hasBlockingDialogOpen || postUpdateReleaseNotes.open} />
       {createTaskDialog && <CreateTaskDialog {...createTaskDialog} />}
       <AppErrorDialog {...d.error} />
@@ -51,7 +54,7 @@ export const AppModalDialogs = () => {
       <AppCreateTerminalDialog {...d.createTerminal} />
       <AppCreatePullRequestDialog {...d.createPullRequest} />
       <AppAddWorkspaceDialog {...d.addWorkspace} />
-      <AppRemoteWorkspaceDialog {...d.remoteWorkspace} />
+      <ComputerWorkspaceDialog {...d.computerWorkspace} />
       <AppLinuxAptSetupDialog {...d.linuxAptSetup} />
       <AppBrowserCookieImportPromptDialog {...d.browserCookieImport} />
       <AppAnalyticsConsentDialog {...d.analyticsConsent} />

@@ -1,4 +1,7 @@
 import { TranscriptHistory } from "@/components/app/shared/TranscriptHistory";
+import { useComposerTagSource } from "@/components/app/hooks/useComposerTagSource";
+import { RemoteAgentSetup } from "@/components/app/shared/RemoteAgentSetup";
+import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, User } from "lucide-react";
 import { useAccount } from "@/components/app/hooks/useAccount";
@@ -24,11 +27,16 @@ import { findChatBot, isNoraChat } from "@shared/bots/noraChat";
 import { useNativeConversationPorts } from "@/components/app/hooks/useNativeConversationPorts";
 import { useNativeConversation } from "@/components/app/hooks/useNativeConversation";
 import { useThreadLinks } from "@/components/app/hooks/useThreadLinks";
-import { useTranscriptFollow } from "@/components/app/hooks/useTranscriptFollow";
+import { useChatTranscript } from "@/components/app/hooks/useChatTranscript";
 import { useChatActivity } from "@/components/app/hooks/useChatActivity";
+import { useChatActivityView } from "@/components/app/hooks/useChatActivityView";
 import { buildChatTimeline } from "@/components/app/logic/chatTimeline";
 import { chatParticipants } from "@/components/app/logic/chatParticipants";
 import { executionFailureMessage } from "@/components/app/logic/executionFailureMessage";
+import { ThreadSignInCard } from "@/components/app/panels/conversations/ThreadSignInCard";
+import { canRetryRun } from "@/components/app/logic/retryRun";
+import { startingWorkspaces } from "@/components/app/logic/remote-runtimes/ownWorkspaces";
+import { providerNeedingSignIn } from "@/components/app/logic/signInNeed";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { NativeQueue } from "@/components/app/panels/conversations/NativeQueue";
 import { ProviderSetupPanel } from "@/components/app/panels/conversations/ProviderSetupPanel";
@@ -62,12 +70,14 @@ import type { ChatSidebarThreads } from "@/components/app/types/chatThreadDetail
  */
 export function ChatConversationPanel() {
   const ports = useNativeConversationPorts();
+  // Branches, connectors, sign-in prompts and the context preview all act on this computer, so a chat on another one goes without them.
+  const remoteHost = useRemoteHost();
   const { client, document, workspace, runtime, setText, setBinding, submit, execute } = ports;
   const conversationId = document.target.kind === "thread" ? document.target.conversationId : null;
   const { view, error: loadError, older, reload } = useNativeConversation({ client, conversationId });
   const header = view?.header ?? null;
   const composer = useRef<ComposerEditorHandle>(null);
-  const transcript = useTranscriptFollow(view?.items);
+  const { transcript, requests } = useChatTranscript(view, conversationId);
   const onLinkClick = useThreadLinks(workspace.workspace.path);
   const bots = useMemo(() => effectiveBots(ports.state.personalization.bots, workspace.id, ports.state.sharedBots),
     [ports.state.personalization.bots, ports.state.sharedBots, workspace.id]);
@@ -78,7 +88,7 @@ export function ChatConversationPanel() {
   // Chats run on Nora's coordinators; the bots answer with their own models, so the send-ready binding is fixed.
   useEffect(() => { setBinding(binding, "inherited"); }, [binding, setBinding]);
   const entries = useMemo(() => buildChatTimeline(view?.items ?? [], ports.workThreads), [view?.items, ports.workThreads]);
-  const activity = useChatActivity(ports, conversationId, view?.items);
+  const activity = useChatActivityView(conversationId, useChatActivity(ports, conversationId, view?.items));
   const workThreads = useMemo(() => new Map(ports.workThreads.map((thread) => [thread.id, thread])), [ports.workThreads]);
   const chatTabs = useChatTabs(ports.workThreads, document.workspaceId);
   const { tab, startDraft } = chatTabs;
@@ -157,6 +167,7 @@ export function ChatConversationPanel() {
     const combined = [...botItems, ...memberItems];
     return combined.length > 0 ? combined : undefined;
   }, [participants, conversationId, otherOrgMembers]);
+  const tagSource = useComposerTagSource();
   const transcriptMentions = useMemo(() => mentions ?? bots.map(({ bot }) => ({ id: bot.id, name: bot.name,
     detail: bot.role || undefined, icon: <BotAvatar avatar={bot.avatar} size={20} /> })), [mentions, bots]);
   const direct = participants?.kind === "direct" ? participants.bot : null;
@@ -164,7 +175,8 @@ export function ChatConversationPanel() {
     && !!findChatBot(ports.state.personalization.bots, entry.id, ports.state.sharedBots, direct.botId)) : [],
   [direct, ports.state.workspaces, ports.state.environmentId, ports.state.personalization.bots, ports.state.sharedBots]);
   const savedDirect = header?.conversation.direct;
-  useDirectChatFollowsWorkspace(header?.conversation ?? null, document.workspaceId, chatWorkspaces, execute);
+  const offeredWorkspaces = useMemo(() => remoteHost ? startingWorkspaces(chatWorkspaces) : chatWorkspaces, [remoteHost, chatWorkspaces]);
+  useDirectChatFollowsWorkspace(header?.conversation ?? null, document.workspaceId, offeredWorkspaces, execute);
   // Where new work starts: a direct chat's chosen workspace (it follows the one you open it in), or a group's own.
   const workingWorkspaceId = savedDirect?.workspaceId ?? header?.conversation.workspace.projectId ?? workspace.id;
   const chatModel = useChatModel(workingWorkspaceId, direct?.botId ?? null);
@@ -172,14 +184,16 @@ export function ChatConversationPanel() {
     ? pendingChatModel(ports.state, entries, workThreads) : null;
   const workingWorkspaceName = ports.state.workspaces.find((entry) => entry.id === workingWorkspaceId)?.name ?? null;
   const contextRevision = `${header?.cursor ?? 0}:${ports.workThreads.map((thread) => `${thread.id}@${thread.updatedAt}`).join(",")}`;
-  const context = useMemo(() => ({ chatId: savedDirect ? conversationId : null, draft: document.text, revision: contextRevision }),
-    [savedDirect, conversationId, document.text, contextRevision]);
+  const context = useMemo(() => ({ chatId: savedDirect && !remoteHost ? conversationId : null, draft: document.text, revision: contextRevision }),
+    [savedDirect, remoteHost, conversationId, document.text, contextRevision]);
   // Nora has no connector selection of its own; its threads use the account's connectors like any other Nora thread.
-  const connectorSubject = useMemo(() => direct && !isNoraChat(direct.botId) ? { workspaceId: workingWorkspaceId, botId: direct.botId } : null, [direct, workingWorkspaceId]);
-  const footer = direct ? <ChatWorkspacePicker workspaces={chatWorkspaces} selectedId={workingWorkspaceId}
+  const connectorSubject = useMemo(() => direct && !remoteHost && !isNoraChat(direct.botId) ? { workspaceId: workingWorkspaceId, botId: direct.botId } : null, [direct, remoteHost, workingWorkspaceId]);
+  const footer = direct ? <ChatWorkspacePicker workspaces={chatWorkspaces.filter((entry) => entry.id === workingWorkspaceId || offeredWorkspaces.includes(entry))} selectedId={workingWorkspaceId}
     fixed={!savedDirect || savedDirect.scope.kind === "workspace"} disabled={busy || settled}
     onSelect={(workspaceId) => { if (header) void execute({ kind: "set-direct-workspace", commandId: crypto.randomUUID(), conversationId: header.conversation.id, workspaceId }); }} /> : undefined;
   const hasProviders = ports.state.providers.length > 0;
+  const latestRun = view?.runHistory.runs.at(-1) ?? null;
+  const signInProvider = providerNeedingSignIn({ failure: executionFailure, binding: null, workThreads: ports.workThreads, providers: ports.state.providers });
   const failureMessage = executionFailure ? executionFailureMessage(executionFailure) : null;
   const showFailureConfigActions = Boolean(
     failureMessage
@@ -203,7 +217,7 @@ export function ChatConversationPanel() {
   } };
   return <Tabs value={tab} onValueChange={chatTabs.select} asChild><section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={participants.kind === "direct" ? `Chat with ${participants.bot.name}` : "Group chat"}>
     <ChatHeader participants={participants} tabs={chatTabs.tabs} drafts={chatTabs.drafts}
-      onNewBranch={conversationId ? (botId) => chatTabs.startDraft(botId) : undefined} onCloseDraft={chatTabs.closeDraft} onCloseThread={setClosing} />
+      onNewBranch={conversationId && !remoteHost ? (botId) => chatTabs.startDraft(botId) : undefined} onCloseDraft={chatTabs.closeDraft} onCloseThread={setClosing} />
     <ChatCloseThreadDialog thread={closing ? workThreads.get(closing) ?? null : null} onCancel={() => setClosing(null)} onConfirm={confirmClose} />
     <TabsContent value={CHAT_TAB} className="flex min-h-0 flex-1">
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -215,14 +229,14 @@ export function ChatConversationPanel() {
         {conversationId && !view && !loadError && <p className="mt-4 text-muted-foreground">Loading chat…</p>}
         {!entries.length && !conversationId && <ChatGreeting participants={participants} />}
         <ChatTranscript entries={entries} workThreads={workThreads} onOpenThread={ports.openThread} onLinkClick={onLinkClick} mentions={transcriptMentions}
-          onBranch={conversationId ? branchFromMessage : undefined}
-          onQuickReply={header && !active && !current && !settled && !busy && !pending && !header.pendingRequests.length && !header.queuedRuns.length
+          onBranch={conversationId && !remoteHost ? branchFromMessage : undefined}
+          onQuickReply={header && !active && !current && !settled && !busy && !pending && !requests.toasts.length && !header.pendingRequests.length && !header.queuedRuns.length
             ? async (reply) => {
               transcript.jumpToLatest();
               await ports.quickReply(reply);
             } : undefined} />
-        {header && <ChatRequests conversationId={header.conversation.id} />}
-        {active && speaker && <ChatTyping bot={speaker} thread={current} />}
+        <ChatRequests {...requests} />
+        {active && speaker && !requests.toasts.length && <ChatTyping bot={speaker} thread={current} />}
       </div>
     </div>
     </TranscriptHistory>
@@ -231,7 +245,10 @@ export function ChatConversationPanel() {
     {/* Each tab has its own composer: here messages go to the chat, in a branch tab straight to that branch. */}
     <div className="mx-auto w-full max-w-[808px] space-y-2 px-4 pb-5 sm:px-6">
       {nextModel && <p role="status" className="break-words text-xs text-muted-foreground">Next message will use {nextModel}</p>}
-      {failureMessage && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
+      {signInProvider && <ThreadSignInCard key={`${signInProvider.kind}:${signInProvider.instanceId}`} provider={signInProvider} retryDisabled={busy || !!pending}
+        onRetry={header && !settled && canRetryRun(latestRun) ? () => void ports.retryRun(latestRun, header.queuedRuns.length > 0) : null}
+        onOpenSettings={ports.providerSetup?.openProviderSettings} />}
+      {failureMessage && !signInProvider && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive">
         <p className="min-w-0 flex-1">{failureMessage}</p>
         {showFailureConfigActions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {direct && isNoraChat(direct.botId) && ports.openBotSettings && (
@@ -244,10 +261,12 @@ export function ChatConversationPanel() {
       </div>}
       {deliveryMessage && deliveryMessage !== failureMessage && <p role="alert" className="text-sm text-destructive">{deliveryMessage}</p>}
       {/* Bots answer a chat from their own threads, so their secret prompts surface here, where the user is. */}
-      {conversationId && <ConnectorAuthPromptStack conversationId={conversationId} />}
-      {conversationId && <ComputerUseAuthPromptStack conversationId={conversationId} />}
-      {conversationId && <BrowserPausePromptStack conversationId={conversationId} />}
-      {conversationId && <SecretPromptStack conversationId={conversationId} />}
+      {conversationId && !remoteHost && <>
+        <ConnectorAuthPromptStack conversationId={conversationId} />
+        <ComputerUseAuthPromptStack conversationId={conversationId} />
+        <BrowserPausePromptStack conversationId={conversationId} />
+        <SecretPromptStack conversationId={conversationId} />
+      </>}
       {endTurn && <div className="flex flex-wrap items-center gap-2">
         {active?.state === "recovering" && <Button type="button" size="sm" variant="outline" disabled={busy}
           onClick={() => void execute({ kind: "reconcile", commandId: crypto.randomUUID(), conversationId: active.conversationId, runId: active.id })}>Check status</Button>}
@@ -285,8 +304,9 @@ export function ChatConversationPanel() {
         />
       )}
       {!hasProviders
-        ? <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={false} />
-        : <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} footer={footer}
+        ? remoteHost ? <RemoteAgentSetup runtime={remoteHost} purpose="to chat with its bots" />
+          : <ProviderSetupPanel setup={ports.providerSetup} visible={ports.visible} translucent={false} />
+        : <ChatComposer inputRef={composer} value={text} disabled={!!pending || settled} canSend={canSend} mentions={mentions} tagSource={tagSource} footer={footer}
           placeholder={settled ? "Reopen this chat to continue" : `Message ${name}`}
           sendLabel={pending ? "Retry saved message" : active
             ? willSteerFollowUp({ followUp: threadPreferences(ports.state.personalization).followUp, nativeSteering: false, active }) ? "Steer message" : "Queue message"
