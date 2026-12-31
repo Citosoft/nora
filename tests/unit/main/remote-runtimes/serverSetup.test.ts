@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -126,6 +126,19 @@ test("installing sends the package, reports each step and keeps what the user sh
 test("the command sent to a server is one its shell can run", { skip: process.platform === "win32" }, () => {
   const command = installCommand(4).replace("exec sh -c", "exec sh -n -c");
   assert.equal(spawnSync("sh", ["-c", command], { encoding: "utf8" }).stderr, "");
+});
+
+test("the installer is asked for by the exact name it is packed under", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "nora-package-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(path.join(directory, "package"));
+  await writeFile(path.join(directory, "package", "install.sh"), "");
+  const packing = /run\("tar", \[(.+)\]\)/.exec(await readFile("scripts/buildServer.mjs", "utf8"))?.[1] ?? "";
+  assert.match(packing, /"-C", "dist-server\/package", "\."$/);
+  assert.equal(spawnSync("tar", ["-czf", "server.tar.gz", "-C", "package", "."], { cwd: directory }).status, 0);
+  const names = spawnSync("tar", ["-tzf", "server.tar.gz"], { cwd: directory, encoding: "utf8" }).stdout.split(/\r?\n/);
+  const asked = /tar -xzf \S+ -C \S+ (\S+install\.sh)/.exec(installCommand(4))?.[1];
+  assert.ok(asked && names.includes(asked), `${asked} is not one of ${names.join(", ")}`);
 });
 
 test("only servers older than this app are offered an update", () => {

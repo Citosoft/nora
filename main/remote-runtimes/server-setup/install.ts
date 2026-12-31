@@ -8,10 +8,11 @@ const STEP = /^\[([a-z]+)\] (.+)$/;
 /**
  * Takes the package from its input, then runs the installer inside it. The input stays open afterwards: the installer reads
  * its end as the user cancelling, until the point where the new version takes over.
+ * GNU tar only finds the installer by the exact name `scripts/buildServer.mjs` packs it under, `./` included.
  */
 export function installCommand(bytes: number): string {
   const script = ["set -eu", "umask 077", 'work=$(mktemp -d "${TMPDIR:-/tmp}/nora-install.XXXXXX")', `trap 'rm -rf "$work"' EXIT`,
-    `head -c ${bytes} > "$work/nora-server.tar.gz"`, 'tar -xzf "$work/nora-server.tar.gz" -C "$work" install.sh',
+    `head -c ${bytes} > "$work/nora-server.tar.gz"`, 'tar -xzf "$work/nora-server.tar.gz" -C "$work" ./install.sh',
     'sh "$work/install.sh" "$work/nora-server.tar.gz" --from-desktop'].join("\n");
   // Named explicitly because the user's own shell there may not be a POSIX one.
   return `exec sh -c ${shellQuote(script)}`;

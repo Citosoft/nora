@@ -7,13 +7,15 @@ import type { OpenSshCommand } from "@main/types/remote-runtimes/serverSetup.typ
 /** What a shell answers when the command does not exist, and what ssh answers when it could not connect. */
 const NOT_FOUND = 127;
 const SSH_FAILED = 255;
+/** GNU tar ends with this whatever went wrong; the reason is on the line before. */
+const TAR_SUMMARY = /^tar: (Exiting with failure status|Error is not recoverable)/;
 
 /** Nora has never been installed there, as opposed to being installed but not answering. */
 export class ServerNotInstalledError extends Error {}
 
 export function sshExitError(destination: string, code: number | null, stderr: string): Error {
   if (code === NOT_FOUND) return new ServerNotInstalledError(`Nora is not installed on ${destination}.`);
-  const detail = stderr.trim().split(/\r?\n/).at(-1)?.replace(/^nora-server: /, "").slice(0, 300);
+  const detail = stderr.trim().split(/\r?\n/).filter((line) => !TAR_SUMMARY.test(line)).at(-1)?.replace(/^nora-server: /, "").slice(0, 300);
   if (code === SSH_FAILED) return new Error(`Nora could not connect to ${destination} over SSH${detail ? `: ${detail}` : "."}`);
   return new Error(detail || `${destination} ended the connection before it was finished.`);
 }

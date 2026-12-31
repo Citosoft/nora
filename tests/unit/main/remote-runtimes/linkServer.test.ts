@@ -62,4 +62,5 @@ test("ended connections say what went wrong", () => {
   assert.match(sshExitError("box", 255, "noise\nPermission denied (publickey).").message, /over SSH: Permission denied/);
   assert.equal(sshExitError("box", 1, "This server is already linked. Unlink it first.\n").message, "This server is already linked. Unlink it first.");
   assert.equal(sshExitError("box", 1, "nora-server: curl is needed on the server.\n").message, "curl is needed on the server.");
+  assert.equal(sshExitError("box", 2, "tar: install.sh: Not found in archive\ntar: Exiting with failure status due to previous errors\n").message, "tar: install.sh: Not found in archive");
 });
