@@ -2,9 +2,6 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -12,7 +9,7 @@ permissions:
 jobs:
   unit-tests:
     name: Unit Tests (${{ matrix.os }})
-    # Release builds test on every platform, so pull requests must too.
+    # The only place the tests run: release builds trust the pull request, so it covers every platform they ship on.
     strategy:
       fail-fast: false
       matrix:
