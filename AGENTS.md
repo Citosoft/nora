@@ -405,6 +405,7 @@ Only cut a release when explicitly asked. Each release reaches `main` on `Citoso
 
 ### Development builds
 
+- Compiling the whole app takes about 2.2 GB, more than Node allows by default on GitHub’s macOS machines, so `build` raises the limit. Pull request CI never runs `build` or the packaging, only the release tag does, so run `npm run build && npm run build:server && npx electron-forge package` on Node 22 before tagging.
 - `scripts/dev.mjs` forks `scripts/watchMain.mjs` to stage TypeScript output before alias resolution and atomic publication. Concurrent `tsc --watch` and `tsc-alias -w` writes to live `dist` previously left unresolved imports or truncated modules when multiple dev sessions shared a checkout.
 
 ### Mobile and web app (`apps/mobile`)
