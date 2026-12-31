@@ -7,7 +7,7 @@
   "description": "A desktop workspace for your AI team: Claude, Codex and ACP agents and bots, working side by side.",
   "main": "dist/main/main.js",
   "scripts": {
-    "build": "tsc && tsc-alias -p tsconfig.json && tsc -p tsconfig.preload.json --noEmit && node scripts/bundle-preload.mjs && node scripts/build-renderer.mjs && tailwindcss -i renderer/styles.css -o dist/renderer/styles.css --minify && node scripts/generate-oauth-build-config.mjs && node scripts/generate-icons.mjs && node scripts/generate-third-party-notices.mjs && node scripts/copy-static.mjs",
+    "build": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc && tsc-alias -p tsconfig.json && tsc -p tsconfig.preload.json --noEmit && node scripts/bundle-preload.mjs && node scripts/build-renderer.mjs && tailwindcss -i renderer/styles.css -o dist/renderer/styles.css --minify && node scripts/generate-oauth-build-config.mjs && node scripts/generate-icons.mjs && node scripts/generate-third-party-notices.mjs && node scripts/copy-static.mjs",
     "build:server": "node scripts/buildServer.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "fetch:product-icons": "node scripts/fetch-product-icons.mjs",
