@@ -50,7 +50,8 @@ test("Codex stays open while someone is signing in and is told when they give up
   assert.equal(settled, false, "the idle limit must not end it");
   controller.abort();
   assert.ok(await signIn instanceof Error);
-  for (let tries = 0; tries < 100 && await readFile(file, "utf8").catch(() => null) === null; tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  // The file exists for a moment before its text is written.
+  for (let tries = 0; tries < 100 && !await readFile(file, "utf8").catch(() => ""); tries += 1) await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(await readFile(file, "utf8"), "login");
 });
 
