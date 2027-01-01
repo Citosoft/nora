@@ -8,7 +8,10 @@ import { BotAccountConnectorFields } from "./BotAccountConnectorFields";
 import { useRuntimeAccountConnectors } from "@/components/app/hooks/useRuntimeAccountConnectors";
 import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { startingWorkspaces } from "@/components/app/logic/remote-runtimes/ownWorkspaces";
-import { botChangeProblem } from "@/components/app/logic/remote-runtimes/botChanges";
+import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
+import { useThreadTime } from "@/components/app/hooks/useThreadTime";
+import { serverBotsEnded } from "@/components/app/logic/plan/serverBots";
+import { botChangeProblem, newBotProblem } from "@/components/app/logic/remote-runtimes/botChanges";
 import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertCircle, Brain, Clock, FileText, Shield, MessageCircle, User, Wrench, X } from "lucide-react";
@@ -47,9 +50,10 @@ export function BotEditorDialog({ target, workspace, defaultScope, takenIds, tem
   const { boot, request } = useNativeRuntimePorts();
   // Connectors, home files, skills and notes are read from this computer, so a bot on another one is edited without them.
   const remote = useRemoteHost();
-  const blocked = botChangeProblem(remote);
   const connectors = useNoraConnectors(!remote);
   const existing = target?.bot ?? null;
+  const serversEnded = serverBotsEnded(useRemoteRuntimes().plan, useThreadTime());
+  const blocked = existing ? botChangeProblem(remote) : newBotProblem(remote, serversEnded);
   const [tab, setTab] = useState<EditorTab>("general");
   const [draft, setDraft] = useState<BotEditorDraft>(() => existing ? botEditorDraft(existing)
     : device?.moved ? movedBotEditorDraft(device.moved, boot)

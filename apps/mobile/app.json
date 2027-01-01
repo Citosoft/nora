@@ -21,7 +21,7 @@
       "package": "run.withnora.app",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
-        "foregroundImage": "./assets/icon-ios.png"
+        "foregroundImage": "./assets/icon-android.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -46,7 +46,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 102,
+          "imageWidth": 96,
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF",
           "dark": {

@@ -7,12 +7,10 @@ import { IosAppFrame } from "./IosAppFrame";
 import { RemoteAccessProvider } from "@/context/remoteAccessContext";
 import { PushNotificationsProvider } from "@/context/pushNotificationsContext";
 import { usePushNotificationTaps } from "@/hooks/usePushNotificationTaps";
+import { CurrentRuntimeProvider } from "@/context/currentRuntimeContext";
 import { RuntimeDirectoryProvider } from "@/context/runtimeDirectoryContext";
 import { AuthLoading } from "./AuthLoading";
 import { useTheme } from "@/hooks/useTheme";
-
-const signedInScreens = ["index", "dashboard", "computers", "settings", "about", "help/[topic]", "runtimes/[runtimeId]/settings", "runtimes/[runtimeId]/index", "runtimes/[runtimeId]/new", "runtimes/[runtimeId]/inbox", "runtimes/[runtimeId]/usage",
-  "runtimes/[runtimeId]/bots/index", "runtimes/[runtimeId]/bots/[botId]", "runtimes/[runtimeId]/bot-profile/[botId]", "runtimes/[runtimeId]/conversations/[conversationId]"] as const;
 
 /** Real sessions and the isolated offline demo share the same guarded routes and views. */
 export function AppNavigator() {
@@ -33,7 +31,7 @@ export function AppNavigator() {
                 <Stack.Screen name="sign-in" />
               </Stack.Protected>
               <Stack.Protected guard={signedIn}>
-                {signedInScreens.map((name) => <Stack.Screen key={name} name={name} />)}
+                <Stack.Screen name="(tabs)" />
               </Stack.Protected>
             </Stack>
           </IosAppFrame>
@@ -45,5 +43,5 @@ export function AppNavigator() {
 }
 
 function SignedInData({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
-  return signedIn ? <RuntimeDirectoryProvider>{children}</RuntimeDirectoryProvider> : <>{children}</>;
+  return signedIn ? <RuntimeDirectoryProvider><CurrentRuntimeProvider>{children}</CurrentRuntimeProvider></RuntimeDirectoryProvider> : <>{children}</>;
 }

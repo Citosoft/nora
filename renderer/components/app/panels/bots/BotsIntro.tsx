@@ -1,5 +1,5 @@
 import { Brain, Plus, Users, UserRoundCog } from "lucide-react";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
 import type { BotsIntroProps } from "@/components/app/types/botNavigation.types";
@@ -23,7 +23,7 @@ export function BotsIntro({ onNewBot, faces }: BotsIntroProps) {
       <Icon className="size-5 text-primary" aria-hidden="true" /><p className="text-sm font-medium">{title}</p><p className="text-sm text-muted-foreground">{text}</p></li>)}</ul>
     <div className="flex flex-wrap items-center gap-3">
       <Button type="button" className="gap-1.5" onClick={onNewBot}><Plus className="size-4" aria-hidden="true" />Create a bot</Button>
-      <span className="flex items-center gap-2 text-sm text-muted-foreground"><AppMark className="size-4" />or ask Nora: “make me a code reviewer bot”</span>
+      <span className="flex items-center gap-2 text-sm text-muted-foreground"><NoraGlyph className="size-4" />or ask Nora: “make me a code reviewer bot”</span>
     </div>
   </div>;
 }

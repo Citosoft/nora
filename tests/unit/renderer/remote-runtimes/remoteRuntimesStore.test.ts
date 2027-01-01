@@ -13,7 +13,7 @@ import { leavesOtherComputer } from "@/components/app/logic/remote-runtimes/loca
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import type { RemoteRuntimesBridge } from "@shared/ipc/types/remoteRuntimesGateway.types";
 import type { ThreadWorkspaceSnapshot } from "@/components/app/types/thread-workspace/state.types";
-import { botChangeProblem, botDeviceProblem, remoteBotChange } from "@/components/app/logic/remote-runtimes/botChanges";
+import { botChangeProblem, botDeviceProblem, newBotProblem, remoteBotChange } from "@/components/app/logic/remote-runtimes/botChanges";
 import { leaveBotChat } from "@/components/app/logic/thread-workspace/leaveBotChat";
 import { createReconnectingClient } from "@/components/app/logic/reconnectingClient";
 import { createRemoteRuntimesStore } from "@/components/app/logic/remote-runtimes/store";
@@ -296,7 +296,12 @@ test("a new bot can only be made on a connected computer that takes bot changes"
   await settle();
   const [studio, server] = f.store.snapshot().hosts;
   const offering = (bots: boolean) => ({ ...studio, runtime: { ...studio.runtime, offers: { ...studio.runtime.offers, bots } } });
-  assert.equal(botDeviceProblem(offering(true)), null);
-  assert.equal(botDeviceProblem(offering(false)), "Needs an update");
-  assert.equal(botDeviceProblem(server), "Offline");
+  assert.equal(botDeviceProblem(offering(true), true), null, "only servers depend on the plan");
+  assert.equal(botDeviceProblem(offering(false), false), "Needs an update");
+  assert.equal(botDeviceProblem(server, true), "Offline");
+  const online = { ...studio, runtime: { ...offering(true).runtime, environment: "server" as const } };
+  assert.equal(botDeviceProblem(online, false), null);
+  assert.equal(botDeviceProblem(online, true), "Needs Nora Plus");
+  assert.match(newBotProblem(online.runtime, true) ?? "", /needs Nora Plus/);
+  assert.equal(botChangeProblem(online.runtime), null, "bots already there can still be edited");
 });

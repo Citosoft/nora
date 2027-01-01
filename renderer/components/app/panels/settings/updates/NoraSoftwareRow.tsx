@@ -3,7 +3,7 @@ import { noraSystemClient } from "@/components/app/clients/noraSystemClient";
 import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
 import { useSoftwareUpdatesStore } from "@/components/app/hooks/useSoftwareUpdates";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import type { NoraSoftwareRowProps, UpdateRowProps } from "@/components/app/types/softwareUpdates.types";
 import { Button } from "@/components/ui/button";
 import { ServerAddressForm } from "./ServerAddressForm";
@@ -47,7 +47,7 @@ export function NoraSoftwareRow({ updates: { computer, name, nora } }: NoraSoftw
   };
   const target = nora.status === "failed" || nora.status === "server-available" ? nora.target : null;
   const outdated = nora.latest !== null && nora.latest !== nora.version && nora.status !== "current";
-  return <UpdateRow icon={<AppMark className="size-4 shrink-0" />} name="Nora" version={nora.version ?? "Unknown version"} next={outdated ? nora.latest : null} {...describe()} {...(restartError ? { text: restartError, tone: "error" as const } : {})}>
+  return <UpdateRow icon={<NoraGlyph className="size-4 shrink-0" />} name="Nora" version={nora.version ?? "Unknown version"} next={outdated ? nora.latest : null} {...describe()} {...(restartError ? { text: restartError, tone: "error" as const } : {})}>
     {asking && computer && (nora.status === "failed" || nora.status === "server-available")
       && <ServerAddressForm name={name} target={target} onClose={() => setAsking(false)} onSubmit={(next) => { setAsking(false); store.updateServer(computer, next); }} />}
   </UpdateRow>;

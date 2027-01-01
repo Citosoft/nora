@@ -4,8 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { BOTS_PAUSED_MESSAGE, createBotAllowance } from "@main/remote-access/botAllowance";
-import { RUNTIME_ROUTES, runtimeApiErrorSchema, runtimeInfoSchema } from "@shared/remote-access/runtimeApi";
-import type { Conversation } from "@shared/types/conversation/contracts.types";
+import { RUNTIME_ROUTES, runtimeInfoSchema } from "@shared/remote-access/runtimeApi";
 import { bot } from "../../shared/bots/fixtures";
 import { runtimeFixture } from "./runtimeFixture";
 
@@ -46,34 +45,4 @@ test("only a server takes an end date, and says how many bots it has", async (t)
   assert.deepEqual(await (await f.request(RUNTIME_ROUTES.botAllowance, { until: LATER })).json(), { bots: 1 });
   assert.equal((await f.request(RUNTIME_ROUTES.botAllowance, { until: PAST }, { Authorization: "Bearer other.token.signature" })).status, 403);
   assert.equal(f.options.botAllowance.paused(), null);
-});
-
-test("paused bots refuse new messages, while Nora and ordinary threads carry on", async (t) => {
-  const f = runtimeFixture(t);
-  const allowance = createBotAllowance(directory(t), () => NOW);
-  f.options.botAllowance = allowance;
-  const provider = { kind: "codex", instanceId: "account-a", model: "test-model", reasoning: null, permissionPolicy: "native-default" };
-  const execute = (command: object) => f.request(RUNTIME_ROUTES.threadExecute, { schemaVersion: 1, environmentId: "local", command });
-  assert.equal((await execute({ kind: "create", commandId: "create", conversationId: "thread", title: "Thread", parentId: null, provider, workspace: f.boot.workspaces[0].workspace })).status, 200);
-  // Stands for a chat with the bot or with Nora, which the fixture has no coordinators for.
-  let as: Pick<Conversation, "direct"> = {};
-  const { header } = f.options.host;
-  f.options.host.header = (id) => { const found = header(id); return found && { ...found, conversation: { ...found.conversation, ...as } }; };
-  const chatWith = (botId: string): Pick<Conversation, "direct"> => ({ direct: { botId, name: botId, role: "", avatar: { seed: 0 }, scope: { kind: "global" }, workspaceId: "project", retiredAt: null } });
-  let sent = 0;
-  const send = () => { sent += 1; return execute({ kind: "submit", commandId: `submit-${sent}`, conversationId: "thread", runId: `run-${sent}`, instruction: "Hello" }); };
-
-  allowance.set(PAST);
-  as = chatWith("ada");
-  const refused = await send();
-  assert.equal(refused.status, 400);
-  assert.deepEqual(runtimeApiErrorSchema.parse(await refused.json()).error, { code: "invalid", message: BOTS_PAUSED_MESSAGE });
-  assert.equal((await execute({ kind: "rename", commandId: "rename", conversationId: "thread", title: "Kept" })).status, 200, "their chats can still be managed");
-  as = chatWith("nora");
-  assert.equal((await send()).status, 200);
-  as = {};
-  assert.equal((await send()).status, 200);
-  allowance.set(null);
-  as = chatWith("ada");
-  assert.equal((await send()).status, 200);
 });

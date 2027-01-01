@@ -12,7 +12,7 @@ interface PageDotsProps {
 
 const dotSize = 7;
 
-/** Page indicator that follows the swipe: each square dot brightens and grows as its page slides in. */
+/** Page indicator that follows the swipe: each dot brightens and grows as its page slides in. */
 export function PageDots({ count, scrollX, pageWidth, index }: PageDotsProps) {
   const styles = useThemedStyles(createStyles);
   return (
@@ -29,5 +29,5 @@ export function PageDots({ count, scrollX, pageWidth, index }: PageDotsProps) {
 
 const createStyles = (theme: Theme) => ({
   row: { flexDirection: "row" as const, alignItems: "center" as const, justifyContent: "center" as const, gap: spacing.sm + 2, height: spacing.xl },
-  dot: { width: dotSize, height: dotSize, borderRadius: 1.5, backgroundColor: theme.colors.text }
+  dot: { width: dotSize, height: dotSize, borderRadius: dotSize / 2, backgroundColor: theme.colors.text }
 });

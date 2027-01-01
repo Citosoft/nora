@@ -12,7 +12,6 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     fill: "#F0F0F0",
     pressed: "#E8E8E8",
     separator: "#D9D9D9",
-    chrome: "rgba(255, 255, 255, 0.85)",
     composer: "#F4F4F4",
     sidebar: "#F9F9F9",
     sidebarSelected: "#ECECEC",
@@ -34,6 +33,7 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     elevated: "#F2F2F7",
     cardBorder: "rgba(0, 0, 0, 0.06)",
     glassFill: "rgba(0, 0, 0, 0.025)",
+    glassControl: "rgba(255, 255, 255, 0.72)",
     searchFill: "rgba(118, 118, 128, 0.12)",
     tones: {
       neutral: { background: "#EEEEF0", text: "#6D6D72", solid: "#8E8E93" },
@@ -49,7 +49,6 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     fill: "#262626",
     pressed: "#2E2E2E",
     separator: "#2A2A2A",
-    chrome: "rgba(0, 0, 0, 0.8)",
     composer: "#1F1F1F",
     sidebar: "#000000",
     sidebarSelected: "#1F1F1F",
@@ -71,6 +70,7 @@ export const palettes: Record<ColorScheme, ThemeColors> = {
     elevated: "#262626",
     cardBorder: "rgba(255, 255, 255, 0.08)",
     glassFill: "rgba(255, 255, 255, 0.04)",
+    glassControl: "rgba(38, 38, 38, 0.72)",
     searchFill: "rgba(118, 118, 128, 0.24)",
     tones: {
       neutral: { background: "#2C2C2E", text: "#98989F", solid: "#8E8E93" },
@@ -119,6 +119,11 @@ export const layout = Object.freeze({
   railWidth: 64,
   minTouchTarget: 44,
   navBarHeight: 52,
+  /** A chat's top bar: a touch taller, so the computer pill has room to breathe. */
+  chatBarHeight: 56,
+  /** The web app's floating tab bar, and its least distance from the bottom of the window. */
+  tabBarHeight: 54,
+  tabBarMargin: 12,
   /** Leading inset of grouped content and row separators. */
   gutter: 16,
   rowHeight: 52,

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CircleArrowUp } from "lucide-react";
 import { useUpdatesElsewhere } from "@/components/app/hooks/useSoftwareUpdates";
 import { useWorkspaceSidebarPorts } from "@/components/app/hooks/useWorkspaceSidebarPorts";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { NoraUpdateIndicator, NoraUpdateState, ProviderUpdatesIndicator, UpdateIndicators as UpdateIndicatorsInput } from "@/components/app/types/updateIndicators.types";
 import { Button } from "@/components/ui/button";
@@ -61,7 +61,7 @@ function NoraUpdateButton({ state, onInstall, onOpenRelease }: NoraUpdateIndicat
   };
   return <Button variant="ghost" size="icon" aria-label={label} aria-disabled={busy} tooltip={label}
     className={`relative size-8 ${busy ? "cursor-default opacity-70" : ""}`} onClick={run}>
-    <AppMark className={`size-4 shrink-0 ${busy ? "motion-safe:animate-pulse" : ""}`} />
+    <NoraGlyph className={`size-4 shrink-0 ${busy ? "motion-safe:animate-pulse" : ""}`} />
     {!busy && <IndicatorDot />}
   </Button>;
 }

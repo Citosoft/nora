@@ -26,7 +26,7 @@ import { OrgApprovalCard } from "@/components/inbox/OrgApprovalCard";
 import { OrgThreadCard } from "@/components/inbox/OrgThreadCard";
 
 /** What needs you on this computer (approvals, questions, paused workflows), then what finished while you were away. */
-export function InboxScreen({ runtimeId }: { runtimeId: string }) {
+export function InboxScreen({ runtimeId, inTab = false }: { runtimeId: string; inTab?: boolean }) {
   const lookup = useRuntimeSession(runtimeId);
   const session = lookup.status === "ready" ? lookup.session : null;
   const info = lookup.status === "ready" && lookup.snapshot.info.status === "ready" ? lookup.snapshot.info.value : null;
@@ -50,7 +50,7 @@ export function InboxScreen({ runtimeId }: { runtimeId: string }) {
   }, [marks, apply, runtimeId]);
   return (
     <RuntimeScreen runtimeId={runtimeId} largeTitle title={() => "Inbox"} subtitle={(runtime) => runtime.name}
-      back={{ label: "Chat", fallbackHref: routes.runtime(runtimeId) }}
+      back={inTab ? undefined : { label: "Chat", fallbackHref: routes.runtime(runtimeId) }}
       trailing={() => <NavButton icon="refresh" label="Refresh" busy={refreshing} onPress={inbox.refresh} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={inbox.refresh} />}>
       {(runtime: ConnectedRuntime) => {

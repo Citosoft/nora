@@ -91,6 +91,7 @@ export class PersonalizationService {
         library: this.options.bots,
         createRoutines: this.options.createRoutines,
         onBotCreated: this.options.onBotCreated,
+        botsPaused: this.options.botsPaused,
         ...(this.options.botHome ? { botHome: this.options.botHome } : {})
       });
       return this.state();

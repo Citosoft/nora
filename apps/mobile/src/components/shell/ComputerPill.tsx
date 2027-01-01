@@ -1,13 +1,16 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { router } from "expo-router";
 import type { ComputerPillProps } from "@/types/computerMenu.types";
 import type { StatusTone } from "@/types/conversationState.types";
 import type { Theme } from "@/types/theme.types";
-import { radii, spacing, type } from "@/theme/tokens";
+import { spacing, type } from "@/theme/tokens";
+import { useCurrentRuntime } from "@/hooks/useCurrentRuntime";
 import { useRuntimeSession } from "@/hooks/useRuntimeSession";
+import { routes } from "@/navigation/routes";
 import { connectionTone } from "@/state/connectionHealth";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import { GlassButton } from "@/components/common/GlassButton";
 import { Icon } from "@/components/common/Icon";
 import { StatusDot } from "@/components/common/StatusDot";
 import { ComputerMenu } from "./ComputerMenu";
@@ -17,14 +20,14 @@ export function ComputerPill({ runtimeId, workspace }: ComputerPillProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const lookup = useRuntimeSession(runtimeId);
-  const [open, setOpen] = useState(false);
+  const { select } = useCurrentRuntime();
   const name = lookup.status === "ready" ? lookup.name : "Nora";
   const project = workspace?.selected?.name ?? null;
   const tone: StatusTone = lookup.status === "ready" ? connectionTone(lookup.snapshot) : "neutral";
+  const label = project ? `Workspace: ${project}, on ${name}. Change where this chat runs` : `Computer: ${name}. Switch computer`;
   return (
-    <>
-      <Pressable accessibilityRole="button" accessibilityLabel={project ? `Workspace: ${project}, on ${name}. Change where this chat runs` : `Computer: ${name}. Switch computer`} accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((value) => !value)} style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+    <ComputerMenu label={label} currentRuntimeId={runtimeId} workspace={workspace} onPick={(id) => { select(id); router.replace(routes.newConversation(id)); }}>
+      {(toggle, open) => <GlassButton label={label} state={{ expanded: open }} onPress={toggle} outerStyle={styles.outer} style={styles.pill}>
         <View style={styles.texts}>
           {project ? <Text style={styles.label} numberOfLines={1}>{project}</Text> : null}
           <View style={styles.computer}>
@@ -33,16 +36,14 @@ export function ComputerPill({ runtimeId, workspace }: ComputerPillProps) {
           </View>
         </View>
         <Icon name={open ? "chevron-up" : "chevron-down"} size={15} color={colors.textMuted} />
-      </Pressable>
-      <ComputerMenu currentRuntimeId={runtimeId} workspace={workspace} visible={open} onClose={() => setOpen(false)} />
-    </>
+      </GlassButton>}
+    </ComputerMenu>
   );
 }
 
 const createStyles = (theme: Theme) => ({
-  pill: { height: 44, maxWidth: "100%" as const, flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm, paddingHorizontal: spacing.lg + 2,
-    borderRadius: radii.pill, backgroundColor: theme.scheme === "dark" ? theme.colors.composer : theme.colors.fill },
-  pressed: { opacity: 0.6 },
+  outer: { maxWidth: "100%" as const },
+  pill: { height: 44, paddingHorizontal: spacing.lg + 2 },
   texts: { flexShrink: 1, minWidth: 0, alignItems: "center" as const },
   computer: { maxWidth: "100%" as const, flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs + 2 },
   detail: { ...type.caption, color: theme.colors.textMuted, flexShrink: 1 },

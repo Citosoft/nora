@@ -935,6 +935,9 @@
     from { opacity: 0; transform: translate3d(0, 3px, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
+  /* How strongly each part of the glass mark shows, by theme; they match `light` and `dark` of `NORA_GLASS` in shared/brand. */
+  .nora-glass { --glass-sky: 0.7; --glass-line: 0.18; --glass-rim: 0; --glass-bounce: 1; }
+  [data-theme="dark"] .nora-glass { --glass-sky: 0.2; --glass-line: 0.22; --glass-rim: 1; --glass-bounce: 0.55; }
   .pixel-dots {
     background-image: radial-gradient(hsl(var(--foreground) / 0.12) 1px, transparent 1.2px);
     background-size: 6px 6px;
@@ -955,9 +958,9 @@
     }
   }
   @keyframes noraGaze {
-    0%, 18%, 100% { transform: translate(-0.45px, -0.3px); }
-    36%, 60% { transform: translate(0.45px, -0.3px); }
-    74%, 84% { transform: translate(0, 0.2px); }
+    0%, 18%, 100% { transform: translate(-6.5px, -4.5px); }
+    36%, 60% { transform: translate(6.5px, -4.5px); }
+    74%, 84% { transform: translate(0, 3px); }
   }
 
   /* Bot avatars: soft 3D bodies (`BotBody.tsx`) with eyes that carry the state. */

@@ -1,4 +1,4 @@
-import { BotRevisionConflict } from "./errors";
+import { BotRevisionConflict, BotsPausedError } from "./errors";
 import { botDefinitionSchema } from "@shared/bots/contracts";
 import { putStoredBot, removeStoredBot, sameBotScope, setBotHidden, storedBot } from "@shared/bots/settingsMutations";
 import type { AppSettings } from "@shared/appTypes";
@@ -38,6 +38,8 @@ export async function applyBotRequest(request: BotRequest, settings: Personaliza
   switch (request.kind) {
     case "refresh-bots": break;
     case "save-bot": {
+      const paused = request.previousScope ? null : deps.botsPaused?.() ?? null;
+      if (paused !== null) throw new BotsPausedError(paused);
       const input = botDefinitionSchema.parse(request.bot);
       const initialRoutines = request.initialRoutines ?? [];
       if (initialRoutines.length && (request.previousScope || !deps.createRoutines)) throw new Error("Routine presets can only be added when creating a new bot with routines available.");

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { routes } from "@/navigation/routes";
+import { useIsWideLayout } from "@/hooks/useIsWideLayout";
 import { NavButton } from "@/components/common/NavButton";
 import { Screen } from "@/components/common/Screen";
 import { AppSection } from "@/components/settings/AppSection";
@@ -15,8 +16,9 @@ const close = (): void => {
 
 /** Controls only; anything that needs explaining has its own page (`HelpScreen`). */
 export function SettingsScreen() {
+  const wide = useIsWideLayout();
   return (
-    <Screen title="Settings" narrow trailing={<NavButton label="Done" prominent onPress={close} />}>
+    <Screen title="Settings" narrow back={wide ? undefined : { label: "the last page", fallbackHref: routes.dashboard }} trailing={wide ? <NavButton label="Done" prominent onPress={close} /> : undefined}>
       <ProfileHeader />
       <ComputersSection />
       <AppSection />

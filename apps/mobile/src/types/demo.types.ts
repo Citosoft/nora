@@ -3,7 +3,7 @@ import type { ConversationView } from "@shared/types/conversation/conversationVi
 import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 import type { KeyValueStorage } from "./storage.types";
 import type { StatusTone } from "./conversationState.types";
-import type { IconName } from "./icon.types";
+import type { MenuIcon } from "./icon.types";
 
 /** The connection problems the demo can act out. */
 export type DemoConnectionId = "online" | "brief-drop" | "computer-off" | "relay-paused" | "access-removed";
@@ -11,7 +11,7 @@ export type DemoConnectionId = "online" | "brief-drop" | "computer-off" | "relay
 export interface DemoConnectionOption {
   id: DemoConnectionId;
   label: string;
-  icon: IconName;
+  icon: MenuIcon;
   tone: StatusTone;
 }
 

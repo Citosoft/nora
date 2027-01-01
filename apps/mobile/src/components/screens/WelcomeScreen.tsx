@@ -3,8 +3,7 @@ import { Animated, Platform, ScrollView, Text, View, useWindowDimensions, type L
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Theme } from "@/types/theme.types";
 import { layout, spacing, type } from "@/theme/tokens";
-import { onboardingSlides, signInGlyph } from "@/config/onboardingSlides";
-import { pixelGlyphs } from "@/visuals/pixelGlyphs";
+import { onboardingSlides } from "@/config/onboardingSlides";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { Button } from "@/components/common/Button";
@@ -14,13 +13,13 @@ import { SignInActions } from "@/components/onboarding/SignInActions";
 import { WelcomeBackdrop } from "@/components/onboarding/WelcomeBackdrop";
 import { WelcomePage } from "@/components/onboarding/WelcomePage";
 import { WelcomeText } from "@/components/onboarding/WelcomeText";
-import { PixelGlyph } from "@/components/visuals/PixelGlyph";
+import { NoraMark } from "@/components/common/NoraMark";
 
 const pageCount = onboardingSlides.length + 1;
 const lastPage = pageCount - 1;
 
 /**
- * First open: a few swipeable pages over the website's drifting dot terrain, ending on sign-in. Once seen, the app opens
+ * First open: a few swipeable pages over the website's grainy sunrise, ending on sign-in. Once seen, the app opens
  * straight on the sign-in page and the intro stays a swipe away.
  */
 export function WelcomeScreen() {
@@ -37,11 +36,11 @@ export function WelcomeScreen() {
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollX = useRef(new Animated.Value(index * width)).current;
   const heroHeight = Math.round(Math.min(height * 0.48, 440));
-  // The sign-in page keeps a shorter hero so the form sits higher, with its own terrain; the shared one stops where the intro artwork ends.
+  // The sign-in page keeps a shorter hero so the form sits higher, with its own sunrise; the shared one stops where the intro artwork ends.
   const signInHeroHeight = Math.round(heroHeight * 0.7);
-  const [terrainHeight, setTerrainHeight] = useState(heroHeight + insets.top);
-  // Short phones (iPhone SE and similar) get smaller glyphs so every page fits on one screen.
-  const glyphCell = pagerHeight < 760 ? 9 : 13;
+  const [sunriseHeight, setSunriseHeight] = useState(heroHeight + insets.top);
+  // Short phones (iPhone SE and similar) get smaller artwork so every page fits on one screen.
+  const artSize = pagerHeight < 760 ? 76 : 110;
 
   const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
     useNativeDriver: Platform.OS !== "web",
@@ -67,17 +66,17 @@ export function WelcomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <WelcomeBackdrop scrollX={scrollX} pageWidth={width} pageCount={pageCount} height={terrainHeight} />
+      <WelcomeBackdrop scrollX={scrollX} pageWidth={width} pageCount={pageCount} height={sunriseHeight} />
       <Animated.ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} bounces={false} onScroll={onScroll}
         scrollEventThrottle={16} contentOffset={openingOffset} style={styles.pager} onLayout={onPagerLayout}>
         {onboardingSlides.map((slide, page) => (
-          <WelcomePage key={slide.id} width={width} height={pagerHeight} heroHeight={heroHeight + insets.top} glyph={slide.glyph} glyphCell={glyphCell}
-            active={index === page} bottomInset={footerHeight} {...(page === 0 ? { onHeroLayout: setTerrainHeight } : {})}>
+          <WelcomePage key={slide.id} width={width} height={pagerHeight} heroHeight={heroHeight + insets.top} art={slide.art} artSize={artSize}
+            active={index === page} bottomInset={footerHeight} {...(page === 0 ? { onHeroLayout: setSunriseHeight } : {})}>
             <WelcomeText eyebrow={slide.eyebrow} title={slide.title} body={slide.body} />
           </WelcomePage>
         ))}
-        <WelcomePage width={width} height={pagerHeight} heroHeight={signInHeroHeight + insets.top} glyph={signInGlyph} glyphCell={glyphCell} active={onLast}
-          terrain bottomInset={footerHeight}>
+        <WelcomePage width={width} height={pagerHeight} heroHeight={signInHeroHeight + insets.top} art={null} artSize={artSize} active={onLast}
+          sunrise bottomInset={footerHeight}>
           <WelcomeText eyebrow="Get started" title="Sign in to Nora" body="Use your Nora Desktop account, or create one as you sign in." />
           <SignInActions />
         </WelcomePage>
@@ -86,10 +85,10 @@ export function WelcomeScreen() {
       <View style={[styles.topBar, { paddingTop: insets.top }]} pointerEvents="box-none">
         <View style={styles.leading}>
           {index > 0 ? <View style={styles.back}><NavButton icon="chevron-back" label="Back" onPress={() => goTo(index - 1)} /></View> : null}
-          {/* The sign-in page's hero already shows the N, so the small mark steps aside there. */}
+          {/* The sign-in page's hero already shows the mark, so the small mark steps aside there. */}
           {onLast ? null : (
             <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel="Nora">
-              <PixelGlyph bitmap={pixelGlyphs.mark} cell={3} />
+              <NoraMark size={26} />
               <Text style={styles.brandText}>Nora</Text>
             </View>
           )}

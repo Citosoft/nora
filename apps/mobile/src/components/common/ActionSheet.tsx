@@ -1,12 +1,13 @@
 import { useRef } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ActionSheetProps } from "@/types/listUi.types";
 import type { Theme } from "@/types/theme.types";
 import { hairline, layout, radii, spacing, type } from "@/theme/tokens";
-import { glassStyle } from "@/platform/glassStyle";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import { useWindowInsets } from "@/hooks/useWindowInsets";
+import { Glass } from "./Glass";
+import { GlassButton } from "./GlassButton";
 import { Icon } from "./Icon";
 
 /** iOS action sheet: grouped choices rising from the bottom with a separate Cancel button. Picking an option closes it. */
@@ -14,7 +15,7 @@ export function ActionSheet({ visible, title, message, options, onClose }: Actio
   const afterDismiss = useRef<(() => void) | null>(null);
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { height } = useWindowDimensions();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={() => {
@@ -25,7 +26,7 @@ export function ActionSheet({ visible, title, message, options, onClose }: Actio
       <View style={styles.backdrop}>
         <Pressable style={styles.dismiss} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} accessibilityViewIsModal>
-          <View style={[styles.group, glassStyle]}>
+          <Glass fill={colors.elevated} style={styles.group}>
             {title || message ? (
               <View style={styles.header}>
                 {title ? <Text style={styles.title}>{title}</Text> : null}
@@ -46,10 +47,10 @@ export function ActionSheet({ visible, title, message, options, onClose }: Actio
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.group, styles.option, glassStyle, pressed && styles.pressed]}>
+          </Glass>
+          <GlassButton label="Cancel" onPress={onClose} fill={colors.elevated} style={styles.close}>
             <Text style={[styles.label, styles.cancel]}>Cancel</Text>
-          </Pressable>
+          </GlassButton>
         </View>
       </View>
     </Modal>
@@ -60,7 +61,8 @@ const createStyles = (theme: Theme) => ({
   backdrop: { flex: 1, backgroundColor: theme.colors.overlay, justifyContent: "flex-end" as const },
   dismiss: { position: "absolute" as const, top: 0, bottom: 0, left: 0, right: 0 },
   sheet: { width: "100%" as const, maxWidth: 520, alignSelf: "center" as const, paddingHorizontal: spacing.sm, gap: spacing.sm },
-  group: { borderRadius: radii.md, backgroundColor: theme.colors.elevated },
+  group: { borderRadius: radii.xl, overflow: "hidden" as const },
+  close: { minHeight: 57 },
   header: { paddingHorizontal: layout.gutter, paddingVertical: spacing.md + 2, gap: spacing.xxs, alignItems: "center" as const },
   title: { ...type.footnote, fontWeight: "600" as const, color: theme.colors.textMuted, textAlign: "center" as const },
   message: { ...type.footnote, color: theme.colors.textMuted, textAlign: "center" as const },

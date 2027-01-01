@@ -5,8 +5,8 @@ import type { BotAllowance } from "@main/types/remote-access/botAllowance.types"
 import { botAllowanceRequestSchema } from "@shared/remote-access/botAllowance";
 import { NORA_PLUS_NAME } from "@shared/remote-access/plan";
 
-/** Shown in chats, routine history and on phones alike. */
-export const BOTS_PAUSED_MESSAGE = `Your free trial of bots on servers has ended. They are kept as they are, and work again with ${NORA_PLUS_NAME}.`;
+/** Shown in chats, routine history, when creating a bot, and on phones alike. */
+export const BOTS_PAUSED_MESSAGE = `Your free trial of bots on servers has ended. Subscribe to ${NORA_PLUS_NAME} to create bots here and to use the ones you have, which are kept.`;
 
 /** One small JSON file in Nora's state directory, read before routines start. One that cannot be read limits nothing. */
 export function createBotAllowance(directory: string, now: () => number): BotAllowance {

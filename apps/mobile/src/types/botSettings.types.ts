@@ -29,4 +29,4 @@ export interface BotDirectoryProps {
   intent: BotDirectoryIntent;
   onIntent(intent: BotDirectoryIntent): void;
 }
-export interface BotsScreenProps { runtimeId: string; intent: BotDirectoryIntent; }
+export interface BotsScreenProps { runtimeId: string; intent: BotDirectoryIntent; inTab?: boolean; }

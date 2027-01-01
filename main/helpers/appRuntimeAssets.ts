@@ -20,11 +20,8 @@ export function getAppIcon(appDirname: string): NativeImage {
     process.platform === "win32"
       ? [path.join(appDirname, "..", "renderer", "icon.ico")]
       : process.platform === "darwin"
-        ? [
-            path.join(process.resourcesPath, "icon.icns"),
-            path.join(appDirname, "..", "renderer", "icon.icns"),
-            path.join(appDirname, "..", "renderer", "icon.png")
-          ]
+        ? // Electron cannot decode the bundle's .icns, so its artwork is also generated as a PNG.
+          [path.join(appDirname, "..", "renderer", "icon-mac.png")]
         : [path.join(appDirname, "..", "renderer", "icon-256.png"), path.join(appDirname, "..", "renderer", "icon.png")];
 
   for (const candidate of iconCandidates) {
@@ -41,8 +38,8 @@ export function getAppIcon(appDirname: string): NativeImage {
 }
 
 /**
- * Only unpackaged runs need this: a packaged app already shows its bundle icon, and decoding the .icns here
- * blocks the main thread for ~150ms on the startup path. The icon is read lazily so packaged runs never load it.
+ * Only unpackaged runs need this: a packaged app already shows its bundle icon, and decoding an image here
+ * blocks the main thread on the startup path. The icon is read lazily so packaged runs never load it.
  */
 export function applyMacDockIcon(getIcon: () => NativeImage): void {
   if (process.platform !== "darwin" || !app.dock || app.isPackaged) {

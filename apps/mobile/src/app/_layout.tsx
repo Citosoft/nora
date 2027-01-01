@@ -6,6 +6,7 @@ import { AppUpdateBoundary } from "@/components/updates/AppUpdateBoundary";
 import { AuthBoundary } from "@/components/auth/AuthBoundary";
 import { AppNavigator } from "@/components/shell/AppNavigator";
 import { PreferencesProvider } from "@/context/preferencesContext";
+import { WindowInsetsProvider } from "@/context/windowInsetsContext";
 import { ThemeProvider } from "@/context/themeContext";
 import { useTheme } from "@/hooks/useTheme";
 import { registerServiceWorker } from "@/platform/serviceWorker";
@@ -16,6 +17,7 @@ export default function RootLayout() {
   useEffect(() => pushNotifications.configure(), []);
   return (
     <SafeAreaProvider>
+      <WindowInsetsProvider>
       <DemoModeProvider>
         <PreferencesProvider>
           <ThemeProvider>
@@ -28,6 +30,7 @@ export default function RootLayout() {
           </ThemeProvider>
         </PreferencesProvider>
       </DemoModeProvider>
+      </WindowInsetsProvider>
     </SafeAreaProvider>
   );
 }

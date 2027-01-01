@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 import type { Theme } from "@/types/theme.types";
 import { hairline, radii, spacing, type } from "@/theme/tokens";
-import { glassStyle } from "@/platform/glassStyle";
+import { Glass } from "./Glass";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 
@@ -27,7 +27,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, destructi
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <View style={[styles.alert, glassStyle]} accessibilityViewIsModal>
+        <Glass fill={colors.elevated} style={styles.alert} accessibilityViewIsModal>
           <View style={styles.body}>
             <Text style={styles.title} accessibilityRole="header">{title}</Text>
             <Text style={styles.message}>{message}</Text>
@@ -45,7 +45,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, destructi
                 : <Text style={[styles.confirm, destructive && styles.destructive]}>{confirmLabel}</Text>}
             </Pressable>
           </View>
-        </View>
+        </Glass>
       </View>
     </Modal>
   );
@@ -53,7 +53,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, destructi
 
 const createStyles = (theme: Theme) => ({
   backdrop: { flex: 1, backgroundColor: theme.colors.overlay, alignItems: "center" as const, justifyContent: "center" as const, padding: spacing.xxl },
-  alert: { width: 300, maxWidth: "100%" as const, borderRadius: radii.xl, backgroundColor: theme.colors.elevated },
+  alert: { width: 300, maxWidth: "100%" as const, borderRadius: radii.xl, overflow: "hidden" as const },
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: spacing.lg, gap: spacing.xs },
   title: { ...type.headline, color: theme.colors.text, textAlign: "center" as const },
   message: { ...type.footnote, color: theme.colors.text, textAlign: "center" as const },

@@ -15,6 +15,7 @@ function botsFixture(t: Parameters<typeof runtimeFixture>[0]) {
   const f = runtimeFixture(t);
   const audit: { action: string; outcome: string; targetId: string | null }[] = [];
   const routines: string[] = [];
+  const allowance: { paused: string | null } = { paused: null };
   const record = f.options.record;
   f.options.record = (entry) => { audit.push({ action: entry.action, outcome: entry.outcome, targetId: entry.targetId }); record(entry); };
   const read = (): AppSettings => ({ personalization: f.boot.personalization }) as AppSettings;
@@ -22,6 +23,7 @@ function botsFixture(t: Parameters<typeof runtimeFixture>[0]) {
     assert.ok(isBotRequest(request));
     await applyBotRequest(request, { read, async update(change) { const next = change(read()); f.boot.personalization = next.personalization; return next; } }, {
       workspaces: () => f.boot.workspaces,
+      botsPaused: () => allowance.paused,
       createRoutines: (inputs: readonly RoutineInput[]) => { routines.push(...inputs.map(({ botId, name, active }) => `${botId}: ${name}${active ? "" : " (paused)"}`)); },
       library: { list: () => [], refresh: async () => {}, write: async () => {}, remove: async () => {} }
     } as unknown as Parameters<typeof applyBotRequest>[2]);
@@ -33,7 +35,7 @@ function botsFixture(t: Parameters<typeof runtimeFixture>[0]) {
     binding: { kind: provider.kind, instanceId: provider.instanceId, model: "test-model", reasoning: null, permissionPolicy: null }, revision: 1 };
   const send = (request: BotDefinitionsRequest, headers?: Record<string, string>) => f.request(ROUTE, request, headers);
   const create = (value = bot) => send({ kind: "save", bot: value, previousScope: null, seedBootstrap: false });
-  return { ...f, bot, audit, routines, send, create, saved: () => f.boot.personalization.bots?.global ?? [] };
+  return { ...f, bot, audit, routines, allowance, send, create, saved: () => f.boot.personalization.bots?.global ?? [] };
 }
 
 test("another desktop's bot changes need the capability and the account that owns the computer", async (t) => {
@@ -92,4 +94,22 @@ test("a bot must use an agent, model and permission the computer has, but an unc
   f.boot.personalization.bots = { ...f.boot.personalization.bots, global: [retired] } as typeof f.boot.personalization.bots;
   assert.equal((await f.send({ kind: "save", bot: { ...retired, name: "Scout II" }, previousScope: created.scope, seedBootstrap: false })).status, 200);
   assert.equal(f.saved()[0]?.name, "Scout II");
+});
+
+test("a server whose plan has ended takes no new bots, and its own can still be edited and deleted", async (t) => {
+  const f = botsFixture(t);
+  await f.create();
+  const [created] = f.saved();
+  assert.ok(created);
+  f.allowance.paused = "Bots here need Nora Plus.";
+  const refused = await f.create({ ...f.bot, id: "second" });
+  assert.equal(refused.status, 400);
+  assert.match(await refused.text(), /Bots here need Nora Plus\./);
+  const phone = await f.request("/v1/bot-settings", { id: "third", name: "Third", role: "Helper", instructions: "Help.", avatar: { seed: 1 }, scope: { kind: "global" }, revision: null });
+  assert.match(await phone.text(), /Bots here need Nora Plus\./);
+  assert.deepEqual(f.saved().map(({ id }) => id), ["scout"]);
+  assert.equal((await f.send({ kind: "save", bot: { ...created, name: "Scout II" }, previousScope: created.scope, seedBootstrap: false })).status, 200);
+  assert.equal((await f.send({ kind: "delete", botId: "scout", scope: created.scope })).status, 200);
+  f.allowance.paused = null;
+  assert.equal((await f.create()).status, 200, "subscribing allows new bots again");
 });

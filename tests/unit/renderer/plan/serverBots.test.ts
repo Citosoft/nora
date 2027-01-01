@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { serverBotsNotice, serverBotsStatus } from "@/components/app/logic/plan/serverBots";
+import { serverBotsEnded, serverBotsNotice, serverBotsStatus } from "@/components/app/logic/plan/serverBots";
 import type { AccountPlan, ServerBots } from "@shared/types/remote-access/plan.types";
 
 const NOW = Date.parse("2026-12-30T10:00:00.000Z");
@@ -39,4 +39,9 @@ test("Settings always says where the account stands, unless nothing is limited",
   assert.match(serverBotsStatus(plan({ kind: "trial-available", days: 14 }), NOW) ?? "", /^Free to try for 14 days/);
   assert.match(serverBotsStatus(trial(9), NOW) ?? "", /^9 days left/);
   assert.match(serverBotsStatus(trial(0), NOW) ?? "", /has ended/);
+});
+
+test("servers take bots on Nora Plus or a running trial, and while the plan is unknown", () => {
+  for (const open of [null, plan({ kind: "unlimited" }), plan({ kind: "trial-available", days: 14 }), trial(0.1)]) assert.equal(serverBotsEnded(open, NOW), false);
+  assert.equal(serverBotsEnded(trial(0), NOW), true);
 });

@@ -2,7 +2,7 @@ import { ThreadSortSelect } from "./ThreadSortSelect";
 import { threadSortOptions } from "@/components/app/logic/thread-workspace/sorting";
 import { threadFilterIcons, threadGroupingIcons } from "@/components/app/constants/threadViewIcons";
 import { ThreadViewOptionLabel } from "./ThreadViewOptionLabel";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { threadSourceOptions, threadSourceFilterSchema } from "@/components/app/logic/thread-workspace/sources";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import { AppWindow, MessagesSquare, SlidersHorizontal } from "lucide-react";
@@ -54,7 +54,7 @@ export function ThreadViewOptions({ canGroupByWorkspace, filter, sort, onSortCha
           if (value.success) onSourceFilterChange(value.data);
         }}>{threadSourceOptions.map((entry) => {
           const Icon = entry.id === "external" ? AppWindow : MessagesSquare;
-          const icon = entry.id === "nora" ? <AppMark className="size-4 shrink-0" />
+          const icon = entry.id === "nora" ? <NoraGlyph className="size-4 shrink-0" />
             : entry.providerKind ? <AgentToolIcon toolId={entry.providerKind} label={entry.label} className="size-4" />
               : <Icon className="size-3.5 text-muted-foreground" />;
           return <option key={entry.id} value={entry.id}><ThreadViewOptionLabel icon={icon} label={entry.label} /></option>;

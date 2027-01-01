@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
+import type { MenuContent } from "@/types/listUi.types";
 import type { Theme } from "@/types/theme.types";
 import { spacing } from "@/theme/tokens";
 import { routes } from "@/navigation/routes";
@@ -13,6 +14,7 @@ import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { ActionSheet } from "@/components/common/ActionSheet";
 import { BarIconButton } from "@/components/common/BarIconButton";
 import { Icon } from "@/components/common/Icon";
+import { OptionsMenu } from "@/components/common/OptionsMenu";
 import { ComputerSummary } from "./ComputerSummary";
 
 interface RuntimeRowProps {
@@ -29,27 +31,34 @@ export function RuntimeRow({ runtime, lastConnected, isDefault, now, onRename, o
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { reachability, recheck } = useRuntimeReachability(runtime);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [held, setHeld] = useState(false);
   const seen = lastConnected ? `Last connected ${relativeTime(lastConnected, now)}` : "Not connected from this device yet";
   const open = (): void => router.push(routes.runtime(runtime.installationId));
+  const menu: MenuContent = {
+    title: runtime.name, message: seen,
+    options: [
+      { label: "Open", icon: "open-outline", onPress: open },
+      { label: "Check connection", icon: "refresh", onPress: recheck },
+      { label: "Rename", icon: "pencil-outline", onPress: onRename },
+      { label: "Remove from account", icon: "trash-outline", destructive: true, onPress: onRemove }
+    ]
+  };
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${runtime.name}${isDefault ? ", default" : ""}, ${describeReachability(reachability)}. ${seen}`}
-        accessibilityHint="Opens this computer" onPress={open} onLongPress={() => setMenuOpen(true)}
+        accessibilityHint="Opens this computer" onPress={open} onLongPress={() => setHeld(true)}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <ComputerSummary runtime={runtime} reachability={reachability} detail={lastConnected ? `Seen ${relativeTime(lastConnected, now)}` : null}
           badge={isDefault ? "Default" : null} />
       </Pressable>
-      <BarIconButton label={`More for ${runtime.name}`} onPress={() => setMenuOpen(true)}>
-        <Icon name="ellipsis-horizontal" size={22} color={colors.textMuted} />
-      </BarIconButton>
-      <ActionSheet visible={menuOpen} title={runtime.name} message={seen} onClose={() => setMenuOpen(false)}
-        options={[
-          { label: "Open", icon: "open-outline", onPress: open },
-          { label: "Check connection", icon: "refresh", onPress: recheck },
-          { label: "Rename", icon: "pencil", onPress: onRename },
-          { label: "Remove from account", icon: "trash-outline", destructive: true, onPress: onRemove }
-        ]} />
+      <OptionsMenu label={`More for ${runtime.name}`} {...menu}>
+        {(openMenu) => (
+          <BarIconButton plain label={`More for ${runtime.name}`} onPress={openMenu}>
+            <Icon name="ellipsis-horizontal" size={22} color={colors.textMuted} />
+          </BarIconButton>
+        )}
+      </OptionsMenu>
+      <ActionSheet visible={held} {...menu} onClose={() => setHeld(false)} />
     </View>
   );
 }

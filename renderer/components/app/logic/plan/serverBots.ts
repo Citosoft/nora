@@ -7,6 +7,9 @@ const REMIND_DAYS = 5;
 const DAY_MONTH = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 const ENDED = `Your free trial of bots on servers has ended. Your bots are kept, and work again with ${NORA_PLUS_NAME}.`;
 
+/** Whether the account has neither Nora Plus nor a running trial, so its servers refuse new bots and pause the ones they have. */
+export const serverBotsEnded = (plan: AccountPlan | null, now: number): boolean => plan?.serverBots.kind === "trial" && trialDaysLeft(plan.serverBots.endsAt, now) === 0;
+
 /** What to say about using bots on servers, or null while there is nothing to say. `startSeen` is the trial whose start was dismissed. */
 export function serverBotsNotice(plan: AccountPlan | null, place: ServerBotsNoticePlace, now: number, startSeen: string | null = null): ServerBotsNotice | null {
   if (!plan) return null;
