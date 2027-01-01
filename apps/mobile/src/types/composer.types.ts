@@ -36,7 +36,7 @@ export interface ComposerActionProps {
   disabled: boolean;
   onPress: () => void;
   filled?: boolean;
-  /** Sits on its own beside the field, so it gets the field's soft background. */
+  /** Sits on its own beside the field, so it is a piece of glass of its own. */
   standalone?: boolean;
   /** Drawn in the status colour while something is live, e.g. the microphone. */
   active?: boolean;

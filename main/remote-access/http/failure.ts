@@ -1,4 +1,4 @@
-import { BotRevisionConflict } from "@main/bots/errors";
+import { BotRevisionConflict, BotsPausedError } from "@main/bots/errors";
 import { RoutineRequestError } from "@main/bots/routines/errors";
 import { RoutineScheduleError } from "@shared/bots/routines/schedule";
 import { ZodError } from "zod";
@@ -14,7 +14,7 @@ export class RuntimeFailure extends Error {
 export function describeRuntimeFailure(error: unknown): RuntimeFailureDescription {
   if (error instanceof BotRevisionConflict) return { code: "conflict", status: 409, message: error.message };
   if (error instanceof RuntimeFailure) return { code: error.code, status: STATUS[error.code], message: error.message };
-  if (error instanceof RoutineRequestError || error instanceof RoutineScheduleError) return { code: "invalid", status: STATUS.invalid, message: error.message };
+  if (error instanceof BotsPausedError || error instanceof RoutineRequestError || error instanceof RoutineScheduleError) return { code: "invalid", status: STATUS.invalid, message: error.message };
   if (error instanceof ZodError || error instanceof SyntaxError || error instanceof URIError) return { code: "invalid", status: 400, message: "This request is invalid." };
   if (error instanceof ExecutionCommandError) {
     const code = error.code === "missing" ? "not-found" : error.code === "cursor" ? "cursor-unavailable" : error.code === "environment" ? "forbidden" : error.code;

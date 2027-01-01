@@ -24,7 +24,7 @@ const rendererIconSvgPath = path.join(root, "renderer", "icon.svg");
 const rendererIconPngPath = path.join(root, "renderer", "icon.png");
 const rendererIcon256Path = path.join(root, "renderer", "icon-256.png");
 const rendererIconIcoPath = path.join(root, "renderer", "icon.ico");
-const rendererIconIcnsPath = path.join(root, "renderer", "icon.icns");
+const rendererIconMacPath = path.join(root, "renderer", "icon-mac.png");
 const distMainPath = path.join(root, "dist", "main", "main.js");
 const distPreloadPath = path.join(root, "dist", "main", "preload.js");
 const distRendererBundlePath = path.join(root, "dist", "renderer", "bundle.js");
@@ -140,7 +140,7 @@ async function copyStatic() {
   await cp(rendererIconPngPath, path.join(root, "dist", "renderer", "icon.png"));
   await cp(rendererIcon256Path, path.join(root, "dist", "renderer", "icon-256.png"));
   await cp(rendererIconIcoPath, path.join(root, "dist", "renderer", "icon.ico"));
-  await cp(rendererIconIcnsPath, path.join(root, "dist", "renderer", "icon.icns"));
+  await cp(rendererIconMacPath, path.join(root, "dist", "renderer", "icon-mac.png"));
   // App icons the import flow shows; unlike product-icons they have no online fallback.
   await cp(path.join(root, "renderer", "brand-icons"), path.join(root, "dist", "renderer", "brand-icons"), { recursive: true });
 }

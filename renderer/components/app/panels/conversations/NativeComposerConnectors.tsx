@@ -7,7 +7,7 @@ import { ConnectorGalleryDialog } from "@/components/app/dialogs/ConnectorGaller
 import { ConnectorAccessDialog } from "@/components/app/dialogs/ConnectorAccessDialog";
 import { useNoraConnectors } from "@/components/app/hooks/useNoraConnectors";
 import { composerConnectorBadge } from "@/components/app/logic/composerConnectors";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { McpServerLogo } from "@/components/app/panels/settings/McpServerLogo";
 import type { NativeComposerConnectorsProps } from "@/components/app/types/noraConnectors.types";
 import { Button } from "@/components/ui/button";
@@ -53,7 +53,7 @@ export function NativeComposerConnectors({ disabled, subject, accessChoices, pro
           {controls.loadError ? <p role="alert" className="text-destructive">{controls.loadError}</p>
             : controls.connectors === null ? <p role="status" className="text-muted-foreground">Loading Nora connectors…</p>
             : here.length ? <section className="space-y-1.5" aria-label="Added in Nora">
-              <p className={SECTION_HEADING}><AppMark className="size-3.5" />Added in Nora</p>
+              <p className={SECTION_HEADING}><NoraGlyph className="size-3.5" />Added in Nora</p>
               <ul className="space-y-1.5" aria-live="polite">{here.map(item)}</ul>
             </section> : null}
           {providerConnectors ? <section className="space-y-1.5" aria-label={`From ${providerConnectors.source.label}`}>

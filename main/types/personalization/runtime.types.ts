@@ -11,6 +11,8 @@ export interface LocalProject { path: string; name: string; }
 export interface PersonalizationServiceOptions {
   /** Installs an entire routine set or throws without saving any. */
   createRoutines?(inputs: readonly RoutineInput[]): void;
+  /** Why no bot may be created here right now; null when one may. */
+  botsPaused?(): string | null;
   /** Called after a brand-new bot has been saved and refreshed (e.g. to trigger its opening DM). */
   onBotCreated?(bot: BotDefinition, workspace: NativeWorkspace | null): void;
   /** Opens Nora's chat in this workspace and has her send her first-load greeting. */

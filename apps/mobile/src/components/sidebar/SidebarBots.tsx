@@ -11,7 +11,7 @@ import { HeadingAction } from "@/components/common/HeadingAction";
 import { SidebarHeading } from "./SidebarHeading";
 
 /** Bots as a strip of faces, so any number of them takes one row above the chats. */
-export function SidebarBots({ runtimeId, projectId, activeConversationId, summaries, persistent, onNavigate }: SidebarBotsProps) {
+export function SidebarBots({ runtimeId, projectId, activeConversationId, summaries, onNavigate }: SidebarBotsProps) {
   const { colors } = useTheme();
   const lookup = useRuntimeSession(runtimeId);
   const info = lookup.status === "ready" && lookup.snapshot.info.status === "ready" ? lookup.snapshot.info.value : null;
@@ -21,7 +21,7 @@ export function SidebarBots({ runtimeId, projectId, activeConversationId, summar
   return (
     <View>
       <SidebarHeading title="Bots" action={<HeadingAction label="See all" accessibilityLabel="See all bots" onPress={() => onNavigate(routes.bots(runtimeId))} />} />
-      <BotStrip cards={cards} activeConversationId={activeConversationId} scrollBar={persistent} background={colors.sidebar}
+      <BotStrip cards={cards} activeConversationId={activeConversationId} scrollBar background={colors.sidebar}
         onOpen={(bot) => onNavigate(botChatHref(runtimeId, bot), "replace")} onCreate={canManage ? () => onNavigate(routes.createBot(runtimeId, projectId)) : undefined} />
     </View>
   );

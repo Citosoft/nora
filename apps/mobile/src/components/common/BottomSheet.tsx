@@ -1,11 +1,11 @@
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomSheetProps } from "@/types/navigationUi.types";
 import type { Theme } from "@/types/theme.types";
 import { layout, radii, spacing, type } from "@/theme/tokens";
 import { useMountedTransition } from "@/hooks/useMountedTransition";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import { useWindowInsets } from "@/hooks/useWindowInsets";
 import { BarIconButton } from "./BarIconButton";
 import { Icon } from "./Icon";
 
@@ -13,7 +13,7 @@ import { Icon } from "./Icon";
 export function BottomSheet({ visible, title, onClose, children }: BottomSheetProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { height } = useWindowDimensions();
   const { mounted, progress } = useMountedTransition(visible, 260, 200);
   if (!mounted) return null;

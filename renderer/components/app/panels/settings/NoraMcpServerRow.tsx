@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { Badge } from "@/components/ui/badge";
 import { McpToolsToggle } from "./McpToolsToggle";
 import { McpToolDetailsRow } from "./McpToolDetailsRow";
@@ -16,7 +16,7 @@ export function NoraMcpServerRow({ status }: NoraMcpServerRowProps) {
   const detailsId = useId();
   return <>
     <tr className="border-b border-border/40 last:border-0">
-      <td className={CELL_CLASS_NAME}><div className="flex min-w-0 items-center gap-2"><AppMark className="size-4 shrink-0" /><span className="font-medium">Nora</span>
+      <td className={CELL_CLASS_NAME}><div className="flex min-w-0 items-center gap-2"><NoraGlyph className="size-4 shrink-0" /><span className="font-medium">Nora</span>
         <Badge variant="outline" className="whitespace-nowrap">Built in</Badge></div></td>
       <td className={`${CELL_CLASS_NAME} text-muted-foreground`}>Nora and bot threads</td>
       <td className={`${CELL_CLASS_NAME} text-muted-foreground`}>Global</td>

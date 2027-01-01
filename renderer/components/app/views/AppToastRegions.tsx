@@ -1,4 +1,4 @@
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { MarkdownRenderer } from "@/components/app/shared/MarkdownRenderer";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
@@ -37,7 +37,7 @@ const ToastSubjectIcon = ({ icon, density }: { icon: AppToastIcon; density: AppT
         className={cn("flex shrink-0 items-center justify-center rounded-md bg-muted/80", toastIconFrame[density])}
         aria-hidden
       >
-        <AppMark className={density === "compact" ? "size-4" : "size-5"} />
+        <NoraGlyph className={density === "compact" ? "size-4" : "size-5"} />
       </div>
     );
   }

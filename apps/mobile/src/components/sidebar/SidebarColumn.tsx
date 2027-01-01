@@ -8,7 +8,7 @@ import { SidebarContent } from "./SidebarContent";
 import { SidebarRail } from "./SidebarRail";
 
 /** The sidebar as a permanent left column on desktop-sized windows; it collapses to an icon rail, and remembers which it was. */
-export function SidebarColumn(props: Omit<SidebarProps, "persistent" | "visible" | "onClose">) {
+export function SidebarColumn(props: Omit<SidebarProps, "onCollapse">) {
   const styles = useThemedStyles(createStyles);
   const { preferences, update } = usePreferences();
   const setCollapsed = (sidebarCollapsed: boolean): void => { void update((current) => ({ ...current, sidebarCollapsed })); };
@@ -17,7 +17,7 @@ export function SidebarColumn(props: Omit<SidebarProps, "persistent" | "visible"
   }
   return (
     <View style={styles.column}>
-      <SidebarContent {...props} visible persistent onClose={() => setCollapsed(true)} />
+      <SidebarContent {...props} onCollapse={() => setCollapsed(true)} />
     </View>
   );
 }

@@ -27,7 +27,9 @@
     "MAX_RUNTIMES_PER_USER": "3",
     "ALLOWED_ORIGINS": "https://app.withnora.run",
     // Org web admin pages. They may only request a token for their own server; never list one in ALLOWED_ORIGINS.
-    "SERVER_SIGN_IN_ORIGINS": "https://teams.withnora.run"
+    "SERVER_SIGN_IN_ORIGINS": "https://teams.withnora.run",
+    "SERVER_BOTS_TRIAL_DAYS": "14",
+    "PLUS_URL": "https://teams.withnora.run/admin/plus"
   },
 
   // Workers Rate Limiting bindings, keyed by verified Clerk user ID. `namespace_id` must be a positive integer
@@ -39,9 +41,9 @@
     { "name": "PUSH_RATE_LIMITER", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
   ],
 
-  // Nora's private billing service, for who has Nora Plus. Plan limits are off until these variables are set:
-  // SERVER_BOTS_TRIAL_DAYS (days of bots on servers without Nora Plus) and PLUS_URL (where to subscribe,
-  // the org web admin's /admin/plus). Set both only once Nora Plus is on sale.
+  // Nora's private billing service, for who has Nora Plus. Two variables limit plans, and only make sense while it is on sale:
+  // SERVER_BOTS_TRIAL_DAYS (days of bots on servers without Nora Plus, as the website and docs promise) and PLUS_URL
+  // (where to subscribe, the org web admin's /admin/plus). Without the first, bots on servers are not limited.
   "services": [{ "binding": "PLUS", "service": "nora-billing", "entrypoint": "PlusService" }],
 
   // Daily at 03:17 UTC. The handler uses Cloudflare connector activity to expire abandoned installations.

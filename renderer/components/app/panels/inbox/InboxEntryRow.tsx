@@ -1,6 +1,6 @@
 import { BellRing, CircleAlert, CircleCheck, CircleStop, Plug, Workflow } from "lucide-react";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { ThreadAge } from "@/components/app/panels/threads/ThreadAge";
 import { Button } from "@/components/ui/button";
 import { RemoteComputerBadge } from "@/components/app/panels/remote-runtimes/RemoteComputerBadge";
@@ -13,7 +13,7 @@ const TONE_CLASS = { default: "text-muted-foreground", warning: "text-amber-600 
 
 function EntryMark({ item }: InboxEntryMarkProps) {
   if (item.kind === "outcome") return item.conversation.bot ? <BotAvatar avatar={item.conversation.bot.avatar} state={item.run.state === "failed" ? "failed" : "settled"} size={22} className="shrink-0" />
-    : <span className="flex size-[22px] shrink-0 items-center justify-center"><AppMark className="size-4" /></span>;
+    : <span className="flex size-[22px] shrink-0 items-center justify-center"><NoraGlyph className="size-4" /></span>;
   const Icon = item.kind === "workflow" ? Workflow : item.kind === "alert" ? BellRing : Plug;
   return <span className="flex size-[22px] shrink-0 items-center justify-center rounded-md bg-muted"><Icon className="size-3.5 text-muted-foreground" aria-hidden="true" /></span>;
 }

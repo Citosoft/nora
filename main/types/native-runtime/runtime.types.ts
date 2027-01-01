@@ -60,8 +60,8 @@ export interface NativeRuntimeOptions extends NoraSettingsOptions {
   terminals?: NoraTerminalStore;
   /** Electron CDP browser control service for Nora's browser_* MCP tools. */
   browser?: BrowserControlService;
-  /** Why no routine may run now, for the user; null while they may. */
-  routinesPaused?(): string | null;
+  /** Why no bot may work and no routine may run now, for the user; null while they may. */
+  botsPaused?: () => string | null;
   /** Called with a bot's id whenever its routines or routine runs change. */
   onRoutinesChanged(botId: string): void;
   /** Called with a bot's id whenever files, skills or daily logs in its bot home change. */

@@ -7,13 +7,14 @@ import { routes } from "@/navigation/routes";
  * Runs a saved "create, then send the first message" command and opens the conversation once accepted. Unsent commands of
  * the same kind stay listed so a lost reply can be retried with the same IDs.
  */
-export function useStartCreate<T extends PendingCreateCommand>(runner: CommandRunner, runtimeId: string, kind: T["kind"]) {
+export function useStartCreate<T extends PendingCreateCommand>(runner: CommandRunner, runtimeId: string, kind: T["kind"],
+  open: (conversationId: string) => void = (conversationId) => router.replace(routes.conversation(runtimeId, conversationId))) {
   const [error, setError] = useState<string | null>(null);
 
   const execute = async (command: T): Promise<CommandOutcome> => {
     setError(null);
     const outcome = await runner.run(command);
-    if (outcome.status === "accepted") router.replace(routes.conversation(runtimeId, command.conversationId));
+    if (outcome.status === "accepted") open(command.conversationId);
     else setError(outcome.error.message);
     return outcome;
   };

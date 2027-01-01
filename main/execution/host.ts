@@ -17,6 +17,7 @@ import type { ExecutionProvider } from "@main/types/execution/provider.types";
 import type { ExternalSessionReader, SuppliedHistory } from "@main/types/execution/externalSessions.types";
 import type { EventSubscription } from "@main/types/execution/engine.types";
 import type { FollowUpSteering } from "@main/types/execution/steering.types";
+import { startsBotWork } from "./botWork";
 import { ConversationEngine } from "./engine";
 import { ProviderCatalogCache } from "./catalogCache";
 import { EffectWorker } from "./effectWorker";
@@ -159,6 +160,8 @@ export class ExecutionHost {
     }
     const previous = this.engine.receipt(command);
     if (previous) return previous;
+    const botsPaused = this.deps.botsPaused?.() ?? null;
+    if (botsPaused !== null && startsBotWork(command, (id) => this.deps.store.header(id)?.conversation)) throw new ExecutionCommandError("invalid", botsPaused);
     if (command.kind === "stop-background-task") {
       const header = this.deps.store.header(command.conversationId);
       if (!header) throw new ExecutionCommandError("missing", "Conversation does not exist");

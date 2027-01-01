@@ -50,7 +50,7 @@ export async function openServerHost({ directory, version }: ServerHostOptions):
     attachments: createTurnAttachmentReader(getUserDataDirectory()),
     readSettings: () => settings, updateSettings: settingsUpdates.update,
     chooseFolder: async () => null, openFolder: needsScreen, openExternal: needsScreen,
-    onSettingsChanged: ignore, onRoutinesChanged: ignore, routinesPaused: botAllowance.paused, onConnectorsChanged: () => inbox.refreshConnectors(), onConnectorAuthPromptsChanged: ignore,
+    onSettingsChanged: ignore, onRoutinesChanged: ignore, botsPaused: botAllowance.paused, onConnectorsChanged: () => inbox.refreshConnectors(), onConnectorAuthPromptsChanged: ignore,
     onSecretPromptsChanged: ignore, onSecretVaultChanged: ignore, onAppsChanged: ignore, onAppData: ignore, onAppBuildStep: ignore,
     onAppAlertsChanged: () => inbox.refreshAlerts()
   });

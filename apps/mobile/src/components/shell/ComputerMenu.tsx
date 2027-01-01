@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,8 +17,11 @@ import { Icon } from "@/components/common/Icon";
 import { ListRow } from "@/components/common/ListRow";
 import { ComputerSummary } from "@/components/runtimes/ComputerSummary";
 
-/** Drops down from the top bar's computer pill: the workspace a new chat runs in, then every linked computer with its live status. */
-export function ComputerMenu({ currentRuntimeId, workspace, visible, onClose }: ComputerMenuProps) {
+/** Drops down from the button it wraps: the workspace a new chat runs in, then every linked computer with its live status. iOS has a system menu instead (`.ios.tsx`). */
+export function ComputerMenu({ currentRuntimeId, workspace, onPick, children }: ComputerMenuProps) {
+  const [visible, setVisible] = useState(false);
+  const onClose = (): void => setVisible(false);
+  const button = children(() => setVisible((value) => !value), visible);
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -25,17 +29,18 @@ export function ComputerMenu({ currentRuntimeId, workspace, visible, onClose }: 
   const { height } = useWindowDimensions();
   const { mounted, progress } = useMountedTransition(visible, 220, 160);
 
-  if (!mounted) return null;
+  if (!mounted) return button;
   const state = directory.state;
   const runtimes = state.status === "ready" ? state.value.runtimes : [];
-  const go = (href: string, mode: "push" | "replace"): void => {
+  const go = (href: string): void => {
     onClose();
-    if (mode === "push") router.push(href);
-    else router.replace(href);
+    router.push(href);
   };
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] });
   const scaleY = progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] });
   return (
+    <>
+    {button}
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close computer list" />
@@ -63,17 +68,19 @@ export function ComputerMenu({ currentRuntimeId, workspace, visible, onClose }: 
           {state.status === "error" ? <Text style={styles.note}>{state.message}</Text> : null}
           {runtimes.map((runtime) => (
             <ComputerOption key={runtime.installationId} runtime={runtime} current={runtime.installationId === currentRuntimeId}
-              onPick={() => (runtime.installationId === currentRuntimeId ? onClose() : go(routes.runtime(runtime.installationId), "replace"))} />
+              onPick={() => { onClose(); if (runtime.installationId !== currentRuntimeId) onPick(runtime.installationId); }} />
           ))}
           <View style={styles.actions}>
-            <ListRow title="Dashboard" leading={<Icon name="grid-outline" size={22} color={colors.text} />} onPress={() => go(routes.dashboard, "push")} />
-            <ListRow title="Usage" leading={<Icon name="speedometer-outline" size={22} color={colors.text} />} onPress={() => go(routes.usage(currentRuntimeId), "push")} />
-            <ListRow title="Computer settings" leading={<Icon name="settings-outline" size={22} color={colors.text} />} onPress={() => go(routes.runtimeSettings(currentRuntimeId), "push")} />
-            <ListRow title="Manage computers" leading={<Icon name="desktop-outline" size={22} color={colors.text} />} onPress={() => go(routes.computers, "push")} />
+            <ListRow title="Dashboard" leading={<Icon name="grid-outline" size={22} color={colors.text} />} onPress={() => go(routes.dashboard)} />
+            <ListRow title="Usage" leading={<Icon name="speedometer-outline" size={22} color={colors.text} />} onPress={() => go(routes.usage(currentRuntimeId))} />
+            <ListRow title="Computer settings" leading={<Icon name="settings-outline" size={22} color={colors.text} />} onPress={() => go(routes.runtimeSettings(currentRuntimeId))} />
+            <ListRow title="Manage computers" leading={<Icon name="desktop-outline" size={22} color={colors.text} />} onPress={() => go(routes.computers)} />
+            <ListRow title="App settings" leading={<Icon name="options-outline" size={22} color={colors.text} />} onPress={() => go(routes.settings)} />
           </View>
         </ScrollView>
       </Animated.View>
     </Modal>
+    </>
   );
 }
 

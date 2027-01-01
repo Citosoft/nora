@@ -29,7 +29,7 @@ export async function openLocalHost(options: LocalHostOptions): Promise<Executio
     const host = new ExecutionHost({ store, providers, workspaces, reviewer: createGitReviewer(options.gitExecutable, workspaces),
       writeThreadReference: createThreadReferenceWriter(join(dirname(options.databasePath), "thread-references")),
       catalogCachePath: join(dirname(options.databasePath), "provider-catalog-cache.json"),
-      roleForWorkspace: options.roleForWorkspace, botForWorkspace: options.botForWorkspace, generateThreadName: options.generateThreadName, idleCompactionMode: options.idleCompactionMode,
+      roleForWorkspace: options.roleForWorkspace, botForWorkspace: options.botForWorkspace, botsPaused: options.botsPaused, generateThreadName: options.generateThreadName, idleCompactionMode: options.idleCompactionMode,
       threadPreferences: options.threadPreferences,
       checkpoints: createGitCheckpoints(options.gitExecutable, workspaces, now,
         [options.databasePath, `${options.databasePath}-wal`, `${options.databasePath}-shm`]),

@@ -1,7 +1,7 @@
 import { TitleBarControls } from "@/components/app/chrome/TitleBarControls";
 import { useWindowUiState } from "@/components/app/hooks/useWindowUiState";
 import { isRestoredRoundedWindow } from "@/components/app/logic/windowChromeCorners";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import type { SetupWindowShellProps } from "@/components/app/types/windowChrome.types";
 
 /** Startup screens live outside the workspace shell but still need frameless-window chrome. */
@@ -23,7 +23,7 @@ export function SetupWindowShell({ children, backdrop }: SetupWindowShellProps) 
           />
         )}
         <div className="pointer-events-none flex items-center gap-2 px-4 text-xs font-medium text-muted-foreground">
-          <AppMark className="size-4" />
+          <NoraGlyph className="size-4" />
           Nora
         </div>
         <div className="flex-1" />

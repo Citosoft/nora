@@ -1,4 +1,5 @@
 import type { ViewStyle } from "react-native";
 
-/** Native: bars use the translucent chrome colour alone (a blur view can replace this when native builds ship). */
+/** Android, and iPhones without Liquid Glass: the surface's own fill, with nothing blurred behind it. */
 export const glassStyle: ViewStyle = { overflow: "hidden" };
+export const glassBlurs = false;

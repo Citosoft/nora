@@ -11,7 +11,7 @@ await cp("renderer/island.html", "dist/renderer/island.html");
 await cp("package.json", "dist/package.json");
 await cp("renderer/icon.svg", "dist/renderer/icon.svg");
 await cp("renderer/icon.png", "dist/renderer/icon.png");
-await cp("renderer/icon.icns", "dist/renderer/icon.icns");
+await cp("renderer/icon-mac.png", "dist/renderer/icon-mac.png");
 await cp("renderer/icon.ico", "dist/renderer/icon.ico");
 await cp("renderer/icon-256.png", "dist/renderer/icon-256.png");
 await cp("renderer/product-icons", "dist/renderer/product-icons", { recursive: true });

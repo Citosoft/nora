@@ -8,7 +8,7 @@ import { useOnboardingSkillInstall } from "@/components/app/hooks/useOnboardingS
 import { getNextToolPopoverState } from "@/components/app/logic/toolPopoverPosition";
 import { buildStartupDependencyCopyText } from "@/components/app/logic/startupDependencyCopyText";
 import { Field } from "@/components/app/shared/Field";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { WizardProgress } from "@/components/app/shared/WizardProgress";
 import { ToolPopover, WorkspaceProjectIcon } from "@/components/app/shared/Tooling";
 import { ACCENT_COLOR_OPTIONS } from "@/components/app/logic/accentColors";
@@ -307,7 +307,7 @@ export function OnboardingDialog({
         className="h-[min(84vh,820px)] w-[min(1180px,calc(100vw-2rem))] max-w-none"
         headerTitle={(
           <span className="flex min-w-0 items-center gap-2">
-            <AppMark className="size-5 shrink-0" />
+            <NoraGlyph className="size-5 shrink-0" />
             <span className="shrink-0">Welcome to Nora</span>
             {normalizedUserDisplayName ? (
               <span className="truncate text-sm font-normal text-muted-foreground">

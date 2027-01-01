@@ -34,8 +34,6 @@ export interface ScreenProps {
   /** `false` when the screen manages its own list/scrolling (chat). */
   scroll?: boolean;
   refreshControl?: ReactElement<RefreshControlProps>;
-  /** Content pinned below the scroll area above the home indicator (e.g. a composer). */
-  dock?: ReactNode;
   children: ReactNode;
 }
 
@@ -47,9 +45,9 @@ export interface NavBarProps {
   trailing?: ReactNode;
   /** Opacity of the bar's title (large-title screens fade it in once the large title scrolls away). */
   titleOpacity: Animated.AnimatedInterpolation<number> | number;
-  /** Opacity of the frosted bar background and hairline (fades in once content scrolls beneath the bar). */
-  chromeOpacity: Animated.AnimatedInterpolation<number> | number;
-  /** Overlays scrolling content (frosted) instead of sitting above it. */
+  /** Opacity of the fade behind the bar (appears once content scrolls beneath it). */
+  fadeOpacity: Animated.AnimatedInterpolation<number> | number;
+  /** Overlays scrolling content instead of sitting above it. */
   floating: boolean;
   /** Width of the page's column, which the bar's buttons line up with. */
   maxWidth: number;

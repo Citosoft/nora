@@ -1,7 +1,9 @@
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { ChatTitleProps } from "@/types/sidebar.types";
 import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
 import { botFace } from "@/state/botCards";
+import { Glass } from "@/components/common/Glass";
+import { GlassButton } from "@/components/common/GlassButton";
 import { Icon } from "@/components/common/Icon";
 import { useTheme } from "@/hooks/useTheme";
 import type { Theme } from "@/types/theme.types";
@@ -9,15 +11,14 @@ import { radii, spacing, type } from "@/theme/tokens";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { StatusDot } from "@/components/common/StatusDot";
 
-/** The chat's title in the top bar, with its state underneath while the agent is busy or needs you. A bot is a capsule with its face; tapping it opens its profile. */
+/** The chat's title in the top bar, with its state underneath while the agent is busy or needs you. Tapping a bot, shown with its face, opens its profile. */
 export function ChatTitle({ title, status, bot, onOpenProfile, onOpenActions }: ChatTitleProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
   const shown = status !== null && status.tone !== "neutral" && status.tone !== "success" ? status : null;
   const onPress = bot ? onOpenProfile : onOpenActions;
-  return (
-    <Pressable accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={onPress ? `${title}. ${bot ? "Opens its profile" : "Rename or archive"}` : undefined}
-      disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.root, bot && styles.capsule, pressed && styles.pressed]}>
+  const content = (
+    <>
       {bot ? <SpeakerAvatar botId={bot.botId} avatar={bot.avatar} name={bot.name} size={34} state={status ? botFace(status.kind) : "idle"} /> : null}
       <View style={[styles.box, !bot && styles.centred]}>
         <View style={styles.titleRow}>
@@ -31,16 +32,21 @@ export function ChatTitle({ title, status, bot, onOpenProfile, onOpenActions }: 
           </View>
         ) : bot?.role ? <Text style={styles.statusText} numberOfLines={1}>{bot.role}</Text> : null}
       </View>
-    </Pressable>
+    </>
   );
+  const shape = [styles.capsule, bot && styles.withFace];
+  return onPress ? (
+    <GlassButton label={`${title}. ${bot ? "Opens its profile" : "Rename or archive"}`} onPress={onPress} outerStyle={styles.outer} style={shape}>{content}</GlassButton>
+  ) : <Glass style={[styles.outer, styles.row, shape]}>{content}</Glass>;
 }
 
 const createStyles = (theme: Theme) => ({
-  root: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm, maxWidth: "100%" as const },
-  capsule: { height: 46, paddingLeft: spacing.sm, paddingRight: spacing.lg, borderRadius: radii.pill, backgroundColor: theme.scheme === "dark" ? theme.colors.composer : theme.colors.fill },
+  outer: { maxWidth: "100%" as const },
+  row: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.sm },
+  capsule: { height: 46, paddingHorizontal: spacing.lg, borderRadius: radii.pill },
+  withFace: { paddingLeft: spacing.sm },
   box: { flexShrink: 1, minWidth: 0 },
   centred: { alignItems: "center" as const },
-  pressed: { opacity: 0.6 },
   titleRow: { maxWidth: "100%" as const, flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs },
   title: { flexShrink: 1, ...type.headline, color: theme.colors.text },
   status: { flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs + 1 },

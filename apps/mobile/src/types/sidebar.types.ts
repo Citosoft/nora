@@ -2,6 +2,7 @@ import type { DirectDescriptor } from "@shared/types/bots/bots.types";
 import type { ExecutionState } from "./conversationState.types";
 import type { Href } from "expo-router";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
+import type { LoadState } from "@shared/types/remote-access/client/loadState.types";
 import type { ReactNode } from "react";
 import type { RemoteProject } from "@shared/types/remote-access/runtimeApi.types";
 import type { IconName } from "./icon.types";
@@ -11,10 +12,19 @@ export interface SidebarProps {
   runtimeName: string;
   /** The open conversation, highlighted in the list; null on the new-chat screen. */
   activeConversationId: string | null;
-  visible: boolean;
-  /** Rendered as a permanent column on wide windows: its header button collapses it to the icon rail. */
-  persistent?: boolean;
-  onClose: () => void;
+  onCollapse: () => void;
+}
+
+export interface ThreadListProps {
+  runtimeId: string;
+  /** The computer's open chats, loaded by whoever shows the list. */
+  state: LoadState<ConversationSummary[]>;
+  search: string;
+  activeConversationId?: string | null;
+  /** The workspace whose chats are shown; null shows all of them. */
+  projectId: string | null;
+  onProject: (projectId: string | null) => void;
+  onOpen: (conversationId: string) => void;
 }
 
 export interface SidebarRowProps {
@@ -37,6 +47,8 @@ export interface ConversationShellProps {
   activeConversationId: string | null;
   /** Centre of the top bar (the computer pill on the home screen, the chat title in a chat). */
   center: ReactNode;
+  /** The first page of a tab: nothing to go back to, and other pages open over it. */
+  inTab?: boolean;
   children: ReactNode;
 }
 
@@ -52,8 +64,6 @@ export interface SidebarBotsProps {
   projectId: string | null;
   activeConversationId: string | null;
   summaries: readonly ConversationSummary[];
-  /** Mouse users can't swipe the strip, so the permanent column shows its scroll bar. */
-  persistent: boolean;
   onNavigate(href: Href, mode?: "push" | "replace"): void;
 }
 

@@ -58,7 +58,7 @@ export function ComputerCard({ runtime, now, onReport }: ComputerCardProps) {
     <View style={styles.computer}>
     <ListSection separatorInset={layout.rowIconInset}>
       <Pressable accessibilityRole="button" accessibilityLabel={[runtime.name, describeReachability(reachability), detail].filter(Boolean).join(", ")}
-        accessibilityHint="Starts a new chat on this computer" onPress={() => router.push(routes.runtime(id))} style={({ pressed }) => [styles.header, pressed && styles.pressed]}>
+        accessibilityHint="Opens this computer" onPress={() => router.push(routes.runtime(id))} style={({ pressed }) => [styles.header, pressed && styles.pressed]}>
         <ComputerSummary runtime={runtime} reachability={reachability} detail={detail} />
         {online ? <Icon name="create-outline" size={22} color={colors.text} /> : null}
       </Pressable>

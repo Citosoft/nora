@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { orgServerFailure } from "@shared/org-server/clientErrors";
 import { INVITE_PROBLEM_MESSAGES, INVITE_ROLE_PHRASES } from "@shared/org-server/invitePresentation";
-import noraMark from "@/assets/noraMark.svg";
+import { NoraMark } from "@/components/NoraMark";
 import { LoadFailure } from "@/components/LoadFailure";
 import { useLoad } from "@/hooks/useLoad";
 import { useOrgAction } from "@/hooks/useOrgAction";
@@ -50,7 +50,7 @@ export function JoinScreen({ client, accountMenu, onJoined, onDismiss }: JoinScr
     <div className="gate">
       <div className="gate-account">{accountMenu}</div>
       <main className="gate-panel">
-        <img src={noraMark} alt="Nora" width={40} height={40} />
+        <NoraMark size={40} alt="Nora" />
         {invite === null
           ? <InviteProblem message="Open the invite link again to continue. If it still doesn’t work, ask the person who sent it for a new one." onDismiss={dismiss} />
           : <InviteOffer client={client} invite={invite} onJoined={onJoined} onDismiss={dismiss} />}

@@ -21,7 +21,7 @@ export function IosAppBanner({ onDismiss }: { onDismiss: () => void }) {
         <Text style={styles.message} numberOfLines={1}>Public beta on TestFlight</Text>
       </View>
       <Button label="Get the app" variant="primary" compact accessibilityHint="Opens TestFlight" onPress={() => void openExternalUrl(NORA_IOS_APP_URL)} />
-      <BarIconButton label="Close the app banner" onPress={onDismiss}>
+      <BarIconButton plain label="Close the app banner" onPress={onDismiss}>
         <Icon name="close" size={20} color={colors.textMuted} />
       </BarIconButton>
     </View>

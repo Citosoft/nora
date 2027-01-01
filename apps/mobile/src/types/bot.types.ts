@@ -15,19 +15,6 @@ export interface BotAvatarProps {
 /** Nora apart from the bots, or null while searching and on computers that don't offer her. */
 export interface BotDirectoryView { assistant: BotCard | null; rows: BotCard[]; }
 
-export interface BotDirectoryBarProps {
-  search: string;
-  onSearch: (search: string) => void;
-  /** Unread chats past the end of what is on screen. */
-  unreadBelow: number;
-  onShowUnread: () => void;
-  /** Null where the sidebar already leads there. */
-  onOpenDashboard: (() => void) | null;
-}
-
-/** One pixel of the Nora mark, in a 100-unit square. */
-export interface NoraMarkCell { x: number; y: number; width: number; height: number; opacity: number; }
-
 export interface SpeakerAvatarProps extends BotAvatarProps {
   botId: string;
 }
@@ -44,6 +31,13 @@ export interface BotRouteProps {
   botId: string;
   /** Set for a workspace bot, which has one chat per workspace; null for a global bot. */
   workspaceId: string | null;
+}
+
+export interface BotChatScreenProps extends BotRouteProps {
+  /** Opens the bot's chat once it has one. Defaults to replacing this page with it. */
+  onOpenChat?: (conversationId: string) => void;
+  /** The first page of a tab, with nothing to go back to. */
+  inTab?: boolean;
 }
 
 /** A bot with what is going on in its chat, ready to show as a card, a row or a face. */

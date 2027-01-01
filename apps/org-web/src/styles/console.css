@@ -33,6 +33,7 @@
 
 .gate { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 4rem 1rem; background: var(--rail); }
 .gate-account { position: absolute; top: 1rem; right: 1.25rem; }
+.nora-mark, .nora-mark img { display: block; }
 .gate-panel { display: grid; gap: 0.5rem; width: min(26rem, 100%); }
 .gate-panel h1 { margin-top: 1rem; }
 .gate-panel p { color: var(--muted); }

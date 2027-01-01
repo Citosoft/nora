@@ -16,6 +16,8 @@ export interface BotRequestDeps {
   createRoutines?(inputs: readonly RoutineInput[]): void;
   /** Called after a brand-new bot has been saved, refreshed, and had its home synced. */
   onBotCreated?(bot: BotDefinition, workspace: NativeWorkspace | null): void;
+  /** Why no bot may be created here right now; null when one may. Bots already here can still be edited and deleted. */
+  botsPaused?(): string | null;
   workspaces(): NativeWorkspace[];
   library: SharedBotLibrary;
   botHome?: BotHomeStore;

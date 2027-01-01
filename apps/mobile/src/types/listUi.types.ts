@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import type { IconName } from "./icon.types";
+import type { ReactElement, ReactNode } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
+import type { IconName, MenuIcon } from "./icon.types";
 
 export type RowAccessory = "chevron" | "checkmark" | "none";
 
@@ -78,16 +79,38 @@ export interface ActionSheetOption {
   afterDismiss?: boolean;
   label: string;
   onPress: () => void;
-  icon?: IconName;
+  icon?: MenuIcon;
   destructive?: boolean;
   /** Shows a checkmark (for pickers). */
   selected?: boolean;
 }
 
-export interface ActionSheetProps {
-  visible: boolean;
+export interface MenuContent {
   title?: string | undefined;
   message?: string | undefined;
   options: readonly ActionSheetOption[];
+}
+
+export interface ActionSheetProps extends MenuContent {
+  visible: boolean;
   onClose: () => void;
+}
+
+export interface OptionsMenuProps extends MenuContent {
+  /** What the button is called aloud; iOS reads this in place of the button's own label. */
+  label: string;
+  disabled?: boolean;
+  /** Layout of the button's place on iOS, where the system wraps it. */
+  style?: StyleProp<ViewStyle>;
+  /** Draws the button. `open` does nothing on iOS, where the system opens the menu by itself. */
+  children: (open: () => void) => ReactElement;
+}
+
+export interface NativeMenuProps {
+  label: string;
+  style?: StyleProp<ViewStyle>;
+  /** The button, in React Native views. */
+  trigger: ReactElement;
+  /** SwiftUI menu items. */
+  children: ReactNode;
 }

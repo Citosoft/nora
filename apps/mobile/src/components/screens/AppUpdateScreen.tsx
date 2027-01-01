@@ -4,11 +4,10 @@ import type { AppUpdateScreenProps } from "@/types/appUpdate.types";
 import type { Theme } from "@/types/theme.types";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
-import { pixelGlyphs } from "@/visuals/pixelGlyphs";
-import { PixelField } from "@/components/visuals/PixelField";
-import { PixelGlyph } from "@/components/visuals/PixelGlyph";
+import { SunriseField } from "@/components/visuals/SunriseField";
 import { layout, radii, spacing, type } from "@/theme/tokens";
 import { describeAppUpdate } from "@/state/appUpdatePresentation";
+import { NoraMark } from "@/components/common/NoraMark";
 import { Button } from "@/components/common/Button";
 
 export function AppUpdateScreen({ state, onInstall, onDismiss }: AppUpdateScreenProps) {
@@ -18,11 +17,11 @@ export function AppUpdateScreen({ state, onInstall, onDismiss }: AppUpdateScreen
   const busy = state.kind === "downloading" || state.kind === "restarting";
   const copy = describeAppUpdate(state);
   return <View style={styles.screen}>
-    <PixelField style={[StyleSheet.absoluteFill, styles.terrain]} edgeFade={0} bottomFade={0.5} intensity={0.55} />
+    <SunriseField style={[StyleSheet.absoluteFill, styles.sunrise]} bottomFade={0.55} />
     <ScrollView style={styles.fill} contentContainerStyle={[styles.content,
     { paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.xl }]}>
     <View style={styles.hero} accessibilityLiveRegion="polite">
-      <View style={styles.mark}><PixelGlyph bitmap={pixelGlyphs.mark} cell={12} /></View>
+      <View style={styles.mark}><NoraMark size={96} blink enter /></View>
       <Text style={styles.title} accessibilityRole="header">{copy.title}</Text>
       <Text style={styles.message}>{copy.message}</Text>
       {busy ? <ActivityIndicator size="large" color={colors.accent} /> : null}
@@ -43,7 +42,7 @@ export function AppUpdateScreen({ state, onInstall, onDismiss }: AppUpdateScreen
 const createStyles = (theme: Theme) => ({
   screen: { flex: 1, backgroundColor: theme.colors.background },
   fill: { flex: 1 },
-  terrain: { bottom: "45%" as const },
+  sunrise: { bottom: "45%" as const },
   content: { flexGrow: 1, gap: spacing.xxl, width: "100%" as const, maxWidth: 480, alignSelf: "center" as const, paddingHorizontal: layout.gutter + spacing.sm },
   hero: { flexGrow: 1, alignItems: "center" as const, justifyContent: "center" as const, gap: spacing.lg },
   mark: { marginBottom: spacing.lg },

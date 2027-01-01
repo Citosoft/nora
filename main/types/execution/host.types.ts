@@ -29,6 +29,8 @@ export interface HostDependencies {
   idleCompactionMode?: () => IdleCompactionMode;
   generateThreadName?: GenerateThreadName;
   roleForWorkspace?: (workspaceId: string) => RoleSelection | null;
+  /** Why no bot may work now, for the user; null while they may. */
+  botsPaused?: () => string | null;
   /** Resolves a bot from the workspace's effective catalog when a thread is created with one. */
   botForWorkspace?: (workspaceId: string, botId: string) => BotDefinition | null;
   store: ExecutionStore & OwnershipStore;

@@ -1,18 +1,19 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { noraGlyphSvg, noraMarkSvg, SMALL_DIAGONAL_OPACITY } from "./noraMark.mjs";
+import { NORA_GLASS_INK, noraGlassSvg, noraGlyphSvg, noraMacIconSvg, noraMarkSvg, noraTabIconSvg, SMALL_BRIDGE_OPACITY } from "./noraMark.mjs";
 
 const rendererDir = path.resolve("renderer");
 const svgPath = path.join(rendererDir, "icon.svg");
 const pngPath = path.join(rendererDir, "icon.png");
 const png256Path = path.join(rendererDir, "icon-256.png");
+const macPngPath = path.join(rendererDir, "icon-mac.png");
 const icoPath = path.join(rendererDir, "icon.ico");
 const icnsPath = path.join(rendererDir, "icon.icns");
 
 const iconSvg = noraMarkSvg();
-/** At favicon sizes the inner panel muddies the mark, so small renders drop it and brighten the diagonal. */
-const smallIconSvg = noraMarkSvg({ panel: false, diagonalOpacity: SMALL_DIAGONAL_OPACITY });
+/** At favicon sizes the curve between the eyes fades away, so small renders strengthen it. */
+const smallIconSvg = noraMarkSvg({ bridgeOpacity: SMALL_BRIDGE_OPACITY });
 const smallIconMaxSize = 64;
 
 const pngSizes = [16, 32, 48, 64, 128, 256, 512, 1024];
@@ -65,15 +66,20 @@ await writeFile(path.join(rendererDir, "glyph-black.svg"), noraGlyphSvg({ color:
 
 const renderSvg = (svg, size) => sharp(Buffer.from(svg)).resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png();
 
-const renderedPngs = await Promise.all(
+const renderSizes = (svg, smallSvg) => Promise.all(
   pngSizes.map(async (size) => ({
     size,
-    data: await renderSvg(size <= smallIconMaxSize ? smallIconSvg : iconSvg, size).toBuffer()
+    data: await renderSvg(size <= smallIconMaxSize ? smallSvg : svg, size).toBuffer()
   }))
 );
 
+const renderedPngs = await renderSizes(iconSvg, smallIconSvg);
+const macPngs = await renderSizes(noraMacIconSvg(), noraMacIconSvg({ small: true }));
+
 await writeFile(pngPath, renderedPngs.find((entry) => entry.size === 1024).data);
 await writeFile(png256Path, renderedPngs.find((entry) => entry.size === 256).data);
+// The Dock in development, notifications and dialogs load this, because Electron cannot read icon.icns.
+await writeFile(macPngPath, macPngs.find((entry) => entry.size === 512).data);
 await writeFile(
   icoPath,
   createIco(renderedPngs.filter((entry) => [16, 32, 48, 64, 128, 256].includes(entry.size)))
@@ -92,7 +98,7 @@ const icnsTypeBySize = new Map([
 await writeFile(
   icnsPath,
   createIcns(
-    renderedPngs
+    macPngs
       .filter((entry) => icnsTypeBySize.has(entry.size))
       .map((entry) => ({
         type: icnsTypeBySize.get(entry.size),
@@ -102,8 +108,15 @@ await writeFile(
 );
 
 // The menu bar shows the bare glyph: a black template image on macOS, the small icon elsewhere.
-const trayTemplateSvg = noraGlyphSvg({ color: "#000000", diagonalOpacity: SMALL_DIAGONAL_OPACITY, padding: 44 });
+const trayTemplateSvg = noraGlyphSvg({ color: "#000000", bridgeOpacity: SMALL_BRIDGE_OPACITY, padding: 6 });
 for (const [suffix, size] of [["", 20], ["@2x", 40]]) {
   await renderSvg(trayTemplateSvg, size).toFile(path.join(rendererDir, `trayTemplate${suffix}.png`));
   await renderSvg(smallIconSvg, size).toFile(path.join(rendererDir, `tray${suffix}.png`));
 }
+
+// The organisation admin site shows the glass mark for the visitor's light or dark setting, and a small tile in the browser tab.
+const orgWebAssets = path.resolve("apps/org-web/src/assets");
+for (const [scheme, color] of Object.entries(NORA_GLASS_INK)) {
+  await writeFile(path.join(orgWebAssets, `${scheme}Mark.svg`), noraGlassSvg({ color, scheme }));
+}
+await writeFile(path.join(orgWebAssets, "tabIcon.svg"), noraTabIconSvg());

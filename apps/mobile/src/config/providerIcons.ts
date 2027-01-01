@@ -20,7 +20,6 @@ import kimiLogo from "../../assets/provider-icons/kimi.png";
 import mistralVibeLogo from "../../assets/provider-icons/mistral-vibe.png";
 import type { ProviderKind } from "@shared/types/provider/providerKind.types";
 import type { ProviderPresentation } from "@/types/providerIcon.types";
-import { brandImages } from "./brandImages";
 
 /** Every provider a chat can run on; exhaustive so a new provider kind fails the typecheck until it has a logo. */
 export const providerPresentations: Readonly<Record<ProviderKind, ProviderPresentation>> = Object.freeze({
@@ -43,5 +42,5 @@ export const providerPresentations: Readonly<Record<ProviderKind, ProviderPresen
   droid: { label: "Droid", source: droidLogo },
   kimi: { label: "Kimi", source: kimiLogo },
   "mistral-vibe": { label: "Mistral Vibe", source: mistralVibeLogo },
-  nora: { label: "Nora", source: brandImages.appIcon }
+  nora: { label: "Nora", source: null }
 });

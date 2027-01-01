@@ -14,8 +14,6 @@ export interface ThemeColors {
   /** Highlight for a pressed row. */
   pressed: string;
   separator: string;
-  /** Translucent bars (navigation bar, composer dock, sheets). */
-  chrome: string;
   /** The message field's fill. */
   composer: string;
   /** Slide-out sidebar background and its highlighted row. */
@@ -43,6 +41,8 @@ export interface ThemeColors {
   cardBorder: string;
   /** A barely-there tint for see-through panels over artwork (the web sign-in form). */
   glassFill: string;
+  /** Floating glass controls on devices without Liquid Glass; blurred behind on the web. */
+  glassControl: string;
   /** Fill of search fields (tertiarySystemFill). */
   searchFill: string;
   tones: Record<StatusTone, { background: string; text: string; solid: string }>;

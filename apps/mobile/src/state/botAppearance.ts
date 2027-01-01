@@ -13,7 +13,7 @@ export function botTint(avatar: BotAvatar, scheme: ColorScheme): string {
   return `${paletteColor(resolveBotAvatar(avatar).palette, scheme)}${scheme === "dark" ? "26" : "14"}`;
 }
 
-/** The wash behind whoever you are chatting with; Nora wears the app's mark, so hers is the app's own ink rather than a bot colour. */
+/** The wash behind whoever you are chatting with; Nora wears the app's mark, so its wash is neutral rather than a bot colour. */
 export function speakerTint(botId: string, avatar: BotAvatar, scheme: ColorScheme): string {
   if (!isNoraChat(botId)) return botTint(avatar, scheme);
   return scheme === "dark" ? "#FFFFFF1F" : "#0D0D0D0F";

@@ -7,3 +7,5 @@ import type { ViewStyle } from "react-native";
 const frosted = { overflow: "hidden" as const, backdropFilter: "saturate(180%) blur(20px)", WebkitBackdropFilter: "saturate(180%) blur(20px)" };
 
 export const glassStyle: ViewStyle = frosted;
+/** Whether what is behind the surface is blurred, so text on it stays readable over content. */
+export const glassBlurs = true;

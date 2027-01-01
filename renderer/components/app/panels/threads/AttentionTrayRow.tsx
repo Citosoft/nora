@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Ellipsis, LoaderCircle } from "lucide-react";
-import { AppMark } from "@/components/app/shared/AppMark";
+import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { RemoteComputerBadge } from "@/components/app/panels/remote-runtimes/RemoteComputerBadge";
 import { BotAvatar } from "@/components/app/shared/BotAvatar";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function AttentionTrayRow({ toast, computer = null, onRespond, onOpen, on
   return <li className="px-3 py-2">
     <div className="flex items-center gap-2.5">
       {conversation.bot ? <BotAvatar avatar={conversation.bot.avatar} state="waiting" size={22} className="shrink-0" />
-        : <span className="flex size-[22px] shrink-0 items-center justify-center"><AppMark className="size-4" /></span>}
+        : <span className="flex size-[22px] shrink-0 items-center justify-center"><NoraGlyph className="size-4" /></span>}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[12px] font-medium" title={`${notice.title}: ${notice.body}`}>{notice.who} · {question ? question.text : request.title}</p>
         <p className={`truncate text-xs text-muted-foreground ${detail ? "font-mono text-[10px]" : ""}`} title={subline}>{subline}</p>

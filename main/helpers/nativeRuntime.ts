@@ -215,7 +215,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       if (!worker) throw new Error("The routine's owner is no longer available in its workspace.");
       return worker.start(null, workspace, title, threadOptions);
     }, botHome, connectorTools: connectors.tools, nextId: randomUUID,
-    ...(options.routinesPaused ? { paused: options.routinesPaused } : {}),
+    ...(options.botsPaused ? { paused: options.botsPaused } : {}),
     workspaces: () => catalog.list().map((entry) => ({ id: entry.id, name: entry.name, workspace: entry.workspace })),
     onChanged: options.onRoutinesChanged, onError: (error) => console.error("Bot routine failed", error) });
   const computerUsePrompts = createComputerUseAuthPrompts({
@@ -274,7 +274,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
     threadPreferences: readThreadPreferences,
     generateThreadName: (instruction, signal) => generateThreadName(options.readSettings().ai, instruction, signal),
     registrations: () => catalog.registrations(), roleForWorkspace: (id) => effectiveRole(options.readSettings().personalization, id),
-    botForWorkspace: botIn,
+    botForWorkspace: botIn, botsPaused: options.botsPaused,
     onFailure: (failure) => console.error(`Native execution: ${failure.message}`) });
   const noraModel = () => noraChatModel(options.readSettings().personalization);
   const noraBinding: DirectWorkerDeps["noraBinding"] = (workspace, previous) => {
@@ -307,6 +307,7 @@ export async function openNativeRuntime(options: NativeRuntimeOptions): Promise<
       return found.map((entry) => entry.provider);
     },
     chooseFolder: options.chooseFolder, openFolder: options.openFolder, activateWorkspace, bots, botHome, noraToolsRunning: noraTools.running,
+    botsPaused: options.botsPaused,
     createRoutines: (inputs) => { routines.createMany(inputs); },
     onBotCreated: (bot, workspace) => {
       void sendChatIntro(introDeps(), bot, buildBotIntroInstruction(bot.name, bot.role), workspace)

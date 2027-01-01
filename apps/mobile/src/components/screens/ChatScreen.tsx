@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { router } from "expo-router";
 import { routes } from "@/navigation/routes";
 import type { SendMessageRequest } from "@shared/types/remote-access/runtimeApi.types";
-import type { ChatActionTarget } from "@/types/chatActions.types";
 import type { ComposerStop } from "@/types/composer.types";
 import type { ConversationHandle } from "@/types/conversationHook.types";
 import type { CommandRunner } from "@/types/pendingCommand.types";
@@ -20,14 +18,14 @@ import { Banner } from "@/components/common/Banner";
 import { Button } from "@/components/common/Button";
 import { Inset } from "@/components/common/Inset";
 import { StateView } from "@/components/common/StateView";
-import { ChatActions } from "@/components/conversations/ChatActions";
+import { ChatMenu } from "@/components/conversations/ChatMenu";
 import { ChatView } from "@/components/chat/ChatView";
 import type { OutgoingMessage } from "@/types/composer.types";
 import { ChatTitle } from "@/components/shell/ChatTitle";
 import { ConversationShell } from "@/components/shell/ConversationShell";
 
 /** One conversation: streamed timeline, inline approvals, send, stop and retry. */
-export function ChatScreen({ runtimeId, conversationId }: { runtimeId: string; conversationId: string }) {
+export function ChatScreen({ runtimeId, conversationId, inTab }: { runtimeId: string; conversationId: string; inTab?: boolean }) {
   const lookup = useRuntimeSession(runtimeId);
   const session = lookup.status === "ready" ? lookup.session : null;
   const liveUpdates = lookup.status === "ready" && lookup.snapshot.liveUpdates;
@@ -44,18 +42,20 @@ export function ChatScreen({ runtimeId, conversationId }: { runtimeId: string; c
   const header = view?.header;
   const canUpdate = capabilityGate(runtime?.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null, "conversations.update").enabled
     && header !== undefined && !header.conversation.direct && !header.conversation.group;
-  const [target, setTarget] = useState<ChatActionTarget | null>(null);
   const stop: ComposerStop | null = activeRun
     ? { onStop: () => void actions.stop(activeRun.id), busy: actions.stopping(activeRun.id), disabled: !cancelGate.enabled }
     : null;
+  const title = (onOpenActions?: () => void) => (
+    <ChatTitle title={header?.conversation.title ?? "Chat"} status={view ? conversationStatus(view) : null} bot={bot} onOpenActions={onOpenActions}
+      onOpenProfile={bot ? () => router.push(routes.botProfile(runtimeId, bot.botId, bot.scope)) : undefined} />
+  );
   return (
-    <ConversationShell runtimeId={runtimeId} activeConversationId={conversationId}
-      center={<ChatTitle title={view?.header.conversation.title ?? "Chat"} status={view ? conversationStatus(view) : null} bot={bot}
-        onOpenActions={canUpdate ? () => setTarget({ conversation: header.conversation, busy: header.activeRuns.length > 0 || header.queuedRuns.length > 0 }) : undefined}
-        onOpenProfile={bot ? () => router.push(routes.botProfile(runtimeId, bot.botId, bot.scope)) : undefined} />}>
+    <ConversationShell runtimeId={runtimeId} activeConversationId={conversationId} inTab={inTab}
+      center={canUpdate && session
+        ? <ChatMenu session={session} target={{ conversation: header.conversation, busy: header.activeRuns.length > 0 || header.queuedRuns.length > 0 }}>{title}</ChatMenu>
+        : title()}>
       {runtime ? <ChatBody runtime={runtime} runtimeId={runtimeId} conversation={conversation} runner={runner} onSend={actions.send} stop={stop}
         stopError={actions.stopError} canUpdate={canUpdate} /> : null}
-      {session ? <ChatActions session={session} target={target} onClose={() => setTarget(null)} /> : null}
     </ConversationShell>
   );
 }
@@ -87,7 +87,8 @@ function ChatBody({ runtime, runtimeId, conversation, runner, onSend, stop, stop
             action={canUpdate ? <Button label="Unarchive" compact busy={restore.busy} onPress={() => void restore.update(view.header.conversation.id, { kind: "unarchive" })} /> : undefined} />
         </Inset>
       ) : null}
-      <ChatView key={`${runtimeId}/${view.header.conversation.id}`} runtime={runtime} runtimeId={runtimeId} conversation={conversation} view={view} runner={runner} onSend={onSend} stop={stop} />
+      <ChatView key={`${runtimeId}/${view.header.conversation.id}`} runtime={runtime} runtimeId={runtimeId} conversation={conversation} view={view} runner={runner} onSend={onSend} stop={stop}
+        noticeShown={state.status === "error" || stopError !== null || view.header.conversation.archivedAt !== null} />
     </>
   );
 }
