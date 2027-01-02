@@ -44,6 +44,7 @@ const capabilityExplanations: Record<RuntimeCapability, string> = {
   "routines.manage": "Update Nora on that computer to manage its routines from here.",
   "bots.allowance": "Bots are not limited on that computer.",
   "workspaces.add": "Update Nora on that computer to add workspaces to it from here.",
+  "connectors.manage": "Update Nora on this computer to connect services and approve emails from here.",
   realtime: "Live updates need a newer Nora Desktop. Pull to refresh to see changes."
 };
 

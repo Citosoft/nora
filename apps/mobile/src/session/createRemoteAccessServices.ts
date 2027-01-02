@@ -15,12 +15,18 @@ import { createRealtimeConnection } from "@shared/remote-access/client/realtimeC
 import { createWebSocket, scheduleTimer } from "@shared/remote-access/client/webSocketFactory";
 import { createRuntimeSession } from "@shared/remote-access/client/runtimeSession";
 import { createRuntimeSessionRegistry } from "@shared/remote-access/client/runtimeSessionRegistry";
+import { createBotLimits } from "@/plan/botLimits";
+import { subscribeToBotChanges } from "@/state/botSettingsChanges";
+import { createAddServer } from "@/server-setup/addServer";
+import type { SshClient } from "@/types/ssh.types";
 import { describeThisDevice } from "@/platform/clientLabel";
 
 export interface RemoteAccessServicesDeps {
   userId: string;
   getToken: TokenProvider;
   controlPlaneUrl: string;
+  serverReleasesUrl: string;
+  ssh: SshClient | null;
   storage: KeyValueStorage;
   preferences: PreferencesStore;
   createId: () => string;
@@ -39,7 +45,9 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
   void pendingCommands.load();
   const drafts = createDraftStore(deps.storage);
   void drafts.load();
-  const sessions = createRuntimeSessionRegistry((endpoint) => createRuntimeSession({ schedule: scheduleTimer,
+  const directory = createDirectoryClient({ baseUrl: deps.controlPlaneUrl, getToken: deps.getToken, fetch: fetchImpl, timeoutMs: REQUEST_TIMEOUTS.directoryMs });
+  const botLimits = createBotLimits({ access: directory, onBotsChanged: subscribeToBotChanges });
+  const sessions = createRuntimeSessionRegistry((endpoint) => botLimits.follow(createRuntimeSession({ schedule: scheduleTimer,
     runtimeId: endpoint.installationId,
     hostname: endpoint.hostname,
     client: createRuntimeClient({ hostname: endpoint.hostname, getToken: deps.getToken, fetch: fetchImpl,
@@ -49,11 +57,13 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
     }, listener),
     onConnected: (at) => recordConnected(endpoint.installationId, at),
     now
-  }));
+  })));
 
-  const directory = createDirectoryClient({ baseUrl: deps.controlPlaneUrl, getToken: deps.getToken, fetch: fetchImpl, timeoutMs: REQUEST_TIMEOUTS.directoryMs });
   const push = createPushRegistration({ userId: deps.userId, platform: deps.pushNotifications, directory,
     store: createPushDeviceStore({ storage: deps.storage, createId: deps.createId }) });
+
+  const addServer = createAddServer({ ssh: deps.ssh, directory, userId: deps.userId, serviceUrl: deps.controlPlaneUrl, releasesUrl: deps.serverReleasesUrl,
+    wait: (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)) });
 
   return {
     userId: deps.userId,
@@ -65,10 +75,13 @@ export function createRemoteAccessServices(deps: RemoteAccessServicesDeps): Remo
     commandDeps: { createId: deps.createId, now },
     probe: (hostname) => probeRuntime({ hostname, getToken: deps.getToken, fetch: fetchImpl, timeoutMs: REQUEST_TIMEOUTS.probeMs, now }),
     recordConnected,
+    addServer,
+    botLimits,
     push,
     async forgetDeviceData() {
       // While the session token still works, so this account's computers stop notifying this phone.
       await push.unregister();
+      addServer.reset();
       sessions.disposeAll();
       await pendingCommands.clear();
       await drafts.clear();

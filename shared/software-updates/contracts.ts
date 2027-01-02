@@ -54,7 +54,7 @@ export const appSoftwareSchema = z.object({
 export const softwareSchema = z.object({
   checkedAt: z.string().datetime(),
   providers: z.array(providerSoftwareSchema).max(64),
-  /** Null on a server, which a desktop updates over SSH. */
+  /** Null where Nora cannot update itself, such as on servers older than 2.5, which a desktop updates over SSH. */
   app: appSoftwareSchema.nullable()
 });
 

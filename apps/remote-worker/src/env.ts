@@ -61,7 +61,8 @@ const envSchema = z.object({
   SERVER_SIGN_IN_ORIGINS: serverSignInOriginsSchema.default([]),
   GENERAL_RATE_LIMITER: rateLimitBindingSchema,
   PROVISION_RATE_LIMITER: rateLimitBindingSchema,
-  PUSH_RATE_LIMITER: rateLimitBindingSchema
+  PUSH_RATE_LIMITER: rateLimitBindingSchema,
+  SERVER_SETUP_RATE_LIMITER: rateLimitBindingSchema
 }).refine((value) => !value.SERVER_SIGN_IN_ORIGINS.some((origin) => value.ALLOWED_ORIGINS.includes(origin)),
   "An origin limited to server sign-in cannot also have full access");
 
@@ -98,6 +99,7 @@ export function parseWorkerConfig(env: unknown): WorkerConfig | null {
     serverSignInOrigins: value.SERVER_SIGN_IN_ORIGINS,
     generalRateLimiter: value.GENERAL_RATE_LIMITER,
     provisionRateLimiter: value.PROVISION_RATE_LIMITER,
-    pushRateLimiter: value.PUSH_RATE_LIMITER
+    pushRateLimiter: value.PUSH_RATE_LIMITER,
+    serverSetupRateLimiter: value.SERVER_SETUP_RATE_LIMITER
   };
 }

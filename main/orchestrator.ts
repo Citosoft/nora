@@ -115,7 +115,8 @@ import {
   mergePersistedProjectSummary,
   sameWorkspaceLocation
 } from "./orchestrator/workspaceTarget";
-import { normalizeRemoteShellPath, shellQuote } from "./orchestrator/remoteGit";
+import { normalizeRemoteShellPath } from "./orchestrator/remoteGit";
+import { shellQuote } from "@shared/shellQuote";
 import {
   getLastMeaningfulAgentOutputLine,
   getLastMeaningfulTerminalLine

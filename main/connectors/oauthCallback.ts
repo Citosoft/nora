@@ -20,7 +20,8 @@ const STOPPED_PAGES: Record<ConnectorSignInStopReason, { title: string; detail: 
   cancelled: { title: "Sign-in was cancelled", detail: "This sign-in was stopped in Nora. Start it again from Nora if you still want to connect." }
 };
 
-type Waiter = (request: IncomingMessage, response: ServerResponse) => void;
+/** Settles the sign-in a browser returned for, and says what to tell the browser. */
+type Waiter = (params: URLSearchParams) => { status: number; title: string; detail: string };
 
 function page(response: ServerResponse, status: number, title: string, detail: string): void {
   const escape = (text: string) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
@@ -63,7 +64,7 @@ export function createOAuthCallbackHost({ preferredPort, lingerMs = CALLBACK_LIN
     if (url.pathname !== CALLBACK_PATH) { page(response, 404, "Not found", "This address only completes Nora sign-ins."); return; }
     const state = url.searchParams.get("state") ?? "";
     const waiter = waiters.get(state);
-    if (waiter) { waiter(request, response); return; }
+    if (waiter) { const { status, title, detail } = waiter(url.searchParams); page(response, status, title, detail); return; }
     const ended = stopped.get(state);
     if (ended && ended.until > Date.now()) { page(response, 410, STOPPED_PAGES[ended.reason].title, STOPPED_PAGES[ended.reason].detail); return; }
     page(response, 400, "Sign-in not recognised", "This sign-in was not started from Nora, or it has already finished. Start it again from Nora.");
@@ -105,19 +106,17 @@ export function createOAuthCallbackHost({ preferredPort, lingerMs = CALLBACK_LIN
       };
       if (signal.aborted) { onAbort(); return; }
       signal.addEventListener("abort", onAbort, { once: true });
-      waiters.set(state, (request, response) => {
+      waiters.set(state, (params) => {
         finish();
-        const params = new URL(request.url ?? "/", "http://127.0.0.1").searchParams;
         const error = params.get("error");
         const code = params.get("code");
         if (error || !code) {
           const detail = params.get("error_description") ?? error ?? "The server did not return an authorization code.";
-          page(response, 400, "Sign-in did not complete", `${detail} You can close this tab and try again from Nora.`);
           reject(new Error(detail));
-          return;
+          return { status: 400, title: "Sign-in did not complete", detail: `${detail} You can close this tab and try again from Nora.` };
         }
-        page(response, 200, "Signed in", "You can close this tab and return to Nora.");
         resolve(code);
+        return { status: 200, title: "Signed in", detail: "You can close this tab and return to Nora." };
       });
     });
   }
@@ -140,6 +139,13 @@ export function createOAuthCallbackHost({ preferredPort, lingerMs = CALLBACK_LIN
           return settle();
         }
       };
+    },
+    deliver(callbackUrl) {
+      if (!URL.canParse(callbackUrl)) return false;
+      const url = new URL(callbackUrl);
+      const waiter = url.hostname === "127.0.0.1" && url.pathname === CALLBACK_PATH ? waiters.get(url.searchParams.get("state") ?? "") : undefined;
+      waiter?.(url.searchParams);
+      return waiter !== undefined;
     },
     close() {
       leases = 0;

@@ -1,8 +1,5 @@
 import type { CreateTerminalPayload, TerminalPreset, TerminalShellOption } from "@shared/appTypes";
-
-function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\"'\"'`)}'`;
-}
+import { shellQuote } from "@shared/shellQuote";
 
 function escapeDoubleQuotes(value: string): string {
   return value.replace(/"/g, "\"\"");

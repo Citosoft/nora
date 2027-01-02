@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { serverLinkSchema } from "./linkContract";
+import { serverLinkSchema } from "@shared/remote-access/serverLink";
 
 export const controlRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("status") }).strict(),

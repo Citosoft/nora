@@ -9,7 +9,7 @@ import { createRemoteAccessService } from "@main/remote-access/service";
 import { createRemoteStateStore } from "@main/remote-access/store";
 import type { RemoteAccessHostOptions } from "@main/types/remote-access/host.types";
 import type { RemoteIdentity } from "@main/types/remote-access/auth.types";
-import type { ServerLink, ServerOffer } from "@main/types/server/link.types";
+import type { ServerLink, ServerOffer } from "@shared/types/remote-access/serverLink.types";
 import type { ServerRemoteAccessOptions } from "@main/types/server/remoteAccess.types";
 
 const unused = (): never => { throw new Error("unused"); };

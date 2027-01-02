@@ -1,7 +1,7 @@
 import { PLAN_SETTING } from "@/components/app/constants/deviceSettings";
 import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
-import { serverBotsStatus } from "@/components/app/logic/plan/serverBots";
+import { serverBotsStatus } from "@shared/remote-access/serverBotsNotice";
 import { UpgradeActions } from "@/components/app/shared/UpgradeActions";
 import { NORA_PLUS_NAME } from "@shared/remote-access/plan";
 import { SettingsCard, SettingsCardRow } from "../settingsUi";

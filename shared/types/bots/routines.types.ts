@@ -31,3 +31,19 @@ export interface RoutineTemplate {
 }
 /** Occurrences between two instants, counted up to a cap; `last` is the newest one that came due. */
 export interface MissedOccurrences { count: number; truncated: boolean; last: Date; previous: Date | null; next: Date; }
+/** The schedule fields every schedule editor keeps at once, so switching the kind back and forth keeps what was typed. */
+export interface RoutineScheduleDraft {
+  timezone: string;
+  missedPolicy: RoutineMissedPolicy;
+  kind: RoutineScheduleKind;
+  time: string;
+  minute: number;
+  weekday: number;
+  day: number;
+  amount: number;
+  unit: RoutineIntervalUnit;
+  /** Kept from the schedule being edited so an unchanged interval keeps its rhythm. */
+  anchorAt: string | null;
+  expression: string;
+  date: string;
+}

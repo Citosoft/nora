@@ -102,7 +102,9 @@ WantedBy=default.target
 END
 systemctl --user daemon-reload
 systemctl --user enable --quiet nora-server
-systemctl --user restart nora-server
+# A version that kept stopping uses up the starts systemd allows, which would hold back the one replacing it too.
+restart() { systemctl --user reset-failed nora-server 2>/dev/null || true; systemctl --user restart nora-server; }
+restart
 
 tries=0
 until "$home/bin/nora-runtime" status 2>/dev/null; do
@@ -110,7 +112,7 @@ until "$home/bin/nora-runtime" status 2>/dev/null; do
   if [ "$tries" -ge 20 ]; then
     if [ -n "$previous" ] && [ -d "$previous" ]; then
       ln -sfn "$previous" "$home/current"
-      systemctl --user restart nora-server
+      restart
       fail "The new version did not start, so the previous one was put back."
     fi
     fail "Nora did not start on the server. See: journalctl --user -u nora-server"

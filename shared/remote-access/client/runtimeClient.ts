@@ -3,6 +3,7 @@ import { softwareSchema } from "@shared/software-updates/contracts";
 import { agentAccountsResponseSchema } from "@shared/remote-access/agentAccounts";
 import { botAllowanceResponseSchema } from "@shared/remote-access/botAllowance";
 import { botDefinitionsResponseSchema } from "@shared/remote-access/botDefinitions";
+import { remoteConnectorsResponseSchema } from "@shared/remote-access/connectors";
 import { computerRoutinesResponseSchema } from "@shared/remote-access/botRoutines";
 import { workspacesResponseSchema } from "@shared/remote-access/workspaces";
 import { threadHostSchema } from "@shared/remote-access/threadHost";
@@ -76,6 +77,7 @@ export function createRuntimeClient(config: RuntimeClientConfig): RuntimeClient 
     replyOrgThread: (request) => call("POST", RUNTIME_ROUTES.inboxOrgThreadReply, replyOrgThreadRemoteResponseSchema, request),
     software: (request) => call("POST", RUNTIME_ROUTES.software, softwareSchema, request),
     agentAccounts: (request) => call("POST", RUNTIME_ROUTES.agentAccounts, agentAccountsResponseSchema, request),
+    connectors: (request) => call("POST", RUNTIME_ROUTES.connectors, remoteConnectorsResponseSchema, request),
     computerRoutines: (request) => call("POST", RUNTIME_ROUTES.computerRoutines, computerRoutinesResponseSchema, request),
     botAllowance: (request) => call("POST", RUNTIME_ROUTES.botAllowance, botAllowanceResponseSchema, request),
     botDefinitions: (request) => call("POST", RUNTIME_ROUTES.botDefinitions, botDefinitionsResponseSchema, request),

@@ -7,7 +7,7 @@ import type {
 import { app } from "electron";
 import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getLatestPublicReleaseApiUrl, getLatestPublicReleaseUrl } from "./updateRepository";
+import { getLatestPublicReleaseApiUrl, getLatestPublicReleaseUrl } from "@shared/updateRepository";
 import type { GithubLatestReleaseApiResponse } from "./types/internal.types";
 
 function normalizeVersion(tagName: string): string {

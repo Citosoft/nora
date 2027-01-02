@@ -197,7 +197,7 @@ jobs:
       # Published with the release, for installing the server without the desktop app.
       - name: Add the server package to the Linux artifacts
         if: runner.os == 'Linux'
-        run: cp dist-server/nora-server-*.tar.gz out/make/
+        run: cp dist-server/nora-server-*.tar.gz dist-server/nora-server.sha256 dist-server/setup-nora-server.sh out/make/
 
       - name: Notarize and staple macOS DMG
         if: runner.os == 'macOS'

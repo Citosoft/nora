@@ -1,8 +1,8 @@
+import { effectiveMissedPolicy, newScheduleDraft, scheduleDraftFields, scheduleFromDraft } from "@shared/bots/routines/scheduleDraft";
 import { MANUAL_WORKFLOW_TRIGGER } from "@shared/loops/triggers";
 import type { LoopTrigger } from "@shared/types/loopTrigger.types";
 import type { LoopTriggerDraft, LoopTriggerDraftResult } from "@/components/app/types/workflowTrigger.types";
 import { connectorPollDraftFields, connectorPollFromDraft, newConnectorPollDraft } from "./connectorPollDraft";
-import { effectiveMissedPolicy, newScheduleDraft, scheduleDraftFields, scheduleFromDraft } from "./scheduleDraft";
 
 /** A manual, switched-off trigger with a weekday-morning schedule ready in case the user picks one. */
 export function newLoopTriggerDraft(now: Date): LoopTriggerDraft {

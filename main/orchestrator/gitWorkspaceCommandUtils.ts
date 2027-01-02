@@ -1,7 +1,8 @@
 import type { ActiveRemoteMount, WorkspaceLocation } from "@shared/appTypes";
 import { isPathWithinComparableRoot, normalizeComparablePath } from "@shared/pathComparison";
+import { shellQuote } from "@shared/shellQuote";
 import path from "node:path";
-import { formatSshDestination, renderRemoteShellPath, shellQuote } from "../helpers/remoteSsh";
+import { formatSshDestination, renderRemoteShellPath } from "../helpers/remoteSsh";
 import { readActiveRemoteMounts } from "../remoteMounts";
 import type { WorkspaceTarget } from "../types/internal.types";
 import { isWindows } from "./shell";

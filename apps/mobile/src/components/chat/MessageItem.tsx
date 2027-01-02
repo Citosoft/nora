@@ -1,11 +1,13 @@
 import { memo } from "react";
 import { Text, View } from "react-native";
+import { chatConnectorOffers } from "@shared/connectors/chatOffers";
 import type { BubbleColors } from "@/types/bot.types";
 import type { TimelineItemOf } from "@/types/conversationState.types";
 import type { Theme } from "@/types/theme.types";
 import { spacing, type } from "@/theme/tokens";
 import { messageText } from "@/state/timelineEntries";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
+import { ConnectorOffer } from "@/components/connectors/ConnectorOffer";
 import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
 import { Markdown } from "@/components/markdown/Markdown";
 import { MessageActions } from "./MessageActions";
@@ -26,6 +28,9 @@ export const MessageItem = memo(function MessageItem({ item, closing, bubble }: 
   if (item.role === "user") {
     return <UserBubble colors={bubble} text={text} attachments={item} />;
   }
+  // Only a bot offers connections, as plain lines at the end of a finished reply; cards take their place.
+  const offers = item.complete && (bubble || item.author) ? chatConnectorOffers(text) : undefined;
+  const body = offers?.body ?? text;
   return (
     <View style={styles.assistant} accessibilityLiveRegion={item.complete ? "none" : "polite"}>
       {item.author && !bubble ? (
@@ -34,9 +39,10 @@ export const MessageItem = memo(function MessageItem({ item, closing, bubble }: 
           <Text style={styles.authorName}>{item.author.name}</Text>
         </View>
       ) : null}
-      {!text ? null : bubble ? <ReplyBubble><Markdown text={text} /></ReplyBubble> : <Markdown text={text} />}
+      {!body ? null : bubble ? <ReplyBubble text={body} /> : <Markdown text={body} />}
+      {offers?.services.map((service) => <ConnectorOffer key={service.id} service={service} />)}
       {!item.complete ? <View style={styles.cursor} accessibilityLabel="Writing" /> : null}
-      {closing ? <MessageActions text={text} /> : null}
+      {closing && body ? <MessageActions text={body} /> : null}
     </View>
   );
 });

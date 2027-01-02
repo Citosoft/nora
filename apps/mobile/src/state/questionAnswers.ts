@@ -4,7 +4,7 @@ import type { QuestionDraft, QuestionDraftEntry } from "@/types/questionDraft.ty
 
 const emptyEntry: QuestionDraftEntry = { selected: [], other: "", otherOpen: false };
 
-export function emptyDraft(request: QuestionRequest): QuestionDraft {
+export function emptyDraft(request: Pick<QuestionRequest, "questions">): QuestionDraft {
   return Object.fromEntries(request.questions.map((question) => [question.id, emptyEntry]));
 }
 
@@ -46,7 +46,7 @@ export function canLeaveQuestion(question: RequestQuestion, draft: QuestionDraft
 }
 
 /** The answers payload, or null while a required question is unanswered. */
-export function buildAnswers(request: QuestionRequest, draft: QuestionDraft): QuestionAnswers | null {
+export function buildAnswers(request: Pick<QuestionRequest, "questions">, draft: QuestionDraft): QuestionAnswers | null {
   const answers: QuestionAnswers = {};
   for (const question of request.questions) {
     const values = answersTo(question, draft);

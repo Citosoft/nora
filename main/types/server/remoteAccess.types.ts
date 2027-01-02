@@ -1,6 +1,6 @@
 import type { RemoteAccessHostOptions } from "@main/types/remote-access/host.types";
 import type { RemoteAccessView } from "@shared/types/remote-access/remoteAccess.types";
-import type { ServerLink, ServerOffer, ServerDescription } from "./link.types";
+import type { ServerLink, ServerOffer, ServerDescription } from "@shared/types/remote-access/serverLink.types";
 
 export type ServerRemoteAccessOptions = Omit<RemoteAccessHostOptions, "environment" | "issuer" | "control" | "session" | "onChanged">;
 

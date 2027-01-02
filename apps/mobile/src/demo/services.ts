@@ -13,6 +13,12 @@ import { offlineReason } from "@shared/remote-access/client/probeRuntime";
 import { createRealtimeConnection } from "@shared/remote-access/client/realtimeConnection";
 import { scheduleTimer } from "@shared/remote-access/client/webSocketFactory";
 import { connectDemoClient, createDemoSocketFactory } from "./transport";
+import { createBotLimits } from "@/plan/botLimits";
+import { subscribeToBotChanges } from "@/state/botSettingsChanges";
+import type { AccountPlan } from "@shared/types/remote-access/plan.types";
+import { REMOTE_LIMITS } from "@shared/remote-access/constants";
+import { ssh } from "@/platform/ssh";
+import { createDemoAddServer } from "./addServer";
 import { createDemoRuntime } from "./runtime";
 import { demoRuntimeId } from "./seed";
 
@@ -29,6 +35,9 @@ export function createDemoServices(storage: KeyValueStorage, preferences: Prefer
     return createRuntimeSession({ schedule: scheduleTimer, runtimeId: endpoint.installationId, hostname: endpoint.hostname, client, now: () => new Date(), onConnected: () => undefined,
       createConnection: (deps, listener) => createRealtimeConnection({ ...deps, createSocket, schedule: scheduleTimer, now: Date.now, random: Math.random }, listener) });
   });
+  const servers = createDemoAddServer(ssh !== null, (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)));
+  const unlimited = async (): Promise<AccountPlan> => ({ plan: "free", maxRuntimes: REMOTE_LIMITS.maxRuntimesPerUser, serverBots: { kind: "unlimited" }, upgradeUrl: null });
+  const plans = { plan: unlimited, startServerBotsTrial: unlimited };
   return { userId: "nora-demo", getToken: async () => null,
     directory: { list: async () => runtimeDirectoryEntrySchema.array().parse(runtimes), rename: async (id, name) => {
       const entry = runtimes.find(r => r.installationId === id);
@@ -36,7 +45,8 @@ export function createDemoServices(storage: KeyValueStorage, preferences: Prefer
       const updated = { ...entry, name }; runtimes = runtimes.map(r => r.installationId === id ? updated : r); return updated;
     }, remove: async id => { runtimes = runtimes.filter(r => r.installationId !== id); },
     registerPushDevice: async () => { throw new Error("Demo mode never registers for notifications."); },
-    removePushDevice: async () => undefined },
+    removePushDevice: async () => undefined, ...servers.directory, ...plans },
+    addServer: servers.addServer, botLimits: createBotLimits({ access: plans, onBotsChanged: subscribeToBotChanges }),
     sessions: { get: endpoint => sessions.get(endpoint), resumeAll: () => sessions.resumeAll(), disposeAll() { sessions.disposeAll(); runtime.dispose(); } },
     pendingCommands, drafts, commandDeps: { createId, now: () => new Date() },
     async probe() {
@@ -45,6 +55,6 @@ export function createDemoServices(storage: KeyValueStorage, preferences: Prefer
       catch (error) { return { status: "offline", reason: offlineReason(error), checkedAt: checkedAt() }; }
       return { status: "online", apiVersion: 1, compatible: true, checkedAt: checkedAt() };
     }, recordConnected: () => undefined, push: null,
-    async forgetDeviceData() { sessions.disposeAll(); runtime.dispose(); await pendingCommands.clear(); await drafts.clear(); await preferences.update(current => ({ ...current, cachedRuntimes: null, lastConnected: {}, defaultRuntimeId: null, lastRuntimeId: null, lastProjectIds: {} })); }
+    async forgetDeviceData() { servers.addServer.reset(); sessions.disposeAll(); runtime.dispose(); await pendingCommands.clear(); await drafts.clear(); await preferences.update(current => ({ ...current, cachedRuntimes: null, lastConnected: {}, defaultRuntimeId: null, lastRuntimeId: null, lastProjectIds: {} })); }
   };
 }

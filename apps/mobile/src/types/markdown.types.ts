@@ -14,3 +14,5 @@ export type MarkdownBlock =
   | { kind: "quote"; inline: InlineNode[] }
   | { kind: "table"; header: InlineNode[][]; rows: InlineNode[][][] }
   | { kind: "rule" };
+
+export type MarkdownTableProps = Pick<Extract<MarkdownBlock, { kind: "table" }>, "header" | "rows">;

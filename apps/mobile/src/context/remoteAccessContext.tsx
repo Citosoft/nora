@@ -5,6 +5,7 @@ import { createDemoServices } from "@/demo/services";
 import type { RemoteAccessServices } from "@/types/remoteAccess.types";
 import { appConfig } from "@/config/appConfig";
 import { usePreferencesStore } from "@/hooks/usePreferences";
+import { ssh } from "@/platform/ssh";
 import { keyValueStorage } from "@/platform/keyValueStorage";
 import { createId } from "@/platform/randomId";
 import { subscribeToForeground } from "@/platform/foregroundSignals";
@@ -27,6 +28,8 @@ export function RemoteAccessProvider({ children }: { children: ReactNode }) {
     userId: activeUserId,
     getToken: () => getTokenRef.current(),
     controlPlaneUrl: appConfig.controlPlaneUrl,
+    serverReleasesUrl: appConfig.serverReleasesUrl,
+    ssh,
     storage: keyValueStorage,
     preferences,
     createId,
@@ -38,6 +41,8 @@ export function RemoteAccessProvider({ children }: { children: ReactNode }) {
     const unsubscribe = subscribeToForeground(() => services.sessions.resumeAll());
     return () => {
       unsubscribe();
+      services.addServer.reset();
+      services.botLimits.stop();
       services.sessions.disposeAll();
     };
   }, [services]);

@@ -1,7 +1,7 @@
 import type { NativeWorkspace } from "@shared/types/personalization/workspaces.types";
 import type { Connector } from "@shared/types/connectors/connectors.types";
 import type { BotDefinition, ChatBotProfile } from "@shared/types/bots/bots.types";
-import type { Routine, RoutineActivityStats, RoutineInput, RoutineIntervalUnit, RoutineMissedPolicy, RoutineRun, RoutineRunPlace, RoutineScheduleKind, RoutineTemplate,
+import type { Routine, RoutineActivityStats, RoutineInput, RoutineRun, RoutineRunPlace, RoutineScheduleDraft, RoutineTemplate,
   RoutineTrigger } from "@shared/types/bots/routines.types";
 
 export type RoutineTriggerKind = RoutineTrigger["kind"];
@@ -29,23 +29,6 @@ export interface BotRoutinesState {
   setActive(id: string, active: boolean): Promise<boolean>;
   remove(id: string): Promise<boolean>;
   runNow(id: string): Promise<boolean>;
-}
-
-/** The schedule fields every schedule editor keeps at once, so switching the kind back and forth keeps what was typed. */
-export interface RoutineScheduleDraft {
-  timezone: string;
-  missedPolicy: RoutineMissedPolicy;
-  kind: RoutineScheduleKind;
-  time: string;
-  minute: number;
-  weekday: number;
-  day: number;
-  amount: number;
-  unit: RoutineIntervalUnit;
-  /** Kept from the schedule being edited so an unchanged interval keeps its rhythm. */
-  anchorAt: string | null;
-  expression: string;
-  date: string;
 }
 
 /** The connector-poll fields shared by routine and workflow triggers. */

@@ -4,7 +4,7 @@ import { radii, spacing, type } from "@/theme/tokens";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 
-interface TextFieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "autoFocus" | "maxLength" | "onSubmitEditing" | "returnKeyType"> {
+interface TextFieldProps extends Pick<TextInputProps, "value" | "onChangeText" | "placeholder" | "multiline" | "autoFocus" | "maxLength" | "onSubmitEditing" | "returnKeyType" | "keyboardType" | "autoCapitalize" | "autoCorrect" | "secureTextEntry" | "textContentType" | "autoComplete"> {
   label: string;
   hint?: string | undefined;
   error?: string | null;

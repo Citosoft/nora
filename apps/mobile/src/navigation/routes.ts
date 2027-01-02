@@ -7,6 +7,7 @@ export const routes = Object.freeze({
   signIn: "/sign-in" as const,
   dashboard: "/dashboard" as const,
   computers: "/computers" as const,
+  addServer: "/add-server" as const,
   settings: "/settings" as const,
   about: "/about" as const,
   help: (topic: HelpTopicId) => `/help/${topic}` as const,
@@ -24,6 +25,9 @@ export const routes = Object.freeze({
   /** A bot's chat: its saved conversation when it has one, otherwise the screen that starts it. */
   botChat: (runtimeId: string, botId: string, scope: RemoteBot["scope"]) =>
     `/runtimes/${encodeURIComponent(runtimeId)}/bots/${encodeURIComponent(botId)}${scope.kind === "workspace" ? `?workspaceId=${encodeURIComponent(scope.workspaceId)}` : ""}`,
+  /** The agents on a computer: installing, signing in and updating them. */
+  agents: (runtimeId: string) => `/runtimes/${encodeURIComponent(runtimeId)}/agents`,
+  projects: (runtimeId: string) => `/runtimes/${encodeURIComponent(runtimeId)}/projects`,
   usage: (runtimeId: string) => `/runtimes/${encodeURIComponent(runtimeId)}/usage`,
   inbox: (runtimeId: string) => `/runtimes/${encodeURIComponent(runtimeId)}/inbox`,
   conversation: (runtimeId: string, conversationId: string) =>

@@ -12,7 +12,7 @@ import { TextField } from "@/components/common/TextField";
 import { QuestionOptions } from "./QuestionOptions";
 
 interface QuestionRequestCardProps {
-  request: QuestionRequest;
+  request: Pick<QuestionRequest, "questions">;
   disabled: boolean;
   busy: boolean;
   onDecide: (response: RequestResponse) => void;

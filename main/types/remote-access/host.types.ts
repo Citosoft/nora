@@ -3,6 +3,7 @@ import type { RuntimeEnvironment } from "@shared/types/remote-access/directory.t
 import type { RemoteCoordinatorOptions } from "./coordinator.types";
 import type { RuntimeApiOptions } from "./http/runtime.types";
 import type { AgentAccountsDeps } from "./agentAccounts.types";
+import type { RemoteConnectorsDeps } from "./connectors.types";
 import type { RemoteWorkspacesDeps } from "./workspaces.types";
 import type { ProviderUsageReader } from "./providerUsage.types";
 
@@ -17,6 +18,8 @@ export interface RemoteAccessHostOptions extends Pick<RemoteCoordinatorOptions, 
   name: string;
   /** Origin of the account service whose public keys verify callers; null while account sign-in is not configured. */
   issuer: string | null;
+  /** This computer's connectors and what they are asking, for its other devices to answer. */
+  connectors: RemoteConnectorsDeps;
   /** Offers a folder on this computer as a workspace and returns its ID. */
   addFolder: RemoteWorkspacesDeps["addFolder"];
   /** Protects the tunnel credential at rest. */

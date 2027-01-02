@@ -14,6 +14,8 @@ import type { RateLimiter, RateLimitScope } from "../../src/types/rateLimit.type
 import { FakeClerkMetadata } from "./fakeClerkMetadata";
 import { FakeExpoPushClient } from "./fakeExpoPushClient";
 import { FakeTunnelProvider } from "./fakeTunnelProvider";
+import { createServerSetupService } from "../../src/server-setup/service";
+import { FakeSetups } from "./fakeSetups";
 import { createServerTokenService } from "../../src/server-tokens/service";
 import { TEST_SERVER_TOKEN_KEY } from "./serverTokenKey";
 import type { NoraUserProfile } from "../../src/types/serverTokens.types";
@@ -31,6 +33,8 @@ export const TEST_PROFILES: Readonly<Record<string, NoraUserProfile>> = {
   [USER_A]: { email: "ada@acme.com", emailVerified: true, name: "Ada Lovelace" },
   [USER_B]: { email: "bob@acme.com", emailVerified: false, name: null }
 };
+/** Whose keys a linked server checks its owner's devices with. */
+export const TEST_ISSUER = "https://clerk.example.com";
 export const INSTALL_1 ="install-1111111111111111";
 export const INSTALL_2 = "install-2222222222222222";
 export const INSTALL_3 = "install-3333333333333333";
@@ -75,7 +79,8 @@ export const WEBHOOK_SECRET = `whsec_${btoa("nora-test-webhook-signing-key")}`;
 
 export function createHarness(options: { readonly maxRuntimesPerUser?: number; readonly expoConfigured?: boolean;
   readonly signingKeyConfigured?: boolean; readonly serverTokenIssuer?: string;
-  readonly serverBotsTrialDays?: number; readonly upgradeUrl?: string; readonly webhookSecretConfigured?: boolean } = {}): Harness {
+  readonly serverBotsTrialDays?: number; readonly upgradeUrl?: string; readonly webhookSecretConfigured?: boolean;
+  readonly serverSetupsConfigured?: boolean } = {}): Harness {
   const clerk = new FakeClerkMetadata();
   const tunnels = new FakeTunnelProvider();
   const limiter = new FakeRateLimiter();
@@ -115,6 +120,7 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
     clock: { now: () => new Date(now) },
     maxDevicesPerUser: PUSH_LIMITS.maxDevicesPerUser
   });
+  const setups = new FakeSetups({ now: () => new Date(now) });
   const handle = createDirectoryHandler({
     allowedOrigins: [WEB_ORIGIN],
     serverSignInOrigins: [ADMIN_ORIGIN],
@@ -124,6 +130,13 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
     service,
     plans,
     push,
+    serverSetups: options.serverSetupsConfigured === false ? null : createServerSetupService({
+      setups,
+      provisioning: service,
+      random: { bytes: (length) => new Uint8Array(length).fill(++randomCounter % 256) },
+      issuer: TEST_ISSUER,
+      maxRuntimes: plans.maxRuntimes
+    }),
     serverTokens: createServerTokenService({
       issuer: options.serverTokenIssuer ?? SERVER_TOKEN_ISSUER,
       signingKey: options.signingKeyConfigured === false ? null : TEST_SERVER_TOKEN_KEY,
@@ -131,7 +144,7 @@ export function createHarness(options: { readonly maxRuntimesPerUser?: number; r
       clock: { now: () => new Date(now) }
     })
   });
-  return { clerk, tunnels, limiter, expo, service, handle, billing, tick: (ms = 1000) => { now += ms; } };
+  return { clerk, tunnels, limiter, expo, service, setups, handle, billing, tick: (ms = 1000) => { now += ms; } };
 }
 
 export function apiRequest(

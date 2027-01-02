@@ -15,6 +15,9 @@
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Nora connects to servers on your network when you add one."
       }
     },
     "android": {

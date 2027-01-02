@@ -1,4 +1,4 @@
-import { shellQuote } from "@main/helpers/remoteSsh";
+import { shellQuote } from "@shared/shellQuote";
 import type { OpenSshCommand, UninstallServer } from "@main/types/remote-runtimes/serverSetup.types";
 
 const TIMEOUT_MS = 2 * 60_000;

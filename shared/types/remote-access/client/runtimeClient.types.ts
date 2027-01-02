@@ -2,6 +2,7 @@ import type { Software, SoftwareRequest } from "@shared/types/software-updates/s
 import type { AgentAccountsRequest, AgentAccountsResponse } from "@shared/types/remote-access/agentAccounts.types";
 import type { WorkbenchRequest, WorkbenchResponse } from "@shared/types/remote-access/workbench.types";
 import type { BotAllowanceRequest, BotAllowanceResponse } from "@shared/types/remote-access/botAllowance.types";
+import type { RemoteConnectorsRequest, RemoteConnectorsResponse } from "@shared/types/remote-access/connectors.types";
 import type { BotDefinitionsRequest, BotDefinitionsResponse } from "@shared/types/remote-access/botDefinitions.types";
 import type { ComputerRoutinesRequest, ComputerRoutinesResponse } from "@shared/types/remote-access/botRoutines.types";
 import type { WorkspacesRequest, WorkspacesResponse } from "@shared/types/remote-access/workspaces.types";
@@ -95,6 +96,8 @@ export interface RuntimeClient {
   /** The workspaces, providers and bots a desktop window needs to start threads there; requires `threads.control`. */
   /** Sent only to runtimes that list `software.update`. */
   software(request: SoftwareRequest): Promise<Software>;
+  /** Sent only to runtimes that list `connectors.manage`. */
+  connectors(request: RemoteConnectorsRequest): Promise<RemoteConnectorsResponse>;
   /** Sent only to runtimes that list `agents.sign-in`. */
   agentAccounts(request: AgentAccountsRequest): Promise<AgentAccountsResponse>;
   /** Sent only to runtimes that list `bots.definitions`. */

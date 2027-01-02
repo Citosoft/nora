@@ -18,6 +18,8 @@ export const NORA_PROVIDER_KIND = "nora";
 export const RUNTIME_PROVIDER_KINDS = [...NATIVE_PROVIDER_KINDS, ...ACP_PROVIDER_KINDS] as const;
 /** Every runtime provider Nora can drive. Widening is backward compatible with stored conversations; narrowing is not. */
 export const PROVIDER_KINDS = [...RUNTIME_PROVIDER_KINDS, NORA_PROVIDER_KIND] as const;
+/** The instance a provider's own installation runs as, beside any extra profiles of it. */
+export const DEFAULT_PROVIDER_INSTANCE = "local";
 export const providerKindSchema = z.enum(PROVIDER_KINDS);
 
 const acpKinds: ReadonlySet<string> = new Set(ACP_PROVIDER_KINDS);

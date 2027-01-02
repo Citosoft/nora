@@ -7,7 +7,7 @@ import { DirectoryFailure } from "../errors/directoryFailure";
 import { deriveRuntimeHostname } from "../hostname";
 import type { CloudflareTunnel } from "../types/cloudflare.types";
 import type { ProvisioningService, ProvisioningServiceDeps } from "../types/provisioning.types";
-import { compareByRegistration, directorySizeBytes, exceedsQuota, MAX_DIRECTORY_BYTES } from "./quota";
+import { compareByRegistration, directorySizeBytes, exceedsQuota, MAX_DIRECTORY_BYTES, quotaFailure } from "./quota";
 import { ensureTunnel, newTunnelSecret, teardownRuntime, tunnelCnameTarget, tunnelNameFor } from "./tunnels";
 
 const NOT_FOUND_MESSAGE = "Runtime not found.";
@@ -128,9 +128,6 @@ export function createProvisioningService(deps: ProvisioningServiceDeps): Provis
     }
   };
 }
-
-const quotaFailure = (limit: number): DirectoryFailure =>
-  new DirectoryFailure("quota", `Your plan covers ${limit} ${limit === 1 ? "device" : "devices"}. Remove one before adding another.`);
 
 /** Cleanup must never mask the original outcome; leftovers stay recoverable through the deterministic tunnel name. */
 async function bestEffort(task: () => Promise<void>): Promise<void> {

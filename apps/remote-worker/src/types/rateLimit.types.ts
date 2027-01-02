@@ -1,4 +1,4 @@
-export type RateLimitScope = "general" | "provisioning" | "push";
+export type RateLimitScope = "general" | "provisioning" | "push" | "server-setup";
 
 /** Returns true when the key may proceed. Implementations decide how to count. */
 export interface RateLimiter {

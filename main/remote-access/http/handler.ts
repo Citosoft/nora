@@ -16,6 +16,7 @@ import { applyRemoteInboxCommand, replyRemoteOrgThread, respondRemoteOrgApproval
 import { readRemoteThread } from "./threads";
 import { handleSoftwareRequest } from "./software";
 import { handleAgentAccountsRequest } from "./agentAccounts";
+import { handleConnectorsRequest } from "./connectors";
 import { handleWorkbenchRequest } from "./workbench";
 import { handleBotDefinitionsRequest } from "./botDefinitions";
 import { handleBotAllowanceRequest } from "./botAllowance";
@@ -67,7 +68,7 @@ export function createRuntimeApi(options: RuntimeApiOptions): RuntimeApi {
       if (options.presence.revoked(identity.sessionId)) throw new RuntimeFailure("forbidden", "This device was disconnected from the computer. Sign out of Nora on this device and sign in again to reconnect.");
       if (!options.permits(identity) || identity.expiresAt <= options.now()) throw new RuntimeFailure("forbidden", `${NORA_RELAY_NAME} is not available for this account.`);
       const url = new URL(request.url);
-      const threads = [RUNTIME_ROUTES.threadHost, RUNTIME_ROUTES.threadRead, RUNTIME_ROUTES.threadExecute, RUNTIME_ROUTES.workspaces, RUNTIME_ROUTES.workbench, RUNTIME_ROUTES.agentAccounts, RUNTIME_ROUTES.software, RUNTIME_ROUTES.botDefinitions, RUNTIME_ROUTES.computerRoutines, RUNTIME_ROUTES.botAllowance].some((path) => path === url.pathname);
+      const threads = [RUNTIME_ROUTES.threadHost, RUNTIME_ROUTES.threadRead, RUNTIME_ROUTES.threadExecute, RUNTIME_ROUTES.workspaces, RUNTIME_ROUTES.workbench, RUNTIME_ROUTES.agentAccounts, RUNTIME_ROUTES.connectors, RUNTIME_ROUTES.software, RUNTIME_ROUTES.botDefinitions, RUNTIME_ROUTES.computerRoutines, RUNTIME_ROUTES.botAllowance].some((path) => path === url.pathname);
       if (!(threads ? allowThreads : allow)(identity.sessionId)) throw new RuntimeFailure("rate-limited", "Too many requests. Try again shortly.");
       options.presence.seen(identity, describeRemoteClient(request.headers));
       const route = matchRuntimeRoute(request.method, url.pathname);
@@ -81,6 +82,7 @@ export function createRuntimeApi(options: RuntimeApiOptions): RuntimeApi {
           : route.kind === "thread-read" ? await readRemoteThread(options, body)
           : route.kind === "software" ? await handleSoftwareRequest(options, body, identity)
           : route.kind === "agent-accounts" ? await handleAgentAccountsRequest(options, body, identity)
+          : route.kind === "connectors" ? await handleConnectorsRequest(options, body, identity)
           : route.kind === "bot-definitions" ? await handleBotDefinitionsRequest(options, body, identity)
           : route.kind === "bot-allowance" ? handleBotAllowanceRequest(options, body)
           : route.kind === "computer-routines" ? await handleComputerRoutinesRequest(options, body, identity)

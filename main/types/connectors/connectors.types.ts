@@ -93,6 +93,8 @@ export type ConnectorSignInStopReason = "timed-out" | "replaced" | "cancelled";
 /** The loopback redirect target shared by every connector sign-in (RFC 8252), so a retry reuses the same port. */
 export interface OAuthCallbackHost {
   open(): Promise<OAuthCallbackServer>;
+  /** Takes the address a browser on another device ended on, as if it had reached this listener. False when no sign-in waits for it. */
+  deliver(callbackUrl: string): boolean;
   /** Stops listening at once, for shutdown. */
   close(): Promise<void>;
 }
@@ -173,13 +175,22 @@ export interface ConnectorServiceOptions {
 }
 export interface ConnectorNetworkRequestInit extends RequestInit { dispatcher: Dispatcher; }
 export interface ConnectorNetwork { fetch: typeof fetch; close(): Promise<void>; }
+/** A sign-in the user finishes in a browser on another device. */
+export interface ConnectorSignInOptions {
+  /** Shows the sign-in page, instead of opening it in this computer's browser. */
+  openAuthorization(url: string): Promise<void>;
+  signal: AbortSignal;
+}
+
 export interface ConnectorService extends RunContextConnectors {
   list(): Connector[];
   create(input: ConnectorInput): Promise<Connector[]>;
   setEnabled(id: string, enabled: boolean): Promise<Connector[]>;
   setAccess(id: string, access: ConnectorAccess): Promise<Connector[]>;
   remove(id: string): Promise<Connector[]>;
-  signIn(id: string): Promise<Connector[]>;
+  signIn(id: string, options?: ConnectorSignInOptions): Promise<Connector[]>;
+  /** Finishes a waiting sign-in from the address a browser elsewhere ended on; false when it belongs to none. */
+  completeSignIn(callbackUrl: string): boolean;
   signOut(id: string): Promise<Connector[]>;
   refresh(id?: string): Promise<Connector[]>;
   /** Nora's own calls to connector tools, for apps; honours each connector's access rules through `subject`. */

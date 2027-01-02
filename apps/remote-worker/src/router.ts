@@ -1,6 +1,7 @@
 import { SERVER_TOKEN_JWKS_PATH, SERVER_TOKEN_ROUTE } from "@shared/org-server/constants";
 import { PLAN_ROUTES } from "@shared/remote-access/plan";
 import { PUSH_ROUTES } from "@shared/remote-access/push";
+import { SERVER_SETUP_ROUTES } from "@shared/remote-access/serverSetup";
 import type { RouteMatch } from "./types/router.types";
 
 const RUNTIMES_PREFIX = "/v1/runtimes";
@@ -16,7 +17,18 @@ export function matchRoute(method: string, pathname: string): RouteMatch {
   if (pathname === PUSH_ROUTES.send || pathname === PUSH_ROUTES.devices || pathname.startsWith(`${PUSH_ROUTES.devices}/`)) {
     return matchPushRoute(method, pathname);
   }
+  if (pathname === SERVER_SETUP_ROUTES.start || pathname.startsWith(`${SERVER_SETUP_ROUTES.start}/`)) return matchServerSetupRoute(method, pathname);
   return matchRuntimeRoute(method, pathname);
+}
+
+function matchServerSetupRoute(method: string, pathname: string): RouteMatch {
+  if (pathname === SERVER_SETUP_ROUTES.start) return method === "POST" ? matched({ kind: "server-setup-start" }) : notAllowed(["POST"]);
+  if (pathname === SERVER_SETUP_ROUTES.redeem) return method === "POST" ? matched({ kind: "server-setup-redeem" }) : notAllowed(["POST"]);
+  if (pathname === SERVER_SETUP_ROUTES.report) return method === "POST" ? matched({ kind: "server-setup-report" }) : notAllowed(["POST"]);
+  const rawSetupId = pathname.slice(SERVER_SETUP_ROUTES.start.length + 1);
+  if (rawSetupId.length === 0 || rawSetupId.includes("/")) return { kind: "not-found" };
+  if (method === "GET") return matched({ kind: "server-setup-read", rawSetupId });
+  return method === "DELETE" ? matched({ kind: "server-setup-cancel", rawSetupId }) : notAllowed(["GET", "DELETE"]);
 }
 
 function matchPushRoute(method: string, pathname: string): RouteMatch {

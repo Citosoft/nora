@@ -28,7 +28,7 @@ function setup(info: RuntimeInfo | Error) {
     },
     uploadAttachment: unused, settings: unused, updateSettings: unused, botSettings: unused, saveBot: unused, botRoutines: unused, updateBotRoutine: unused, botNotifications: unused, setBotNotifications: unused,
     providerOptions: unused, providerUsage: unused, projects: unused, bots: unused, createBotChat: unused, conversations: unused, conversation: unused, timeline: unused, tasks: unused, events: unused,
-    botDefinitions: unused, botAllowance: unused, software: unused, computerRoutines: unused, realtimeTicket: unused, realtimeUrl: unused, createConversation: unused, sendMessage: unused, decideAction: unused, cancelTask: unused, updateConversation: unused, inbox: unused, updateInbox: unused, respondOrgApproval: unused, readOrgThread: unused, replyOrgThread: unused, workspaces: unused, workbench: unused, terminalUrl: unused, agentAccounts: unused, threadHost: unused, executeThread: unused, readThread: unused
+    botDefinitions: unused, botAllowance: unused, software: unused, computerRoutines: unused, realtimeTicket: unused, realtimeUrl: unused, createConversation: unused, sendMessage: unused, decideAction: unused, cancelTask: unused, updateConversation: unused, inbox: unused, updateInbox: unused, respondOrgApproval: unused, readOrgThread: unused, replyOrgThread: unused, workspaces: unused, workbench: unused, terminalUrl: unused, agentAccounts: unused, connectors: unused, threadHost: unused, executeThread: unused, readThread: unused
   };
   const session = createRuntimeSession({
     schedule: (callback) => {

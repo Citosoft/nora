@@ -1,6 +1,7 @@
 import type { LoopDefinition } from "@shared/types/loop.types";
 import type { LoopTrigger, LoopTriggerKind } from "@shared/types/loopTrigger.types";
-import type { RoutineConnectorPollDraft, RoutineScheduleDraft } from "@/components/app/types/botRoutines.types";
+import type { RoutineScheduleDraft } from "@shared/types/bots/routines.types";
+import type { RoutineConnectorPollDraft } from "@/components/app/types/botRoutines.types";
 
 export type LoopTriggerOutcome = Extract<LoopTrigger, { kind: "workflow-finished" }>["outcome"];
 

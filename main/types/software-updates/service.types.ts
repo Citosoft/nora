@@ -69,7 +69,7 @@ export interface SoftwareUpdatesDeps {
   now(): number;
 }
 export interface SoftwareUpdates {
-  /** Supplies the app's updater, which a server has none of. */
+  /** Supplies Nora's own updater; without one it is updated some other way. */
   attachApp(app: AppUpdates): void;
   handle(request: SoftwareRequest): Promise<Software>;
 }

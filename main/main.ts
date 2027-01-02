@@ -1094,6 +1094,7 @@ async function bootstrap(): Promise<void> {
   remoteAccess = createDesktopRemoteAccess({ directory: getStateDir(), attachmentDirectory: app.getPath("userData"), runtimeVersion: app.getVersion(), name: os.hostname(),
     management: nativeRuntime.personalization, addFolder: (folder) => nativeRuntime.personalization.addFolder(folder), account: accountRuntime, host: nativeRuntime.host, inbox: inbox.service, boot: () => nativeRuntime.personalization.state(),
     providerUsage: (kind) => services.tooling.getToolUsage(kind), software: softwareUpdates, routines: nativeRuntime.routines,
+    connectors: { connectors: nativeRuntime.connectors, prompts: nativeRuntime.connectorAuthPrompts },
     respondOrgApproval: async (req) => {
       if (!organizations) throw new Error("Organisations are not available.");
       const outcome = await organizations.run(req.server, { kind: "respond-approval", orgId: req.orgId, approvalId: req.approvalId, input: req.input });

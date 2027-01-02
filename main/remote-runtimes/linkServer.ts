@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { SERVER_LINK_PROTOCOL, serverOfferSchema } from "@main/server/linkContract";
-import type { ServerLink } from "@main/types/server/link.types";
+import { SERVER_LINK_PROTOCOL, serverOfferSchema } from "@shared/remote-access/serverLink";
+import type { ServerLink } from "@shared/types/remote-access/serverLink.types";
 import type { ServerLinker, ServerLinkerDeps } from "@main/types/remote-runtimes/linkServer.types";
 
 const linkedSchema = z.object({ linked: z.literal(true) });

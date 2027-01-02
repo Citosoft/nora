@@ -39,6 +39,7 @@ export function matchRuntimeRoute(method: string, pathname: string): RuntimeRout
     if (pathname === RUNTIME_ROUTES.threadExecute) return { kind: "thread-execute" };
     if (pathname === RUNTIME_ROUTES.threadRead) return { kind: "thread-read" };
     if (pathname === RUNTIME_ROUTES.software) return { kind: "software" };
+    if (pathname === RUNTIME_ROUTES.connectors) return { kind: "connectors" };
     if (pathname === RUNTIME_ROUTES.agentAccounts) return { kind: "agent-accounts" };
     if (pathname === RUNTIME_ROUTES.workbench) return { kind: "workbench" };
     if (pathname === RUNTIME_ROUTES.botDefinitions) return { kind: "bot-definitions" };

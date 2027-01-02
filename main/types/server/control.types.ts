@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { controlRequestSchema } from "@main/server/controlContract";
 import type { RemoteAccessStatus } from "@shared/types/remote-access/remoteAccess.types";
-import type { ServerDescription, ServerOffer } from "./link.types";
+import type { ServerDescription, ServerOffer } from "@shared/types/remote-access/serverLink.types";
 
 /** A command sent to the running server by `nora-runtime` on the same machine. */
 export type ControlRequest = z.infer<typeof controlRequestSchema>;

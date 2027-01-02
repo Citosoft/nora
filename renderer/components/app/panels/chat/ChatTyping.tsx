@@ -1,6 +1,6 @@
 import { useNativeConversation } from "@/components/app/hooks/useNativeConversation";
 import { useNativeConversationPorts } from "@/components/app/hooks/useNativeConversationPorts";
-import { chatActivityLabel } from "@/components/app/logic/chatTyping";
+import { chatActivityLabel } from "@shared/conversations/chatActivity";
 import { NoraGlyph } from "@/components/app/shared/NoraGlyph";
 import { isNoraChat } from "@shared/bots/noraChat";
 import { SpeakerAvatar } from "@/components/app/shared/SpeakerAvatar";

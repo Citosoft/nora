@@ -113,13 +113,13 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
 
   const callbacks = createOAuthCallbackHost({ preferredPort: options.callbackPort ?? CONNECTOR_OAUTH_CALLBACK_PORT });
 
-  async function runSignIn(connector: StoredConnector, signal: AbortSignal): Promise<void> {
+  async function runSignIn(connector: StoredConnector, signal: AbortSignal, openAuthorization: (url: string) => Promise<void>): Promise<void> {
     const callback = await callbacks.open();
     try {
       const client = new ConnectorOAuthClient(store, connector, { redirectUrl: callback.redirectUrl,
         openAuthorization: async (url) => {
           if (!isAllowedConnectorUrl(url.href)) throw new Error("The server's sign-in page is not a secure address.");
-          await options.openExternal(url.href);
+          await openAuthorization(url.href);
         } });
       // Listen before the browser opens: the redirect can return before auth() does.
       const waiting = new AbortController();
@@ -171,18 +171,21 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
       publish();
       return list();
     },
-    async signIn(id) {
+    async signIn(id, elsewhere) {
       const connector = existing(id);
       if (connector.auth.kind !== "oauth" && connector.auth.kind !== "microsoft") throw new Error("This connector uses a fixed header and has no sign-in.");
+      if (elsewhere && connector.auth.kind === "microsoft") throw new Error("This account can only be signed in on the computer itself.");
       signIns.get(id)?.abort(new ConnectorSignInStopped("replaced"));
       const controller = new AbortController();
       signIns.set(id, controller);
       const timer = setTimeout(() => controller.abort(new ConnectorSignInStopped("timed-out")), SIGN_IN_TIMEOUT_MS);
+      const cancel = (): void => controller.abort(new ConnectorSignInStopped("cancelled"));
+      elsewhere?.signal.addEventListener("abort", cancel, { once: true });
       try {
         // An explicit sign-in always starts fresh, so the browser opens even when old tokens are still stored.
         store.updateSecrets(id, { tokens: undefined, discovery: undefined });
         if (connector.auth.kind === "microsoft") await microsoftMail(store, id, connector.auth.account, controller.signal);
-        else await runSignIn(connector, controller.signal);
+        else await runSignIn(connector, controller.signal, elsewhere?.openAuthorization ?? options.openExternal);
         store.updateSecrets(id, { requiresSignIn: undefined });
       }
       catch (error) {
@@ -194,12 +197,14 @@ export function createConnectorService(options: ConnectorServiceOptions): Connec
         throw new Error(message);
       } finally {
         clearTimeout(timer);
+        elsewhere?.signal.removeEventListener("abort", cancel);
         if (signIns.get(id) === controller) signIns.delete(id);
       }
       await check(id);
       options.authPrompts?.signedIn(id);
       return list();
     },
+    completeSignIn: (callbackUrl) => callbacks.deliver(callbackUrl),
     async signOut(id) {
       const connector = existing(id);
       signIns.get(id)?.abort(new ConnectorSignInStopped("cancelled", "Signed out."));

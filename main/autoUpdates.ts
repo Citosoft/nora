@@ -3,7 +3,7 @@ import type { AutoUpdateStatus, AutoUpdateTestSupport, AutoUpdateTestTarget } fr
 import { app, autoUpdater } from "electron";
 import { createAppUpdateConsent } from "./helpers/appUpdateConsent";
 import { getReleaseVersionStatus } from "./linuxUpdates";
-import { PUBLIC_RELEASE_REPOSITORY } from "./updateRepository";
+import { PUBLIC_RELEASE_REPOSITORY } from "@shared/updateRepository";
 
 const AUTO_UPDATE_PLATFORMS = new Set<NodeJS.Platform>(["win32", "darwin"]);
 const autoUpdateListeners = new Set<(status: AutoUpdateStatus) => void>();

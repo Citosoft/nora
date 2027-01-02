@@ -5,22 +5,21 @@ import { createClerkVerifier } from "./auth";
 import { createAccountEvents } from "./clerk/accountEvents";
 import { createClerkMetadataApi, createDirectoryStore } from "./clerk/directoryStore";
 import { createPushDeviceStore } from "./clerk/pushDeviceStore";
-import { createServerBotsTrialStore } from "./clerk/serverBotsTrialStore";
 import { createClerkUserProfileSource } from "./clerk/userProfile";
-import { createCloudflareClient } from "./cloudflare/client";
+import { cryptoRandom, plansFor, provisioningFor, tunnelsFor } from "./composition";
 import { parseWorkerConfig } from "./env";
 import { createDirectoryHandler } from "./handler";
 import { errorResponse } from "./http/responses";
 import { createExpoPushClient } from "./expo/pushClient";
-import { createPlanService } from "./plan/service";
-import { createProvisioningService } from "./provisioning/service";
 import { createPushService } from "./push/service";
 import { createBindingRateLimiter } from "./rateLimit";
+import { createServerSetupService } from "./server-setup/service";
+import { durableSetups } from "./server-setup/durableSetups";
 import { createServerTokenService } from "./server-tokens/service";
+import { clerkFrontendOrigin } from "@shared/clerk/publishableKey";
 import { PUSH_LIMITS } from "@shared/remote-access/push";
 import type { ServerBots } from "@shared/types/remote-access/plan.types";
-import type { WorkerBindings, WorkerConfig } from "./types/env.types";
-import type { PlanService } from "./types/plan.types";
+import type { WorkerBindings } from "./types/env.types";
 
 /** Composition root: validates bindings on every request and wires real adaptors into the handler. */
 export default {
@@ -38,8 +37,7 @@ export default {
     const result = await cleanupTunnels({
       inventory: createDirectoryInventory(config.clerkSecretKey),
       store: createDirectoryStore(createClerkMetadataApi(config.clerkSecretKey)),
-      tunnels: createCloudflareClient({ apiToken: config.cloudflareApiToken, accountId: config.cloudflareAccountId,
-        zoneId: config.cloudflareZoneId, fetch: (input, init) => fetch(input, init) }),
+      tunnels: tunnelsFor(config),
       hostnameSuffix: config.runtimeHostnameSuffix,
       now: Date.now
     });
@@ -48,16 +46,7 @@ export default {
   }
 } satisfies ExportedHandler<WorkerBindings>;
 
-function plansFor(config: WorkerConfig, env: WorkerBindings, clerk = createClerkMetadataApi(config.clerkSecretKey)): PlanService {
-  return createPlanService({
-    billing: env.PLUS ?? null,
-    trials: createServerBotsTrialStore(clerk),
-    clock: { now: () => new Date() },
-    freeRuntimes: config.maxRuntimesPerUser,
-    serverBotsTrialDays: config.serverBotsTrialDays,
-    upgradeUrl: config.plusUrl
-  });
-}
+export { ServerSetupObject } from "./server-setup/setupObject";
 
 /** For Nora Cloud's org server, over a service binding only. It trusts its caller to pass the signed-in person's own ID. */
 export class AccountPlans extends WorkerEntrypoint<WorkerBindings> {
@@ -75,22 +64,7 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
   const clerk = createClerkMetadataApi(config.clerkSecretKey);
   const directory = createDirectoryStore(clerk);
   const plans = plansFor(config, env, clerk);
-  const service = createProvisioningService({
-    store: directory,
-    tunnels: createCloudflareClient({
-      apiToken: config.cloudflareApiToken,
-      accountId: config.cloudflareAccountId,
-      zoneId: config.cloudflareZoneId,
-      // Wrapped so `fetch` is never invoked detached from the global (Workers throws "Illegal invocation").
-      fetch: (input, init) => fetch(input, init)
-    }),
-    clock: { now: () => new Date() },
-    random: { bytes: (length) => crypto.getRandomValues(new Uint8Array(length)) },
-    hostnameSecret: config.hostnameSecret,
-    hostnameSuffix: config.runtimeHostnameSuffix,
-    maxRuntimesPerUser: config.maxRuntimesPerUser,
-    maxRuntimes: plans.maxRuntimes
-  });
+  const service = provisioningFor(config, { directory, tunnels: tunnelsFor(config), plans });
   const push = createPushService({
     devices: createPushDeviceStore(clerk),
     directory,
@@ -111,12 +85,20 @@ async function handle(request: Request, env: WorkerBindings): Promise<Response> 
     rateLimiter: createBindingRateLimiter({
       general: config.generalRateLimiter,
       provisioning: config.provisionRateLimiter,
-      push: config.pushRateLimiter
+      push: config.pushRateLimiter,
+      "server-setup": config.serverSetupRateLimiter
     }),
     accountEvents: createAccountEvents({ signingSecret: config.clerkWebhookSigningSecret, billing: env.PLUS ?? null }),
     service,
     plans,
     push,
+    serverSetups: env.SERVER_SETUPS === undefined ? null : createServerSetupService({
+      setups: durableSetups(env.SERVER_SETUPS),
+      provisioning: service,
+      random: cryptoRandom,
+      issuer: clerkFrontendOrigin(config.clerkPublishableKey),
+      maxRuntimes: plans.maxRuntimes
+    }),
     serverTokens: createServerTokenService({
       issuer: config.serverTokenIssuer,
       signingKey: config.serverTokenSigningKey,

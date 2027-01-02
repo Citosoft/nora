@@ -9,6 +9,7 @@ import type { PersonalizationBridge, NativeBoot } from "@shared/ipc/types/person
 import type { BotAllowance } from "../botAllowance.types";
 import type { SoftwareUpdates } from "@main/types/software-updates/service.types";
 import type { AgentAccounts } from "../agentAccounts.types";
+import type { RemoteConnectors } from "../connectors.types";
 import type { RemoteWorkspaces } from "../workspaces.types";
 import type { WorkbenchFiles, WorkbenchTerminals } from "../workbench.types";
 import type { RemoteIdentity, RemoteTokenVerifier } from "../auth.types";
@@ -39,6 +40,8 @@ export interface RuntimeApiOptions {
   software?: Pick<SoftwareUpdates, "handle">;
   /** Signs in the agents here for `agents.sign-in`. */
   agentAccounts?: AgentAccounts;
+  /** Answers and signs in the connectors here, for `connectors.manage`. */
+  connectors?: Pick<RemoteConnectors, "handle">;
   /** Browses folders and adds workspaces for `workspaces.add`. */
   workspaces?: RemoteWorkspaces;
   /** Files and Git of this computer's workspaces, for `workspace.files`. */
