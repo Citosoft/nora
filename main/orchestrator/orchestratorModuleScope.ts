@@ -25,9 +25,9 @@ import { createWorkspaceGitBindings } from "./gitWorkspaceReads";
 import {
   createRemoteGitHelpers,
   normalizeRemoteShellPath,
-  normalizeWorkspaceRelativePath,
-  shellQuote
+  normalizeWorkspaceRelativePath
 } from "./remoteGit";
+import { shellQuote } from "@shared/shellQuote";
 import { slugify } from "./slug";
 import { nowIso } from "./time";
 import {

@@ -4,6 +4,7 @@ import type { PlanService } from "./plan.types";
 import type { ProvisioningService } from "./provisioning.types";
 import type { PushService } from "./push.types";
 import type { RateLimiter } from "./rateLimit.types";
+import type { ServerSetupService } from "./serverSetup.types";
 import type { ServerTokenService } from "./serverTokens.types";
 
 export interface DirectoryHandlerDeps {
@@ -17,4 +18,6 @@ export interface DirectoryHandlerDeps {
   readonly plans: PlanService;
   readonly push: PushService;
   readonly serverTokens: ServerTokenService;
+  /** Null when this deployment has nowhere to keep setups. */
+  readonly serverSetups: ServerSetupService | null;
 }

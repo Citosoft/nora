@@ -32,6 +32,8 @@ const ACTIONS: Record<RemoteAuditEntry["action"], string> = {
   "change-files": "Changed files or Git",
   "use-terminal": "Opened or closed a terminal",
   "change-bot": "Changed a bot",
+  "connect-service": "Connected a service",
+  "answer-connector": "Answered a connector",
   "update-routine": "Paused or resumed a routine"
 };
 export function formatRemoteActivity(entry: RemoteAuditEntry): string {

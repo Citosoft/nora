@@ -65,7 +65,7 @@ test("providers are updated one at a time and read again afterwards", async () =
 
 test("Nora's own update is downloaded only when there is one, and never on a server", async () => {
   const f = fixture();
-  await assert.rejects(f.service.handle({ kind: "update-app" }), /from a desktop/);
+  await assert.rejects(f.service.handle({ kind: "update-app" }), /cannot update itself/);
   assert.equal((await f.service.handle(read)).app, null);
   let status: AppSoftware["status"] = "current";
   let downloads = 0;

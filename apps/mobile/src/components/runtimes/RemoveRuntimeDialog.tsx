@@ -29,7 +29,8 @@ export function RemoveRuntimeDialog({ runtime, onRemove, onClose }: RemoveRuntim
   };
   return (
     <ConfirmDialog visible={runtime !== null} title={`Remove ${runtime?.name ?? "computer"}?`}
-      message={`This unlinks the computer from your Nora account and turns off its remote address. You won't be able to reach it from here until you turn on ${NORA_RELAY_NAME} again in Nora Desktop. Nothing on the computer is deleted.`}
+      message={runtime?.environment === "server" ? "This unlinks the server from your Nora account, so you can't reach it until you add it again. Nora and your files stay on the server."
+        : `This unlinks the computer from your Nora account and turns off its remote address. You won't be able to reach it from here until you turn on ${NORA_RELAY_NAME} again in Nora Desktop. Nothing on the computer is deleted.`}
       confirmLabel="Remove" destructive busy={busy} error={error}
       onConfirm={() => void confirm()} onCancel={() => { setError(null); onClose(); }} />
   );

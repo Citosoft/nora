@@ -1,4 +1,5 @@
 import type { ActiveRemoteMount, AgentDetectionInfo, WorkspaceLocation } from "@shared/appTypes";
+import { shellQuote } from "@shared/shellQuote";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -7,8 +8,7 @@ import {
   buildSshBaseArgs,
   formatSshDestination,
   normalizeRemoteShellPath,
-  renderRemoteShellPath,
-  shellQuote
+  renderRemoteShellPath
 } from "../helpers/remoteSsh";
 import { detectDirectSshSupport, findSshExecutable, resolveRemotePayload } from "../remoteMounts";
 import type { detectRemoteAgentCatalog } from "./environmentDetection";
@@ -47,7 +47,7 @@ export function normalizeWorkspaceRelativePath(relativePath: string): string {
   return normalized;
 }
 
-export { normalizeRemoteShellPath, renderRemoteShellPath, shellQuote };
+export { normalizeRemoteShellPath, renderRemoteShellPath };
 
 export function wrapRemoteLoginShellCommand(command: string): string {
   const bootstrap = [

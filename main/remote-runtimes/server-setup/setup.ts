@@ -1,6 +1,6 @@
 import type { ServerSetup, ServerSetupDeps } from "@main/types/remote-runtimes/serverSetup.types";
 import type { AccountSession } from "@main/types/account/session.types";
-import type { ServerDescription } from "@main/types/server/link.types";
+import type { ServerDescription } from "@shared/types/remote-access/serverLink.types";
 import type { ServerSetupOutcome, SshServerTarget } from "@shared/types/remote-access/remoteRuntimes.types";
 import { ServerNotInstalledError } from "./sshCommand";
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { botDefinitionsRequestSchema } from "@shared/remote-access/botDefinitions";
 import type { BotDefinition } from "@shared/types/bots/bots.types";
 import { routes } from "@/navigation/routes";
-import { editBotDraft, findEditableBot, newBotDraft, parseBotDirectoryIntent } from "@/state/botSettings";
+import { botBindingFrom, editBotDraft, findEditableBot, newBotDraft, parseBotDirectoryIntent, pickerBinding, sameBotBinding, saveBotWithModel } from "@/state/botSettings";
 import { notifyBotsChanged, subscribeToBotChanges } from "@/state/botSettingsChanges";
 
 const global: BotDefinition = { id: "reviewer", name: "Reviewer", role: "Review code", instructions: "Check for bugs", avatar: { seed: 8, palette: "teal" },
@@ -42,6 +43,31 @@ describe("direct bot management entry points", () => {
     expect(draft.scope).toEqual(privateBot.scope);
     expect(draft.revision).toBe(privateBot.revision);
     expect(draft.instructions).toBe(privateBot.instructions);
+  });
+});
+
+describe("changing a bot's model", () => {
+  const picked = (changes: Partial<ReturnType<typeof pickerBinding>>) => botBindingFrom(global.binding, { ...pickerBinding(global.binding), ...changes });
+
+  it("keeps the agent's default permissions until the user picks some", () => {
+    expect(picked({ model: "better", permissionPolicy: "ask" })).toEqual({ ...global.binding, model: "better" });
+    expect(picked({ permissionPolicy: "full" })).toEqual({ ...global.binding, permissionPolicy: "full" });
+    expect(picked({ kind: "claude", instanceId: "claude", model: "opus", permissionPolicy: "ask", connection: "subscription", subagentModel: "small" }))
+      .toEqual({ kind: "claude", instanceId: "claude", model: "opus", reasoning: null, permissionPolicy: "ask" });
+  });
+
+  it("knows when nothing changed", () => {
+    expect(sameBotBinding(global.binding, picked({}))).toBe(true);
+    expect(sameBotBinding(global.binding, picked({ reasoning: "high" }))).toBe(false);
+    expect(sameBotBinding(null, global.binding)).toBe(false);
+  });
+
+  it("saves every setting the phone does not show as it was", () => {
+    const full: BotDefinition = { ...global, routineBinding: { ...global.binding, model: "small" } };
+    const binding = picked({ model: "better" });
+    expect(saveBotWithModel({ ...editBotDraft(full), name: "Renamed" }, full, binding)).toEqual({ kind: "save", bot: { ...full, name: "Renamed", binding },
+      previousScope: full.scope, seedBootstrap: false });
+    expect(botDefinitionsRequestSchema.safeParse(saveBotWithModel({ ...newBotDraft("new", 1), name: "New" }, null, binding)).success).toBe(true);
   });
 });
 

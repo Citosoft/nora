@@ -10,6 +10,7 @@ import { ListSection } from "@/components/common/ListSection";
 import { NavButton } from "@/components/common/NavButton";
 import { Screen } from "@/components/common/Screen";
 import { StateView } from "@/components/common/StateView";
+import { AddServerRow } from "@/components/add-server/AddServerRow";
 import { DirectoryNotices } from "@/components/runtimes/DirectoryNotices";
 import { RemoveRuntimeDialog } from "@/components/runtimes/RemoveRuntimeDialog";
 import { RenameRuntimeDialog } from "@/components/runtimes/RenameRuntimeDialog";
@@ -37,17 +38,17 @@ export function RuntimesScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void directory.refresh()} />}>
       <DirectoryNotices directory={directory} now={now} />
       {view && runtimes.length === 0 ? (
-        <StateView kind="empty" icon="desktop-outline" title="No computers yet" message={`Turn on ${NORA_RELAY_NAME} in Nora Desktop and your computer appears here.`} />
+        <StateView kind="empty" icon="desktop-outline" title="No computers yet" message={`Turn on ${NORA_RELAY_NAME} in Nora Desktop and your computer appears here, or add a server.`} />
       ) : null}
       <ListSection separatorInset={layout.iconRowInset}
-        footer={runtimes.length ? "Agents run on your computer, so it needs to be on, awake and online with Nora running." : undefined}>
+        footer={runtimes.length ? "Agents run on your computers, so they need to be on, awake and online with Nora running." : undefined}>
         {runtimes.map((runtime) => (
           <RuntimeRow key={runtime.installationId} runtime={runtime} now={now} isDefault={runtime.installationId === preferences.defaultRuntimeId}
             lastConnected={preferences.lastConnected[runtime.installationId] ?? null}
             onRename={() => setRenaming(runtime)} onRemove={() => setRemoving(runtime)} />
         ))}
       </ListSection>
-      {view && runtimes.length === 0 ? <SetupHelp /> : null}
+      {view && runtimes.length === 0 ? <SetupHelp /> : <ListSection><AddServerRow /></ListSection>}
       <RenameRuntimeDialog runtime={renaming} onRename={directory.rename} onClose={() => setRenaming(null)} />
       <RemoveRuntimeDialog runtime={removing} onRemove={directory.remove} onClose={() => setRemoving(null)} />
     </Screen>

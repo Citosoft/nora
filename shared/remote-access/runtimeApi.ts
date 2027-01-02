@@ -24,7 +24,7 @@ const id = z.string().min(1).max(512);
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const RUNTIME_CAPABILITIES = ["conversations.read", "conversations.create", "messages.send", "actions.decide",
-  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments", "conversations.update", "providers.usage", "bots.routines", "bots.notifications", "threads.control", "workspaces.add", "agents.sign-in", "workspace.files", "workspace.terminals", "bots.definitions", "routines.manage", "bots.allowance", "software.update"] as const;
+  "tasks.cancel", "tasks.list", "events.replay", "realtime", "bots.chat", "inbox.read", "inbox.update", "org.approvals", "org.threads", "settings.manage", "bots.manage", "providers.configure", "attachments.upload", "messages.attachments", "conversations.update", "providers.usage", "bots.routines", "bots.notifications", "threads.control", "workspaces.add", "agents.sign-in", "workspace.files", "workspace.terminals", "bots.definitions", "routines.manage", "bots.allowance", "software.update", "connectors.manage"] as const;
 /** Unknown capabilities from newer runtimes are tolerated by clients; they only act on the ones they know. */
 export const runtimeCapabilitySchema = z.string().min(1).max(64);
 
@@ -205,6 +205,7 @@ export const RUNTIME_ROUTES = Object.freeze({
   terminalStream: "/v1/terminals/stream",
   agentAccounts: "/v1/agents/accounts",
   software: "/v1/software",
+  connectors: "/v1/connectors",
   threadHost: "/v1/threads/host",
   threadExecute: "/v1/threads/execute",
   threadRead: "/v1/threads/read",

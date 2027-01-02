@@ -38,8 +38,15 @@
   "ratelimits": [
     { "name": "GENERAL_RATE_LIMITER", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
     { "name": "PROVISION_RATE_LIMITER", "namespace_id": "4102", "simple": { "limit": 6, "period": 60 } },
-    { "name": "PUSH_RATE_LIMITER", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } }
+    { "name": "PUSH_RATE_LIMITER", "namespace_id": "4103", "simple": { "limit": 30, "period": 60 } },
+    // Keyed by network address instead: a server being set up has a code, not a sign-in.
+    { "name": "SERVER_SETUP_RATE_LIMITER", "namespace_id": "4104", "simple": { "limit": 30, "period": 60 } }
   ],
+
+  // One object per server being added from a phone (`src/server-setup/`), so its code can only be used once.
+  "durable_objects": { "bindings": [{ "name": "SERVER_SETUPS", "class_name": "ServerSetupObject" }] },
+  // Append-only.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerSetupObject"] }],
 
   // Nora's private billing service, for who has Nora Plus. Two variables limit plans, and only make sense while it is on sale:
   // SERVER_BOTS_TRIAL_DAYS (days of bots on servers without Nora Plus, as the website and docs promise) and PLUS_URL
@@ -71,8 +78,10 @@
       "ratelimits": [
         { "name": "GENERAL_RATE_LIMITER", "namespace_id": "4111", "simple": { "limit": 60, "period": 60 } },
         { "name": "PROVISION_RATE_LIMITER", "namespace_id": "4112", "simple": { "limit": 6, "period": 60 } },
-        { "name": "PUSH_RATE_LIMITER", "namespace_id": "4113", "simple": { "limit": 30, "period": 60 } }
+        { "name": "PUSH_RATE_LIMITER", "namespace_id": "4113", "simple": { "limit": 30, "period": 60 } },
+        { "name": "SERVER_SETUP_RATE_LIMITER", "namespace_id": "4114", "simple": { "limit": 30, "period": 60 } }
       ],
+      "durable_objects": { "bindings": [{ "name": "SERVER_SETUPS", "class_name": "ServerSetupObject" }] },
       "services": [{ "binding": "PLUS", "service": "nora-billing-dev", "entrypoint": "PlusService" }],
       "triggers": { "crons": [] }
     }

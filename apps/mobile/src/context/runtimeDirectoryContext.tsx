@@ -39,6 +39,10 @@ export function RuntimeDirectoryProvider({ children }: { children: ReactNode }) 
     void refresh();
   }, [refresh]);
 
+  useEffect(() => services.addServer.subscribe(() => {
+    if (services.addServer.getSnapshot().status === "linked") void refresh();
+  }), [refresh, services.addServer]);
+
   const current = state.status === "ready" ? state.value.runtimes : [];
   const rename = useCallback(async (installationId: string, name: string) => {
     const updated = await services.directory.rename(installationId, name);

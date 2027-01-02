@@ -1,4 +1,5 @@
 // Renders the mobile app's icons, splash art and film grain from the shared mark geometry used by the desktop app.
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -32,11 +33,24 @@ for (const { file, ...mark } of splashIcons) {
   await sharp(Buffer.from(noraGlassSvg(mark))).resize(512, 512).png().toFile(path.join(appDir, file));
 }
 
-// The system tab bar tints these itself and shows them at 24 points, with the same margin as the other tabs' icons.
+// The system tab bar tints these itself and shows them at 24 points. They are files because icons drawn from the font while the app starts
+// can arrive selected-first, which the bar treats as a fatal error.
+const tabIconSize = 24;
+const tabFile = (name, scale) => path.join(appDir, `assets/tabs/${name}${scale === 1 ? "" : `@${scale}x`}.png`);
 const tabGlyph = { color: "#000000", padding: 7 };
-for (const [name, svg] of [["nora-tab", noraGlyphSvg(tabGlyph)], ["nora-tab-selected", noraFilledGlyphSvg(tabGlyph)]]) {
+for (const [name, svg] of [["nora", noraGlyphSvg(tabGlyph)], ["nora-selected", noraFilledGlyphSvg(tabGlyph)]]) {
   for (const scale of [1, 2, 3]) {
-    await sharp(Buffer.from(svg)).resize(24 * scale, 24 * scale).png().toFile(path.join(appDir, `assets/${name}${scale === 1 ? "" : `@${scale}x`}.png`));
+    await sharp(Buffer.from(svg)).resize(tabIconSize * scale, tabIconSize * scale).png().toFile(tabFile(name, scale));
+  }
+}
+// The other tabs use the app's own icon set (Ionicons 7, MIT), from its SVGs because a script can't draw from the font.
+const tabIcons = { threads: "chatbubbles", bots: "people", inbox: "file-tray", dashboard: "grid" };
+for (const [name, glyph] of Object.entries(tabIcons)) {
+  for (const [file, source] of [[name, `${glyph}-outline`], [`${name}-selected`, glyph]]) {
+    const svg = await readFile(path.join(appDir, `scripts/tab-icons/${source}.svg`));
+    for (const scale of [1, 2, 3]) {
+      await sharp(svg, { density: 300 }).resize(tabIconSize * scale, tabIconSize * scale).png().toFile(tabFile(file, scale));
+    }
   }
 }
 

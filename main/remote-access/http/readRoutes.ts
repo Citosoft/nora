@@ -28,6 +28,7 @@ function offersCapability(options: RuntimeApiOptions, capability: RuntimeCapabil
   if (capability === "attachments.upload" || capability === "messages.attachments") return Boolean(options.attachments);
   if (capability === "software.update") return Boolean(options.software);
   if (capability === "agents.sign-in") return Boolean(options.agentAccounts);
+  if (capability === "connectors.manage") return Boolean(options.connectors);
   if (capability === "workspaces.add") return Boolean(options.workspaces);
   if (capability === "workspace.files") return Boolean(options.files);
   if (capability === "workspace.terminals") return Boolean(options.terminals);

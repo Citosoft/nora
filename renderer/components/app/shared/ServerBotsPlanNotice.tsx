@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
 import { useTrialStartSeen } from "@/components/app/hooks/useTrialStartSeen";
-import { serverBotsNotice } from "@/components/app/logic/plan/serverBots";
+import { serverBotsNotice } from "@shared/remote-access/serverBotsNotice";
 import { trialStartSeen } from "@/components/app/logic/plan/trialStartSeen";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

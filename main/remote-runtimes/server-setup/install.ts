@@ -1,4 +1,4 @@
-import { shellQuote } from "@main/helpers/remoteSsh";
+import { shellQuote } from "@shared/shellQuote";
 import type { ServerInstaller, ServerInstallerDeps } from "@main/types/remote-runtimes/serverSetup.types";
 
 /** Long enough for a slow server to install, and for the agents on it to finish what they are doing. */

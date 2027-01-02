@@ -8,7 +8,8 @@ import { NORA_RELAY_NAME } from "@shared/remote-access/constants";
 import { createRemoteEndpoint } from "./endpoint";
 import { createRemoteInbox } from "./inbox";
 import { createRemoteTerminals } from "./terminals";
-import { createServerBots } from "./serverBots";
+import type { PlanAccess } from "@shared/types/remote-access/client/serverBots.types";
+import { createServerBots } from "@shared/remote-access/client/serverBots";
 import { createServerSetup } from "./server-setup/setup";
 import { serverUpdate } from "./server-setup/update";
 
@@ -47,9 +48,11 @@ export function createRemoteRuntimesService(options: RemoteRuntimesOptions): Rem
     inboxesChanged();
   };
   const servers = createServerSetup({ ...options.servers, isListed: (runtimeId) => connections.has(runtimeId), onChanged: () => notify() });
-  const serverBots = createServerBots({ control: options.control, onChanged: notify,
+  const serverBots = createServerBots({ onChanged: notify,
     servers: () => [...connections.values()].filter((connection) => limitsBots(connection, options.now())).map((connection) => connection.endpoint) });
-  const applyPlan = (account: AccountSession): void => { void serverBots.apply(account, controller.signal); };
+  const planAccess = (account: AccountSession): PlanAccess => ({ plan: (signal) => options.control.plan(account, signal),
+    startServerBotsTrial: (signal) => options.control.startServerBotsTrial(account, signal) });
+  const applyPlan = (account: AccountSession): void => { void serverBots.apply(planAccess(account), controller.signal); };
   const disconnect = (runtimeId: string): void => {
     const connection = connections.get(runtimeId);
     if (!connection) return;
@@ -103,7 +106,7 @@ export function createRemoteRuntimesService(options: RemoteRuntimesOptions): Rem
       listing = { status: "loading", message: null };
       notify();
     }
-    void serverBots.refresh(account, signal);
+    void serverBots.refresh(planAccess(account), signal);
     const nameBefore = options.registeredName.read();
     try {
       const listed = await options.control.list(account, signal);

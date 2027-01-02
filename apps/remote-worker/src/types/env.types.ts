@@ -1,5 +1,6 @@
 import type { ServerTokenPrivateJwk } from "@shared/types/org-server/serverTokens.types";
 import type { PlusBilling } from "./plan.types";
+import type { ServerSetupObject } from "../server-setup/setupObject";
 
 /** Raw bindings Cloudflare passes to the Worker. Values are validated by `parseWorkerConfig` before use. */
 export interface WorkerBindings {
@@ -26,6 +27,8 @@ export interface WorkerBindings {
   readonly GENERAL_RATE_LIMITER?: RateLimit;
   readonly PROVISION_RATE_LIMITER?: RateLimit;
   readonly PUSH_RATE_LIMITER?: RateLimit;
+  readonly SERVER_SETUP_RATE_LIMITER?: RateLimit;
+  readonly SERVER_SETUPS?: DurableObjectNamespace<ServerSetupObject>;
 }
 
 export interface WorkerConfig {
@@ -52,4 +55,6 @@ export interface WorkerConfig {
   readonly generalRateLimiter: RateLimit;
   readonly provisionRateLimiter: RateLimit;
   readonly pushRateLimiter: RateLimit;
+  /** Counts servers using setup codes by network address, since they have no sign-in. */
+  readonly serverSetupRateLimiter: RateLimit;
 }

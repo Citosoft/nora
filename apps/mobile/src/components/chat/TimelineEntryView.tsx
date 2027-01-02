@@ -1,8 +1,9 @@
 import { memo } from "react";
 import type { BubbleColors } from "@/types/bot.types";
 import type { TimelineEntry } from "@/types/conversationState.types";
+import { ConnectorSignInItem } from "@/components/connectors/ConnectorSignInItem";
 import { ChangesCard } from "./ChangesCard";
-import { ConnectorSignInItem, MilestoneItem, PlanItem, ReasoningItem } from "./CompactItems";
+import { MilestoneItem, PlanItem, ReasoningItem } from "./CompactItems";
 import { MessageItem } from "./MessageItem";
 import { SubagentItem } from "./SubagentItem";
 import { TimeDivider } from "./TimeDivider";

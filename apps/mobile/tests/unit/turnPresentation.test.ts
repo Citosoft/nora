@@ -29,6 +29,14 @@ describe("mobile thread presentation", () => {
     expect(summarizeToolHistory([tool("read"), tool("test", "failed")])).toMatchObject({ count: 2, state: "failed", failedCount: 1 });
   });
 
+  it("mentions changes that could not be reviewed only where there could have been some", () => {
+    const review = (reason: "unsupported" | "interrupted"): TimelineItem =>
+      ({ id: reason, kind: "review", runId: "r", createdAt: at, result: { status: "unavailable", reason } });
+    const items = [message("reply", "Done", "r"), review("unsupported"), review("interrupted")];
+    expect(buildTimelineEntries(items).map(timelineEntryKey)).toEqual(["reply", "interrupted"]);
+    expect(buildTimelineEntries(items, true).map(timelineEntryKey)).toEqual(["reply"]);
+  });
+
   it("keeps turns separate and merges only consecutive visible thinking", () => {
     const entries = buildTimelineEntries([
       tool("a"), reasoning("blank", " \n"), reasoning("one", "First"), tool("b"), reasoning("two", "Second"),

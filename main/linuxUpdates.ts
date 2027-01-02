@@ -3,7 +3,7 @@ import type { LinuxUpdateStatus, ReleaseVersionStatus } from "@shared/appTypes";
 import { app } from "electron";
 import type { GithubReleaseResponse } from "./types/internal.types";
 import { compareParsedVersions, parseVersion } from "@shared/semanticVersion";
-import { getLatestPublicReleaseApiUrl, getLatestPublicReleaseUrl, getPublicReleaseUrl } from "./updateRepository";
+import { getLatestPublicReleaseApiUrl, getLatestPublicReleaseUrl, getPublicReleaseUrl } from "@shared/updateRepository";
 
 const LINUX_APT_UPDATE_COMMAND = "sudo apt update && sudo apt upgrade nora";
 

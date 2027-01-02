@@ -9,6 +9,8 @@ import { createMemoryStorage } from "@/demo/memoryStorage";
 import { demoRuntimeId } from "@/demo/seed";
 import { createPreferencesStore } from "@/preferences/preferencesStore";
 import { conversationDetailResponseSchema, tasksResponseSchema, inboxResponseSchema, conversationsResponseSchema } from "@shared/remote-access/runtimeApi";
+import { cloneOnComputer } from "@shared/remote-access/client/cloneOnComputer";
+import { signInOnComputer } from "@shared/remote-access/client/signInOnComputer";
 import { flush } from "../../../../tests/unit/shared/remote-access/client/fixtures/realtimeHarness";
 import type { DemoRuntime } from "@/types/demo.types";
 
@@ -20,13 +22,24 @@ describe("offline demo", () => {
   it("seeds valid, usable chats, approvals, questions, activity and bot avatars", async () => {
     const { client } = setup();
     const conversations = await client.conversations();
-    expect(conversationsResponseSchema.parse({ conversations }).conversations).toHaveLength(11);
+    expect(conversationsResponseSchema.parse({ conversations }).conversations).toHaveLength(12);
     for (const conversation of conversations) expect(conversationDetailResponseSchema.safeParse(await client.conversation(conversation.conversation.id)).success).toBe(true);
     expect(tasksResponseSchema.safeParse({ tasks: await client.tasks() }).success).toBe(true);
     const inbox = inboxResponseSchema.parse(await client.inbox());
     expect(inbox.items.filter(item => item.kind === "request")).toHaveLength(2);
     expect(inbox.items.some(item => item.kind === "outcome")).toBe(true);
     expect((await client.bots()).every(bot => bot.avatar.seed >= 0)).toBe(true);
+  });
+
+  it("installs and signs in an agent, and adds projects", async () => {
+    const { client } = setup();
+    await client.software({ kind: "install-provider", providerId: "codex" });
+    expect((await client.software({ kind: "read", recheck: false })).providers.every(({ installed }) => installed)).toBe(true);
+    const codex = { kind: "codex", instanceId: "local" } as const;
+    await signInOnComputer({ send: client.agentAccounts, provider: codex, signal: new AbortController().signal, onStarted() {}, onState() {}, wait: async () => {} });
+    expect(await client.agentAccounts({ kind: "read", providerKind: codex.kind, instanceId: codex.instanceId })).toMatchObject({ account: { state: "signed-in" } });
+    const added = await cloneOnComputer({ send: client.workspaces, repository: "https://example.test/you/shop.git", parentPath: "~", signal: new AbortController().signal, onProgress() {}, wait: async () => {} });
+    expect((await client.projects()).find(({ id }) => id === added)).toMatchObject({ name: "shop", kind: "repository" });
   });
 
   it("clears a chat's unread mark once it has been opened", async () => {

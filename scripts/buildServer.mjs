@@ -8,6 +8,7 @@
  * and a processor without one is left out. NORA_REQUIRE_SERVER_NATIVES=1 makes both mandatory.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,9 @@ const run = (command, args, cwd = root) => {
 // Programs run through Node itself: `npx` and `npm` are scripts Windows cannot start directly.
 const runNpm = (args, cwd) => process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], cwd) : run("npm", args, cwd);
 const readJson = async (file) => JSON.parse(await readFile(`${root}/${file}`, "utf8"));
+
+// A Windows checkout may have added carriage returns, which a Linux shell cannot run.
+const readScript = async (name) => (await readFile(`${root}/scripts/server/${name}`, "utf8")).replaceAll("\r\n", "\n");
 
 const terminalFor = (arch) => `${root}/server-natives/linux-${arch}/pty.node`;
 const processors = ["x64", "arm64"].filter((arch) => existsSync(terminalFor(arch)));
@@ -49,9 +53,13 @@ const lock = await readJson("package-lock.json");
 for (const arch of processors) await installNativePackages({ manifest, lock, arch, terminal: terminalFor(arch), output: `${output}/native/linux-${arch}`, runNpm });
 await cp(`${root}/skills`, `${output}/dist/skills`, { recursive: true });
 await writeFile(`${output}/package.json`, `${JSON.stringify({ name: manifest.name, version: manifest.version, private: true }, null, 2)}\n`);
-// A Windows checkout may have added carriage returns, which a Linux shell cannot run.
-await writeFile(`${output}/install.sh`, (await readFile(`${root}/scripts/server/install.sh`, "utf8")).replaceAll("\r\n", "\n"));
+for (const script of ["install.sh", "setup.sh"]) await writeFile(`${output}/${script}`, await readScript(script));
 
 const archive = `dist-server/nora-server-${manifest.version}.tar.gz`;
 run("tar", ["--no-xattrs", "-czf", archive, "-C", "dist-server/package", "."]);
+// What a server needs to install itself from the release: which package is the latest and its checksum, in the form
+// `sha256sum -c` reads, and the script that does it. Named apart from the package, which the desktop app carries.
+const sha256 = createHash("sha256").update(await readFile(`${root}/${archive}`)).digest("hex");
+await writeFile(`${root}/dist-server/nora-server.sha256`, `${sha256}  nora-server-${manifest.version}.tar.gz\n`);
+await writeFile(`${root}/dist-server/setup-nora-server.sh`, await readScript("setup.sh"));
 console.log(`Packed ${archive} for ${processors.join(" and ") || "no"} servers`);

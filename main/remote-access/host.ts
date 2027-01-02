@@ -13,6 +13,7 @@ import { createRemoteConnector } from "./connector/process";
 import { openRemoteAuditLog } from "./auditLog";
 import { createProviderUsageReader } from "./providerUsage";
 import { createAgentAccounts } from "./agent-accounts/service";
+import { createRemoteConnectors } from "./connectors/service";
 import { createRemoteWorkspaces } from "./workspace-setup/service";
 import { createWorkbenchFiles } from "./workbench/files";
 import { workbenchOperations } from "./workbench/operations";
@@ -37,6 +38,7 @@ export function createRemoteAccessHost(options: RemoteAccessHostOptions): Remote
   const providerUsage = createProviderUsageReader({ read: options.providerUsage, now: Date.now, maxAgeMs: PROVIDER_USAGE_MAX_AGE_MS, waitMs: PROVIDER_USAGE_WAIT_MS });
   const workspaces = createRemoteWorkspaces({ addFolder, clone: cloneRepository, homeDirectory: os.homedir(), nextId: randomUUID });
   const agentAccounts = createAgentAccounts({ host: options.host, nextId: randomUUID, timeoutMs: SIGN_IN_TIMEOUT_MS });
+  const connectors = createRemoteConnectors(options.connectors);
   const files = createWorkbenchFiles({ operations: workbenchOperations,
     workspaces: () => options.boot().workspaces.map(({ id, kind, workspace }) => ({ id, path: workspace.path, personal: kind === "personal" })) });
   // A desktop is someone's own screen, so only servers, which have none, hand out shells.
@@ -47,11 +49,11 @@ export function createRemoteAccessHost(options: RemoteAccessHostOptions): Remote
     environment, control, session, onChanged,
     store: createRemoteStateStore({ path: remoteStatePath(directory), name, nextId: randomUUID, codec: credentialCodec }),
     connector: createRemoteConnector({ directory: path.join(directory, "remote-connector"), platform: process.platform, arch: process.arch, fetch, env: process.env }),
-    startServer: (port, permits, presence) => startRuntimeServer({ ...api, port, permits, presence, verifier, origins, environment, providerUsage, workspaces, agentAccounts, files, ...(terminals ? { terminals } : {}),
+    startServer: (port, permits, presence) => startRuntimeServer({ ...api, port, permits, presence, verifier, origins, environment, providerUsage, workspaces, agentAccounts, connectors, files, ...(terminals ? { terminals } : {}),
       attachments: { save: (payload) => saveComposerAttachment(payload, attachmentDirectory) },
       name: () => service.view().runtime?.name ?? (name.trim().slice(0, 64) || DEFAULT_NAME),
       hostname: () => service.view().runtime?.hostname ?? null, record: (entry) => activityLog().record(entry), now: Date.now }),
-    activity: (limit) => activityLog().activity(limit), close: () => { workspaces.close(); terminals?.close(); agentAccounts.close(); audit?.close(); }
+    activity: (limit) => activityLog().activity(limit), close: () => { workspaces.close(); terminals?.close(); agentAccounts.close(); connectors.close(); audit?.close(); }
   });
   return service;
 }

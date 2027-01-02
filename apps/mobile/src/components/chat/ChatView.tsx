@@ -14,7 +14,9 @@ import { deliveredSends, latestFailure, pendingSendsFor } from "@/state/chatStat
 import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { buildTimelineEntries, closingMessageIds, timelineEntryKey } from "@/state/timelineEntries";
 import { speakerBubble } from "@/state/botAppearance";
+import { conversationTurnStatus } from "@/state/turnStatus";
 import { withTimeDividers } from "@/state/timeDividers";
+import { ConnectorsProvider } from "@/context/connectorsContext";
 import { useTheme } from "@/hooks/useTheme";
 import { draftKeys } from "@/drafts/draftStore";
 import { useChatBarOverlap } from "@/hooks/useChatBarOverlap";
@@ -25,9 +27,11 @@ import { sameProviderBinding } from "@shared/conversations/providerBinding";
 import { ProviderPicker } from "./ProviderPicker";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { RequestDock } from "@/components/approvals/RequestDock";
+import { ConnectorPromptDock } from "@/components/connectors/ConnectorPromptDock";
 import { Banner } from "@/components/common/Banner";
 import { Button } from "@/components/common/Button";
 import { BackgroundTasksStatus } from "./BackgroundTasksStatus";
+import { ChatTurnStatus } from "./ChatTurnStatus";
 import { TurnStatus } from "./TurnStatus";
 import { Composer } from "./Composer";
 import { DockedArea } from "./DockedArea";
@@ -68,7 +72,11 @@ export function ChatView({ runtime, runtimeId, conversation, view, runner, onSen
   const { scheme } = useTheme();
   const bubble = useMemo(() => bot ? speakerBubble(bot.botId, bot.avatar, scheme) : null, [bot, scheme]);
   const isBotChat = Boolean(bot);
-  const entries = useMemo(() => isBotChat ? withTimeDividers(buildTimelineEntries(view.items)) : buildTimelineEntries(view.items), [isBotChat, view.items]);
+  const isChat = isBotChat || Boolean(thread.group);
+  const entries = useMemo(() => {
+    const built = buildTimelineEntries(view.items, isChat);
+    return isBotChat ? withTimeDividers(built) : built;
+  }, [isBotChat, isChat, view.items]);
   const sends = pendingSendsFor(runner.pending, conversationId);
   const failure = latestFailure(view);
   const requests = view.header.pendingRequests;
@@ -103,47 +111,49 @@ export function ChatView({ runtime, runtimeId, conversation, view, runner, onSen
   };
 
   return (
-    <DockedArea onDockHeight={setDockHeight} dock={<>
-      {request ? <RequestDock runtimeId={runtimeId} conversationId={conversationId} request={request} count={waiting.length} runner={runner} gate={decideGate}
-        folded={folded} onToggle={() => setFoldedRequestId(folded ? null : request.id)} /> : null}
-      {/* A question takes the message field's place, so there is one obvious thing to answer; folding it brings the field and Stop back. */}
-      {request?.kind === "question" && !folded ? <View style={{ height: insets.bottom }} /> : (
-        <Composer attachments={attachments} draft={draft} onDraftChange={setDraft} onSend={send} stop={stop} placeholder={bot ? `Message ${bot.name}` : "Reply to Nora"}
-          disabledReason={!reachable ? "Your computer is offline" : thread.archivedAt ? "Unarchive this chat to reply" : !sendGate.enabled ? sendGate.reason : picker.problem}
-          context={pickerEnabled ? <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange} disabled={Boolean(stop)}
-            problem={picker.problem} onRefresh={picker.refresh}
-            usage={capabilityGate(info, "providers.usage").enabled ? { session: runtime.session, runtimeId } : undefined} /> : undefined} />
-      )}
-    </>}>
-      <View style={[styles.timeline, { marginTop: -overlap }]}>
-        <FlatList ref={scroll.list} data={entries} keyExtractor={timelineEntryKey} renderItem={({ item }) => <TimelineEntryView entry={item} bubble={bubble} closing={item.kind === "item" && closing.has(item.item.id)} />}
-          contentContainerStyle={[styles.content, { paddingTop: overlap + spacing.md }]} scrollIndicatorInsets={{ top: overlap, bottom: dockHeight }} {...scroll.listProps}
-          accessibilityLabel="Conversation" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-          ListHeaderComponent={view.nextBefore !== null ? (
-            <View style={styles.older}>
-              <Button label="Load earlier messages" variant="ghost" compact busy={olderHistory.loading} onPress={loadOlder} />
-              {olderHistory.error ? <Text style={styles.muted}>{olderHistory.error}</Text> : null}
-            </View>
-          ) : entries.length === 0 ? <Text style={styles.muted}>No messages yet.</Text> : undefined}
-          ListFooterComponent={
-            // Space for the dock goes here, not in the list's padding: browsers don't report a padding change as a new content size.
-            <View style={[styles.footer, { paddingBottom: dockHeight }]}>
-              {failure?.failure ? <Banner tone="danger" title="The last task failed" message={failure.failure.message} /> : null}
-              {sends.map((command) => (
-                <PendingSendRow key={command.key} colors={bubble} command={command} sending={runner.inFlight.has(command.key)}
-                  onRetry={() => void runner.retry(command.key)}
-                  onDiscard={() => {
-                    if (!draft) setDraft(command.instruction);
-                    void runner.discard(command.key);
-                  }} />
-              ))}
-              <TurnStatus view={view} />
-              <BackgroundTasksStatus tasks={view.header.backgroundTasks} />
-            </View>
-          } />
-        <JumpToLatest visible={scroll.away} above={dockHeight} onPress={() => scroll.toLatest(true)} />
-      </View>
-    </DockedArea>
+    <ConnectorsProvider runtime={runtime} working={activeRuns.length > 0}>
+      <DockedArea onDockHeight={setDockHeight} dock={<>
+        {request ? <RequestDock runtimeId={runtimeId} conversationId={conversationId} request={request} count={waiting.length} runner={runner} gate={decideGate}
+          folded={folded} onToggle={() => setFoldedRequestId(folded ? null : request.id)} /> : <ConnectorPromptDock conversationId={conversationId} />}
+        {/* A question takes the message field's place, so there is one obvious thing to answer; folding it brings the field and Stop back. */}
+        {request?.kind === "question" && !folded ? <View style={{ height: insets.bottom }} /> : (
+          <Composer attachments={attachments} draft={draft} onDraftChange={setDraft} onSend={send} stop={stop} placeholder={bot ? `Message ${bot.name}` : "Reply to Nora"}
+            disabledReason={!reachable ? "Your computer is offline" : thread.archivedAt ? "Unarchive this chat to reply" : !sendGate.enabled ? sendGate.reason : picker.problem}
+            context={pickerEnabled ? <ProviderPicker providers={picker.providers} value={picker.value} onChange={picker.onChange} disabled={Boolean(stop)}
+              problem={picker.problem} onRefresh={picker.refresh}
+              usage={capabilityGate(info, "providers.usage").enabled ? { session: runtime.session, runtimeId } : undefined} /> : undefined} />
+        )}
+      </>}>
+        <View style={[styles.timeline, { marginTop: -overlap }]}>
+          <FlatList ref={scroll.list} data={entries} keyExtractor={timelineEntryKey} renderItem={({ item }) => <TimelineEntryView entry={item} bubble={bubble} closing={item.kind === "item" && closing.has(item.item.id)} />}
+            contentContainerStyle={[styles.content, { paddingTop: overlap + spacing.md }]} scrollIndicatorInsets={{ top: overlap, bottom: dockHeight }} {...scroll.listProps}
+            accessibilityLabel="Conversation" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+            ListHeaderComponent={view.nextBefore !== null ? (
+              <View style={styles.older}>
+                <Button label="Load earlier messages" variant="ghost" compact busy={olderHistory.loading} onPress={loadOlder} />
+                {olderHistory.error ? <Text style={styles.muted}>{olderHistory.error}</Text> : null}
+              </View>
+            ) : entries.length === 0 ? <Text style={styles.muted}>No messages yet.</Text> : undefined}
+            ListFooterComponent={
+              // Space for the dock goes here, not in the list's padding: browsers don't report a padding change as a new content size.
+              <View style={[styles.footer, { paddingBottom: dockHeight }]}>
+                {failure?.failure ? <Banner tone="danger" title="The last task failed" message={failure.failure.message} /> : null}
+                {sends.map((command) => (
+                  <PendingSendRow key={command.key} colors={bubble} command={command} sending={runner.inFlight.has(command.key)}
+                    onRetry={() => void runner.retry(command.key)}
+                    onDiscard={() => {
+                      if (!draft) setDraft(command.instruction);
+                      void runner.discard(command.key);
+                    }} />
+                ))}
+                {isChat ? <ChatTurnStatus runtime={runtime} view={view} /> : <TurnStatus view={view} status={conversationTurnStatus(view)} />}
+                <BackgroundTasksStatus tasks={view.header.backgroundTasks} />
+              </View>
+            } />
+          <JumpToLatest visible={scroll.away} above={dockHeight} onPress={() => scroll.toLatest(true)} />
+        </View>
+      </DockedArea>
+    </ConnectorsProvider>
   );
 }
 

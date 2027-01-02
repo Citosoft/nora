@@ -56,6 +56,19 @@ test("every device is listed with what can be updated, and an offline one keeps 
   assert.deepEqual([daryl.away, daryl.providers.length, daryl.available], ["Offline", 1, 0]);
 });
 
+test("a server this computer has no address for updates itself", async () => {
+  const f = fixture([runtime({ update: { from: "2.0.0", to: "2.1.0", target: null } })]);
+  f.answers.set(null, software("current", app("current"))); f.answers.set(SERVER, software("current", app("available", "2.0.0")));
+  f.store.start();
+  await settle();
+  const [, daryl] = f.list();
+  assert.deepEqual([daryl.nora.status, daryl.nora.latest, daryl.noraReady], ["available", "2.2.0", true]);
+  f.store.updateAll(f.list());
+  await settle();
+  assert.deepEqual(f.requests.at(-1), [SERVER, "update-app"]);
+  assert.equal(f.setups.length, 0);
+});
+
 test("a server without a known address is left out of a bulk update, and an older desktop is compared with this one", async () => {
   const f = fixture([runtime({ update: { from: "2.0.0", to: "2.1.0", target: null } }),
     runtime({ runtimeId: STUDIO, name: "Studio", environment: "desktop", update: null, offers: { ...runtime().offers, software: false } })]);

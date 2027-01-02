@@ -19,6 +19,7 @@ import type { ProjectSummary } from "@shared/appTypes";
 import { openLocalSoftwareUpdates } from "@main/software-updates/local";
 import { createKeyFileCodecs } from "./keyFileCodec";
 import { keyFilePath } from "./paths";
+import { openSelfUpdate } from "./selfUpdate";
 import { createServerRemoteAccess } from "./remoteAccess";
 
 const ignore = (): void => {};
@@ -54,7 +55,7 @@ export async function openServerHost({ directory, version }: ServerHostOptions):
     onSecretPromptsChanged: ignore, onSecretVaultChanged: ignore, onAppsChanged: ignore, onAppData: ignore, onAppBuildStep: ignore,
     onAppAlertsChanged: () => inbox.refreshAlerts()
   });
-  const { host, personalization, routines, connectors, apps } = runtime;
+  const { host, personalization, routines, connectors, connectorAuthPrompts, apps } = runtime;
   const inbox = createStoredInbox({ host, stateDirectory: getStateDir(), projectIds: () => [], listWorkflowRuns: async () => [],
     workspaceForProject: (projectId) => personalization.state().workspaces.find((entry) => entry.id === projectId)?.id ?? null,
     connectors: () => connectors.list(), alerts: () => apps.activeAlerts() });
@@ -67,12 +68,15 @@ export async function openServerHost({ directory, version }: ServerHostOptions):
     await personalization.request({ kind: "register-workspace", projectId: project.id });
     return project;
   };
+  const software = openLocalSoftwareUpdates({ onUpdated: () => services.tooling.refreshCatalog({ force: true, awaitDetection: true }), runtime: () => personalization });
+  const selfUpdate = openSelfUpdate(version);
+  if (selfUpdate) software.attachApp(selfUpdate);
   const remoteAccess = createServerRemoteAccess({ directory: getStateDir(), attachmentDirectory: getUserDataDirectory(), runtimeVersion: version, name: os.hostname(),
     credentialCodec: codecs.strict({ unavailable: "The server's key file is unavailable.", locked: "The server's key file is unavailable.",
       unreadable: "The saved connection could not be unlocked. Unlink this server, then link it again." }),
     addFolder: async (folder) => (await openProject(folder)).id,
-    host, inbox, boot: () => personalization.state(), management: personalization, routines, botAllowance, providerUsage: (kind) => services.tooling.getToolUsage(kind),
-    software: openLocalSoftwareUpdates({ onUpdated: () => services.tooling.refreshCatalog({ force: true, awaitDetection: true }), runtime: () => personalization }) });
+    host, inbox, boot: () => personalization.state(), management: personalization, routines, connectors: { connectors, prompts: connectorAuthPrompts }, botAllowance, providerUsage: (kind) => services.tooling.getToolUsage(kind),
+    software });
 
   return {
     handlers: {

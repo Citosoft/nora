@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServerLinker } from "@main/remote-runtimes/linkServer";
 import { ServerNotInstalledError, sshExitError } from "@main/remote-runtimes/server-setup/sshCommand";
-import { serverLinkSchema } from "@main/server/linkContract";
+import { serverLinkSchema } from "@shared/remote-access/serverLink";
 import { sshServerTargetSchema } from "@shared/remote-access/remoteRuntimes";
 import type { ProvisionRuntimeRequest } from "@shared/types/remote-access/directory.types";
 

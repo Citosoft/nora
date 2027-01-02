@@ -1,5 +1,6 @@
 import type { TurnActivity } from "@shared/types/conversation/turnActivity.types";
 import type { ConversationRun, TimelineItem } from "@shared/types/conversation/contracts.types";
+import type { ConversationView } from "@shared/types/conversation/conversationView.types";
 import type { ConversationSummary } from "@shared/types/conversation/queries.types";
 
 /** What a conversation is doing, as shown in lists and headers. */
@@ -33,3 +34,6 @@ export interface ChatSection {
 }
 
 export interface TurnStatus { activity: TurnActivity | null; label: string | null; }
+
+/** The thread a bot is working in for a chat, with its timeline once loaded. */
+export interface ChatWork { thread: ConversationSummary | null; view: ConversationView | null; }

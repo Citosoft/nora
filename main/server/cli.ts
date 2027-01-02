@@ -3,13 +3,16 @@ import { mkdir } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { ServerStatus } from "@main/types/server/control.types";
 import { assertNotRunning, openControlSocket, sendControl } from "./controlSocket";
 import { openServerHost } from "./host";
-import { serverLinkSchema } from "./linkContract";
+import { DEFAULT_CONTROL_PLANE_URL } from "@shared/remote-access/constants";
+import { serverLinkSchema } from "@shared/remote-access/serverLink";
+import { pair } from "./pair";
 import { controlSocketPath, defaultServerDirectory, executionDatabasePath } from "./paths";
 import { countActiveRuns, waitIdle } from "./waitIdle";
 
@@ -19,6 +22,7 @@ const USAGE = `Usage: nora-runtime <command> [--home <folder>]
   status             Show whether the server is running, linked and connected
   add-project <dir>  Offer a folder on this machine as a workspace
   link               Link this server to an account (run by the Nora desktop app)
+  pair               Join an account with a setup code from Nora, read from the input
   unlink             Disconnect this server from its account
   identity           Print which server this is (run by the Nora desktop app before an update)
   wait-idle          Wait until no agent is working (run by the installer before an update)`;
@@ -63,6 +67,13 @@ async function link(socket: string): Promise<void> {
   throw new Error("The desktop closed the connection before the server was linked.");
 }
 
+/** Run by `scripts/server/setup.sh`, which shows the last line printed here when it fails. */
+async function joinAccount(socket: string, service: string): Promise<void> {
+  const { name } = await pair({ service, code: await text(process.stdin), fetch, offer: () => sendControl(socket, { kind: "offer" }),
+    link: (link) => sendControl(socket, { kind: "link", link }) });
+  console.log(`${name} is on your account.`);
+}
+
 /** With `whileOpen`, the desktop holds the input open for as long as it still wants the update. */
 async function waitUntilIdle(directory: string, whileOpen: boolean): Promise<void> {
   const cancel = new AbortController();
@@ -84,7 +95,7 @@ function describe(status: ServerStatus): string {
 }
 
 async function main(): Promise<void> {
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { home: { type: "string" }, help: { type: "boolean", short: "h" }, "while-open": { type: "boolean" } } });
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { home: { type: "string" }, help: { type: "boolean", short: "h" }, "while-open": { type: "boolean" }, service: { type: "string" } } });
   const [command, argument] = positionals;
   const directory = path.resolve(values.home ?? defaultServerDirectory());
   const socket = controlSocketPath(directory);
@@ -94,6 +105,7 @@ async function main(): Promise<void> {
     case "status": console.log(describe(await sendControl(socket, { kind: "status" }))); return;
     case "identity": console.log(JSON.stringify(await sendControl(socket, { kind: "identity" }))); return;
     case "link": return link(socket);
+    case "pair": return joinAccount(socket, values.service ?? DEFAULT_CONTROL_PLANE_URL);
     case "wait-idle": return waitUntilIdle(directory, values["while-open"] ?? false);
     case "unlink": await sendControl(socket, { kind: "unlink" }); console.log("This server is unlinked. Remove it from Settings → Devices in Nora as well."); return;
     case "add-project": {

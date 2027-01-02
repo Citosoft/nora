@@ -40,6 +40,23 @@ export function demoView(conversation: Conversation, runs: ConversationRun[] = [
   return { header: { schemaVersion: 1, cursor: 0, conversation, activeRuns: runs.filter(r => !finished.has(r.state)), queuedRuns: [], pendingRequests: requests, backgroundTasks: [] },
     items, nextBefore: null, runHistory: { runs, nextBefore: null } };
 }
+/** A reply with everything that is wider than a phone, so demo mode shows that it scrolls inside its bubble. */
+const demoInvoices = `Two invoices are overdue. I've written a polite reminder for each.
+
+| Invoice | Customer | Amount | Due | What happened so far |
+| --- | --- | ---: | --- | --- |
+| INV-1042 | Harbour Lane Studio | £1,240.00 | 2 weeks ago | Reminder sent on Monday, no answer yet |
+| INV-1057 | Fernhill Books | £380.50 | 3 days ago | First reminder is drafted |
+
+What I suggest:
+
+- **Harbour Lane Studio**: call them, because they usually pay within a day of a call and the second reminder is easy to miss.
+- **Fernhill Books**: send the draft as it is.
+
+\`\`\`csv
+invoice,customer,amount,due,status,last_contacted,contact_email,next_step
+INV-1042,Harbour Lane Studio,1240.00,overdue,reminded,Monday,accounts@harbourlane.example,call
+\`\`\``;
 const demoPatch = `diff --git a/src/greeting.ts b/src/greeting.ts
 --- a/src/greeting.ts
 +++ b/src/greeting.ts
@@ -77,6 +94,7 @@ export function seedThreads(now: string): Map<string, ConversationView> {
   const earlier = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
   const nova = demoBotConversation("demo-nova", demoBots[1]!, earlier(12));
   const scout = demoBotConversation("demo-scout", demoBots[2]!, earlier(3));
+  const scoutWork: Conversation = { ...demoConversation("demo-scout-work", "Compare offline storage options", earlier(2)), parentId: scout.id };
   const nora = demoBotConversation("demo-nora", NORA_CHAT, earlier(40));
   const told = (id: string, bot: BotDefinition, minutes: number, ask: string, reply: string): [string, ConversationView] => {
     const chat = demoBotConversation(id, bot, earlier(minutes));
@@ -86,8 +104,8 @@ export function seedThreads(now: string): Map<string, ConversationView> {
   };
   return new Map([
     told("demo-mira", demoBots[4]!, 190, "Any emails I should see?", "Three replies are drafted. One customer is asking about a refund, so read that one first."),
-    told("demo-otis", demoBots[5]!, 26 * 60, "Draft a post about the release", "Here's a draft for the release, with a shorter version for mobile."),
-    told("demo-pip", demoBots[6]!, 3 * 24 * 60, "What's overdue?", "Two invoices are overdue. I've written a polite reminder for each."),
+    told("demo-otis", demoBots[5]!, 26 * 60, "Draft a post about the release", "Here's a draft for the release, with a shorter version for mobile. Connect Notion and I can pull the details straight from your release notes.\n\nConnect Notion"),
+    told("demo-pip", demoBots[6]!, 3 * 24 * 60, "What's overdue?", demoInvoices),
     [nora.id, demoView(nora, [demoRun("demo-nora-run", nora.id, "What needs me today?", "completed", earlier(40))], [
       { ...message("demo-nora-ask", "demo-nora-run", "What needs me today?"), role: "user", createdAt: earlier(41) } as TimelineItem,
       { ...message("demo-nora-reply", "demo-nora-run", "Two things: the release checks need your approval, and there's a question about the next feature. Scout is still researching."), createdAt: earlier(40) }])],
@@ -96,6 +114,8 @@ export function seedThreads(now: string): Map<string, ConversationView> {
       { ...message("demo-nova-reply", "demo-nova-run", "All **128 tests** pass. One is slow, so I'd split it next."), createdAt: earlier(12) }])],
     [scout.id, demoView(scout, [demoRun("demo-scout-run", scout.id, "Compare offline storage options", "running", earlier(3))], [
       { ...message("demo-scout-ask", "demo-scout-run", "Compare offline storage options"), role: "user", createdAt: earlier(3) } as TimelineItem])],
+    [scoutWork.id, demoView(scoutWork, [demoRun("demo-scout-work-run", scoutWork.id, "Compare offline storage options", "running", earlier(2))], [
+      { id: "demo-scout-activity", runId: "demo-scout-work-run", createdAt: earlier(1), kind: "tool", label: "report_activity", output: "Comparing storage limits in each browser", state: "completed", details: { category: "integration", detail: "nora" } }])],
     [chat.id, demoView(chat, [], [message("demo-intro", "demo-intro-run", "Welcome to Nora’s offline demo. Try sending a message, starting a chat, talking to a bot, answering requests in your inbox, or changing settings. All responses are simulated; no computer is connected and no code is executed.")])],
     [approval.id, demoView(approval, [demoRun("demo-approval-run", approval.id, "Review the release changes", "awaiting-approval", now)],
       [message("demo-review-message", "demo-approval-run", "The sample changes are ready. May I run the release checks?")], [requests[0]!])],

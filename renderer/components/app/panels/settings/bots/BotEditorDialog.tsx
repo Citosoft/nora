@@ -10,7 +10,7 @@ import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { startingWorkspaces } from "@/components/app/logic/remote-runtimes/ownWorkspaces";
 import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
-import { serverBotsEnded } from "@/components/app/logic/plan/serverBots";
+import { serverBotsEnded } from "@shared/remote-access/serverBotsNotice";
 import { botChangeProblem, newBotProblem } from "@/components/app/logic/remote-runtimes/botChanges";
 import { useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";

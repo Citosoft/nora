@@ -1,3 +1,5 @@
+import { describeRoutineWhen } from "@shared/bots/routines/describe";
+import { nextRoutineOccurrence } from "@shared/bots/routines/schedule";
 import type { BotNotifications, RemoteRoutine } from "@shared/types/remote-access/botProfile.types";
 import type { RuntimeClient } from "@shared/types/remote-access/client/runtimeClient.types";
 
@@ -32,13 +34,23 @@ function nextFriday(now: string): string {
 }
 
 /** Routines and notification choices for the demo's bots, kept only while the demo is open. */
-export function demoBotProfiles(now: () => string): Pick<RuntimeClient, "botRoutines" | "updateBotRoutine" | "botNotifications" | "setBotNotifications"> {
+export function demoBotProfiles(now: () => string): Pick<RuntimeClient, "botRoutines" | "computerRoutines" | "updateBotRoutine" | "botNotifications" | "setBotNotifications"> {
   const routines = demoRoutines(now());
   const nextRuns = new Map(Object.values(routines).flat().map((routine) => [routine.id, routine.nextRunAt ?? nextFriday(now())]));
   const muted = new Set<string>();
   const notifications = (botId: string): BotNotifications => ({ enabled: !muted.has(botId), computerEnabled: true });
   return {
     botRoutines: async (botId) => structuredClone(routines[botId] ?? []),
+    computerRoutines: async (request) => {
+      if (request.kind !== "create") throw new Error("This cannot be changed in demo mode.");
+      const { botId, name, instruction, active, schedule, timezone } = request.routine;
+      const nextRunAt = nextRoutineOccurrence(schedule, timezone, new Date(now()))?.toISOString() ?? null;
+      const routine: RemoteRoutine = { id: `demo-routine-${nextRuns.size + 1}`, name, instruction, when: describeRoutineWhen(request.routine, () => null), active,
+        autoPausedReason: null, nextRunAt, current: null, lastRun: null };
+      routines[botId] = [...routines[botId] ?? [], routine];
+      nextRuns.set(routine.id, nextRunAt ?? now());
+      return { kind: "list", list: { routines: [], runs: [] } };
+    },
     updateBotRoutine: async (botId, { routineId, action }) => {
       const updated = (routines[botId] ?? []).map((routine): RemoteRoutine => routine.id !== routineId ? routine
         : action === "run" ? { ...routine, current: "running" }

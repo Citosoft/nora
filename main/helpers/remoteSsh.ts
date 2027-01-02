@@ -5,6 +5,7 @@ import type {
   SshConnectionTargetPayload,
   TestSshConnectionResult
 } from "@shared/appTypes";
+import { shellQuote } from "@shared/shellQuote";
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -22,10 +23,6 @@ import type {
 const defaultExecFileAsync = promisify(execFile);
 const DEFAULT_SSH_INSPECT_TIMEOUT_MS = 15_000;
 const SSH_CONFIG_LOOKUP_TIMEOUT_MS = 5_000;
-
-export function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\"'\"'`)}'`;
-}
 
 export function normalizeRemoteShellPath(value: string): string {
   const normalized = value.replace(/\\/g, "/");

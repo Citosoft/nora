@@ -13,7 +13,8 @@ const validEnv = {
   EXPO_ACCESS_TOKEN: "expo-access-token",
   GENERAL_RATE_LIMITER: limiter,
   PROVISION_RATE_LIMITER: limiter,
-  PUSH_RATE_LIMITER: limiter
+  PUSH_RATE_LIMITER: limiter,
+  SERVER_SETUP_RATE_LIMITER: limiter
 };
 
 describe("parseWorkerConfig", () => {

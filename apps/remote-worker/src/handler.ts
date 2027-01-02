@@ -16,6 +16,8 @@ import {
   sendPushRequestSchema,
   sendPushResponseSchema
 } from "@shared/remote-access/push";
+import { redeemServerSetupRequestSchema, redeemServerSetupResponseSchema, reportServerSetupRequestSchema, reportServerSetupResponseSchema,
+  serverSetupIdSchema, serverSetupResponseSchema, startServerSetupRequestSchema, startServerSetupResponseSchema } from "@shared/remote-access/serverSetup";
 import { accountPlanSchema } from "@shared/remote-access/plan";
 import { SERVER_TOKEN_LIMITS, SERVER_TOKEN_ROUTE } from "@shared/org-server/constants";
 import { issueServerTokenRequestSchema, issueServerTokenResponseSchema, serverTokenJwksSchema } from "@shared/org-server/serverTokens";
@@ -29,7 +31,8 @@ import { matchRoute } from "./router";
 import type { VerifiedSessionClaims } from "./types/auth.types";
 import type { DirectoryHandlerDeps } from "./types/handler.types";
 import type { RateLimitScope } from "./types/rateLimit.types";
-import type { SessionRoute } from "./types/router.types";
+import type { ServerSetupService } from "./types/serverSetup.types";
+import type { SessionRoute, SetupCodeRoute } from "./types/router.types";
 
 /** Request bodies here are tiny; anything larger is refused before parsing. */
 const MAX_BODY_BYTES = 4 * 1024;
@@ -63,6 +66,8 @@ async function handleRequest(request: Request, deps: DirectoryHandlerDeps): Prom
   if (match.route.kind === "jwks") return jwksResponse(deps);
   if (match.route.kind === "clerk-webhook") return answering(() => clerkWebhook(request, deps));
 
+  if (match.route.kind === "server-setup-redeem" || match.route.kind === "server-setup-report") return setupCodeRequest(match.route, request, deps);
+
   // Pushes are started only by the desktop runtime, never by a browser, even one on an allowed origin.
   if (match.route.kind === "push-send" && request.headers.get("Origin") !== null) {
     return errorResponse("forbidden", "Notifications can only be sent from a Nora computer.");
@@ -92,6 +97,27 @@ async function answering(work: () => Promise<Response>): Promise<Response> {
     if (error instanceof UpstreamError) return errorResponse("upstream", "A dependency failed. Try again shortly.");
     return errorResponse("internal", "Unexpected server error.");
   }
+}
+
+/** From a server being set up. The code is the only credential, so guesses are limited by where they come from. */
+async function setupCodeRequest(route: SetupCodeRoute, request: Request, deps: DirectoryHandlerDeps): Promise<Response> {
+  if (request.headers.get("Origin") !== null) return errorResponse("forbidden", "Setup codes can only be used by a Nora server.");
+  if (!(await deps.rateLimiter.allow("server-setup", request.headers.get("CF-Connecting-IP") ?? "unknown"))) {
+    return errorResponse("rate-limited", "Too many requests. Try again shortly.");
+  }
+  return answering(async () => {
+    const setups = requireSetups(deps);
+    if (route.kind === "server-setup-redeem") {
+      return contractResponse(redeemServerSetupResponseSchema, { link: await setups.redeem(await readJsonBody(request, redeemServerSetupRequestSchema)) });
+    }
+    await setups.report(await readJsonBody(request, reportServerSetupRequestSchema));
+    return contractResponse(reportServerSetupResponseSchema, { received: true });
+  });
+}
+
+function requireSetups({ serverSetups }: DirectoryHandlerDeps): ServerSetupService {
+  if (serverSetups === null) throw new DirectoryFailure("not-found", "Servers cannot be set up from a phone here.");
+  return serverSetups;
 }
 
 /** Any answer but success makes Clerk send the event again later. */
@@ -166,6 +192,14 @@ async function dispatch(route: SessionRoute, request: Request, session: Verified
       const body = await readJsonBody(request, sendPushRequestSchema, MAX_PUSH_SEND_BODY_BYTES);
       return contractResponse(sendPushResponseSchema, await deps.push.send(userId, body));
     }
+    case "server-setup-start": {
+      const { role } = await readJsonBody(request, startServerSetupRequestSchema);
+      return contractResponse(startServerSetupResponseSchema, await requireSetups(deps).start(userId, role));
+    }
+    case "server-setup-read":
+      return contractResponse(serverSetupResponseSchema, { setup: await requireSetups(deps).read(userId, parseSetupId(route.rawSetupId)) });
+    case "server-setup-cancel":
+      return contractResponse(serverSetupResponseSchema, { setup: await requireSetups(deps).cancel(userId, parseSetupId(route.rawSetupId)) });
     case "server-token": {
       const body = await readJsonBody(request, issueServerTokenRequestSchema);
       const page = request.headers.get("Origin") ?? signInPage(session, deps);
@@ -182,6 +216,7 @@ function rateLimitScopes(route: SessionRoute): readonly RateLimitScope[] {
   switch (route.kind) {
     case "provision":
     case "rotate":
+    case "server-setup-start":
       return ["general", "provisioning"];
     case "push-register":
     case "push-unregister":
@@ -193,12 +228,18 @@ function rateLimitScopes(route: SessionRoute): readonly RateLimitScope[] {
     case "plan":
     case "start-server-bots-trial":
     case "server-token":
+    case "server-setup-read":
+    case "server-setup-cancel":
       return ["general"];
   }
 }
 
 function parseInstallationId(raw: string): string {
   return parsePathId(raw, installationIdSchema, "Invalid installation ID.");
+}
+
+function parseSetupId(raw: string): string {
+  return parsePathId(raw, serverSetupIdSchema, "Invalid setup ID.");
 }
 
 function parsePathId(raw: string, schema: z.ZodType<string>, message: string): string {

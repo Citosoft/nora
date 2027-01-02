@@ -24,6 +24,7 @@ import { StateView } from "@/components/common/StateView";
 import { AssistantHero } from "./AssistantHero";
 import { BotEditorHost } from "./BotEditorHost";
 import { BotRow } from "./BotRow";
+import { ServerBotsBanner } from "./ServerBotsBanner";
 import { UnreadBelow } from "./UnreadBelow";
 
 /** Everyone you can message on a computer, like a messaging app's chat list with Nora above it; the editor opens over it. */
@@ -63,6 +64,7 @@ export function BotDirectory({ runtime, runtimeId, intent, onIntent }: BotDirect
         onLayout={(event) => setViewport(event.nativeEvent.layout.height)} onScroll={(event) => setOffset(event.nativeEvent.contentOffset.y)}
         refreshControl={<RefreshControl refreshing={state.status === "ready" && state.refreshing} onRefresh={refresh} />}>
         <View style={styles.search}><SearchField value={search} onChange={setSearch} placeholder="Search bots" /></View>
+        <ServerBotsBanner info={info} place="list" />
         {state.status === "loading" ? <StateView kind="loading" message="Loading bots…" /> : null}
         {state.status === "error" ? <StateView kind="error" title="Couldn’t load bots" message={state.message} onRetry={refresh} /> : null}
         {assistant ? <AssistantHero card={assistant} unread={isUnread(assistant, unread)} onOpen={() => open(assistant.bot)} onOpenProfile={() => openProfile(assistant.bot)} /> : null}
@@ -76,7 +78,7 @@ export function BotDirectory({ runtime, runtimeId, intent, onIntent }: BotDirect
       </ScrollView>
       <UnreadBelow count={below.length} onPress={showUnread} />
       {intent.kind === "list" ? null : manage.enabled ? (
-        <BotEditorHost key={JSON.stringify(intent)} session={runtime.session} intent={intent} onClose={close}
+        <BotEditorHost key={JSON.stringify(intent)} session={runtime.session} info={info} intent={intent} onClose={close}
           onSaved={(bot) => router.replace(routes.botChat(runtimeId, bot.id, bot.scope))} />
       ) : info ? <Inset><Banner tone="neutral" title="Bot management" message={manage.reason} /></Inset> : null}
     </KeyboardAvoidingArea>

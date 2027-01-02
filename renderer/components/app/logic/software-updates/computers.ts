@@ -10,9 +10,11 @@ const NORA_OUTDATED: ReadonlySet<NoraSoftware["status"]> = new Set(["available",
 
 const appNora = (app: AppSoftware): NoraSoftware => ({ version: app.version, latest: app.latest, ...(app.status === "manual" ? { status: "manual", releaseUrl: app.releaseUrl } : { status: app.status }) });
 
-function serverNora({ version, update }: RemoteHost["runtime"], progress: ServerNoraUpdate | undefined): NoraSoftware {
+/** This app updates a server over SSH where it knows the address. Otherwise the server may be able to update itself. */
+function serverNora({ version, update }: RemoteHost["runtime"], progress: ServerNoraUpdate | undefined, app: AppSoftware | null): NoraSoftware {
   const versions = { version, latest: update?.to ?? null };
   if (progress?.status === "waiting" || progress?.status === "updating") return { ...versions, status: progress.status };
+  if (app && !update?.target && (app.status === "available" || app.status === "downloading")) return appNora(app);
   if (!update) return { ...versions, status: version === null ? "unknown" : "current" };
   return progress?.status === "failed" ? { ...versions, status: "failed", message: progress.message, target: update.target } : { ...versions, status: "server-available", target: update.target };
 }
@@ -45,7 +47,7 @@ export function listComputerUpdates(state: SoftwareUpdatesState, remote: Pick<Re
     const read = state.computers.get(runtime.runtimeId);
     const progress = state.servers.get(runtime.runtimeId);
     const app = read?.software?.app ?? null;
-    const nora = runtime.environment === "server" ? serverNora(runtime, progress) : app ? appNora(app) : olderDesktopNora(runtime.version, ownApp?.version ?? null);
+    const nora = runtime.environment === "server" ? serverNora(runtime, progress, app) : app ? appNora(app) : olderDesktopNora(runtime.version, ownApp?.version ?? null);
     const away = connectionProblem(runtime.connection);
     return describe({ computer: runtime.runtimeId, name: runtime.name, environment: runtime.environment, away, nora }, read,
       progress?.status === "done" ? progress.note : !away && !runtime.offers.software ? "Update Nora there first to manage its providers from here." : null);

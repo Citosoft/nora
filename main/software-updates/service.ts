@@ -108,7 +108,7 @@ export function createSoftwareUpdates(deps: SoftwareUpdatesDeps): SoftwareUpdate
     async handle(request) {
       await ensureChecked(request.kind === "read" && request.recheck);
       if (request.kind === "update-app") {
-        if (!app) throw new Error("Nora is updated on this server from a desktop.");
+        if (!app) throw new Error("Nora cannot update itself here.");
         if ((await app.read()).status === "available") app.download();
       }
       if (request.kind === "update-providers") {

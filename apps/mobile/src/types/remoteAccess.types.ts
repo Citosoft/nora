@@ -1,3 +1,5 @@
+import type { AddServer } from "./addServer.types";
+import type { BotLimits } from "./botLimits.types";
 import type { DirectoryClient } from "./directoryClient.types";
 import type { PushRegistration } from "./pushNotifications.types";
 import type { TokenProvider } from "@shared/types/remote-access/client/http.types";
@@ -17,6 +19,8 @@ export interface RemoteAccessServices {
   commandDeps: CommandFactoryDeps;
   probe(hostname: string): Promise<RuntimeReachability>;
   recordConnected(installationId: string, at: Date): void;
+  addServer: AddServer;
+  botLimits: BotLimits;
   /** This phone's push registration; null in demo mode, which must never register. */
   push: PushRegistration | null;
   /** Unregisters this phone from push, then forgets this account's device data (cached runtimes, unsent commands, drafts) and closes connections before sign-out. */

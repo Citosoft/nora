@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AgentSignInDialog } from "@/components/app/dialogs/AgentSignInDialog";
 import { useRemoteAgentAccount } from "@/components/app/hooks/useRemoteAgentAccount";
-import { describeAgentAccount } from "@/components/app/logic/remote-runtimes/agentAccount";
+import { describeAgentAccount } from "@shared/remote-access/client/agentAccount";
 import { AgentToolIcon } from "@/components/app/shared/Tooling";
 import type { RemoteAgentRowProps, RemoteAgentsListProps } from "@/components/app/types/remoteAgents.types";
 import { Button } from "@/components/ui/button";

@@ -1,5 +1,5 @@
 import { botDefinitionSchema } from "@shared/bots/contracts";
-import { botsResponseSchema, projectsResponseSchema, conversationsResponseSchema, conversationDetailResponseSchema, timelineResponseSchema, tasksResponseSchema, eventsResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
+import { botsResponseSchema, conversationsResponseSchema, conversationDetailResponseSchema, timelineResponseSchema, tasksResponseSchema, eventsResponseSchema, inboxResponseSchema } from "@shared/remote-access/runtimeApi";
 import { REMOTE_LIMITS } from "@shared/remote-access/constants";
 import { RUNTIME_CAPABILITIES } from "@shared/remote-access/runtimeApi";
 import { NORA_CHAT } from "@shared/bots/noraChat";
@@ -8,9 +8,11 @@ import type { RemoteSettings } from "@shared/types/remote-access/management.type
 import type { DemoRuntime } from "@/types/demo.types";
 import { demoProviderOptions } from "./providerOptions";
 import { demoBotProfiles } from "./botProfiles";
+import { demoComputerSetup } from "./computerSetup";
+import { demoConnectors } from "./connectors";
 import { demoProviderUsage } from "./providerUsage";
 import { createDemoStore } from "./store";
-import { demoBots, demoProjects } from "./seed";
+import { demoBots } from "./seed";
 import { createDemoCommands } from "./commands";
 import { createDemoInbox, demoSummaries } from "./inbox";
 
@@ -27,7 +29,6 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
     info: async () => ({ apiVersion: 1, runtimeVersion: "demo", name: "Demo Mac", environment: "desktop", environmentId: "demo-desktop", capabilities: [...RUNTIME_CAPABILITIES], cursor: store.events.at(-1)?.cursor ?? 0 }),
     providerOptions: async () => structuredClone(demoProviderOptions),
     providerUsage: async () => demoProviderUsage(now()),
-    projects: async () => projectsResponseSchema.parse({ projects: demoProjects }).projects,
     bots: async () => botsResponseSchema.parse({ bots: chatBots().map(bot => {
       const chat = [...store.threads.values()].find(v => v.header.conversation.direct?.botId === bot.id && !v.header.conversation.direct.retiredAt);
       const last = chat?.items.findLast(item => item.kind === "message");
@@ -66,12 +67,14 @@ export function createDemoRuntime(now: () => string = () => new Date().toISOStri
     respondOrgApproval: async () => { throw new Error("Organisation approvals are unavailable in demo mode."); },
     readOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); },
     replyOrgThread: async () => { throw new Error("Shared threads are unavailable in demo mode."); },
-    software: async () => { throw new Error("Updates cannot be managed in demo mode."); },
-    agentAccounts: async () => { throw new Error("Agents cannot be signed in to in demo mode."); },
-    computerRoutines: async () => { throw new Error("Routines on this computer cannot be changed in demo mode."); },
+    ...demoConnectors(now),
+    ...demoComputerSetup(now),
     botAllowance: async () => { throw new Error("Bots are not limited in demo mode."); },
-    botDefinitions: async () => { throw new Error("Bots on this computer cannot be changed in demo mode."); },
-    workspaces: async () => { throw new Error("Workspaces cannot be added in demo mode."); },
+    botDefinitions: async (request) => {
+      const { id } = request.kind === "save" ? request.bot : { id: request.botId };
+      bots = [...bots.filter((entry) => entry.id !== id), ...(request.kind === "save" ? [botDefinitionSchema.parse({ ...request.bot, revision: request.bot.revision + 1 })] : [])];
+      return { done: true };
+    },
     workbench: async () => { throw new Error("Files and terminals cannot be used in demo mode."); },
     terminalUrl: () => { throw new Error("Files and terminals cannot be used in demo mode."); },
     threadHost: async () => { throw new Error("Desktop thread control is unavailable in demo mode."); },

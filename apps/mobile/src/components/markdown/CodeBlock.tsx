@@ -20,7 +20,7 @@ export function CodeBlock({ text, language }: { text: string; language: string |
           <Text style={styles.copyText}>{copied ? "Copied" : "Copy"}</Text>
         </Pressable>
       </View>
-      <ScrollView horizontal contentContainerStyle={styles.content} accessibilityLabel={language ? `${language} code` : "Code"}>
+      <ScrollView horizontal style={styles.scroll} contentContainerStyle={styles.content} accessibilityLabel={language ? `${language} code` : "Code"}>
         <Text style={styles.code} selectable>{text}</Text>
       </ScrollView>
     </View>
@@ -34,6 +34,7 @@ const createStyles = (theme: Theme) => ({
   copy: { minHeight: 28, flexDirection: "row" as const, alignItems: "center" as const, gap: spacing.xs },
   copyText: { ...type.caption, fontWeight: "500" as const, color: theme.colors.textMuted },
   pressed: { opacity: 0.5 },
+  scroll: { flexGrow: 0 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.md },
   code: { ...type.code, fontFamily: monospaceFont, color: theme.colors.text }
 });

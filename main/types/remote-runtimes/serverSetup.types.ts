@@ -1,5 +1,5 @@
 import type { AccountSession } from "@main/types/account/session.types";
-import type { ServerDescription } from "@main/types/server/link.types";
+import type { ServerDescription } from "@shared/types/remote-access/serverLink.types";
 import type { ServerSetupOutcome, ServerSetupRequest, SshServerTarget } from "@shared/types/remote-access/remoteRuntimes.types";
 import type { ServerLinker } from "./linkServer.types";
 

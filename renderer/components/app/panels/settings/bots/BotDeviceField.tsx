@@ -1,7 +1,7 @@
 import { useRemoteHost } from "@/components/app/hooks/useRemoteHost";
 import { useRemoteRuntimes } from "@/components/app/hooks/useRemoteRuntimes";
 import { useThreadTime } from "@/components/app/hooks/useThreadTime";
-import { serverBotsEnded } from "@/components/app/logic/plan/serverBots";
+import { serverBotsEnded } from "@shared/remote-access/serverBotsNotice";
 import { botDeviceProblem } from "@/components/app/logic/remote-runtimes/botChanges";
 import { ServerBotsPlanNotice } from "@/components/app/shared/ServerBotsPlanNotice";
 import { DeviceSelect } from "@/components/app/shared/DeviceSelect";

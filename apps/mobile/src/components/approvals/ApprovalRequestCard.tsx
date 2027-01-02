@@ -17,7 +17,7 @@ function variantFor(intent: ApprovalOption["intent"]): ButtonVariant {
 }
 
 interface ApprovalRequestCardProps {
-  request: ApprovalRequest;
+  request: Pick<ApprovalRequest, "details" | "options">;
   disabled: boolean;
   busy: boolean;
   onDecide: (response: RequestResponse) => void;

@@ -7,9 +7,9 @@ import { createRemoteAccessHost, remoteStatePath } from "@main/remote-access/hos
 import { createRemoteStateStore } from "@main/remote-access/store";
 import type { RemoteAccessService } from "@main/types/remote-access/service.types";
 import type { RemoteCoordinatorOptions } from "@main/types/remote-access/coordinator.types";
-import type { ServerIdentity } from "@main/types/server/link.types";
+import type { ServerIdentity } from "@shared/types/remote-access/serverLink.types";
 import type { ServerRemoteAccess, ServerRemoteAccessOptions } from "@main/types/server/remoteAccess.types";
-import { SERVER_LINK_PROTOCOL, serverIdentitySchema } from "./linkContract";
+import { SERVER_LINK_PROTOCOL, serverIdentitySchema } from "@shared/remote-access/serverLink";
 
 /** The owner's devices are checked by their own sign-in; this only names whose computer it is. */
 const SERVER_SESSION = "server";

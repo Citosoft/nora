@@ -5,7 +5,6 @@ import type { AccountPlan } from "@shared/types/remote-access/plan.types";
 import type { RemoteRuntime, RemoteRuntimesView, SshServerTarget } from "@shared/types/remote-access/remoteRuntimes.types";
 import type { RoutineSource } from "./routineSource.types";
 import type { BotDefinitionsRequest } from "@shared/types/remote-access/botDefinitions.types";
-import type { WorkspacesRequest, WorkspacesResponse } from "@shared/types/remote-access/workspaces.types";
 import type { InboxItem } from "@shared/types/inbox/inbox.types";
 import type { FolderBrowserState } from "./folderBrowser.types";
 import type { InboxStore, ThreadUnreadSource } from "./inbox.types";
@@ -165,15 +164,6 @@ export interface ComputerSettingsRowProps extends Pick<RemoteRuntime, "environme
 }
 export type ServerTargetInput = { ok: true; target: SshServerTarget } | { ok: false; message: string };
 
-export interface CloneOnComputerOptions {
-  send(request: WorkspacesRequest): Promise<WorkspacesResponse>;
-  repository: string;
-  parentPath: string;
-  /** Aborting asks the computer to stop; the clone still ends in its own answer. */
-  signal: AbortSignal;
-  onProgress(detail: string): void;
-  wait(delayMs: number): Promise<void>;
-}
 export type AddWorkspaceSource = "folder" | "clone";
 export interface AddRemoteWorkspaceState {
   source: AddWorkspaceSource;

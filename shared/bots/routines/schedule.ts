@@ -92,7 +92,7 @@ export function missedOccurrences(schedule: RoutineSchedule, timezone: string, f
 
 /** The instant of a one-time schedule; a repeated local time runs at its first instant and a skipped one just after the gap. */
 export function routineOnceInstant(schedule: Extract<RoutineSchedule, { kind: "once" }>, timezone: string): Date {
-  const [year, month, day] = schedule.date.split("-").map(Number);
+  const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = schedule.date.split("-").map(Number);
   const [hour, minute] = parseTime(schedule.time);
   const start = Date.UTC(year, month - 1, day, hour, minute);
   for (let step = 0; step <= MAX_GAP_MINUTES; step += 1) {
@@ -207,7 +207,7 @@ function parseCronField(source: string, minimum: number, maximum: number, label:
   for (const segment of source.split(",")) {
     const [range = "", stepSource] = segment.split("/");
     const step = stepSource === undefined ? 1 : Number(stepSource);
-    let [start, end] = range === "*" ? [minimum, maximum] : range.includes("-") ? range.split("-").map(Number) : [Number(range), Number(range)];
+    let [start = Number.NaN, end = Number.NaN] = range === "*" ? [minimum, maximum] : range.includes("-") ? range.split("-").map(Number) : [Number(range), Number(range)];
     if (range !== "*" && !range.includes("-") && stepSource !== undefined) end = maximum;
     const allowedMaximum = sundayAlias ? 7 : maximum;
     if (!Number.isInteger(step) || step < 1 || !Number.isInteger(start) || !Number.isInteger(end) || start < minimum || end > allowedMaximum || end < start) {

@@ -1,3 +1,4 @@
+import { DirectoryFailure } from "../errors/directoryFailure";
 import type { RuntimeDirectoryEntry } from "@shared/types/remote-access/directory.types";
 
 /** Budget for the serialized `noraRuntimes` value, leaving headroom under Clerk's 8 KB metadata limit. */
@@ -22,3 +23,6 @@ export function directorySizeBytes(entries: readonly RuntimeDirectoryEntry[]): n
   const record = Object.fromEntries(entries.map((entry) => [entry.installationId, entry]));
   return new TextEncoder().encode(JSON.stringify(record)).byteLength;
 }
+
+export const quotaFailure = (limit: number): DirectoryFailure =>
+  new DirectoryFailure("quota", `Your plan covers ${limit} ${limit === 1 ? "device" : "devices"}. Remove one before adding another.`);

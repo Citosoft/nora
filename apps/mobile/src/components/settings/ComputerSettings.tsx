@@ -14,6 +14,8 @@ export function ComputerSettings({ runtime, runtimeId }: { runtime: ConnectedRun
   const settings = capabilityGate(info, "settings.manage");
   return <>
     <ListSection separatorInset={layout.rowIconInset}>
+      <ListRow title="Agents" icon="sparkles-outline" accessory="chevron" accessibilityHint="Sign in, install and update agents" onPress={() => router.push(routes.agents(runtimeId))} />
+      <ListRow title="Projects" icon="folder-outline" accessory="chevron" onPress={() => router.push(routes.projects(runtimeId))} />
       <ListRow title="Usage" icon="speedometer-outline" accessory="chevron" onPress={() => router.push(routes.usage(runtimeId))} />
       <ListRow title="Bots" icon="people-outline" accessory="chevron" onPress={() => router.push(routes.bots(runtimeId))} />
     </ListSection>

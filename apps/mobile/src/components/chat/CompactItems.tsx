@@ -5,7 +5,6 @@ import type { Theme } from "@/types/theme.types";
 import { radii, spacing, type } from "@/theme/tokens";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
-import { Banner } from "@/components/common/Banner";
 import { Disclosure } from "@/components/common/Disclosure";
 import { Icon } from "@/components/common/Icon";
 
@@ -59,10 +58,6 @@ export function PlanItem({ item }: { item: ItemOf<"plan"> }) {
       ))}
     </View>
   );
-}
-
-export function ConnectorSignInItem({ item }: { item: ItemOf<"connector-sign-in"> }) {
-  return <Banner tone="attention" title={`${item.server} needs you to sign in`} message={item.reason ?? "Finish signing in to this connector in Nora Desktop on your computer."} />;
 }
 
 const createStyles = (theme: Theme) => ({

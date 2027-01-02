@@ -1,5 +1,5 @@
 import type { DescribeServer, OpenSshCommand, UnlinkServer } from "@main/types/remote-runtimes/serverSetup.types";
-import { serverDescriptionSchema } from "@main/server/linkContract";
+import { serverDescriptionSchema } from "@shared/remote-access/serverLink";
 
 const RUNTIME = '"$HOME/.nora-server/bin/nora-runtime"';
 const TIMEOUT_MS = 60_000;

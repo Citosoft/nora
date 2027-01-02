@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFolderBrowser } from "@/components/app/hooks/useFolderBrowser";
 import { useRemoteRuntimesStore } from "@/components/app/hooks/useRemoteRuntimes";
 import { readIpcErrorMessage } from "@/components/app/logic/ipcErrorMessage";
-import { cloneOnComputer } from "@/components/app/logic/remote-runtimes/cloneOnComputer";
+import { cloneOnComputer } from "@shared/remote-access/client/cloneOnComputer";
 import type { AddRemoteWorkspaceState, AddWorkspaceSource } from "@/components/app/types/remoteRuntimes.types";
 
 /** Adds a workspace on another computer, from a folder there or by cloning into one, then opens it. */

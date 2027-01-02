@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { AGENT_DEFINITIONS } from "@main/agentCatalog";
 import { ACP_AGENT_LAUNCH } from "@main/providers/acp/agents";
 import { findExecutableOnPath, findExistingPath, resolveExecutablePathCandidates } from "@main/processLookup";
-import { ACP_PROVIDER_KINDS, isAcpProviderKind } from "@shared/providers/providerKinds";
+import { ACP_PROVIDER_KINDS, DEFAULT_PROVIDER_INSTANCE, isAcpProviderKind } from "@shared/providers/providerKinds";
 import type { NativeInstance } from "@main/types/execution/localHost.types";
 import type { RuntimeTextTarget } from "@main/types/ai/textGeneration.types";
 import type { NativeProviderDiscovery } from "@main/types/native-runtime/providerDiscovery.types";
@@ -91,7 +91,7 @@ async function discoverAcpAgent(kind: AcpProviderKind, environment: NodeJS.Proce
     ? await findExecutable(launch.executables)
     : await findExecutable(definition.aliases, definition.executablePathCandidates);
   if (!executable) return null;
-  return { discovery: buildAcpDiscovery(kind, "local", definition.label, executable, environment), executable, label: definition.label };
+  return { discovery: buildAcpDiscovery(kind, DEFAULT_PROVIDER_INSTANCE, definition.label, executable, environment), executable, label: definition.label };
 }
 
 function defaultProfileHomeEnvVar(kind: ProviderKind): "CLAUDE_CONFIG_DIR" | "CODEX_HOME" | null {
@@ -160,11 +160,11 @@ export async function discoverNativeProviders(
   const discovered: NativeProviderDiscovery[] = [];
   if (codex) {
     installed.set("codex", { executable: codex, label: "Codex" });
-    discovered.push(buildCodexDiscovery("local", "Codex", codex, environment));
+    discovered.push(buildCodexDiscovery(DEFAULT_PROVIDER_INSTANCE, "Codex", codex, environment));
   }
   if (claude) {
     installed.set("claude", { executable: claude, label: "Claude" });
-    discovered.push(buildClaudeDiscovery("local", "Claude", claude, environment));
+    discovered.push(buildClaudeDiscovery(DEFAULT_PROVIDER_INSTANCE, "Claude", claude, environment));
   }
   for (const entry of acp) {
     if (!entry) continue;

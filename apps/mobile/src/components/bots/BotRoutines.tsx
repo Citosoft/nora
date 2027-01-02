@@ -11,21 +11,25 @@ import { useDraft } from "@/hooks/useDraft";
 import { useNow } from "@/hooks/useNow";
 import { ListRow } from "@/components/common/ListRow";
 import { ListSection } from "@/components/common/ListSection";
+import { RoutineEditor } from "./RoutineEditor";
 import { RoutineSheet } from "./RoutineSheet";
 
-/** What a bot does by itself and when. New routines are set up by asking the bot in its chat. */
+/** What a bot does by itself and when. Computers that cannot take a new routine from here have it set up in the bot's chat. */
 export function BotRoutines({ runtimeId, bot, session, info }: BotRoutinesProps) {
   const gate = capabilityGate(info, "bots.routines");
   const { value, loadError, saveError, saving, save, refresh } = useBotRoutines(gate.enabled ? session : null, bot.id);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const canCreate = capabilityGate(info, "routines.manage").enabled;
   const now = useNow();
   const [draft, setDraft] = useDraft(bot.chatConversationId ? draftKeys.chat(runtimeId, bot.chatConversationId)
     : draftKeys.bot(runtimeId, bot.id, bot.scope.kind === "workspace" ? bot.scope.workspaceId : null));
 
   if (!gate.enabled) return info ? <ListSection header="Routines" footer={gate.reason}>{null}</ListSection> : null;
 
-  const add = (): void => {
+  const ask = (): void => {
+    setCreating(false);
     if (!draft.trim()) setDraft(NEW_ROUTINE_DRAFT);
     router.dismissTo(botChatHref(runtimeId, bot));
   };
@@ -39,10 +43,11 @@ export function BotRoutines({ runtimeId, bot, session, info }: BotRoutinesProps)
           return <ListRow key={routine.id} title={routine.name} subtitle={routine.when} icon={icon} value={status} accessory="chevron"
             onPress={() => { setOpenId(routine.id); setSheetVisible(true); }} />;
         })}
-        {value ? <ListRow title="Add a routine" icon="add" accessibilityHint={`Opens your chat with ${bot.name}`} onPress={add} /> : null}
+        {value ? <ListRow title="Add a routine" icon="add" accessibilityHint={canCreate ? undefined : `Opens your chat with ${bot.name}`} onPress={canCreate ? () => setCreating(true) : ask} /> : null}
       </ListSection>
       <RoutineSheet routine={value?.find(({ id }) => id === openId) ?? null} visible={sheetVisible} saving={saving} error={saveError}
         onAction={(action) => { if (openId) save({ routineId: openId, action }); }} onClose={() => setSheetVisible(false)} />
+      {creating ? <RoutineEditor bot={bot} session={session} onAsk={ask} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); refresh(); }} /> : null}
     </>
   );
 }

@@ -79,6 +79,6 @@ export function snapshotRole(input: RoleSelection): RoleSnapshot {
 }
 
 export function effectiveRole(settings: Personalization, workspaceId: string): RoleSelection | null {
-  return Object.hasOwn(settings.workspaceRoles, workspaceId) ? settings.workspaceRoles[workspaceId] : settings.defaultRole;
+  return Object.hasOwn(settings.workspaceRoles, workspaceId) ? settings.workspaceRoles[workspaceId] ?? null : settings.defaultRole;
 }
 

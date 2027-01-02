@@ -12,14 +12,18 @@ import { findEditableBot } from "@/state/botSettings";
 import { capabilityGate } from "@shared/remote-access/client/runtimeCompatibility";
 import { useBots } from "@/hooks/useBots";
 import { useBotSettings } from "@/hooks/useBotSettings";
+import { useSaveBotModel } from "@/hooks/useSaveBotModel";
 import { useTheme } from "@/hooks/useTheme";
 import { useThemedStyles } from "@/hooks/useThemedStyles";
 import { SpeakerAvatar } from "@/components/common/SpeakerAvatar";
+import { Banner } from "@/components/common/Banner";
 import { Button } from "@/components/common/Button";
+import { Inset } from "@/components/common/Inset";
 import { ListRow } from "@/components/common/ListRow";
 import { ListSection } from "@/components/common/ListSection";
 import { StateView } from "@/components/common/StateView";
 import { BotEditorHost } from "./BotEditorHost";
+import { BotModelRow } from "./BotModelRow";
 import { BotNotificationsRow } from "./BotNotificationsRow";
 import { BotRoutines } from "./BotRoutines";
 
@@ -30,6 +34,8 @@ export function BotProfile({ runtime, runtimeId, botId, workspaceId }: BotRouteP
   const [editing, setEditing] = useState(false);
   const info = runtime.snapshot.info.status === "ready" ? runtime.snapshot.info.value : null;
   const canManage = capabilityGate(info, "bots.manage").enabled && !isNoraChat(botId);
+  const canChooseModel = capabilityGate(info, "bots.definitions").enabled;
+  const model = useSaveBotModel(runtime.session);
   const scope = botScopeFromParam(workspaceId);
   const { state, refresh } = useBots(runtime.session);
   const settings = useBotSettings(canManage ? runtime.session : null).state;
@@ -60,12 +66,14 @@ export function BotProfile({ runtime, runtimeId, botId, workspaceId }: BotRouteP
           <Text style={styles.instructions} selectable>{definition.instructions}</Text>
         </ListSection>
       ) : null}
+      {model.error ? <Inset><Banner tone="danger" title="Couldn’t change the model" message={model.error} /></Inset> : null}
       <ListSection header="Details" separatorInset={layout.rowIconInset}>
         <ListRow title="Works in" value={workspace} icon="folder-outline" />
         {capabilityGate(info, "bots.notifications").enabled ? <BotNotificationsRow session={runtime.session} botId={botId} /> : null}
-        {definition ? <ListRow title="Model" value={definition.binding.model} icon="hardware-chip-outline" /> : null}
+        {!definition ? null : canChooseModel ? <BotModelRow session={runtime.session} workspaceId={workspaceId ?? saved?.projects[0]?.id ?? null} binding={definition.binding} busy={model.saving}
+          onChange={(binding) => void model.save(definition, binding)} /> : <ListRow title="Model" value={definition.binding.model} icon="hardware-chip-outline" />}
       </ListSection>
-      {editing ? <BotEditorHost session={runtime.session} intent={{ kind: "edit", botId, scope }} onSaved={() => setEditing(false)} onClose={() => setEditing(false)} /> : null}
+      {editing ? <BotEditorHost session={runtime.session} info={info} intent={{ kind: "edit", botId, scope }} onSaved={() => setEditing(false)} onClose={() => setEditing(false)} /> : null}
     </>
   );
 }
